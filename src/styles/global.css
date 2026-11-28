@@ -132,6 +132,9 @@
 	--sc-gold-ink: #241600;
 	--sc-flame: #b8390b;
 	--sc-shadow: 0 10px 30px rgb(26 21 51 / 0.1);
+	/* Two corner radii: small for rows, tiles and pictures inside a card; large for cards, panels and big images. */
+	--radius-s: 0.75rem;
+	--radius-l: 1.5rem;
 
 	--sc-night: #0e0b1f;
 	--sc-night-surface: #1a1533;
