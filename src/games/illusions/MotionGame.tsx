@@ -571,6 +571,8 @@ const CSS = `
 }
 .ilmo-count { margin: 0; font-size: 15px; color: var(--gray-200); font-variant-numeric: tabular-nums; }
 .ilmo-count strong { color: var(--accent-regular); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ilmo-act:hover, .theme-dark .ilmo-count strong { color: var(--accent-dark); }
 .ilmo-progress {
   width: min(100%, 320px);
   height: 6px;
