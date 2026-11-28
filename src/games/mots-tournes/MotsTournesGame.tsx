@@ -457,6 +457,8 @@ const CSS = `
 .wt-hintnote { text-align: center; color: #eec95c; font-size: 12.5px; font-weight: 600; margin-top: 0.6rem; }
 .wt-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1rem; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .wt-won strong { color: var(--wt); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .wt-act:hover, .theme-dark .wt-won strong { color: var(--accent-dark); }
 .wt-replay { border: none; background: var(--wt); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .wt-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;
