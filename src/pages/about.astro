@@ -193,6 +193,32 @@ import Hero from '../components/Hero.astro';
 		text-decoration-color: currentColor;
 	}
 
+	/* Softer than the global table border, which the legal pages keep. */
+	.content table {
+		border: 1px solid var(--sc-line);
+		border-collapse: separate;
+		border-spacing: 0;
+		border-radius: var(--radius-s);
+		overflow: hidden;
+		background: var(--sc-surface);
+	}
+
+	.content th,
+	.content td {
+		border: 0;
+		padding: 0.5rem 1rem;
+		vertical-align: top;
+	}
+
+	.content th {
+		border-right: 1px solid var(--sc-line);
+		color: var(--sc-ink);
+	}
+
+	.content tr + tr > * {
+		border-top: 1px solid var(--sc-line);
+	}
+
 	.labo-link {
 		margin: -1.5rem 0 0;
 		font-size: 0.9375rem;
