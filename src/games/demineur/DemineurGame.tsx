@@ -738,6 +738,8 @@ const CSS = `
 .dm-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .dm-winmark { font-size: 30px; }
 .dm-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--dm-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .dm-act:hover, .theme-dark .dm-daily-won strong, .theme-dark .dm-wintime { color: var(--accent-dark); }
 .dm-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .dm-replay {
   border: none; background: var(--dm-accent); color: var(--accent-text-over);
