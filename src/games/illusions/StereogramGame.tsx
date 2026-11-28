@@ -395,6 +395,8 @@ const CSS = `
   cursor: pointer;
 }
 .ilst-choice:hover, .ilst-choice:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ilst-help-btn, .theme-dark .ilst-choice:hover, .theme-dark .ilst-choice:focus-visible { color: var(--accent-dark); }
 .ilst-link {
   border: none;
   background: none;
