@@ -4261,3 +4261,7 @@
   (79bfe9f), marge et titre de carte uniques (c17fe21), portrait 7rem sur téléphone (0440855), tableaux d'À propos à
   bordure douce (6ea271e), Nino : « Android uniquement » sous le bouton avec le lien App Store (a8ea387). eslint, astro
   check, build 270 pages, precache 444, liens OK. Pas sur main : sa phrase reste à taper.
+- 22:31 : Itération 15 (régressions sur la pointe : accueil, /jeux/, /jeux/2048/, /tests/, /contact/) : aucune casse
+  due à l'harmonisation. Score de 2048 lisible en sombre (59b7e20), cartes de nuit et encadrés des pages d'appli sur
+  --radius-l (d54c308), bascules de /jeux/ à 15 px (f6de383), portrait sur le petit rayon (dda7966), titre de /tests/ à
+  l'encre de la page (be3aaf5). eslint, astro check 0 erreur, build 270 pages, precache 444, liens OK.
