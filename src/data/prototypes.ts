@@ -22,7 +22,7 @@ export const PROTOTYPES: Prototype[] = [
 		tip: 'Sur téléphone, en mode portrait.',
 	},
 	{
-		name: 'ColorChain : relais de dominos',
+		name: 'ColorChain\u00a0: relais de dominos',
 		tag: 'Dominos et rythme',
 		href: '/prototypes/colorchain-relais/',
 		cover: '/prototypes/colorchain-relais/cover.webp',
@@ -31,7 +31,7 @@ export const PROTOTYPES: Prototype[] = [
 		tip: 'Sur téléphone, en mode portrait.',
 	},
 	{
-		name: 'ColorChain : couches de peinture',
+		name: 'ColorChain\u00a0: couches de peinture',
 		tag: 'Dominos et peinture',
 		href: '/prototypes/colorchain-peinture/',
 		cover: '/prototypes/colorchain-peinture/cover.webp',
@@ -40,7 +40,7 @@ export const PROTOTYPES: Prototype[] = [
 		tip: 'Sur téléphone, en mode portrait.',
 	},
 	{
-		name: 'ColorChain : chaînes de couleurs',
+		name: 'ColorChain\u00a0: chaînes de couleurs',
 		tag: 'Dominos, première piste',
 		href: '/prototypes/colorchain/',
 		cover: '/prototypes/colorchain/cover.webp',

@@ -565,7 +565,7 @@ export const games: GameTile[] = [
 	},
 	{
 		id: 'meme-couleur',
-		title: 'Même couleur ?',
+		title: 'Même couleur\u00a0?',
 		pitch: 'Deux cases, deux teintes… vraiment ? Réponds, puis fais glisser le cache pour voir la vérité : l\'ombre et le contraste trompent ton œil.',
 		icon: 'contrast',
 		href: '/jeux/meme-couleur/',
