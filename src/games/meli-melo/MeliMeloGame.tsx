@@ -479,6 +479,8 @@ const CSS = `
 .mm-overlay-card.end h3 { margin: 0 0 0.3rem; font-family: var(--font-brand); color: var(--gray-0); font-size: var(--text-xl); }
 .mm-overlay-card.end p { margin: 0.3rem 0 0; font-size: 13.5px; }
 .mm-bigscore { font-size: 40px; font-weight: 800; color: var(--mm); font-variant-numeric: tabular-nums; line-height: 1.1; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .mm-act:hover, .theme-dark .mm-chip i, .theme-dark .mm-endscore strong, .theme-dark .mm-bigscore { color: var(--accent-dark); }
 .mm-startbtn { border: none; background: var(--mm); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 17px; border-radius: 999px; padding: 12px 34px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .mm-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;
