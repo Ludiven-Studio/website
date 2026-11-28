@@ -924,5 +924,7 @@ const CSS = `
 .ac-recap-tbl td.ac-ok { color: #4cc98a; }
 .ac-recap-global { text-align: center; margin-top: 8px; font-size: 14px; }
 .ac-recap-global strong { color: var(--ac); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ac-recap-global strong { color: var(--accent-dark); }
 .ac-help { max-width: 620px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 0.9rem; }
 `;
