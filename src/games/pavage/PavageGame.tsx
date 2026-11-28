@@ -1199,6 +1199,8 @@ const CSS = `
 }
 .pv-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem; }
 .pv-daily-won strong { color: var(--pv-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .pv-act:hover, .theme-dark .pv-rot:hover, .theme-dark .pv-wintime, .theme-dark .pv-daily-won strong { color: var(--accent-dark); }
 
 @keyframes pv-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pv-cell, .pv-win, .pv-overlay { transition: none; animation: none; } }
