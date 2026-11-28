@@ -439,4 +439,6 @@ const CSS = `
 .fr-hint-note { max-width: 420px; margin: 1rem auto 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--fr-ok); background: var(--accent-overlay); border: 1px solid var(--fr-ok); border-radius: 12px; padding: 8px 14px; }
 .fr-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.25rem; }
 .fr-daily-won strong { color: var(--fr-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .fr-res, .theme-dark .fr-act:hover:not(:disabled), .theme-dark .fr-daily-won strong { color: var(--accent-dark); }
 `;
