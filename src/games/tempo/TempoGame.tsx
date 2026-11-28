@@ -1520,6 +1520,8 @@ const CSS = `
 .tp-hud { display: flex; gap: 0.5rem; font-size: 14px; font-weight: 600; margin-bottom: 0.6rem; }
 .tp-stat { background: var(--gray-900); border-radius: 999px; padding: 6px 14px; font-variant-numeric: tabular-nums; }
 .tp-stat strong { margin-left: 4px; color: var(--tp); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .tp-stat strong { color: var(--accent-dark); }
 .tp-stat.hot { background: #3a2f14; color: #ffe08a; }
 .tp-stat.hot strong { color: #ffe08a; }
 .tp-stat em { font-style: normal; color: #ffd166; margin-left: 3px; }
