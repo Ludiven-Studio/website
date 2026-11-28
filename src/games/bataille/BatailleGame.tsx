@@ -711,6 +711,8 @@ const CSS = `
 
 .ba-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0.75rem 0 0; }
 .ba-daily-won strong { color: var(--ba-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ba-act:hover:not(:disabled), .theme-dark .ba-hint, .theme-dark .ba-wintime, .theme-dark .ba-daily-won strong { color: var(--accent-dark); }
 
 .ba-help { max-width: 440px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.55; margin-top: 1.1rem; }
 
