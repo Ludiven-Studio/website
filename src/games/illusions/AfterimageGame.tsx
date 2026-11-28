@@ -299,6 +299,8 @@ const CSS = `
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
 .ilaf-btn:hover { border-color: var(--accent-regular); color: var(--accent-regular); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ilaf-btn:hover { color: var(--accent-dark); }
 .ilaf-btn.primary {
   border-color: var(--accent-regular);
   background: var(--accent-regular);
