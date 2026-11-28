@@ -4251,3 +4251,8 @@
   px, titres 26 px ; f4f1cb2 formulaire d'idée 15 px ; 9805918 /contact/ bouton e-mail avec son icône, liens 45 px ;
   b1c3dd6 et les deux autres : place avant le pied de page ; 759f951 espaces insécables. Contraste 0 échec. eslint,
   astro check 0 erreur, build 270 pages, précache 444, liens OK. Planches : shots/we-2026-11-28-design/it12/.
+- 19:27 : Itération 13 (/about/, /prestations/, /services/) : notes des services lisibles en sombre (2,74 → 7,55:1,
+  couleur de lien, 15 px), marge avant le pied de page et lien « Dis-la-moi » vers /contact/ (81aff85) ; tableaux d'À
+  propos en th/td, valeurs en texte normal, liens labo/prototypes visibles (5228851) ; blocs « Interventions ciblées »
+  sans soulèvement au survol (7774d2d). eslint, astro check 0 erreur, build 270 pages, precache 444, liens OK.
+  Questions : largeur du portrait sur téléphone, rayons, marges des cartes, tailles de titres.
