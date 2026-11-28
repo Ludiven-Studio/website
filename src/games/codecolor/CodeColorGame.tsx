@@ -608,6 +608,8 @@ const CSS = `
 
 .cc-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0.75rem 0 0; }
 .cc-daily-won strong { color: var(--cc-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .cc-endbig, .theme-dark .cc-daily-won strong { color: var(--accent-dark); }
 
 .cc-help { max-width: 440px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.55; margin-top: 1.1rem; }
 `;
