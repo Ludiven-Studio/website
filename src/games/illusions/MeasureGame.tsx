@@ -400,6 +400,8 @@ const CSS = `
 .ilme-end-text { margin: 0; color: var(--gray-200); font-size: 14.5px; }
 .ilme-end-mean { margin: 14px 0 0; font-size: 16px; }
 .ilme-end-mean strong { color: var(--ilme-acc); font-size: 22px; font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ilme-end-mean strong { color: var(--accent-dark); }
 .ilme-end-best { margin: 4px 0 0; color: var(--gray-300); font-size: 13.5px; font-weight: 600; }
 .ilme-recap {
   list-style: none;
