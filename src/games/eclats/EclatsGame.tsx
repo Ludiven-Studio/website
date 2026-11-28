@@ -2197,6 +2197,8 @@ span.ec-ember { border-radius: 50%; background: radial-gradient(circle, #fff6c8 
 .ec-help summary::-webkit-details-marker { display: none; }
 .ec-help summary span { display: block; color: var(--gray-100); font-size: 13px; }
 .ec-help summary strong { display: inline-block; margin-top: 4px; color: var(--accent-regular); font-size: 12.5px; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ec-chip strong, .theme-dark .ec-help summary strong { color: var(--accent-dark); }
 .ec-help summary strong::after { content: ' ▾'; }
 .ec-help[open] summary strong::after { content: ' ▴'; }
 :root.theme-dark .ec-help summary strong { color: #d8b4fe; }
