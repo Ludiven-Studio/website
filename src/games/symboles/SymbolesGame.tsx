@@ -704,6 +704,8 @@ const CSS = `
 
 .sy-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.5rem; }
 .sy-daily-won strong { color: var(--sy-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .sy-act:hover:not(:disabled), .theme-dark .sy-term.q, .theme-dark .sy-final, .theme-dark .sy-daily-won strong { color: var(--accent-dark); }
 
 @media (prefers-reduced-motion: reduce) { .sy-opt { transition: none; } }
 `;
