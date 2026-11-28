@@ -1226,6 +1226,8 @@ const CSS = `
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
 }
 .cm-restartbtn:hover { border-color: var(--cm-accent); color: var(--cm-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .cm-restartbtn:hover { color: var(--accent-dark); }
 .cm-benchbtn.ready { animation: cm-benchpulse 1.3s ease-in-out infinite; }
 @keyframes cm-benchpulse {
   0%, 100% { transform: scale(1); filter: brightness(1); }
