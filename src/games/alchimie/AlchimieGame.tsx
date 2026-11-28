@@ -640,6 +640,8 @@ const CSS = `
 .al-catalog { border: 1px solid var(--gray-800); border-radius: 18px; background: linear-gradient(160deg, #241b3a, #1a1730 60%, #201a37); padding: 12px; }
 .al-catbar { text-align: center; color: var(--gray-300); font-size: 13px; margin-bottom: 10px; }
 .al-catbar b { color: var(--al-accent); font-size: 16px; font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .al-count b, .theme-dark .al-obj b, .theme-dark .al-btn:hover:not(:disabled), .theme-dark .al-catbar b { color: var(--accent-dark); }
 .al-catfrontier { color: #c8b6ff; font-weight: 600; }
 .al-catgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 7px; max-height: 560px; overflow-y: auto; padding: 2px; }
 .al-cat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; aspect-ratio: 1; border-radius: 14px; border: 1.5px solid var(--gray-800); background: rgba(255,255,255,0.03); padding: 4px; }
