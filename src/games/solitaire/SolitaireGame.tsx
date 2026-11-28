@@ -833,6 +833,8 @@ const CSS = `
 .sol-hud { display: flex; gap: 0.5rem; font-size: 14px; font-weight: 600; margin-bottom: 0.6rem; }
 .sol-stat { background: var(--gray-900); border-radius: 999px; padding: 6px 14px; font-variant-numeric: tabular-nums; }
 .sol-stat strong { margin-left: 4px; color: var(--sol); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .sol-stat strong { color: var(--accent-dark); }
 .sol-playwrap { position: relative; width: 100%; max-width: 440px; display: flex; justify-content: center; }
 /* Fireplace light of the room on the game card, spilling around the wooden board.
    Behind the canvas (z-index) so it never dulls the marbles. */
