@@ -764,6 +764,8 @@ const CSS = `
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
 .te-daily-won strong { color: var(--te-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .te-act:hover, .theme-dark .te-wintime, .theme-dark .te-daily-won strong { color: var(--accent-dark); }
 
 @media (prefers-reduced-motion: reduce) { .te-cell, .te-win, .te-overlay { transition: none; } }
 `;
