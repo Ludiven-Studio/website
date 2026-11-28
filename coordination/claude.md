@@ -4265,3 +4265,7 @@
   due à l'harmonisation. Score de 2048 lisible en sombre (59b7e20), cartes de nuit et encadrés des pages d'appli sur
   --radius-l (d54c308), bascules de /jeux/ à 15 px (f6de383), portrait sur le petit rayon (dda7966), titre de /tests/ à
   l'encre de la page (be3aaf5). eslint, astro check 0 erreur, build 270 pages, precache 444, liens OK.
+- 23:00 : Itération 16 : textes au violet d'accent lisibles en mode sombre dans 50 jeux (un commit par jeu, ligne
+  .theme-dark → --accent-dark) ; 30 textes sous AA → 0 au chargement. Nino : badge App Store à la place du petit lien.
+  eslint, astro check 0 erreur, build 270 pages, precache 444, liens OK. Tableau :
+  shots/we-2026-11-28-design/it16/contraste-jeux-sombre.md.
