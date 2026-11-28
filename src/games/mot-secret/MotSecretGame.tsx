@@ -519,6 +519,8 @@ const CSS = `
 .ms-stuck { margin-top: 0.4rem; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13.5px; color: var(--gray-300); }
 .ms-stuck strong { color: var(--ms-present); font-size: 15px; }
 .ms-buy { border: 1.5px solid var(--accent-regular); background: transparent; color: var(--accent-regular); font: inherit; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 9px 18px; cursor: pointer; margin-top: 2px; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ms-act:hover, .theme-dark .ms-hintbar strong, .theme-dark .ms-reveal strong, .theme-dark .ms-won strong, .theme-dark .ms-buy { color: var(--accent-dark); }
 .ms-buy:hover { background: var(--accent-regular); color: var(--accent-text-over); }
 .ms-replay { border: none; background: var(--accent-regular); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; margin-top: 0.4rem; }
 .ms-kb { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 6px; margin-top: 0.8rem; }
