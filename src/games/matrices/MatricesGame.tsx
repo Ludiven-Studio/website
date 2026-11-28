@@ -631,6 +631,8 @@ const CSS = `
 .mx-hint-note { max-width: 420px; margin: 1rem auto 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--mx-ok); background: var(--accent-overlay); border: 1px solid var(--mx-ok); border-radius: 12px; padding: 8px 14px; }
 .mx-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.25rem; }
 .mx-daily-won strong { color: var(--mx-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .mx-gcell.q, .theme-dark .mx-act:hover:not(:disabled), .theme-dark .mx-daily-won strong { color: var(--accent-dark); }
 
 /* Compact phones: grid + all 6 options must fit one viewport, no scroll mid-question */
 @media (max-width: 480px) {
