@@ -1344,6 +1344,8 @@ const CSS = `
 .lum-wintext strong { font-family: var(--font-brand); font-weight: 600; font-size: 15px; color: var(--gray-0); }
 .lum-winsub, .lum-windiff { color: var(--gray-300); font-size: 12.5px; }
 .lum-wintime { color: var(--lum-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .lum-gauge strong, .theme-dark .lum-act:hover, .theme-dark .lum-daily-won strong, .theme-dark .lum-wintime { color: var(--accent-dark); }
 .lum-replay { flex: none; border: none; background: var(--lum-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 9px 20px; cursor: pointer; }
 
 @keyframes lum-fade { from { opacity: 0; } to { opacity: 1; } }
