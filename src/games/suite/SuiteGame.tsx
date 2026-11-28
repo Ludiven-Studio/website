@@ -669,6 +669,8 @@ const CSS = `
 
 .su-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.5rem; }
 .su-daily-won strong { color: var(--su-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .su-act:hover:not(:disabled), .theme-dark .su-term.q, .theme-dark .su-final, .theme-dark .su-daily-won strong { color: var(--accent-dark); }
 
 @media (prefers-reduced-motion: reduce) { .su-opt { transition: none; } }
 `;
