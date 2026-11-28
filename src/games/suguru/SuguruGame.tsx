@@ -809,6 +809,8 @@ const CSS = `
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
 .sg-daily-won strong { color: var(--sg-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .sg-act:hover, .theme-dark .sg-wintime, .theme-dark .sg-daily-won strong { color: var(--accent-dark); }
 
 @keyframes sg-fade { from { opacity: 0; } to { opacity: 1; } }
 
