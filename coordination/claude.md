@@ -4246,3 +4246,8 @@
   test 44 px, grille 4 px, rayon 16 px ; dd08da3 accueil téléphone, voile du titre (pire pixel 2,72 → 5,98) ; 996f9a7
   pied de page téléphone, liens de 44 px. Contraste : 0 échec (seul le libellé sr-only « Dark theme », invisible).
   eslint, astro check 0 erreur, build 270 pages, précache 444, liens OK. Planches : shots/we-2026-11-28-design/it11/.
+- 16:33 : Itération 12 (/jeux/, /prototypes/, /contact/, critique fraîche) : 59736a8 cartes de jeux, voile plein sous
+  les titres sur 2 lignes (pire 4,31 → 14,9) et cœur touchable sur 44 px ; 5ee5759 /prototypes/ textes 15 px, retour 44
+  px, titres 26 px ; f4f1cb2 formulaire d'idée 15 px ; 9805918 /contact/ bouton e-mail avec son icône, liens 45 px ;
+  b1c3dd6 et les deux autres : place avant le pied de page ; 759f951 espaces insécables. Contraste 0 échec. eslint,
+  astro check 0 erreur, build 270 pages, précache 444, liens OK. Planches : shots/we-2026-11-28-design/it12/.
