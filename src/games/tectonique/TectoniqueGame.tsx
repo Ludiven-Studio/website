@@ -1351,6 +1351,8 @@ const CSS = `
 
 .tk-done { text-align: center; font-size: 16px; margin: 1rem 0 0; }
 .tk-done strong { color: var(--tk-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .tk-big, .theme-dark .tk-done strong { color: var(--accent-dark); }
 .tk-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 
 @keyframes tk-fade { from { opacity: 0; } to { opacity: 1; } }
