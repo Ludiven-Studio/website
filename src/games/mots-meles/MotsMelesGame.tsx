@@ -412,6 +412,8 @@ const CSS = `
 .mm-word.done { color: #fff; text-decoration: none; } /* background/border = per-word colour (inline) */
 .mm-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.25rem; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .mm-won strong { color: var(--mm-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .mm-act:hover, .theme-dark .mm-won strong { color: var(--accent-dark); }
 .mm-replay { border: none; background: var(--mm-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .mm-help { max-width: 400px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.1rem; }
 `;
