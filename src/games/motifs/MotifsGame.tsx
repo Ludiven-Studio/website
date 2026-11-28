@@ -841,6 +841,8 @@ const CSS = `
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
 .mo-daily-won strong { color: var(--mo-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .mo-act:hover, .theme-dark .mo-glyph, .theme-dark .mo-wintime, .theme-dark .mo-daily-won strong { color: var(--accent-dark); }
 
 @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
 
