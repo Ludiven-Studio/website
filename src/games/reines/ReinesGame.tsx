@@ -783,6 +783,8 @@ const CSS = `
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
 .rn-daily-won strong { color: var(--rn-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .rn-act:hover, .theme-dark .rn-wintime, .theme-dark .rn-daily-won strong { color: var(--accent-dark); }
 
 @keyframes rn-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rn-cell, .rn-win, .rn-overlay { transition: none; animation: none; } }
