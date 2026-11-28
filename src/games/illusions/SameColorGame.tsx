@@ -495,4 +495,6 @@ const CSS = `
 .ilsc-recap span { font-weight: 800; }
 .ilsc-recap .ok span { color: #2f9e6f; }
 .ilsc-recap .ko span { color: var(--ilsc-ink); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .ilsc-step.cur, .theme-dark .ilsc-answer:hover, .theme-dark .ilsc-answer:focus-visible, .theme-dark .ilsc-verdict.ko, .theme-dark .ilsc-score, .theme-dark .ilsc-recap .ko span { color: var(--accent-dark); }
 `;
