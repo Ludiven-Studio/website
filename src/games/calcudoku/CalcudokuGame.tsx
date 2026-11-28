@@ -873,6 +873,8 @@ const CSS = `
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
 .cd-daily-won strong { color: var(--cd-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .cd-legend b, .theme-dark .cd-act:hover, .theme-dark .cd-wintime, .theme-dark .cd-daily-won strong { color: var(--accent-dark); }
 
 .cd-board.blurred { filter: blur(5px); opacity: 0.45; pointer-events: none; }
 .cd-overlay {
