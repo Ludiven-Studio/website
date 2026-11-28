@@ -146,6 +146,13 @@ const searchText = [title, pitch, id]
 			transform var(--theme-transition);
 	}
 
+	/* The visible circle stays small; the tap area reaches 44 px. */
+	.fav-toggle::after {
+		content: '';
+		position: absolute;
+		inset: -0.35rem;
+	}
+
 	.fav-toggle svg {
 		fill: none;
 		stroke: currentColor;
@@ -256,7 +263,8 @@ const searchText = [title, pitch, id]
 		font-size: var(--text-base);
 		line-height: 1.2;
 		color: #fff;
-		background: linear-gradient(to top, rgba(10, 8, 16, 0.88) 32%, rgba(10, 8, 16, 0));
+		/* Solid under every line of a wrapped title; only the top padding fades. */
+		background: linear-gradient(to top, rgba(10, 8, 16, 0.88) calc(100% - 1.5rem), rgba(10, 8, 16, 0));
 		text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 	}
 
