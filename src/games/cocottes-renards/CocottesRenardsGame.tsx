@@ -1638,6 +1638,8 @@ const CSS = `
 .cr-over { display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 15px; }
 .cr-over-title { font-size: 17px; font-weight: 700; }
 .cr-over strong { color: var(--cr-accent); font-variant-numeric: tabular-nums; }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .cr-over strong { color: var(--accent-dark); }
 .cr-over span { color: var(--gray-200); }
 .cr-startbtn, .cr-replay { border: none; background: var(--cr-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 16px; border-radius: 999px; padding: 12px 32px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .cr-replay { font-size: 14px; padding: 9px 20px; margin-top: 2px; }
