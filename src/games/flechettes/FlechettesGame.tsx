@@ -545,6 +545,8 @@ const CSS = `
 .da-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .da-overlay-card { background: var(--gray-999); border: 2px solid var(--da-accent); border-radius: 16px; padding: 18px 26px; box-shadow: var(--shadow-lg); color: var(--gray-0); text-align: center; font-size: 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .da-overlay-card strong { color: var(--da-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .da-act:hover, .theme-dark .da-rem, .theme-dark .da-aimhint strong, .theme-dark .da-checkout strong, .theme-dark .da-overlay-card strong { color: var(--accent-dark); }
 .da-replay { border: none; background: var(--da-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .da-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;
