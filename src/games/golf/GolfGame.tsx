@@ -1289,6 +1289,8 @@ const CSS = `
 .gf-winmark { font-size: 30px; }
 .gf-winscore { font-size: 18px; margin: 2px 0 10px; }
 .gf-winscore strong { color: var(--gf-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .gf-winscore strong { color: var(--accent-dark); }
 .gf-sub { color: var(--gray-300); font-size: 13px; margin: 0 0 14px; line-height: 1.5; }
 .gf-modes { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; flex-wrap: wrap; }
 .gf-mode { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 600; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
