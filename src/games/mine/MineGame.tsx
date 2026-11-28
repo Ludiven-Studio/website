@@ -817,6 +817,8 @@ const CSS = `
 .mn-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 0.9rem; }
 .mn-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .mn-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--mn-accent); color: var(--mn-accent); }
+/* Dark theme: --accent-regular stays dark purple (about 2:1 on the night grounds); its light purple reads. */
+.theme-dark .mn-stat strong, .theme-dark .mn-finale, .theme-dark .mn-score, .theme-dark .mn-act:hover:not(:disabled) { color: var(--accent-dark); }
 .mn-act.on { background: var(--mn-accent); color: var(--accent-text-over); border-color: var(--mn-accent); }
 .mn-act:disabled { opacity: 0.4; cursor: default; }
 
