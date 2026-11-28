@@ -4256,3 +4256,8 @@
   propos en th/td, valeurs en texte normal, liens labo/prototypes visibles (5228851) ; blocs « Interventions ciblées »
   sans soulèvement au survol (7774d2d). eslint, astro check 0 erreur, build 270 pages, precache 444, liens OK.
   Questions : largeur du portrait sur téléphone, rayons, marges des cartes, tailles de titres.
+- 20:43 : Branche poussée sur le site à la demande de Raphaël (4fca8a5, en ligne). Puis « Tout recommandé » relayé par
+  le Producer, sur une nouvelle we-2026-11-28-design : titres de page 42/56 px (4730e67), rayons --radius-s/--radius-l
+  (79bfe9f), marge et titre de carte uniques (c17fe21), portrait 7rem sur téléphone (0440855), tableaux d'À propos à
+  bordure douce (6ea271e), Nino : « Android uniquement » sous le bouton avec le lien App Store (a8ea387). eslint, astro
+  check, build 270 pages, precache 444, liens OK. Pas sur main : sa phrase reste à taper.
