@@ -14,6 +14,8 @@
 // (pubsite_prod_…, Play Console → Download reports → Financial → Copy Cloud Storage URI); ASC_ISSUER_ID, ASC_KEY_ID,
 // ASC_PRIVATE_KEY (the .p8's text) and ASC_VENDOR_NUMBER, an App Store Connect team key with the Sales role, for the
 // App Store's in-app sales of /admin/revenus/ (_shared/appStoreSales.mjs, with the ECB's euro rates).
+// The « live » action also reads app_presence (read only), counted as app-presence does: heard in the last 6 minutes,
+// from the second beat.
 // Deploy: supabase functions deploy stats-admin --project-ref mzrdfahmzllgbpudpsdi
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
@@ -51,4 +53,15 @@ const board = {
 	},
 };
 
-Deno.serve(statsHandler({ env, isAdmin, cache, board }));
+const presence = {
+	async counts() {
+		const since = new Date(Date.now() - 6 * 60_000).toISOString();
+		const { data, error } = await db.from('app_presence').select('app').gte('seen', since).gte('beats', 2);
+		if (error) throw new Error(error.message);
+		const n = new Map<string, number>();
+		for (const r of (data ?? []) as { app: string }[]) n.set(r.app, (n.get(r.app) ?? 0) + 1);
+		return [...n].map(([app, online]) => ({ app, online }));
+	},
+};
+
+Deno.serve(statsHandler({ env, isAdmin, cache, board, presence }));

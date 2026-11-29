@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_TRACK, deltaLabel, dueReload, houseAdLines, statsLines, testLines, track, waitLines } from './adminHome';
+import { NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines } from './adminHome';
 import type { Board, BoardApp, Overview } from './statsAdmin';
 
 const nbsp = (s: string) => s.replace(/\s/g, ' ');
@@ -83,5 +83,29 @@ describe('admin home reloads', () => {
 		expect(deltaLabel(-1)).toBe('−1');
 		expect(nbsp(deltaLabel(0.42, '€'))).toBe('+0,42 €');
 		expect(nbsp(deltaLabel(-1200))).toBe('−1 200');
+	});
+});
+
+describe('admin home live card', () => {
+	it('sums the apps, names each source, and folds the empty sites into one line', () => {
+		const t = liveTile({ generatedAt: '', errors: [], apps: [
+			{ name: 'Pétanque Game', live: 3, source: 'presence', minutes: 6, umami: 2 },
+			{ name: 'Nino Rush', live: 1, source: 'umami', minutes: 5 },
+			{ name: 'Pétanque Meet', live: null, source: 'umami', minutes: 5 },
+			{ name: 'Ludiven Studio', live: 0, source: 'umami', minutes: 5 },
+			{ name: 'Pétanque Scan', live: 0, source: 'umami', minutes: 5 },
+		] });
+		expect(t.total).toBe(4);
+		expect(t.lines.map(nbsp)).toEqual([
+			'Pétanque Game : 3 téléphones en jeu (6 min)',
+			'Nino Rush : 1 visiteur (5 min)',
+			'Pétanque Meet : non lu',
+			'2 autres sites sans personne',
+		]);
+	});
+
+	it('keeps the beating app on its line at 0', () => {
+		const t = liveTile({ generatedAt: '', errors: [], apps: [{ name: 'Pétanque Game', live: 0, source: 'presence', minutes: 6 }] });
+		expect(t).toEqual({ total: 0, lines: ['Pétanque Game : 0 téléphone en jeu (6 min)'] });
 	});
 });

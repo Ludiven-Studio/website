@@ -400,6 +400,49 @@ export async function overview(env, fetchFn, now) {
 	return { generatedAt: now.toISOString(), apps };
 }
 
+export const LIVE_KEY = 'live';
+// A « live » count is stale fast: one minute, not the overview's ten.
+export const LIVE_CACHE_MINUTES = 1;
+// The apps that beat app-presence, by its app id; their count replaces Umami's, which only sees the last 5 minutes'
+// events and so misses a phone left on a screen.
+export const PRESENCE_APPS = { petanquegame: 'Pétanque Game' };
+const plainName = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Umami's active visitors: { visitors } (v2.10 on, v3) or { x } (older v2). */
+export function readActive(raw) {
+	return num(raw?.visitors ?? raw?.x ?? raw?.value ?? raw);
+}
+
+/** Who is there right now, per app: app-presence's phones (heard in the last 6 minutes) for the apps that beat it,
+ *  Umami's active visitors (the last 5 minutes) for every other website. `presence.counts()` gives { app, online }. */
+export async function liveCounts(env, fetchFn, presence, now) {
+	const errors = [];
+	const beats = presence
+		? await presence.counts().catch((e) => {
+			errors.push(`presence: ${String(e?.message ?? e).slice(0, 160)}`);
+			return null;
+		})
+		: null;
+	const heard = new Map((beats ?? []).map((b) => [b.app, num(b.online)]));
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const apps = await Promise.all(sites.map(async (s) => {
+		const name = String(s.name ?? s.domain ?? s.id);
+		const umamiLive = await u.get(`/websites/${encodeURIComponent(s.id)}/active`).then(readActive).catch((e) => {
+			errors.push(`${name}: ${String(e?.message ?? e).slice(0, 160)}`);
+			return null;
+		});
+		const beat = Object.keys(PRESENCE_APPS).find((id) => plainName(`${s.name} ${s.domain}`).replace(/[^a-z]/g, '').includes(id));
+		if (beat && heard.has(beat)) return { name, live: heard.get(beat), source: 'presence', minutes: 6, umami: umamiLive };
+		return { name, live: umamiLive, source: 'umami', minutes: 5 };
+	}));
+	// An app that beats but has no Umami website still shows.
+	for (const [id, name] of Object.entries(PRESENCE_APPS)) {
+		if (heard.has(id) && !apps.some((a) => a.source === 'presence' && a.name === name)) apps.push({ name, live: heard.get(id), source: 'presence', minutes: 6, umami: null });
+	}
+	apps.sort((a, b) => (b.live ?? -1) - (a.live ?? -1) || a.name.localeCompare(b.name));
+	return { generatedAt: now.toISOString(), apps, errors };
+}
+
 // The board's text fields, as board.py writes them; anything else in a row is left out.
 export const BOARD_FIELDS = ['name', 'play_prod', 'play_test', 'ios', 'beta', 'main'];
 
@@ -699,7 +742,7 @@ export async function recentPurchases(env, fetchFn, now) {
  * - board: { list() → studio_board rows } for /admin/versions/;
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, fetch: fetchFn = fetch, now = () => new Date() }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, fetch: fetchFn = fetch, now = () => new Date() }) {
 	return async (req) => {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -781,12 +824,15 @@ export function statsHandler({ env, isAdmin, cache, board, fetch: fetchFn = fetc
 			await Promise.resolve().then(() => cache.put(REVENUE_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
-		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview } : body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases } : null;
+		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview, minutes: CACHE_MINUTES }
+			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases, minutes: CACHE_MINUTES }
+			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
+			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);
 		if (!env.UMAMI_URL || !env.UMAMI_USER || !env.UMAMI_PASSWORD) return json({ error: 'not configured' }, 503);
 		const at = now();
 		const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(read.key)).catch(() => null);
-		if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+		if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < read.minutes * 60_000) return json({ ...hit.body, cached: true });
 		let data;
 		try {
 			data = await read.load(env, fetchFn, at);
