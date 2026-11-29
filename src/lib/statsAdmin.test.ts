@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, NO_CANCEL, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
-	type Board, type BoardRow, type Overview, type Purchases, type Revenue,
+	CACHE_KEY, LIVE_KEY, NO_CANCEL, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	type Board, type BoardRow, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
@@ -30,6 +30,7 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 		if (path === '/teams/t-ludiven/websites') return opts.inTeam ? ok({ data: SITES, count: 2 }) : new Response('{}', { status: 404 });
 		const site = path.split('/')[2];
 		const big = site === 'w-pg';
+		if (path.endsWith('/active')) return ok(version === 2 ? { x: big ? 4 : 1 } : { visitors: big ? 4 : 1 });
 		if (path.endsWith('/sessions/stats')) {
 			if (!opts.eventsOnly) return new Response('{}', { status: 404 });
 			const days = Math.round((Number(q.get('endAt')) - Number(q.get('startAt'))) / 86_400_000);
@@ -723,5 +724,63 @@ describe('the purchases action', () => {
 		const res = await handle(post({ action: 'purchases' }));
 		expect(res.status).toBe(502);
 		expect(JSON.stringify(await res.json())).not.toContain('pw');
+	});
+});
+
+describe('live counts', () => {
+	const isAdmin = async () => true;
+	const post = (b: unknown) => new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify(b) });
+	const memCache = () => {
+		const m = new Map<string, { body: unknown; fetchedAt: string }>();
+		return { m, get: async (k: string) => m.get(k) ?? null, put: async (k: string, body: unknown) => void m.set(k, { body, fetchedAt: NOW.toISOString() }) };
+	};
+
+	it('reads both Umami shapes of the active count', () => {
+		expect(readActive({ x: 3 })).toBe(3);
+		expect(readActive({ visitors: 5 })).toBe(5);
+		expect(readActive(null)).toBe(0);
+	});
+
+	it.each([2, 3] as const)('gives the beating app its presence count and the others Umami (v%i)', async (v) => {
+		const { fetchFn } = fakeUmami(v);
+		const presence = { counts: async () => [{ app: 'petanquegame', online: 7 }] };
+		const res = await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: fetchFn, now: () => NOW })(post({ action: 'live' }));
+		const body = await res.json() as Live;
+		expect(res.status).toBe(200);
+		expect(body.apps).toEqual([
+			{ name: 'Pétanque Game', live: 7, source: 'presence', minutes: 6, umami: 4 },
+			{ name: 'Pétanque Meet', live: 1, source: 'umami', minutes: 5 },
+		]);
+		expect(body.errors).toEqual([]);
+	});
+
+	it('falls back to Umami and names the failure when presence is not readable', async () => {
+		const { fetchFn } = fakeUmami(3);
+		const presence = { counts: async () => { throw new Error('relation does not exist'); } };
+		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
+		expect(body.apps.find((a) => a.name === 'Pétanque Game')).toEqual({ name: 'Pétanque Game', live: 4, source: 'umami', minutes: 5 });
+		expect(body.errors[0]).toMatch(/^presence: relation/);
+	});
+
+	it('keeps a failed Umami count empty instead of 0', async () => {
+		const { fetchFn } = fakeUmami(3, { fail: /w-meet\/active/ });
+		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
+		expect(body.apps.find((a) => a.name === 'Pétanque Meet')?.live).toBeNull();
+		expect(body.errors).toHaveLength(1);
+	});
+
+	it('caches one minute, not ten', async () => {
+		const { fetchFn, calls } = fakeUmami(3);
+		const cache = memCache();
+		let now = NOW;
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => now });
+		await handle(post({ action: 'live' }));
+		expect(cache.m.has(LIVE_KEY)).toBe(true);
+		const first = calls.length;
+		now = new Date(NOW.getTime() + 30_000);
+		expect((await (await handle(post({ action: 'live' }))).json() as Live).cached).toBe(true);
+		now = new Date(NOW.getTime() + 61_000);
+		expect((await (await handle(post({ action: 'live' }))).json() as Live).cached).toBe(false);
+		expect(calls.length).toBeGreaterThan(first);
 	});
 });

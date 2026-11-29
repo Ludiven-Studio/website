@@ -1,7 +1,7 @@
 // The admin home's short lines under each figure, read off answers the page already has (overview, board):
 // what matters first on each card, two or three lines at most.
 import { APP_NAMES, appKey } from './appColors';
-import type { Board, Overview } from './statsAdmin';
+import type { Board, Live, Overview } from './statsAdmin';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (n: number, digits = 0) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: digits, minimumFractionDigits: digits })}${String.fromCharCode(0xa0)}%`;
@@ -66,6 +66,26 @@ export function houseAdLines(o: Overview): string[] {
 	if (t.tap) lines.push(`La plus cliquée : ${nameOf(best)} (${int.format(t.tap)} clics)`);
 	return lines;
 }
+
+/** The « En ce moment » card: everyone there now, then one line per app with its source, the busiest first.
+ *  A count that did not come is left out of the total and says so on its line. */
+export function liveTile(l: Live): { total: number; lines: string[] } {
+	const total = l.apps.reduce((n, a) => n + (a.live ?? 0), 0);
+	const lines = l.apps
+		.filter((a) => a.live !== 0 || a.source === 'presence')
+		.map((a) => {
+			const n = a.live;
+			if (n === null) return `${nameOf(a.name)} : non lu`;
+			const what = a.source === 'presence' ? `téléphone${n > 1 ? 's' : ''} en jeu` : `visiteur${n > 1 ? 's' : ''}`;
+			return `${nameOf(a.name)} : ${int.format(n)} ${what} (${a.minutes} min)`;
+		});
+	const quiet = l.apps.filter((a) => a.live === 0 && a.source !== 'presence').length;
+	if (quiet) lines.push(`${quiet} autre${quiet > 1 ? 's' : ''} site${quiet > 1 ? 's' : ''} sans personne`);
+	return { total, lines };
+}
+
+/** The live card reloads every minute, in a visible tab: its count is for the last few minutes. */
+export const LIVE_RELOAD_MS = 60_000;
 
 /** The home reloads its cards this often, and only in a visible tab. */
 export const RELOAD_MS = 10 * 60_000;

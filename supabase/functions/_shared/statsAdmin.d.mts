@@ -161,11 +161,20 @@ export const COUNTED: Set<string>;
 export function purchaseKind(props: Map<string, string>, hostname?: string): PurchaseKind;
 export function readPurchase(entry: unknown, app: string): (Omit<Purchase, 'buyer'> & { props: Map<string, string> }) | null;
 export function recentPurchases(env: StatsEnv, fetchFn: typeof fetch, now: Date): Promise<Purchases>;
+/** One app's count of people there right now: app-presence's phones (6 min) or Umami's active visitors (5 min). */
+export interface LiveApp { name: string; live: number | null; source: 'presence' | 'umami'; minutes: number; umami?: number | null }
+export interface Live { generatedAt: string; apps: LiveApp[]; errors: string[]; cached?: boolean }
+export const LIVE_KEY: string;
+export const LIVE_CACHE_MINUTES: number;
+export const PRESENCE_APPS: Record<string, string>;
+export function readActive(raw: unknown): number;
+export function liveCounts(env: StatsEnv, fetchFn: typeof fetch, presence: { counts(): Promise<{ app: string; online: number }[]> } | undefined, now: Date): Promise<Live>;
 export function statsHandler(deps: {
 	env: StatsEnv;
 	isAdmin: (req: Request) => Promise<boolean>;
 	cache: Cache;
 	board?: { list(): Promise<BoardRow[]> };
+	presence?: { counts(): Promise<{ app: string; online: number }[]> };
 	fetch?: typeof fetch;
 	now?: () => Date;
 }): (req: Request) => Promise<Response>;

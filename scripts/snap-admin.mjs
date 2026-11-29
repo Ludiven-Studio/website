@@ -187,7 +187,15 @@ const REVIEWS = {
 	].map((a) => (process.env.SNAP_PLAY_CLOSED ? { ...a, stores: a.stores.filter((s) => s.store === 'appstore'), last30: { average: null, count: 0 } } : a)),
 };
 
-const ANSWERS = { overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, ...PROMO };
+// Who is in each app now: Pétanque Game from app-presence, the others from Umami's active visitors.
+const LIVE = { generatedAt: new Date(NOW).toISOString(), errors: [], apps: [
+	{ name: 'Pétanque Game', live: 5, source: 'presence', minutes: 6, umami: 3 },
+	{ name: "Dragon's Gems", live: 2, source: 'umami', minutes: 5 },
+	{ name: 'Ludiven Studio', live: 1, source: 'umami', minutes: 5 },
+	{ name: 'Nino Rush', live: 0, source: 'umami', minutes: 5 },
+	{ name: 'Pétanque Meet', live: 0, source: 'umami', minutes: 5 },
+] };
+const ANSWERS = { live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
 // SNAP_RELOAD=1: the home read once, then again 10 minutes later with 15 more visitors, one wait done and $1 more
