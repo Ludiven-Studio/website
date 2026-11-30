@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/presence_test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { BeatLimiter, clientIp, isSession, parseProto, parseSeek } from './presence.ts';
+import { BeatLimiter, clientIp, isSession, parsePlace, parseProto, parseSeek } from './presence.ts';
 
 const LIMITS = { sessionsPerIp: 3, sessionWindowMs: 10 * 60_000, beatsPerMinute: 5 };
 const id = (n: number): string => `0000000${n}-1111-4222-8333-444444444444`.slice(-36);
@@ -60,6 +60,15 @@ Deno.test('a search carries a clean name, a format and a session to join', () =>
 	assertEquals(parseSeek({ nick: 'Bébert', players: 1, game: 'a b' }), null, 'a session id');
 	assertEquals(parseSeek(undefined), null);
 	assertEquals(parseSeek('Bébert'), null);
+});
+
+Deno.test("a beat's place is multi or app, or none before 1.0.22", () => {
+	assertEquals(parsePlace('multi'), 'multi');
+	assertEquals(parsePlace('app'), 'app');
+	assertEquals(parsePlace(undefined), null, 'a phone before 1.0.22');
+	assertEquals(parsePlace(''), null);
+	assertEquals(parsePlace('MULTI'), null);
+	assertEquals(parsePlace({ place: 'multi' }), null);
 });
 
 Deno.test("a beat's protocol is the game's number, or none before 1.0.20", () => {

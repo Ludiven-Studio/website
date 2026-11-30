@@ -13,14 +13,20 @@
 // the same protocol, the phones beating without one (before 1.0.20) going with 14, their searches told without a
 // protocol for the game to check against Unity's list (migration 20261127120000). Still one call a beat.
 //
-// POST { app, session, proto?, seek? } -> { online, seeker: { nick, players, game, proto, since } | null }
+// From 1.0.22 the beats say where the player is, « multi » (Multi, an online screen, a search, an online match)
+// or « app »: a phone that says it is counted among the phones in Multi only (Raphaël, 2026-11-30: « ne compter que
+// ceux qui sont dans multi », « Multi seulement »); a phone that says nothing gets the count as before
+// (migration 20261130120000).
 //
-// Deploy:  supabase functions deploy app-presence, after the migrations: before 20261127120000 every beat fails
+// POST { app, session, proto?, place?, seek? } -> { online, seeker: { nick, players, game, proto, since } | null }
+//
+// Deploy:  supabase functions deploy app-presence, after the migrations: before 20261130120000 every beat fails
 // Table:   migrations/20261114120000_app_presence.sql, 20261117120000_app_presence_confirmed.sql,
-//          20261118130000_app_presence_seek.sql, 20261127120000_app_presence_proto.sql (presence_beat_seek)
+//          20261118130000_app_presence_seek.sql, 20261127120000_app_presence_proto.sql,
+//          20261130120000_app_presence_place.sql (presence_beat_seek)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
-import { BeatLimiter, clientIp, isSession, parseProto, parseSeek } from '../_shared/presence.ts';
+import { BeatLimiter, clientIp, isSession, parsePlace, parseProto, parseSeek } from '../_shared/presence.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -64,6 +70,7 @@ Deno.serve(async (req) => {
 		p_players: seek?.players ?? null,
 		p_game: seek?.game ?? null,
 		p_proto: parseProto(body.proto),
+		p_place: parsePlace(body.place),
 	});
 	if (error) {
 		console.error('presence_beat_seek', error.message);

@@ -91,6 +91,11 @@ export function parseSeek(raw: unknown): Seek | null {
 }
 
 /** OnlineService.Protocol of the beating phone (« 14 » in 1.0.20), or null: the phones before 1.0.20 send none. */
+/** Where the phone is (Pétanque Game from 1.0.22): « multi » is counted online, « app » is not; none before. */
+export function parsePlace(raw: unknown): 'multi' | 'app' | null {
+	return raw === 'multi' || raw === 'app' ? raw : null;
+}
+
 export function parseProto(raw: unknown): string | null {
 	if (typeof raw !== 'string' && typeof raw !== 'number') return null;
 	const proto = String(raw);
