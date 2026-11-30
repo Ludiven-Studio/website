@@ -323,7 +323,7 @@ export async function appStats(u, site, now) {
 		const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
 		return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
 	});
-	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os] = await Promise.all([
+	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource] = await Promise.all([
 		...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
 		// The 7 days before the last 7, for the week's trend.
 		periodStats('stats 7 j précédents', range(7, 7)),
@@ -349,6 +349,9 @@ export async function appStats(u, site, now) {
 				u.post('/reports/retention', v2).catch((e2) => { throw new Error(`${e3.message} | ${e2.message}`); })));
 		}),
 		safe('os', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'os' })}`))),
+		// The ads the app put on screen (AdStats in LudivenTools): a banner counts once per session.
+		values('ad_start', 'format'),
+		values('ad_start', 'source'),
 	]);
 	const consent = await readConsent(values, os, errors);
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
@@ -367,6 +370,7 @@ export async function appStats(u, site, now) {
 		purchases: { items: iapItem, results: iapResult, outcomes: purchaseOutcomes },
 		signIn: { providers: signProvider, results: signResult, outcomes: signInOutcomes },
 		ads: adShow && adTap ? tapRates(adShow, adTap) : null,
+		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		retention,
 		consent,
 		errors,
@@ -497,7 +501,17 @@ export function readRevenueRow(row) {
 	const name = str(row.appName ?? row.app_name ?? row.applicationName ?? row.app ?? row.title) || key || '?';
 	const platform = str(row.platform ?? row.os).toLowerCase();
 	const network = str(row.networkName ?? row.adNetwork ?? row.network ?? row.adSource ?? row.adSourceName ?? row.providerName ?? row.instanceName);
-	return { date, key, name, platform, network, revenue: money(row.revenue), impressions: money(row.impressions) };
+	const format = adFormat(row.adFormat ?? row.adUnits ?? row.adUnit ?? row.format);
+	return { date, key, name, platform, network, format, revenue: money(row.revenue), impressions: money(row.impressions) };
+}
+
+/** LevelPlay's ad format (« Rewarded Video », « Interstitial », « Banner »…) as rewarded, interstitial, banner or its own name. */
+export function adFormat(v) {
+	const s = str(v);
+	if (/reward/i.test(s)) return 'rewarded';
+	if (/interstitial/i.test(s)) return 'interstitial';
+	if (/banner/i.test(s)) return 'banner';
+	return s;
 }
 
 // LevelPlay's networkName values (docs: naming and configurations), as the page shows them.
@@ -520,6 +534,7 @@ const networkList = (map) => [...map.values()]
 
 /** The page's figures from the report rows: totals, and per app (its platforms merged under its name)
  *  this month, the last 30 days and each of those days, each split by ad network. */
+const FORMAT_ORDER = ['rewarded', 'interstitial', 'banner'];
 export function revenueSummary(rows, now) {
 	const r = revenueRange(now);
 	const days = [];
@@ -530,7 +545,7 @@ export function revenueSummary(rows, now) {
 		const id = appId(row.name);
 		let app = apps.get(id);
 		if (!app) {
-			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map() };
+			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), formats: new Map() };
 			apps.set(id, app);
 		}
 		if (row.key) app.keys.add(row.key);
@@ -550,6 +565,13 @@ export function revenueSummary(rows, now) {
 			total.byDay.set(row.date, total.byDay.get(row.date) + row.revenue);
 			app.last30 += row.revenue;
 			app.impressions30 += row.impressions;
+			if (row.format) {
+				const k = `${row.format}|${row.network || '?'}`;
+				const f = app.formats.get(k) ?? { format: row.format, network: row.network || '?', name: NETWORK_NAMES[row.network] ?? (row.network || '?'), impressions: 0, revenue: 0 };
+				f.impressions += row.impressions;
+				f.revenue += row.revenue;
+				app.formats.set(k, f);
+			}
 			total.last30 += row.revenue;
 		}
 	}
@@ -573,6 +595,8 @@ export function revenueSummary(rows, now) {
 				impressions30: Math.round(a.impressions30),
 				days: series(a.byDay),
 				networks: networkList(a.networks),
+				// Only when LevelPlay gave the format: the page then shows impressions per format and network.
+				...(a.formats.size ? { formats: [...a.formats.values()].map((f) => ({ ...f, impressions: Math.round(f.impressions), revenue: round2(f.revenue) })).sort((x, y) => FORMAT_ORDER.indexOf(x.format) - FORMAT_ORDER.indexOf(y.format) || y.impressions - x.impressions) } : {}),
 			}))
 			.sort((a, b) => b.last30 - a.last30 || b.month - a.month || a.name.localeCompare(b.name)),
 	};
@@ -593,9 +617,21 @@ export async function levelPlayRows(env, fetchFn, now) {
 	}
 	if (!token) throw new Error('LevelPlay auth: no token');
 	const { startDate, today } = revenueRange(now);
+	// The ad format's breakdown name is not in the docs' examples: try both names seen, then go without the format.
+	for (const extra of [',adFormat', ',adUnits', '']) {
+		try {
+			return await reportRows(fetchFn, token, startDate, today, `date,app,platform,adNetwork${extra}`);
+		} catch (e) {
+			if (!extra || !/report: 4\d\d/.test(String(e?.message))) throw e;
+		}
+	}
+	return [];
+}
+
+async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 	const rows = [];
 	for (let page = 1; page <= MAX_PAGES; page++) {
-		const q = query({ startDate, endDate: today, breakdowns: 'date,app,platform,adNetwork', metrics: 'revenue,impressions', page, resultsPerPage: 5000 });
+		const q = query({ startDate, endDate: today, breakdowns, metrics: 'revenue,impressions', page, resultsPerPage: 5000 });
 		const res = await fetchFn(`${LEVELPLAY}/levelPlay/reporting/v1?${q}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
 		if (!res.ok) {
 			const why = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);

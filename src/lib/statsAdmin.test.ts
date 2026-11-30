@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, LIVE_KEY, NO_CANCEL, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	CACHE_KEY, LIVE_KEY, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type Board, type BoardRow, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
@@ -59,6 +59,8 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 				'iap_result.result': [['ok', 2], ['cancel', 1]],
 				'sign_in.provider': [['google', 4], ['apple', 1]],
 				'sign_in.result': [['ok', 4], ['fail', 1]],
+				'ad_start.format': [['rewarded', 12], ['interstitial', 6], ['banner', 5]],
+				'ad_start.source': [['network', 20], ['house', 3]],
 			};
 			// Pétanque Game answers its consent window and says its state at each launch; Meet sends neither.
 			const consent: Record<string, Record<string, [string, number][]>> = {
@@ -489,7 +491,7 @@ describe('the board action', () => {
 });
 
 /** A fake LevelPlay: the auth endpoint and the report, paged by resultsPerPage. */
-function fakeLevelPlay(rows: Record<string, unknown>[], opts: { authFails?: boolean; quoted?: boolean; pageSize?: number } = {}) {
+function fakeLevelPlay(rows: Record<string, unknown>[], opts: { authFails?: boolean; quoted?: boolean; pageSize?: number; refuse?: RegExp } = {}) {
 	const calls: string[] = [];
 	const fetchFn = async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
 		const u = new URL(String(url));
@@ -500,6 +502,7 @@ function fakeLevelPlay(rows: Record<string, unknown>[], opts: { authFails?: bool
 			return new Response(opts.quoted === false ? 'jwt-1' : '"jwt-1"', { status: 200 });
 		}
 		if (h.Authorization !== 'Bearer jwt-1') return new Response('{}', { status: 401 });
+		if (opts.refuse?.test(u.searchParams.get('breakdowns') ?? '')) return new Response('{"error":"invalid breakdown"}', { status: 400 });
 		const size = opts.pageSize ?? 5000;
 		const page = Number(u.searchParams.get('page'));
 		return new Response(JSON.stringify({ data: rows.slice((page - 1) * size, page * size), page, pageSize: size, totalResults: rows.length }), { status: 200 });
@@ -526,7 +529,7 @@ describe('the revenue action', () => {
 	});
 
 	it('reads a row whatever the app field is called, and drops rows without a date', () => {
-		expect(readRevenueRow({ date: '2026-11-20', app: 'Nino Rush', os: 'ios', revenue: 'x' })).toEqual({ date: '2026-11-20', key: '', name: 'Nino Rush', platform: 'ios', network: '', revenue: 0, impressions: 0 });
+		expect(readRevenueRow({ date: '2026-11-20', app: 'Nino Rush', os: 'ios', revenue: 'x' })).toEqual({ date: '2026-11-20', key: '', name: 'Nino Rush', platform: 'ios', network: '', format: '', revenue: 0, impressions: 0 });
 		expect(readRevenueRow({ date: '2026-11-20', appName: 'Nino Rush', networkName: 'unityAds', revenue: 1 })?.network).toBe('unityAds');
 		expect(readRevenueRow({ revenue: 3 })).toBeNull();
 		expect(readRevenueRow('nope')).toBeNull();
@@ -590,7 +593,7 @@ describe('the revenue action', () => {
 		expect(calls[0]).toBe('/partners/publisher/auth');
 		expect(calls.slice(1).map((c) => new URL(`https://x${c}`).searchParams.get('page'))).toEqual(['1', '2', '3']);
 		const q = new URL(`https://x${calls[1]}`).searchParams;
-		expect([q.get('startDate'), q.get('endDate'), q.get('breakdowns'), q.get('metrics')]).toEqual(['2026-10-22', '2026-11-20', 'date,app,platform,adNetwork', 'revenue,impressions']);
+		expect([q.get('startDate'), q.get('endDate'), q.get('breakdowns'), q.get('metrics')]).toEqual(['2026-10-22', '2026-11-20', 'date,app,platform,adNetwork,adFormat', 'revenue,impressions']);
 		expect(cache.rows.has(REVENUE_KEY)).toBe(true);
 		const again = (await (await handle(post({ action: 'revenue' }))).json()) as Revenue;
 		expect(again.cached).toBe(true);
@@ -782,5 +785,56 @@ describe('live counts', () => {
 		now = new Date(NOW.getTime() + 61_000);
 		expect((await (await handle(post({ action: 'live' }))).json() as Live).cached).toBe(false);
 		expect(calls.length).toBeGreaterThan(first);
+	});
+});
+
+describe('ads per format and network', () => {
+	const isAdmin = async () => true;
+	const post = (b: unknown) => new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify(b) });
+	const cache = () => ({ get: async () => null, put: async () => undefined });
+	const ROWS = [
+		{ date: '2026-11-20', appName: 'Pétanque Game', platform: 'Android', adNetwork: 'unityAds', adFormat: 'Rewarded Video', revenue: 1, impressions: 50 },
+		{ date: '2026-11-19', appName: 'Pétanque Game', platform: 'iOS', adNetwork: 'unityAds', adFormat: 'Rewarded Video', revenue: 0.5, impressions: 20 },
+		{ date: '2026-11-20', appName: 'Pétanque Game', platform: 'Android', adNetwork: 'ironSource', adFormat: 'Banner', revenue: 0.1, impressions: 400 },
+		{ date: '2026-11-20', appName: 'Pétanque Game', platform: 'Android', adNetwork: 'ironSource', adFormat: 'Interstitial', revenue: 0.3, impressions: 30 },
+	];
+
+	it('names the formats', () => {
+		expect(['Rewarded Video', 'Interstitial', 'Banner', 'Native Ad', null].map(adFormat)).toEqual(['rewarded', 'interstitial', 'banner', 'Native Ad', '']);
+	});
+
+	it('gives impressions and revenue per format and network, rewarded first', async () => {
+		const { fetchFn } = fakeLevelPlay(ROWS);
+		const body = await (await statsHandler({ env: LP_ENV, isAdmin, cache: cache(), fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }))).json() as Revenue;
+		expect(body.apps[0].formats).toEqual([
+			{ format: 'rewarded', network: 'unityAds', name: 'Unity Ads', impressions: 70, revenue: 1.5 },
+			{ format: 'interstitial', network: 'ironSource', name: 'ironSource Ads', impressions: 30, revenue: 0.3 },
+			{ format: 'banner', network: 'ironSource', name: 'ironSource Ads', impressions: 400, revenue: 0.1 },
+		]);
+	});
+
+	it('tries the other breakdown name, then goes without the format', async () => {
+		const other = fakeLevelPlay(ROWS.map(({ adFormat: f, ...r }) => ({ ...r, adUnits: f })), { refuse: /adFormat/ });
+		const a = await (await statsHandler({ env: LP_ENV, isAdmin, cache: cache(), fetch: other.fetchFn, now: () => NOW })(post({ action: 'revenue' }))).json() as Revenue;
+		expect(a.apps[0].formats?.[0]).toMatchObject({ format: 'rewarded', impressions: 70 });
+		const none = fakeLevelPlay(ROWS.map(({ adFormat: _f, ...r }) => r), { refuse: /adFormat|adUnits/ });
+		const res = await statsHandler({ env: LP_ENV, isAdmin, cache: cache(), fetch: none.fetchFn, now: () => NOW })(post({ action: 'revenue' }));
+		const b = await res.json() as Revenue;
+		expect([res.status, b.total.last30, b.apps[0].formats]).toEqual([200, 1.9, undefined]);
+		expect(none.calls.filter((c) => c.includes('reporting')).map((c) => new URL(`https://x${c}`).searchParams.get('breakdowns')))
+			.toEqual(['date,app,platform,adNetwork,adFormat', 'date,app,platform,adNetwork,adUnits', 'date,app,platform,adNetwork']);
+	});
+});
+
+describe('ad starts from the apps', () => {
+	it('reads ad_start by format and by source', async () => {
+		const { fetchFn } = fakeUmami(3);
+		const res = await statsHandler({ env: ENV, isAdmin: async () => true, cache: { get: async () => null, put: async () => undefined }, fetch: fetchFn, now: () => NOW })(
+			new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'overview' }) }));
+		const pg = ((await res.json()) as Overview).apps.find((a) => a.name === 'Pétanque Game');
+		expect(pg?.adStarts).toEqual({
+			formats: [{ key: 'rewarded', count: 12 }, { key: 'interstitial', count: 6 }, { key: 'banner', count: 5 }],
+			sources: [{ key: 'network', count: 20 }, { key: 'house', count: 3 }],
+		});
 	});
 });

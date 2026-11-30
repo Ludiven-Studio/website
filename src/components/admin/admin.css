@@ -90,6 +90,9 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-table :is(td, th):last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .ak-table tbody tr:last-child :is(th, td) { border-bottom: none; }
 .ak-num td { text-align: right; font-variant-numeric: tabular-nums; }
+.ak-num td.ak-name { text-align: left; }
+@media (max-width: 30em) { .ak-formats th, .ak-formats td { padding-inline: 0.3rem; } .ak-formats td.ak-name { white-space: normal; } }
+.ak-formats caption { text-align: left; font-weight: 600; padding-bottom: 0.25rem; }
 .ak-table tbody tr:hover { background: color-mix(in srgb, var(--sc-surface-2) 60%, transparent); }
 .ak-more { justify-self: start; border: none; background: none; padding: 0; color: var(--sc-link); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 

@@ -2,6 +2,7 @@
 // then the ad revenue per app from the LevelPlay Reporting API (every mediated network), through stats-admin: this
 // month, the last 30 days and each of those days, with Unity Ads' own share; then a card for each app that sells
 // without ads (Nino Rush): its in-app sales and the house videos it showed, which earn nothing.
+import { formatLabel, formatRows, startsLine } from '../../lib/adFormats';
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { APP_NAMES, appColor, appKey, type AppKey } from '../../lib/appColors';
@@ -148,7 +149,7 @@ function Income({ ads, orders, apple, seen, fx }: { ads: Revenue | null; orders:
 	);
 }
 
-function AppCard({ app, fmt, monthStart }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string }) {
+function AppCard({ app, fmt, monthStart, starts }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string; starts: string | null }) {
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(app.name)}>
 			<header>
@@ -163,6 +164,25 @@ function AppCard({ app, fmt, monthStart }: { app: RevenueApp; fmt: (n: number) =
 				<div><span>Affichages</span><strong>{int.format(app.impressions30)}</strong><small>sur les 30 derniers jours</small></div>
 			</div>
 			<DayStack days={app.days.map((d) => d.date)} series={[{ key: app.name, label: app.name, color: appColor(app.name), byDay: byDay(app.days) }]} unit={fmt} partial />
+			{!!app.formats?.length && (
+				<div className="as-scroll">
+					<table className="ak-table ak-num ak-formats">
+						<caption>Par format et régie, 30 derniers jours, en dollars US</caption>
+						<thead><tr><th scope="col">Format</th><th scope="col">Régie</th><th scope="col">Vues</th><th scope="col">Revenu</th></tr></thead>
+						<tbody>
+							{formatRows(app.formats).map((f) => (
+								<tr key={`${f.format}|${f.network}`}>
+									<th scope="row">{f.first ? formatLabel(f.format) : ''}</th>
+									<td className="ak-name">{f.name}</td>
+									<td>{int.format(f.impressions)}</td>
+									<td>{f.revenue.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+			{starts && <p className="as-muted">Selon l'appli, 28 derniers jours : {starts}.</p>}
 		</article>
 	);
 }
@@ -328,7 +348,7 @@ export default function AdminRevenue() {
 			{data && !data.apps.length && <p className="pa-card as-muted">LevelPlay ne donne aucun revenu sur ces 30 jours.</p>}
 			{!busy && ((data && data.apps.length > 0) || noAds.length > 0) && (
 				<div className="ak-apps">
-					{data?.apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} monthStart={data.monthStart} />)}
+					{data?.apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} monthStart={data.monthStart} starts={startsLine(appKey(a.name) ? stats?.apps.find((s) => appKey(s.name, s.domain) === appKey(a.name))?.adStarts : null)} />)}
 					{noAds.map((k) => {
 						const app = r.apps.find((a) => a.key === k);
 						return <InAppCard key={k} name={app?.name ?? APP_NAMES[k as AppKey] ?? k} app={app} days={r.days} monthStart={r.monthStart} shows={houseShows(stats, k)} />;

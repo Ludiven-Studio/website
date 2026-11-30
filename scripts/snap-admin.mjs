@@ -31,6 +31,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		purchases: { items: counts(extra.items ?? {}), results: counts(extra.results ?? {}), outcomes: extra.buyOut ?? null },
 		signIn: { providers: counts(extra.providers ?? {}), results: counts(extra.signins ?? {}), outcomes: extra.signOut ?? null },
 		ads: extra.ads ?? [],
+		adStarts: extra.adStarts ?? null,
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
 		consent: extra.consent ?? { answers: [], opens: [], platforms: null },
 		errors: extra.errors ?? [],
@@ -51,6 +52,7 @@ const OVERVIEW = {
 	generatedAt: ago(0.1), cached: true,
 	apps: [
 		app('pg', 'Pétanque Game', 'com.ludivenstudio.petanquegame', [182, 640, 1204], {
+			adStarts: { formats: counts({ rewarded: 1860, interstitial: 420, banner: 310 }), sources: counts({ network: 2410, house: 180 }) },
 			hosts: [{ host: 'com.ludivenstudio.petanquegame', visitors: 1180, test: false }, { host: 'com.ludivenstudio.petanquegame.dev', visitors: 24, test: true }],
 			items: { coins2: 14, no_ads: 9, coins1: 6, coins3: 3 }, results: { ok: 21, cancel: 9, fail: 2 },
 			providers: { google: 1290, apple: 48 }, signins: { ok: 597, cancel: 7, fail: 729, later: 5 },
@@ -123,9 +125,9 @@ for (let d = 0; d < 23; d++) {
 	const date = `2026-11-${String(d + 1).padStart(2, '0')}`;
 	REV_APPS.forEach(([appName, base], i) => {
 		const day = base * (0.6 + ((d * 7 + i * 3) % 9) / 10) * (d === 22 ? 0.35 : 1);
-		revRows.push({ date, appName, platform: 'Android', networkName: 'unityAds', revenue: Math.round(day * 0.85 * 1000) / 1000, impressions: Math.round(day * 900) });
-		revRows.push({ date, appName, platform: 'Android', networkName: 'ironSource', revenue: Math.round(day * 0.15 * 1000) / 1000, impressions: Math.round(day * 200) });
-		if (i === 0 && d % 3 === 0) revRows.push({ date, appName, platform: 'iOS', networkName: 'unityAds', revenue: 0.01, impressions: 4 });
+		revRows.push({ date, appName, platform: 'Android', networkName: 'unityAds', adFormat: 'Rewarded Video', revenue: Math.round(day * 0.85 * 1000) / 1000, impressions: Math.round(day * 900) });
+		revRows.push({ date, appName, platform: 'Android', networkName: 'ironSource', adFormat: 'Banner', revenue: Math.round(day * 0.15 * 1000) / 1000, impressions: Math.round(day * 200) });
+		if (i === 0 && d % 3 === 0) revRows.push({ date, appName, platform: 'iOS', networkName: 'unityAds', adFormat: 'Interstitial', revenue: 0.01, impressions: 4 });
 	});
 }
 const REVENUE = { ...revenueSummary(revRows, new Date(NOW)), cached: true };
