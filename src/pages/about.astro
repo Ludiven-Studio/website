@@ -85,20 +85,20 @@ import Hero from '../components/Hero.astro';
 				<div class="content">
 					<table>
 						<tr>
-							<th>Accompagnement</th>
-							<th>Vous guider dans la réalisation de vos applications et projets numériques</th>
+							<th scope="row">Accompagnement</th>
+							<td>Vous guider dans la réalisation de vos applications et projets numériques</td>
 						</tr>
 						<tr>
-							<th>Ludo-éducatif</th>
-							<th>Allier le divertissement et l'apprentissage de façon ludique</th>
+							<th scope="row">Ludo-éducatif</th>
+							<td>Allier le divertissement et l'apprentissage de façon ludique</td>
 						</tr>
 						<tr>
-							<th>Gameplay</th>
-							<th>Faire découvrir de nouveaux gameplays et le plaisir de s'amuser</th>
+							<th scope="row">Gameplay</th>
+							<td>Faire découvrir de nouveaux gameplays et le plaisir de s'amuser</td>
 						</tr>
 						<tr>
-							<th>Projets qui ont du sens</th>
-							<th>Concevoir des projets sérieux qui font avancer les choses</th>
+							<th scope="row">Projets qui ont du sens</th>
+							<td>Concevoir des projets sérieux qui font avancer les choses</td>
 						</tr>
 					</table>
 				</div>
@@ -109,20 +109,20 @@ import Hero from '../components/Hero.astro';
 				<div class="content">
 					<table>
 						<tr>
-							<th>Plateformes</th>
-							<th>PC, Mac, Android, iPhone, Web, Casques VR, Consoles</th>
+							<th scope="row">Plateformes</th>
+							<td>PC, Mac, Android, iPhone, Web, Casques VR, Consoles</td>
 						</tr>
 						<tr>
-							<th>Technologies</th>
-							<th>Unity 3D, C#, C/C++, Go, PHP, Symfony, API Platform, Java, JavaScript, SQL, HLSL</th>
+							<th scope="row">Technologies</th>
+							<td>Unity 3D, C#, C/C++, Go, PHP, Symfony, API Platform, Java, JavaScript, SQL, HLSL</td>
 						</tr>
 						<tr>
-							<th>Domaines</th>
-							<th>Jeux-vidéos, applications mobiles, réalité virtuelle, jumeaux numériques, objets connectés</th>
+							<th scope="row">Domaines</th>
+							<td>Jeux-vidéos, applications mobiles, réalité virtuelle, jumeaux numériques, objets connectés</td>
 						</tr>
 						<tr>
-							<th>Méthodes</th>
-							<th>Approche Agile / Scrum, intégration continue, tests, versionning</th>
+							<th scope="row">Méthodes</th>
+							<td>Approche Agile / Scrum, intégration continue, tests, versionning</td>
 						</tr>
 					</table>
 				</div>
@@ -148,7 +148,7 @@ import Hero from '../components/Hero.astro';
 
 	img {
 		margin-top: 1.5rem;
-		border-radius: 1.5rem;
+		border-radius: var(--radius-l);
 		box-shadow: var(--shadow-md);
 		width: 100%;
 		aspect-ratio: 1553 / 680;
@@ -158,7 +158,7 @@ import Hero from '../components/Hero.astro';
 
 	.portrait {
 		float: right;
-		width: 11rem;
+		width: 7rem;
 		max-width: 40%;
 		aspect-ratio: 1 / 1;
 		margin: 0 0 1rem 1.5rem;
@@ -193,23 +193,48 @@ import Hero from '../components/Hero.astro';
 		text-decoration-color: currentColor;
 	}
 
+	/* Softer than the global table border, which the legal pages keep. */
+	.content table {
+		border: 1px solid var(--sc-line);
+		border-collapse: separate;
+		border-spacing: 0;
+		border-radius: var(--radius-s);
+		overflow: hidden;
+		background: var(--sc-surface);
+	}
+
+	.content th,
+	.content td {
+		border: 0;
+		padding: 0.5rem 1rem;
+		vertical-align: top;
+	}
+
+	.content th {
+		border-right: 1px solid var(--sc-line);
+		color: var(--sc-ink);
+	}
+
+	.content tr + tr > * {
+		border-top: 1px solid var(--sc-line);
+	}
+
 	.labo-link {
 		margin: -1.5rem 0 0;
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 		color: var(--sc-muted);
 	}
 
 	.labo-link a {
-		color: inherit;
-		text-decoration: 1px solid underline transparent;
+		color: var(--sc-link);
+		text-decoration: 1px solid underline;
 		text-underline-offset: 0.25em;
 		transition: color var(--theme-transition), text-decoration-color var(--theme-transition);
 	}
 
 	.labo-link a:hover,
 	.labo-link a:focus {
-		color: var(--sc-ink-2);
-		text-decoration-color: currentColor;
+		text-decoration-thickness: 2px;
 	}
 
 	@media (min-width: 50em) {
@@ -229,6 +254,10 @@ import Hero from '../components/Hero.astro';
 
 		.labo-link {
 			grid-column-start: 2;
+		}
+
+		.portrait {
+			width: 11rem;
 		}
 	}
 </style>

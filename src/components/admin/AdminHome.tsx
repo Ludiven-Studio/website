@@ -1,16 +1,18 @@
 // /admin/: one tile per admin page. Once signed in, the tiles show each page's key figure: the visitors from
 // stats-admin with the in-app sales of the last 7 days, the month's revenue in euros (ads and in-app purchases, the
-// same count as /admin/revenus/), what waits on the studio board, and the house ads from the catalogue online.
-// The cards reload every 10 minutes in a visible tab, keep their figures while they do, and badge what moved.
+// same count as /admin/revenus/), what waits on the studio board, the stores' ratings, and the house ads from the
+// catalogue online.
+// « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible tab, keep their figures while they do, and badge what moved.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, overview, playOrders, purchases, rates, revenue, statsMessage, totals } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, live, overview, playOrders, purchases, rates, revenue, reviews, statsMessage, totals, type Reviews } from '../../lib/statsAdmin';
+import { reviewTile } from '../../lib/reviews';
 import { homeIncome, revenueTile, weekLine, type HomeMoney } from '../../lib/homeRevenue';
-import { NO_TRACK, deltaLabel, dueReload, houseAdLines, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
+import { LIVE_RELOAD_MS, NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
-import type { Overview } from '../../lib/statsAdmin';
+import type { Live, Overview } from '../../lib/statsAdmin';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { AppName } from './AdminParts';
@@ -37,10 +39,14 @@ export default function AdminHome() {
 	const [builds, setBuilds] = useState<Build[]>([]);
 	const [moved, setMoved] = useState<Track>(NO_TRACK);
 	const lastAt = useRef(0);
+	const liveAt = useRef(0);
+	const [now, setNow] = useState<Live | null>(null);
+	const [liveError, setLiveError] = useState<string | null>(null);
 	const lastMoney = useRef<Money | null>(null);
 	const [statsError, setStatsError] = useState<string | null>(null);
 	const [ads, setAds] = useState<number | null>(null);
 	const [waits, setWaits] = useState<number | null>(null);
+	const [rated, setRated] = useState<Reviews | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
 	// Every money source at once, so a figure never switches source as the answers come in.
 	const [money, setMoney] = useState<Money | null>(null);
@@ -72,6 +78,10 @@ export default function AdminHome() {
 				// Keyed by the month: a new month's first reading starts afresh instead of showing a big minus.
 				if (total !== undefined) note(`revenue:${counted.monthStart}`, total);
 			});
+			reviews().then((r) => {
+				setRated(r);
+				note('reviews', r.reviews.length);
+			}).catch(() => undefined);
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);
 				setWaits(n);
@@ -100,7 +110,17 @@ export default function AdminHome() {
 				})
 				.catch(() => undefined);
 		};
+		const loadLive = () => {
+			live().then((l) => {
+				setNow(l);
+				setLiveError(null);
+			}).catch((e) => setLiveError(e instanceof StatsError && e.status === 400 ? 'attend le redéploiement de stats-admin' : statsMessage(e)));
+		};
 		const tick = () => {
+			if (dueReload(document.visibilityState, liveAt.current, Date.now(), LIVE_RELOAD_MS)) {
+				liveAt.current = Date.now();
+				loadLive();
+			}
 			if (!dueReload(document.visibilityState, lastAt.current, Date.now())) return;
 			lastAt.current = Date.now();
 			load();
@@ -118,11 +138,18 @@ export default function AdminHome() {
 	const month = counted ? revenueTile(counted) : { lines: [] };
 	const stats = ov ? totals(ov) : null;
 	const tests = testLines(builds);
+	const stars = rated ? reviewTile(rated, new Date()) : null;
 	const badge = (key: string, unit?: string): Pick<Tile, 'delta' | 'up'> => {
 		const d = moved.delta[key];
 		return d ? { delta: deltaLabel(d, unit), up: d > 0 } : {};
 	};
+	const present = now ? liveTile(now) : null;
 	const tiles: Tile[] = [
+		{
+			href: '/admin/stats/', title: 'En ce moment', text: 'Les personnes dans chaque appli, à la minute.',
+			figure: present ? int.format(present.total) : undefined,
+			lines: present ? [`personne${present.total > 1 ? 's' : ''} en ce moment`, ...present.lines] : [liveError ?? undefined],
+		},
 		{
 			href: '/admin/stats/', title: 'Statistiques', text: 'Visiteurs, achats, connexions et pubs maison, appli par appli.',
 			figure: stats ? int.format(stats.visitors7) : undefined, ...badge('visitors'),
@@ -140,6 +167,10 @@ export default function AdminHome() {
 			href: '/admin/versions/', title: 'Versions', text: 'Chaque appli sur les stores, chez les testeurs et sur main.',
 			figure: waits === null ? undefined : <span className={waits ? 'ak-warn-text' : undefined}>{waits}</span>, ...badge('waits'),
 			lines: [waits === null ? undefined : waits ? `chose${waits > 1 ? 's' : ''} t'attend${waits > 1 ? 'ent' : ''}` : "rien ne t'attend", ...waitList],
+		},
+		{
+			href: '/admin/avis/', title: 'Avis', text: 'Les notes et les avis des stores, appli par appli.',
+			figure: stars?.figure, ...badge('reviews'), lines: stars?.lines ?? [],
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.',

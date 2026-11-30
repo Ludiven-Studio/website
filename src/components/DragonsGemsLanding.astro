@@ -140,10 +140,8 @@ const jsonLd = [
 
 		<section class="stack gap-4 closing">
 			<h2 class="section-title">{ty(t.closing)}</h2>
-			<div class="dg-ctas">
-				<a class="sc-btn" href={DOWNLOAD_PATHS[lang]}>{t.download} <Icon icon="arrow-right" size="1.1em" /></a>
-				<a class="sc-link" href={WEB_GAME}>{t.playWeb} <Icon icon="arrow-right" size="1em" /></a>
-			</div>
+			<DragonsGemsBadges lang={lang} />
+			<a class="sc-link" href={WEB_GAME}>{t.playWeb} <Icon icon="arrow-right" size="1em" /></a>
 			<p class="legal" id="support">{ty(t.support)} <a href={CONTACT[lang]}>{t.supportLink}</a> · <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a></p>
 			<p class="legal"><a href={PRIVACY[lang]}>{t.privacy}</a> · <a href={TERMS[lang]}>{t.terms}</a></p>
 		</section>
@@ -196,6 +194,12 @@ const jsonLd = [
 
 	.box p {
 		color: var(--sc-muted);
+		font-size: 1.0625rem;
+		line-height: 1.55;
+	}
+	/* A full-width card stops its lines at a readable length. */
+	.box > p {
+		max-width: 68ch;
 	}
 
 	.section-title {
@@ -212,10 +216,6 @@ const jsonLd = [
 	.grid-2 h3 {
 		font-size: var(--text-lg);
 		color: var(--sc-ink);
-	}
-
-	.screens {
-		text-align: center;
 	}
 
 	.screens-grid {
@@ -235,6 +235,12 @@ const jsonLd = [
 		background: var(--sc-surface-2);
 	}
 
+	/* The clip is 16:9 tall, the shots 19.5:9: crop its sides so the row lines up. */
+	.screens-grid video {
+		aspect-ratio: 540 / 1170;
+		object-fit: cover;
+	}
+
 	.faq {
 		display: grid;
 		gap: 0.25rem;
@@ -251,6 +257,9 @@ const jsonLd = [
 
 	.faq summary {
 		cursor: pointer;
+		/* A wrapped question lines up under its first word, not under the triangle. */
+		padding-left: 1.1em;
+		text-indent: -1.1em;
 		color: var(--sc-ink);
 		font-family: var(--font-brand);
 		font-size: var(--text-md);
@@ -288,7 +297,7 @@ const jsonLd = [
 
 	.legal {
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 
 	@media (min-width: 50em) {
@@ -305,6 +314,19 @@ const jsonLd = [
 		.screens-grid {
 			grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 			gap: 1.75rem;
+		}
+	}
+	@media (min-width: 64em) {
+		/* Full rows only, whatever the number of shots: 6 or 7 in one row, 8 in two rows of 4. */
+		.screens-grid:has(> :nth-child(6):last-child) {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+		.screens-grid:has(> :nth-child(7):last-child) {
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 1.25rem;
+		}
+		.screens-grid:has(> :nth-child(8):last-child) {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
 		}
 	}
 </style>

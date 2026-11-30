@@ -152,6 +152,12 @@ const jsonLd = [
 
 	.box p {
 		color: var(--sc-muted);
+		font-size: 1.0625rem;
+		line-height: 1.55;
+	}
+	/* A full-width card stops its lines at a readable length. */
+	.box > p {
+		max-width: 68ch;
 	}
 
 	.section-title {
@@ -170,10 +176,6 @@ const jsonLd = [
 	.grid-3 h3 {
 		font-size: var(--text-lg);
 		color: var(--sc-ink);
-	}
-
-	.screens {
-		text-align: center;
 	}
 
 	.screens-grid {
@@ -208,6 +210,9 @@ const jsonLd = [
 
 	.faq summary {
 		cursor: pointer;
+		/* A wrapped question lines up under its first word, not under the triangle. */
+		padding-left: 1.1em;
+		text-indent: -1.1em;
 		color: var(--sc-ink);
 		font-family: var(--font-brand);
 		font-size: var(--text-md);
@@ -237,7 +242,7 @@ const jsonLd = [
 
 	.legal {
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 
 	@media (min-width: 50em) {

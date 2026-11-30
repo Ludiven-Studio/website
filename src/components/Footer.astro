@@ -16,7 +16,7 @@ const year = new Date().getFullYear();
 <footer class="sf">
 	<div class="sf-in">
 		<p class="sf-copy">
-			<span>&copy; {year} Ludiven Studio</span>
+			<span><a class="sf-admin" href="/admin/" rel="nofollow" aria-label="Admin du studio">&copy;</a> {year} Ludiven Studio</span>
 			<a href={`mailto:${MAIL}`}>{MAIL}</a>
 		</p>
 		<ul class="sf-links" aria-label={t.footerLabel}>
@@ -51,7 +51,7 @@ const year = new Date().getFullYear();
 		padding: 2.5rem 0 2.75rem;
 		border-top: 1px solid var(--sc-line);
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 
 	.sf-in {
@@ -77,6 +77,14 @@ const year = new Date().getFullYear();
 		text-decoration-color: currentColor;
 	}
 
+	/* The © is the studio's own way into /admin/ (which asks for his Google account): it reads as plain text. */
+	.sf .sf-admin {
+		display: inline;
+		min-height: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+
 	.sf-copy {
 		display: flex;
 		flex-wrap: wrap;
@@ -93,6 +101,23 @@ const year = new Date().getFullYear();
 		list-style: none;
 		margin: 0;
 		padding: 0;
+	}
+
+	/* Phone: each footer link is a 44 px tap target; the padding replaces the row gap. */
+	@media (max-width: 63.99em) {
+		.sf-in {
+			gap: 0.5rem;
+		}
+		.sf-copy,
+		.sf-links,
+		.sf-socials {
+			row-gap: 0;
+		}
+		.sf a {
+			display: inline-flex;
+			align-items: center;
+			min-height: 44px;
+		}
 	}
 
 	.sf-socials a {

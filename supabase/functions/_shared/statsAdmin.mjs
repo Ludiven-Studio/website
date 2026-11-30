@@ -7,6 +7,7 @@
 // in `errors`, instead of failing the page.
 
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders } from './playSales.mjs';
+import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 
 export const CACHE_MINUTES = 10;
@@ -322,7 +323,7 @@ export async function appStats(u, site, now) {
 		const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
 		return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
 	});
-	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os] = await Promise.all([
+	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource] = await Promise.all([
 		...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
 		// The 7 days before the last 7, for the week's trend.
 		periodStats('stats 7 j précédents', range(7, 7)),
@@ -348,6 +349,9 @@ export async function appStats(u, site, now) {
 				u.post('/reports/retention', v2).catch((e2) => { throw new Error(`${e3.message} | ${e2.message}`); })));
 		}),
 		safe('os', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'os' })}`))),
+		// The ads the app put on screen (AdStats in LudivenTools): a banner counts once per session.
+		values('ad_start', 'format'),
+		values('ad_start', 'source'),
 	]);
 	const consent = await readConsent(values, os, errors);
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
@@ -366,6 +370,7 @@ export async function appStats(u, site, now) {
 		purchases: { items: iapItem, results: iapResult, outcomes: purchaseOutcomes },
 		signIn: { providers: signProvider, results: signResult, outcomes: signInOutcomes },
 		ads: adShow && adTap ? tapRates(adShow, adTap) : null,
+		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		retention,
 		consent,
 		errors,
@@ -397,6 +402,49 @@ export async function overview(env, fetchFn, now) {
 	const apps = await Promise.all(sites.map((s) => appStats(u, s, now)));
 	apps.sort((a, b) => (b.periods.d28?.visitors ?? 0) - (a.periods.d28?.visitors ?? 0) || a.name.localeCompare(b.name));
 	return { generatedAt: now.toISOString(), apps };
+}
+
+export const LIVE_KEY = 'live';
+// A « live » count is stale fast: one minute, not the overview's ten.
+export const LIVE_CACHE_MINUTES = 1;
+// The apps that beat app-presence, by its app id; their count replaces Umami's, which only sees the last 5 minutes'
+// events and so misses a phone left on a screen.
+export const PRESENCE_APPS = { petanquegame: 'Pétanque Game' };
+const plainName = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** Umami's active visitors: { visitors } (v2.10 on, v3) or { x } (older v2). */
+export function readActive(raw) {
+	return num(raw?.visitors ?? raw?.x ?? raw?.value ?? raw);
+}
+
+/** Who is there right now, per app: app-presence's phones (heard in the last 6 minutes) for the apps that beat it,
+ *  Umami's active visitors (the last 5 minutes) for every other website. `presence.counts()` gives { app, online }. */
+export async function liveCounts(env, fetchFn, presence, now) {
+	const errors = [];
+	const beats = presence
+		? await presence.counts().catch((e) => {
+			errors.push(`presence: ${String(e?.message ?? e).slice(0, 160)}`);
+			return null;
+		})
+		: null;
+	const heard = new Map((beats ?? []).map((b) => [b.app, num(b.online)]));
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const apps = await Promise.all(sites.map(async (s) => {
+		const name = String(s.name ?? s.domain ?? s.id);
+		const umamiLive = await u.get(`/websites/${encodeURIComponent(s.id)}/active`).then(readActive).catch((e) => {
+			errors.push(`${name}: ${String(e?.message ?? e).slice(0, 160)}`);
+			return null;
+		});
+		const beat = Object.keys(PRESENCE_APPS).find((id) => plainName(`${s.name} ${s.domain}`).replace(/[^a-z]/g, '').includes(id));
+		if (beat && heard.has(beat)) return { name, live: heard.get(beat), source: 'presence', minutes: 6, umami: umamiLive };
+		return { name, live: umamiLive, source: 'umami', minutes: 5 };
+	}));
+	// An app that beats but has no Umami website still shows.
+	for (const [id, name] of Object.entries(PRESENCE_APPS)) {
+		if (heard.has(id) && !apps.some((a) => a.source === 'presence' && a.name === name)) apps.push({ name, live: heard.get(id), source: 'presence', minutes: 6, umami: null });
+	}
+	apps.sort((a, b) => (b.live ?? -1) - (a.live ?? -1) || a.name.localeCompare(b.name));
+	return { generatedAt: now.toISOString(), apps, errors };
 }
 
 // The board's text fields, as board.py writes them; anything else in a row is left out.
@@ -453,7 +501,17 @@ export function readRevenueRow(row) {
 	const name = str(row.appName ?? row.app_name ?? row.applicationName ?? row.app ?? row.title) || key || '?';
 	const platform = str(row.platform ?? row.os).toLowerCase();
 	const network = str(row.networkName ?? row.adNetwork ?? row.network ?? row.adSource ?? row.adSourceName ?? row.providerName ?? row.instanceName);
-	return { date, key, name, platform, network, revenue: money(row.revenue), impressions: money(row.impressions) };
+	const format = adFormat(row.adFormat ?? row.adUnits ?? row.adUnit ?? row.format);
+	return { date, key, name, platform, network, format, revenue: money(row.revenue), impressions: money(row.impressions) };
+}
+
+/** LevelPlay's ad format (« Rewarded Video », « Interstitial », « Banner »…) as rewarded, interstitial, banner or its own name. */
+export function adFormat(v) {
+	const s = str(v);
+	if (/reward/i.test(s)) return 'rewarded';
+	if (/interstitial/i.test(s)) return 'interstitial';
+	if (/banner/i.test(s)) return 'banner';
+	return s;
 }
 
 // LevelPlay's networkName values (docs: naming and configurations), as the page shows them.
@@ -476,6 +534,7 @@ const networkList = (map) => [...map.values()]
 
 /** The page's figures from the report rows: totals, and per app (its platforms merged under its name)
  *  this month, the last 30 days and each of those days, each split by ad network. */
+const FORMAT_ORDER = ['rewarded', 'interstitial', 'banner'];
 export function revenueSummary(rows, now) {
 	const r = revenueRange(now);
 	const days = [];
@@ -486,7 +545,7 @@ export function revenueSummary(rows, now) {
 		const id = appId(row.name);
 		let app = apps.get(id);
 		if (!app) {
-			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map() };
+			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), formats: new Map() };
 			apps.set(id, app);
 		}
 		if (row.key) app.keys.add(row.key);
@@ -506,6 +565,13 @@ export function revenueSummary(rows, now) {
 			total.byDay.set(row.date, total.byDay.get(row.date) + row.revenue);
 			app.last30 += row.revenue;
 			app.impressions30 += row.impressions;
+			if (row.format) {
+				const k = `${row.format}|${row.network || '?'}`;
+				const f = app.formats.get(k) ?? { format: row.format, network: row.network || '?', name: NETWORK_NAMES[row.network] ?? (row.network || '?'), impressions: 0, revenue: 0 };
+				f.impressions += row.impressions;
+				f.revenue += row.revenue;
+				app.formats.set(k, f);
+			}
 			total.last30 += row.revenue;
 		}
 	}
@@ -529,6 +595,8 @@ export function revenueSummary(rows, now) {
 				impressions30: Math.round(a.impressions30),
 				days: series(a.byDay),
 				networks: networkList(a.networks),
+				// Only when LevelPlay gave the format: the page then shows impressions per format and network.
+				...(a.formats.size ? { formats: [...a.formats.values()].map((f) => ({ ...f, impressions: Math.round(f.impressions), revenue: round2(f.revenue) })).sort((x, y) => FORMAT_ORDER.indexOf(x.format) - FORMAT_ORDER.indexOf(y.format) || y.impressions - x.impressions) } : {}),
 			}))
 			.sort((a, b) => b.last30 - a.last30 || b.month - a.month || a.name.localeCompare(b.name)),
 	};
@@ -549,9 +617,21 @@ export async function levelPlayRows(env, fetchFn, now) {
 	}
 	if (!token) throw new Error('LevelPlay auth: no token');
 	const { startDate, today } = revenueRange(now);
+	// The ad format's breakdown name is not in the docs' examples: try both names seen, then go without the format.
+	for (const extra of [',adFormat', ',adUnits', '']) {
+		try {
+			return await reportRows(fetchFn, token, startDate, today, `date,app,platform,adNetwork${extra}`);
+		} catch (e) {
+			if (!extra || !/report: 4\d\d/.test(String(e?.message))) throw e;
+		}
+	}
+	return [];
+}
+
+async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 	const rows = [];
 	for (let page = 1; page <= MAX_PAGES; page++) {
-		const q = query({ startDate, endDate: today, breakdowns: 'date,app,platform,adNetwork', metrics: 'revenue,impressions', page, resultsPerPage: 5000 });
+		const q = query({ startDate, endDate: today, breakdowns, metrics: 'revenue,impressions', page, resultsPerPage: 5000 });
 		const res = await fetchFn(`${LEVELPLAY}/levelPlay/reporting/v1?${q}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
 		if (!res.ok) {
 			const why = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
@@ -698,7 +778,7 @@ export async function recentPurchases(env, fetchFn, now) {
  * - board: { list() → studio_board rows } for /admin/versions/;
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, fetch: fetchFn = fetch, now = () => new Date() }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, fetch: fetchFn = fetch, now = () => new Date() }) {
 	return async (req) => {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -738,6 +818,20 @@ export function statsHandler({ env, isAdmin, cache, board, fetch: fetchFn = fetc
 			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
+		if (body?.action === 'reviews') {
+			// The App Store's part needs no key, so the action always answers; Google Play's says why it is missing.
+			const at = now();
+			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(REVIEWS_KEY)).catch(() => null);
+			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < REVIEWS_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			let data;
+			try {
+				data = await storeReviews(env, fetchFn, at);
+			} catch (e) {
+				return json({ error: 'the stores did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			}
+			await Promise.resolve().then(() => cache.put(REVIEWS_KEY, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
 		if (body?.action === 'orders') {
 			if (!env.PLAY_REPORTS_KEY || !env.PLAY_REPORTS_BUCKET) return json({ error: 'orders not configured' }, 503);
 			const at = now();
@@ -766,12 +860,15 @@ export function statsHandler({ env, isAdmin, cache, board, fetch: fetchFn = fetc
 			await Promise.resolve().then(() => cache.put(REVENUE_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
-		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview } : body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases } : null;
+		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview, minutes: CACHE_MINUTES }
+			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases, minutes: CACHE_MINUTES }
+			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
+			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);
 		if (!env.UMAMI_URL || !env.UMAMI_USER || !env.UMAMI_PASSWORD) return json({ error: 'not configured' }, 503);
 		const at = now();
 		const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(read.key)).catch(() => null);
-		if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+		if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < read.minutes * 60_000) return json({ ...hit.body, cached: true });
 		let data;
 		try {
 			data = await read.load(env, fetchFn, at);

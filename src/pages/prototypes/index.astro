@@ -52,6 +52,7 @@ import { PROTOTYPES as prototypes } from '../../data/prototypes';
 <style>
 	.protos-page {
 		align-items: center;
+		padding-bottom: 4rem;
 	}
 	.protos-head {
 		text-align: center;
@@ -62,11 +63,12 @@ import { PROTOTYPES as prototypes } from '../../data/prototypes';
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
+		min-height: 44px;
 		color: var(--sc-muted);
 		text-decoration: none;
 		font-family: var(--font-brand);
 		font-weight: 500;
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 	.back:hover,
 	.back:focus-visible {
@@ -95,7 +97,7 @@ import { PROTOTYPES as prototypes } from '../../data/prototypes';
 		padding: 1.25rem;
 		border-radius: 1.25rem;
 		background: var(--sc-surface);
-		border: 1px solid rgba(127, 127, 127, 0.25);
+		border: 1px solid var(--sc-line);
 	}
 	.proto-cover img {
 		display: block;
@@ -105,14 +107,14 @@ import { PROTOTYPES as prototypes } from '../../data/prototypes';
 	}
 	.proto-tag {
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 	.proto-body h2 {
-		font-size: var(--text-2xl);
+		font-size: var(--text-xl);
 	}
 	.proto-tip {
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 	.proto-play {
 		align-self: flex-start;

@@ -65,12 +65,23 @@ export function gameCard(e: MeetupEvent, slot: Slot | undefined, lang: Lang): L.
 		're-pin--event', GAME_W, GAME_H, slot);
 }
 
-export function gameClusterCard(count: number, lang: Lang): L.DivIcon {
-	const [games, zoom] = lang === 'en' ? ['games', 'zoom in'] : ['parties', 'zoomer'];
-	return board(
-		`<div class="re-cp re-cp--game">${BOULE}<span class="re-cp-txt"><b>${count} ${games}</b><small>${zoom}</small></span></div>`,
-		're-pin--event re-pin--cluster', GAME_W, GAME_H);
+/** What a count badge says to a screen reader and in its tooltip: the badge itself shows only the number. */
+export function clusterLabel(kind: 'game' | 'tournament' | 'spot', count: number, lang: Lang): string {
+	const words = lang === 'en'
+		? { game: 'games', tournament: 'tournaments', spot: 'pitches' }
+		: { game: 'parties', tournament: 'concours', spot: 'terrains' };
+	return `${count} ${words[kind]}, ${lang === 'en' ? 'tap to zoom in' : 'touche pour zoomer'}`;
 }
+
+/** Several games: a round badge with their number. The marker carries clusterLabel. */
+export function gameClusterCard(count: number): L.DivIcon {
+	return board(
+		`<div class="re-cp re-cp--count re-cp--count-game"><span class="re-cp-badge">${BOULE}</span><b>${count}</b></div>`,
+		're-pin--event re-pin--cluster', COUNT_W, COUNT_H);
+}
+
+export const COUNT_W = 52;
+export const COUNT_H = 60;
 
 export const T_W = 78;
 export const T_H = 136;
@@ -124,12 +135,10 @@ export function tournamentCard(t: MeetupTournament, slot: Slot | undefined, lang
 		're-pin--tournament', T_W, T_H, slot);
 }
 
-export function tournamentClusterCard(count: number, slot: Slot | undefined, lang: Lang): L.DivIcon {
-	const [tournaments, zoom] = lang === 'en' ? ['tournaments', 'zoom in'] : ['concours', 'zoomer'];
+export function tournamentClusterCard(count: number, slot: Slot | undefined): L.DivIcon {
 	return board(
-		`<div class="re-cp re-cp--tournament re-cp--stack"><span class="re-cp-badge">${TROPHY}</span>`
-		+ `<span class="re-cp-poster"><span class="re-cp-title">${count} ${tournaments}</span></span><span class="re-cp-date">${zoom}</span></div>`,
-		're-pin--tournament re-pin--cluster', T_W, T_H, slot);
+		`<div class="re-cp re-cp--count re-cp--count-tournament"><span class="re-cp-badge">${TROPHY}</span><b>${count}</b></div>`,
+		're-pin--tournament re-pin--cluster', COUNT_W, COUNT_H, slot);
 }
 
 export function placeIcon(p: Place): L.DivIcon {

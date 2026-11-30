@@ -130,8 +130,11 @@
 	--sc-link: #6d28d9;
 	--sc-gold: #ffc94d;
 	--sc-gold-ink: #241600;
-	--sc-flame: #c2410c;
+	--sc-flame: #b8390b;
 	--sc-shadow: 0 10px 30px rgb(26 21 51 / 0.1);
+	/* Two corner radii: small for rows, tiles and pictures inside a card; large for cards, panels and big images. */
+	--radius-s: 0.75rem;
+	--radius-l: 1.5rem;
 
 	--sc-night: #0e0b1f;
 	--sc-night-surface: #1a1533;
@@ -144,9 +147,10 @@
 
 :root.theme-dark {
 	--sc-ground: #0e0b1f;
-	--sc-surface: #1a1533;
-	--sc-surface-2: #241d45;
-	--sc-line: #3a3166;
+	/* Cards a step above the ground (1.24:1) with a firmer rim, so blocks separate from the page. */
+	--sc-surface: #241e45;
+	--sc-surface-2: #2e2657;
+	--sc-line: #4a3f80;
 	--sc-ink: #f4f1ff;
 	--sc-ink-2: #d8d2f0;
 	--sc-muted: #bdb6da;
@@ -247,6 +251,12 @@ h5 {
 	color: var(--gray-100);
 }
 
+/* Big titles only: on a short card title, balancing broke « au-dessus » at its hyphen. */
+h1,
+h2 {
+	text-wrap: balance;
+}
+
 h1 {
 	font-size: var(--text-5xl);
 }
@@ -288,8 +298,14 @@ table, th, td {
 	border-width: 0;
 }
 
+/* 76rem minus its padding = the 73rem of the menu, the app heroes and the footer: one left edge. */
 .wrapper {
 	width: 100%;
+	max-width: 76rem;
+	margin-inline: auto;
+	padding-inline: 1.5rem;
+}
+.wrapper.game-page {
 	max-width: 83rem;
 	margin-inline: auto;
 	padding-inline: 1.5rem;

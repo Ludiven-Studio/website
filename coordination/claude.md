@@ -4140,3 +4140,138 @@
 - 09:45 : commité dans le worktree website-worktrees/scan-admob-societes (branche locale scan-admob-societes), pas
   poussé : en ligne le jour de la sortie de la 1.2.20, sur le mot de Raphaël ; mes 5 fichiers et cette section
   seulement. Statut : terminé. Réservations libérées.
+## 2026-11-27 — Admin : carte Nino Rush de /admin/revenus/ et avis des stores (/admin/avis/) (session website)
+- Statut : en cours (2026-11-27T22:59+01:00). Demande de l'utilisateur : Raphaël (tapé ici) : « Oui, pousse la carte
+  Nino Rush de /admin/revenus/ sur le site et Déploie stats-admin avec les avis quand c est pret » ; temps 1 : iTunes
+  lookup + bucket Play
+- Réservations actives : `src/components/admin/`, `src/lib/{income,statsAdmin,appColors,reviews}*`, `src/pages/admin/`,
+  `supabase/functions/stats-admin/`, `supabase/functions/_shared/{statsAdmin,storeReviews}*`, `scripts/snap-admin.mjs`
+  (worktree website-worktrees/admin-avis).
+- Ressources : serveur de dev sur le port 4393 ; eslint, `astro check`. Build annoncé ici avant.
+- 23:07 : Code écrit dans le worktree admin-avis : carte des applis sans pub (Nino Rush) sur /admin/revenus/, action
+  reviews de stats-admin (_shared/storeReviews.mjs), page /admin/avis/, ★ dans /admin/versions/, tuile Avis de
+  l'accueil ; vitest 95/95 sur les fichiers admin, eslint, astro check 0 erreur. Captures en cours (port 4393).
+- 23:10 : Captures clair, sombre, téléphone vues (avis, revenus, versions, accueil ; Google fermé aussi), sans erreur
+  console. Lancement du build complet (écrit dist/, .astro/, public/vendor/ du worktree admin-avis)…
+- 23:12 : Build complet OK (269 pages, précache 443, liens OK), vitest complet 2134 OK. stats-admin déployé sur la
+  phrase de Raphaël tapée dans cette session (403 sans compte : il tourne).
+- 23:12 : commité et poussé à la demande de l'utilisateur (« Oui, pousse la carte Nino Rush … et Déploie stats-admin
+  avec les avis quand c est pret ») : c7d8306 et 537533c, mes fichiers et cette section seulement. Statut : terminé.
+  Réservations libérées.
+
+## 2026-11-27 — Pétanque Game 1.0.20 : pages légales (confidentialité, CGU, sociétés de pub) (session website)
+- Statut : en cours (2026-11-27T19:36+01:00). Demande de l'utilisateur : Producer (décision de Raphaël) : mettre à jour
+  en 5 langues la politique de confidentialité, les CGU et la page des sociétés de pub de Pétanque Game pour la 1.0.20
+  (AdMob, défi de tir payant), sur la branche pg-1020-societes, sans pousser vers main
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/{confidentialite,cgu}.astro`,
+  `src/pages/{,en/,es/,de/,it/}publicite/societes.astro` (worktree website-worktrees/pg-1020-societes).
+- Ressources : serveur de dev sur le port 4391 ; eslint, `astro check`. Build annoncé ici avant.
+- 19:40 : Page des sociétés en 5 langues : iPhone (question d'Apple seule, note d'information puis régies, AdMob hors
+  EEE/RU/Suisse ; refus = aucune régie, nos vidéos), Android (formulaire de Google, notre fenêtre là où Google ne
+  demande rien) ; eslint OK, astro check 0 erreur, captures sans erreur console. Lancement du build complet du worktree
+  pg-1020-societes (écrit son dist/, .astro/, public/vendor/)…
+- 19:42 : Build complet OK (268 pages, précache 441, liens OK). Page des sociétés commitée sur la branche
+  pg-1020-societes (677e659) et poussée sur origin/pg-1020-societes, pas sur main. Confidentialité et CGU : en attente
+  des textes « Déclarations 1.0.20 » de la session Pétanque Game. Réservations gardées.
+- 19:49 : Textes de PetanqueGame 4acdc1b (docs/store.md, Déclarations 1.0.20) repris : politique et CGU en 5 langues
+  (AdMob, formulaire de Google sur Android, question d'Apple seule sur iPhone, défi de tir payant, présence toutes les
+  5 min), intro de la page des sociétés ; eslint OK. Lancement du build complet du worktree pg-1020-societes (écrit son
+  dist/, .astro/, public/vendor/)…
+- 19:55 : Build complet OK (268 pages, précache 441, liens OK), captures sans erreur console. Commité sur la branche
+  pg-1020-societes (2989fd2 §5 des sociétés, 204d5a0 politique, CGU et intro des sociétés) et poussé sur
+  origin/pg-1020-societes, pas sur main : mise en ligne juste avant la sortie de la 1.0.20, sur le mot de Raphaël.
+  Réservations gardées jusque-là.
+- 00:14 : Reprise (Producer : 1.0.20 Android peut-être déjà sur Play, mise en ligne aujourd'hui sur le mot de Raphaël)
+  : pg-1020-societes rebasée sur origin/main acbbfa3, date du 28 novembre (15 pages), et sur iPhone le fonctionnement
+  jusqu'à la 1.0.19 rappelé (notre fenêtre d'abord, pas d'AdMob) tant que la 1.0.20 iPhone n'est pas sortie ; 5
+  langues. Lancement du build complet (écrit dist/, .astro/, public/vendor/ du worktree pg-1020-societes)…
+- 00:25 : Build complet OK (269 pages, précache 443, liens OK), eslint, captures sans erreur console ; commit a2fadab
+  (date du 28 novembre, iPhone jusqu'à la 1.0.19).
+- 00:25 : commité et poussé à la demande de l'utilisateur (« Pousse les pages légales de Pétanque Game 1.0.20 sur le
+  site ») : d51c88f, 2d6fda3, 8558f7b, ba4328f, a2fadab ; mes fichiers et cette section seulement. Statut : terminé.
+  Réservations libérées.
+
+## 2026-11-28 — Table Tennis Tactics : page de test (session TableTennis)
+- Statut : en cours (2026-11-28T00:31+01:00). Demande de l'utilisateur : Producer : page de test de Table Tennis
+  Tactics et entrée dans /tests, commit sans pousser
+- Réservations actives : `src/pages/table-tennis-tactics/test.astro`, `src/data/testBuilds.ts`, `src/data/siteNav.ts`,
+  `astro.config.mjs` (worktree website-worktrees/tt-test-page).
+- Ressources : serveur de dev sur le port 4396 ; eslint, `astro check`. Build annoncé ici avant.
+- 00:32 : Page /table-tennis-tactics/test/ écrite sur le modèle de Drone Battle ; carte en tête de /tests/, filtre du
+  sitemap, globIgnores du précache, APP_PAGES de siteNav (et `src/data/siteNav.test.ts`, réservé aussi). npm ci dans le
+  worktree…
+- 00:38 : eslint OK, astro check 0 erreur, vitest testHub et siteNav 6/6, captures clair, sombre, téléphone sans erreur
+  console (carte TT dans /tests/, 0.1.4 lue en direct). Lancement du build complet (écrit dist/, .astro/,
+  public/vendor/ du worktree tt-test-page)…
+- 00:42 : Build complet OK (270 pages, précache 444, liens OK) ; la page n'est ni dans le sitemap ni dans le précache.
+  Commité sur la branche tt-test-page, pas poussé : la mise en ligne attend le mot de Raphaël. Réservations gardées
+  jusque-là.
+
+## 2026-11-28 — Site : revue du design du week-end (session website)
+- Statut : en cours (2026-11-28T08:49+01:00). Demande de l'utilisateur : Producer (Raphaël absent du week-end) : revoir
+  et corriger le design des pages publiques sur la branche we-2026-11-28-design, rien sur main
+- Réservations actives : branche `we-2026-11-28-design` seulement (worktree website-worktrees/we-design) :
+  `src/styles/`, composants et pages publiques touchés, listés à chaque note.
+- Ressources : serveur de dev sur le port 4421 ; eslint, `astro check`. Build annoncé ici avant.
+- 09:04 : Itération 1 dans le worktree we-design : contrastes (Meet sombre date 1,5→7 et places, étapes en sombre, «
+  Nouveau », crédit de la carte), même bord gauche que le menu (.wrapper 76rem, jeux inchangés), légendes au plancher
+  de 15 px, drapeau de la langue en cours en couleurs. Fichiers : src/styles/global.css, src/styles/rencontres.css,
+  src/components/{PetanqueLanding,MoreApps,AppStage,HomeStage,Footer,TabBar,LangSwitch}.astro,
+  src/pages/tests/index.astro. Lancement du build complet (écrit dist/, .astro/, public/vendor/ du worktree we-design)…
+- 09:09 : Build complet OK (270 pages, précache 444, liens OK), eslint, astro check 0 erreur. Itération 1 commitée sur
+  la branche we-2026-11-28-design (1778db8, 97e7a03, bcf2cf2, 08743e8, ea20e79), poussée comme branche, pas sur main.
+  Réservations gardées pour les itérations suivantes.
+- 09:19 : Itération 2 : corrections 5e1b19b (texte des cartes 17 px), dc0ce22 (titre « Nos autres jeux » à la taille
+  des sections) ; propositions à choisir par Raphaël, commits séparés en fin de branche : 9e85462 (ordre de la page
+  Pétanque Game), 75b4391 (un seul bouton en haut de page), 23d6987 (bande « Le studio » sombre). Build complet OK (270
+  pages, précache 444, liens OK), astro check 0 erreur. Poussé sur la branche we-2026-11-28-design, pas sur main.
+- 09:37 : Itération 3 (autres langues, Scan, Dominoland, /jeux/) : 06eac82 bouton Partager 44 px, 98a0b73 fil d'Ariane
+  et notes des mini-jeux à 15 px, c930759 formulaire au tu, 444434a galeries à gauche + lignes à 68ch + pastille «
+  Bientôt » au-dessus du badge, c0d70db titres équilibrés. Contraste : 0 échec sur ces 7 pages. Build complet OK (270
+  pages, précache 444, liens OK). Poussé sur la branche, pas sur main.
+- 09:48 : Itération 4 : b2ea6fe équilibrage des titres limité à h1/h2 (il coupait « au-dessus »), f2281d3 galeries sans
+  rangée orpheline, 62a506d retrait des questions et titres d'étapes ; propositions 082ae0d (bloc final identique) et
+  f09d395 (cartes sombres plus claires). Contraste : 0 échec sur 8 pages en sombre. Build complet OK (270 pages,
+  précache 444, liens OK). Poussé sur la branche, pas sur main.
+- 10:12 : Itération 5 (nouvelle critique sur 52 captures) : 0aa7dea vidéo DG à la hauteur des captures, 0c34600 puis
+  890af39 diapo Scan « 3 scans » remplacée par la 08 des stores 1.2.15 (« 10 scans », copiée en lecture seule depuis
+  Petanque AR/Marketings), a456366 espaces insécables (2 000, 0 mm, 6,99 €), d5bcfbe air avant le pied de page, 8bac305
+  cinq applis sur une rangée. Build complet OK (270 pages, précache 444, liens OK). Poussé sur la branche, pas sur
+  main.
+- 10:29 : Itération 6 : e658f8a marge de 24 px partout sur téléphone, 8416cf4 les 8 visuels Scan 1.2.15 (copiés en
+  lecture seule) avec leurs légendes, 8efd575 pages portfolio Scan recalées, proposition 374c295 (groupes de la carte
+  Meet en pastilles). Tests rencontres 63/63, build complet OK (270 pages, précache 444, liens OK). Poussé sur la
+  branche, pas sur main.
+- 10:40 : Itération 7 : a56e69f engagements des mini-jeux en texte simple, 8d59af8 appli Meet à 15 px et espace avant
+  le pied de page ; essai sur les raccords de tuiles Meet retiré (Leaflet 1.9 les traite déjà par plus-lighter, la
+  trace vient du rendu sans écran). Passe finale : 0 échec de contraste sur 15 pages × clair/sombre × bureau/téléphone
+  (17 avant). Build complet OK. Poussé sur la branche, pas sur main.
+- 10:58 : Itération 8 (pages de téléchargement, 9 pages × 4 vues) : e987435 vignette Meet anglaise sans le fragment «
+  ou », 288ca6a 5 captures sur une rangée (DG), 274568e points du carrousel et pause à 44 px, textes à 15 px, « : » et
+  « · » collés (Scan, Meet, Nino). Contraste : 0 échec sur fonds unis. Build complet OK. Poussé sur la branche, pas sur
+  main.
+- 11:06 : Itération 9 : fc9b71f bande plus sombre sous le titre des héros d'applis sur téléphone (pire pixel Dragon's
+  Gems 2,99 → 5,86:1, mesuré contre le fond réel), 4412785 noms d'applis coupés naturellement (l'équilibrage donnait «
+  Dragon / Gems Swipe »). Build complet OK. Poussé sur la branche, pas sur main.
+- 11:38 : Revue Codex de la branche contre main (3 constats, tous vérifiés et réels) : afeff50 URL versionnées des
+  images remplacées (?v=1215, ?v=2), 14193e7 pastilles Meet : libellé sur le marqueur focalisable, décalage et cadrage
+  à leur taille. Tests rencontres 63/63, astro check 0 erreur, build complet OK. Poussé sur la branche, pas sur main.
+- 13:32 : Itération 11 (accueil + /tests/, critique fraîche) : 67d6a46 /tests/ notes 17 px, Installer 48 px, Page de
+  test 44 px, grille 4 px, rayon 16 px ; dd08da3 accueil téléphone, voile du titre (pire pixel 2,72 → 5,98) ; 996f9a7
+  pied de page téléphone, liens de 44 px. Contraste : 0 échec (seul le libellé sr-only « Dark theme », invisible).
+  eslint, astro check 0 erreur, build 270 pages, précache 444, liens OK. Planches : shots/we-2026-11-28-design/it11/.
+- 16:33 : Itération 12 (/jeux/, /prototypes/, /contact/, critique fraîche) : 59736a8 cartes de jeux, voile plein sous
+  les titres sur 2 lignes (pire 4,31 → 14,9) et cœur touchable sur 44 px ; 5ee5759 /prototypes/ textes 15 px, retour 44
+  px, titres 26 px ; f4f1cb2 formulaire d'idée 15 px ; 9805918 /contact/ bouton e-mail avec son icône, liens 45 px ;
+  b1c3dd6 et les deux autres : place avant le pied de page ; 759f951 espaces insécables. Contraste 0 échec. eslint,
+  astro check 0 erreur, build 270 pages, précache 444, liens OK. Planches : shots/we-2026-11-28-design/it12/.
+- 19:27 : Itération 13 (/about/, /prestations/, /services/) : notes des services lisibles en sombre (2,74 → 7,55:1,
+  couleur de lien, 15 px), marge avant le pied de page et lien « Dis-la-moi » vers /contact/ (81aff85) ; tableaux d'À
+  propos en th/td, valeurs en texte normal, liens labo/prototypes visibles (5228851) ; blocs « Interventions ciblées »
+  sans soulèvement au survol (7774d2d). eslint, astro check 0 erreur, build 270 pages, precache 444, liens OK.
+  Questions : largeur du portrait sur téléphone, rayons, marges des cartes, tailles de titres.
+- 20:43 : Branche poussée sur le site à la demande de Raphaël (4fca8a5, en ligne). Puis « Tout recommandé » relayé par
+  le Producer, sur une nouvelle we-2026-11-28-design : titres de page 42/56 px (4730e67), rayons --radius-s/--radius-l
+  (79bfe9f), marge et titre de carte uniques (c17fe21), portrait 7rem sur téléphone (0440855), tableaux d'À propos à
+  bordure douce (6ea271e), Nino : « Android uniquement » sous le bouton avec le lien App Store (a8ea387). eslint, astro
+  check, build 270 pages, precache 444, liens OK. Pas sur main : sa phrase reste à taper.

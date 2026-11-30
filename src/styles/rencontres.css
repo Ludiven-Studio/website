@@ -2,8 +2,10 @@
    and a generic name here repaints unrelated pages. */
 
 .re-root {
+	/* The small size of this app is the 15 px floor for older readers (24 rules use it). */
+	--text-sm: 0.9375rem;
 	max-width: 780px;
-	margin: 0 auto;
+	margin: 0 auto 4rem;
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;
@@ -471,6 +473,20 @@
 	border: 2px solid #fff;
 }
 .re-cp--stack { box-shadow: 4px -4px 0 -1px #f5dc7a, 0 2px 6px rgba(0, 0, 0, 0.3); }
+/* Several markers in one place: a round badge with their number, the kind in its corner. */
+.re-cp--count {
+	width: 52px;
+	height: 52px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	font: 800 19px/1 system-ui, sans-serif;
+}
+.re-cp--count .re-cp-badge { top: -6px; right: -6px; }
+.re-cp--count .re-cp-badge svg { width: 14px; height: 14px; }
+.re-cp--count-game { background: #ffe1c2; border: 2px solid #f2ae6b; color: #6b3e12; }
+.re-cp--count-tournament { background: #fff1b8; border: 2px solid #e6c24a; color: #5a4708; }
 .re-cp--home {
 	max-width: 150px;
 	height: 32px;
@@ -684,7 +700,9 @@
 .re-card-when { grid-area: when; font-family: var(--font-brand); font-size: var(--text-sm); color: var(--accent-regular); }
 .re-card-title { grid-area: title; font-weight: 600; }
 .re-card-place { grid-area: place; font-size: var(--text-sm); color: var(--gray-300); }
-.re-card-seats { grid-area: seats; font-size: var(--text-sm); color: #1f8f56; white-space: nowrap; }
+.re-card-seats { grid-area: seats; font-size: var(--text-sm); color: #0b6a3a; white-space: nowrap; }
+:root.theme-dark .re-card-when { color: var(--sc-link); }
+:root.theme-dark .re-card-seats:not(.re-card-seats--full) { color: #6ee7a0; }
 .re-card-seats--full { color: var(--gray-300); }
 
 /* ---- My games ---- */
@@ -776,3 +794,4 @@
 .re-queue a { display: flex; gap: 0.75rem; align-items: center; color: inherit; text-decoration: none; padding: 0.5rem; border-radius: 0.5rem; background: var(--re-surface-soft, rgba(0, 0, 0, 0.04)); }
 .re-queue a:hover { background: rgba(0, 0, 0, 0.08); }
 .re-queue img { width: 64px; height: 90px; object-fit: cover; border-radius: 0.25rem; flex: none; }
+:root.theme-dark .leaflet-control-attribution a { color: #00587d; }

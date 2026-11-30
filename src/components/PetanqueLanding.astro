@@ -74,27 +74,11 @@ const jsonLd = [
 			{soon && t.soon && <p class="soon-note">{t.soon}</p>}
 			<div class="as-actions">
 				<a class="sc-btn" href={download}>{DOWNLOAD[lang]} <Icon icon="arrow-right" size="1.1em" /></a>
-				<ShareButton id={app.id} title={app.name} kind={app.id === 'game' ? 'game' : 'app'} lang={lang} />
 			</div>
 		</AppStage>
 	</div>
 
 	<main class="wrapper stack gap-15">
-
-		{t.news && (
-			<section class="stack gap-4">
-				<h2 class="section-title">{t.news.title}</h2>
-				{t.news.intro && <p class="lead">{t.news.intro}</p>}
-				<div class="box grid-2">
-					{t.news.items.map((n) => (
-						<div>
-							<h3>{n.title}</h3>
-							<p>{n.body}</p>
-						</div>
-					))}
-				</div>
-			</section>
-		)}
 
 		<section class="stack gap-4">
 			<h2 class="section-title">{t.stepsTitle}</h2>
@@ -187,6 +171,21 @@ const jsonLd = [
 			</div>
 		</section>
 
+		{t.news && (
+			<section class="stack gap-4">
+				<h2 class="section-title">{t.news.title}</h2>
+				{t.news.intro && <p class="lead">{t.news.intro}</p>}
+				<div class="box grid-2">
+					{t.news.items.map((n) => (
+						<div>
+							<h3>{n.title}</h3>
+							<p>{n.body}</p>
+						</div>
+					))}
+				</div>
+			</section>
+		)}
+
 		{t.makingOfTitle && (
 			<section class="stack gap-4">
 				<h2 class="section-title">{t.makingOfTitle}</h2>
@@ -214,7 +213,7 @@ const jsonLd = [
 				)))}
 			</div>
 			{soon && t.soon && <p class="soon-note">{t.soon}</p>}
-			<p><a class="sc-btn" href={download}>{DOWNLOAD[lang]} <Icon icon="arrow-right" size="1.1em" /></a></p>
+			<p class="closing-actions"><ShareButton id={app.id} title={app.name} kind={app.id === 'game' ? 'game' : 'app'} lang={lang} /></p>
 			<p class="legal" id="support">
 				{t.support} <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>
 			</p>
@@ -274,19 +273,27 @@ const jsonLd = [
 		color: var(--sc-ink);
 	}
 
+	.steps h3 {
+		padding-left: 1.6em;
+		text-indent: -1.6em;
+	}
+
 	.step-n {
 		display: inline-block;
+		text-indent: 0;
 		min-width: 1.6em;
-		color: var(--sc-accent);
+		color: var(--sc-link);
 		font-variant-numeric: tabular-nums;
 	}
 
 	.box p {
 		color: var(--sc-muted);
+		font-size: 1.0625rem;
+		line-height: 1.55;
 	}
-
-	.screens {
-		text-align: center;
+	/* A full-width card stops its lines at a readable length. */
+	.box > p {
+		max-width: 68ch;
 	}
 
 	.screens-grid {
@@ -322,6 +329,9 @@ const jsonLd = [
 
 	.faq summary {
 		cursor: pointer;
+		/* A wrapped question lines up under its first word, not under the triangle. */
+		padding-left: 1.1em;
+		text-indent: -1.1em;
 		color: var(--sc-ink);
 		font-family: var(--font-brand);
 		font-size: var(--text-md);
@@ -349,20 +359,29 @@ const jsonLd = [
 		text-decoration-color: currentColor;
 	}
 
+	.closing-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1rem;
+		align-items: center;
+		justify-content: center;
+	}
+
 	.closing {
 		text-align: center;
 	}
 
 	.legal {
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 
-	/* A store not open yet: the badge faded, its tag on top at full strength. */
+	/* A store not open yet: the badge faded, its tag above it at full strength, clear of the badge's words. */
 	.soon {
 		position: relative;
 		display: block;
 		flex: none;
+		margin-top: 1.1rem;
 	}
 
 	.soon img {
@@ -372,8 +391,8 @@ const jsonLd = [
 
 	.soon-tag {
 		position: absolute;
-		top: -0.85rem;
-		right: -0.5rem;
+		top: -1.55rem;
+		right: -0.25rem;
 		padding: 0.15rem 0.6rem;
 		border-radius: 999px;
 		background: var(--sc-accent);
@@ -410,6 +429,19 @@ const jsonLd = [
 		.screens-grid {
 			grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 			gap: 1.75rem;
+		}
+	}
+	@media (min-width: 64em) {
+		/* Full rows only, whatever the number of shots: 6 or 7 in one row, 8 in two rows of 4. */
+		.screens-grid:has(> :nth-child(6):last-child) {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+		.screens-grid:has(> :nth-child(7):last-child) {
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 1.25rem;
+		}
+		.screens-grid:has(> :nth-child(8):last-child) {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
 		}
 	}
 </style>

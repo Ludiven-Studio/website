@@ -51,9 +51,9 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 		gap: 0.4rem;
 		max-width: 76rem;
 		margin: 0 auto 0.75rem;
-		padding-inline: 1.25rem;
+		padding-inline: 1.5rem;
 		color: var(--sc-muted);
-		font-size: var(--text-sm);
+		font-size: 0.9375rem;
 	}
 	.as-crumb a {
 		color: var(--sc-link);
@@ -91,7 +91,8 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 		content: '';
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(180deg, rgb(26 21 51 / 0) 35%, rgb(26 21 51 / 0.95) 100%);
+		/* A darker band where the title sits: white stays at 4.5:1 over the brightest art (Dragon's Gems' gems). */
+		background: linear-gradient(180deg, rgb(26 21 51 / 0) 25%, rgb(26 21 51 / 0.6) 58%, rgb(26 21 51 / 0.95) 100%);
 	}
 
 	.as-head {
@@ -102,7 +103,7 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.6rem;
-		padding: 0 1.25rem 1rem;
+		padding: 0 1.5rem 1rem;
 	}
 	.as-id {
 		display: flex;
@@ -121,7 +122,7 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 		background: var(--sc-gold);
 		color: var(--sc-gold-ink);
 		font-weight: 700;
-		font-size: 0.8125rem;
+		font-size: 0.9375rem;
 		line-height: 1.4;
 	}
 	.as-title {
@@ -130,6 +131,8 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 		font-size: 2.375rem;
 		line-height: 1.05;
 		color: #fff;
+		/* An app name breaks where it naturally would: balancing gave « Dragon / Gems Swipe ». */
+		text-wrap: wrap;
 	}
 
 	.as-rest {
@@ -138,7 +141,7 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 1rem;
-		padding: 0.75rem 1.25rem 1.75rem;
+		padding: 0.75rem 1.5rem 1.75rem;
 	}
 	.as-tagline {
 		color: var(--sc-gold);
@@ -230,7 +233,7 @@ const { lang, name, icon, kicker, tagline, lead, art, alt = '' } = Astro.props;
 			height: 4.5rem;
 		}
 		.as-kicker {
-			font-size: 0.875rem;
+			font-size: 1rem;
 		}
 		.as-title {
 			font-size: clamp(2.75rem, 4.4vw, 3.75rem);
