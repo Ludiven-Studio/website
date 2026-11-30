@@ -4275,3 +4275,14 @@
   (79bfe9f), marge et titre de carte uniques (c17fe21), portrait 7rem sur téléphone (0440855), tableaux d'À propos à
   bordure douce (6ea271e), Nino : « Android uniquement » sous le bouton avec le lien App Store (a8ea387). eslint, astro
   check, build 270 pages, precache 444, liens OK. Pas sur main : sa phrase reste à taper.
+
+## 2026-11-30 — Nino Rush : page de test 1.0.28 (session Producer)
+- Statut : en cours (2026-11-30T23:51+01:00). Demande de l'utilisateur : Producer (release-publisher) : publier l'APK
+  de test Nino Rush 1.0.28 sur la page /nino-rush/telecharger/, sur « publie nino et drone » de Raphaël (Producer,
+  30-11 vers 23:00)
+- Réservations actives : `src/data/ninoRush.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 23:53 : src/data/ninoRush.ts : APK_VERSION 1.0.28, APK_SIZE 80,7 Mo (APK déjà envoyé, lien vérifié sha256
+  3d375224…9b3d). eslint OK, astro check 0 erreur, capture téléphone OK ; pas de build complet (une constante).
+- 23:53 : commité et poussé sur la parole de Raphaël relayée par le Producer : mon fichier et cette section seulement.
+  Statut : terminé. Réservations libérées.
