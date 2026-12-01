@@ -354,6 +354,7 @@ export async function appStats(u, site, now) {
 		values('ad_start', 'source'),
 	]);
 	const consent = await readConsent(values, os, errors);
+	const coins = await readCoins(values, events);
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
 	const noCancel = Object.hasOwn(NO_CANCEL, baseAppKey(site.domain)) ? NO_CANCEL[baseAppKey(site.domain)] : undefined;
 	const [purchaseOutcomes, signInOutcomes] = await Promise.all([
@@ -371,6 +372,7 @@ export async function appStats(u, site, now) {
 		signIn: { providers: signProvider, results: signResult, outcomes: signInOutcomes },
 		ads: adShow && adTap ? tapRates(adShow, adTap) : null,
 		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
+		coins,
 		retention,
 		consent,
 		errors,
@@ -378,6 +380,40 @@ export async function appStats(u, site, now) {
 }
 
 const rows = (r) => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : []);
+
+/** The coin events an app sends (Pétanque Game, 2026-11): the balance at launch and at a match's end, in bands; the
+ *  « not enough coins » moments; the coins a challenge or a shooting prize gave. */
+export const COIN_EVENTS = { balance: ['app_open', 'balance'], matchEnd: ['match_end', 'coins'], shortItem: ['coins_short', 'item'], shortOffer: ['coins_short', 'offer'], challenges: ['challenge_claim', 'coins'], prizes: ['shots_prize', 'coins'] };
+
+/** The total and the number of events of a property holding amounts. */
+export function amounts(counts) {
+	if (!counts) return null;
+	let total = 0, n = 0;
+	for (const c of counts) {
+		const v = Number(c.key);
+		if (!Number.isFinite(v)) continue;
+		total += v * c.count;
+		n += c.count;
+	}
+	return { total, n };
+}
+
+/** An app's coin figures over 28 days, read only for the events it sent; null when it sends none of them. */
+export async function readCoins(values, events) {
+	const sent = new Set((events ?? []).filter((e) => e.count > 0).map((e) => e.key));
+	const keys = Object.keys(COIN_EVENTS).filter((k) => sent.has(COIN_EVENTS[k][0]));
+	if (!keys.length) return null;
+	const read = Object.fromEntries(await Promise.all(keys.map(async (k) => [k, await values(...COIN_EVENTS[k])])));
+	if (!read.balance && !read.matchEnd && !read.shortItem && !read.challenges && !read.prizes) return null;
+	return {
+		balance: read.balance ?? null,
+		matchEnd: read.matchEnd ?? null,
+		short: read.shortItem ? { items: read.shortItem, offer: read.shortOffer ?? [] } : null,
+		challenges: amounts(read.challenges),
+		prizes: amounts(read.prizes),
+	};
+}
+
 
 /** A logged-in Umami client and every website its user sees. */
 export async function umamiSites(env, fetchFn) {

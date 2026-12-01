@@ -21,6 +21,18 @@ export interface Failure { key: string; outcome?: 'fail' | 'mixed' | 'cancel'; r
 /** cancels: the cancels by reason, platform and version; missing from a cache written before them. */
 export interface Outcomes { split: OutcomeSplit[]; failures: Failure[]; cancels?: Failure[]; read: number; total: number; partial: boolean }
 
+/** An app's coins over 28 days: balance bands at launch and at a match's end, the « not enough coins » moments
+ *  by item and whether an ad offered the rest, the coins challenges and prizes gave (total, events). */
+export interface Coins {
+	balance: Count[] | null;
+	matchEnd: Count[] | null;
+	short: { items: Count[]; offer: Count[] } | null;
+	challenges: { total: number; n: number } | null;
+	prizes: { total: number; n: number } | null;
+}
+export const COIN_EVENTS: Record<'balance' | 'matchEnd' | 'shortItem' | 'shortOffer' | 'challenges' | 'prizes', [string, string]>;
+export function amounts(counts: Count[] | null): { total: number; n: number } | null;
+export function readCoins(values: (event: string, property: string) => Promise<Count[] | null>, events: Count[] | null): Promise<Coins | null>;
 export interface AppStats {
 	id: string;
 	name: string;
@@ -28,6 +40,8 @@ export interface AppStats {
 	/** `prev7`: the 7 days before `d7`; missing from an answer cached before it existed. */
 	periods: { d1: Stats | null; d7: Stats | null; d28: Stats | null; prev7?: Stats | null };
 	events: Count[] | null;
+	/** Missing from an overview cached before it. */
+	coins?: Coins | null;
 	hosts: Host[] | null;
 	/** outcomes: missing from a cache written before them, null when unread or without any result. */
 	purchases: { items: Count[] | null; results: Count[] | null; outcomes?: Outcomes | null };

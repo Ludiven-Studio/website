@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	CACHE_KEY, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
@@ -898,5 +898,31 @@ describe('database figures', () => {
 		expect(t.calls.length).toBe(calls);
 		expect(cache.rows.has(DB_KEY)).toBe(true);
 		expect((await statsHandler({ env: ENV, isAdmin, cache })(post({ action: 'db' }))).status).toBe(503);
+	});
+});
+
+describe('coins', () => {
+	const c = (key: string, count: number) => ({ key, count });
+
+	it('adds up amounts and skips what is not a number', () => {
+		expect(amounts([c('150', 2), c('300', 1), c('x', 4)])).toEqual({ total: 600, n: 3 });
+		expect(amounts(null)).toBeNull();
+	});
+
+	it('reads only the coin events the app sent', async () => {
+		const asked: string[] = [];
+		const values = async (event: string, property: string) => {
+			asked.push(`${event}.${property}`);
+			return event === 'app_open' ? [c('0-99', 5), c('5000+', 1)] : event === 'challenge_claim' ? [c('100', 3)] : [];
+		};
+		const out = await readCoins(values, [c('app_open', 6), c('challenge_claim', 3), c('match_start', 9)]);
+		expect(asked.sort()).toEqual(['app_open.balance', 'challenge_claim.coins']);
+		expect(out).toEqual({ balance: [c('0-99', 5), c('5000+', 1)], matchEnd: null, short: null, challenges: { total: 300, n: 3 }, prizes: null });
+		expect(Object.keys(COIN_EVENTS)).toContain('shortOffer');
+	});
+
+	it('gives null for an app with no coin event', async () => {
+		expect(await readCoins(async () => [], [c('level_end', 4)])).toBeNull();
+		expect(await readCoins(async () => [], null)).toBeNull();
 	});
 });

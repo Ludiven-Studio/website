@@ -32,6 +32,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		signIn: { providers: counts(extra.providers ?? {}), results: counts(extra.signins ?? {}), outcomes: extra.signOut ?? null },
 		ads: extra.ads ?? [],
 		adStarts: extra.adStarts ?? null,
+		coins: extra.coins ?? null,
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
 		consent: extra.consent ?? { answers: [], opens: [], platforms: null },
 		errors: extra.errors ?? [],
@@ -53,6 +54,13 @@ const OVERVIEW = {
 	apps: [
 		app('pg', 'Pétanque Game', 'com.ludivenstudio.petanquegame', [182, 640, 1204], {
 			adStarts: { formats: counts({ rewarded: 1860, interstitial: 420, banner: 310 }), sources: counts({ network: 2410, house: 180 }) },
+			coins: {
+				balance: counts({ '0-99': 210, '100-499': 340, '500-1999': 180, '2000-4999': 60, '5000+': 25 }),
+				matchEnd: counts({ '0-99': 120, '100-299': 260, '300-999': 410, '1000-2999': 150, '3000+': 40 }),
+				short: { items: counts({ coins_m: 34, wardrobe: 21, full: 9 }), offer: counts({ yes: 41, no: 23 }) },
+				challenges: { total: 18600, n: 124 },
+				prizes: { total: 10500, n: 70 },
+			},
 			hosts: [{ host: 'com.ludivenstudio.petanquegame', visitors: 1180, test: false }, { host: 'com.ludivenstudio.petanquegame.dev', visitors: 24, test: true }],
 			items: { coins2: 14, no_ads: 9, coins1: 6, coins3: 3 }, results: { ok: 21, cancel: 9, fail: 2 },
 			providers: { google: 1290, apple: 48 }, signins: { ok: 597, cancel: 7, fail: 729, later: 5 },

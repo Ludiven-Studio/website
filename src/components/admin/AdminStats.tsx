@@ -2,7 +2,8 @@
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, overview, playOrders, purchases, statsMessage, type AppStats, type Count, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { bandRows, offered } from '../../lib/coins';
 import { appColor } from '../../lib/appColors';
 import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
@@ -412,6 +413,53 @@ export function RecentPurchases({ data, message }: { data: Purchases | null; mes
 	);
 }
 
+/** The coins: who holds how many at launch and after a match, when they lack some, what challenges and prizes gave. */
+function CoinsSection({ coins, color }: { coins: Coins; color: string }) {
+	const share = (n: number) => `${Math.round(n * 100)}\u00a0%`;
+	const band = (bands: Count[] | null, label: string) => {
+		const rows = bandRows(bands);
+		return rows.length > 0 && (
+			<div>
+				<h4>{label}</h4>
+				<ul className="ak-bars">
+					{rows.map((r) => (
+						<li key={r.band} title={`${r.band} pièces : ${int.format(r.count)} (${share(r.share)})`}>
+							<span className="ak-bar-label">{r.band}</span>
+							<span className="ak-bar-track"><span className="ak-bar" style={{ width: `${Math.max(2, r.share * 100)}%`, background: color }} /></span>
+							<strong>{share(r.share)}</strong>
+						</li>
+					))}
+				</ul>
+			</div>
+		);
+	};
+	const o = offered(coins.short?.offer);
+	const shortItems = merge(coins.short?.items ?? null);
+	return (
+		<section className="ak-coins">
+			<h3>Pièces <small>28 j</small></h3>
+			<div className="ak-split">
+				{band(coins.balance, 'Solde au lancement')}
+				{band(coins.matchEnd, 'Solde en fin de partie')}
+			</div>
+			{coins.short && (
+				<div>
+					<h4>Pas assez de pièces <small>{int.format(o.all)} fois{o.all ? `, dont ${int.format(o.yes)} avec une pub pour compléter` : ''}</small></h4>
+					<Bars format={(n) => int.format(n)} empty="jamais" rows={shortItems.map(([key, n]) => ({ key, label: productName(key), value: n, color }))} />
+				</div>
+			)}
+			{(coins.challenges || coins.prizes) && (
+				<p className="as-muted">
+					Gagnées : {[
+						coins.challenges && `${int.format(coins.challenges.total)} par ${int.format(coins.challenges.n)} défis`,
+						coins.prizes && `${int.format(coins.prizes.total)} par ${int.format(coins.prizes.n)} lots du concours de tir`,
+					].filter(Boolean).join(' · ')}.
+				</p>
+			)}
+		</section>
+	);
+}
+
 export function AppCard({ app, catalog, title = app.name }: { app: AppStats; catalog: Catalog | null; title?: string }) {
 	// The store build's id: its hostname, else the website's domain.
 	const id = baseAppId(app.hosts?.find((h) => !h.test)?.host ?? app.domain);
@@ -468,6 +516,7 @@ export function AppCard({ app, catalog, title = app.name }: { app: AppStats; cat
 					<OutcomeChips o={app.signIn.outcomes} rows={app.signIn.results} />
 				</section>
 			</div>
+			{app.coins && <CoinsSection coins={app.coins} color={color} />}
 			<Failures what="des achats" o={app.purchases.outcomes} label={productName} />
 			<Cancels what="des achats" o={app.purchases.outcomes} label={productName} />
 			<Failures what="des connexions" o={app.signIn.outcomes} label={provider} />
