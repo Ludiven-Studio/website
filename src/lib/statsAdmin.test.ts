@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, LIVE_KEY, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
-	type Board, type BoardRow, type Live, type Overview, type Purchases, type Revenue,
+	CACHE_KEY, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
@@ -836,5 +836,64 @@ describe('ad starts from the apps', () => {
 			formats: [{ key: 'rewarded', count: 12 }, { key: 'interstitial', count: 6 }, { key: 'banner', count: 5 }],
 			sources: [{ key: 'network', count: 20 }, { key: 'house', count: 3 }],
 		});
+	});
+});
+
+describe('database figures', () => {
+	/** A fake reader: a count per table, the filters it got, and a table that fails. */
+	function fakeTables(counts: Record<string, number>, broken = '') {
+		const calls: { table: string; where: DbFilter[]; column?: string }[] = [];
+		const answer = async (table: string) => {
+			if (table === broken) throw new Error('permission denied');
+			return counts[table] ?? 0;
+		};
+		return {
+			calls,
+			count: (table: string, where: DbFilter[]) => (calls.push({ table, where }), answer(table)),
+			sum: (table: string, column: string, where: DbFilter[]) => (calls.push({ table, where, column }), answer(table)),
+		};
+	}
+
+	it('resolves the dates against now', () => {
+		expect(dbWhere([['gte', 'created_at', { ago: 7 }], ['eq', 'hidden', false], ['gte', 'ends_at', { ago: 0 }]], NOW)).toEqual([
+			['gte', 'created_at', '2026-11-13T12:00:00.000Z'], ['eq', 'hidden', false], ['gte', 'ends_at', NOW.toISOString()],
+		]);
+	});
+
+	it('groups the figures by project, adds up a figure over two tables and flags what waits', async () => {
+		const t = fakeTables({ app_saves: 4, meetup_tournaments: 2, meetup_tournament_reports: 1, meetup_partner_reports: 2, shot_prizes: 30 });
+		const out = await dbFigures(t, NOW);
+		expect(out.apps.map((a) => a.app)).toEqual(['dragon-gems', 'nino-rush', 'petanque-meet', 'petanque-game']);
+		const meet = out.apps.find((a) => a.app === 'petanque-meet')!.figures;
+		expect(meet.find((f) => f.key === 'reports28')).toMatchObject({ value: 3, warn: true });
+		expect(meet.find((f) => f.key === 'posters')).toMatchObject({ value: 2, warn: true });
+		expect(meet.find((f) => f.key === 'events')).toMatchObject({ value: 0, warn: false });
+		expect(t.calls.find((c) => c.column === 'coins')?.table).toBe('shot_prizes');
+		expect(t.calls.filter((c) => c.table === 'app_saves').every((c) => c.where[0][0] === 'eq' && c.where[0][1] === 'app')).toBe(true);
+		expect(out.errors).toEqual([]);
+	});
+
+	it('gives null for a table that fails, and keeps the others', async () => {
+		const out = await dbFigures(fakeTables({ app_saves: 4 }, 'meetup_spots'), NOW);
+		const spots = out.apps.find((a) => a.app === 'petanque-meet')!.figures.find((f) => f.key === 'spots');
+		expect(spots?.value).toBeNull();
+		expect(out.errors).toEqual(['Terrains : permission denied']);
+		expect(out.apps.find((a) => a.app === 'nino-rush')!.figures[0].value).toBe(4);
+	});
+
+	it('answers the db action from the cache for 5 minutes, and refuses without a reader', async () => {
+		const isAdmin = async () => true;
+		const post = (b: unknown) => new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify(b) });
+		const cache = fakeCache();
+		const t = fakeTables({ app_saves: 1 });
+		const first = await (await statsHandler({ env: ENV, isAdmin, cache, tables: t, now: () => NOW })(post({ action: 'db' }))).json() as DbFigures;
+		expect(first.cached).toBe(false);
+		const calls = t.calls.length;
+		expect(calls).toBe(DB_FIGURES.length + 1);
+		const again = await (await statsHandler({ env: ENV, isAdmin, cache, tables: t, now: () => new Date(NOW.getTime() + 4 * 60_000) })(post({ action: 'db' }))).json() as DbFigures;
+		expect(again.cached).toBe(true);
+		expect(t.calls.length).toBe(calls);
+		expect(cache.rows.has(DB_KEY)).toBe(true);
+		expect((await statsHandler({ env: ENV, isAdmin, cache })(post({ action: 'db' }))).status).toBe(503);
 	});
 });

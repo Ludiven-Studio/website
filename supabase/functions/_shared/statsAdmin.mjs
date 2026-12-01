@@ -769,6 +769,62 @@ export async function recentPurchases(env, fetchFn, now) {
 	};
 }
 
+export const DB_KEY = 'db';
+export const DB_CACHE_MINUTES = 5;
+
+// A filter's value: a date `ago` days before now (0: now), or a plain value.
+const ago = (days) => ({ ago: days });
+/** The database figures of each project's page, counted by the function's reader. `warn`: a figure that, above
+ *  zero, waits for someone. `sum`: add up that column instead of counting rows. */
+export const DB_FIGURES = [
+	{ app: 'dragon-gems', key: 'saves', label: 'Sauvegardes en ligne', sub: 'comptes', table: 'app_saves', where: [['eq', 'app', 'dragonsgems']] },
+	{ app: 'dragon-gems', key: 'saves7', label: 'Sauvegardes mises à jour', sub: '7 derniers jours', table: 'app_saves', where: [['eq', 'app', 'dragonsgems'], ['gte', 'updated_at', ago(7)]] },
+	{ app: 'nino-rush', key: 'saves', label: 'Sauvegardes en ligne', sub: 'comptes', table: 'app_saves', where: [['eq', 'app', 'ninorush']] },
+	{ app: 'nino-rush', key: 'saves7', label: 'Sauvegardes mises à jour', sub: '7 derniers jours', table: 'app_saves', where: [['eq', 'app', 'ninorush'], ['gte', 'updated_at', ago(7)]] },
+	{ app: 'petanque-meet', key: 'events', label: 'Parties à venir', sub: 'ouvertes', table: 'meetup_events', where: [['eq', 'status', 'open'], ['gte', 'ends_at', ago(0)]] },
+	{ app: 'petanque-meet', key: 'events28', label: 'Parties créées', sub: '28 derniers jours', table: 'meetup_events', where: [['gte', 'created_at', ago(28)]] },
+	{ app: 'petanque-meet', key: 'signups7', label: 'Inscriptions aux parties', sub: '7 derniers jours', table: 'meetup_signups', where: [['gte', 'created_at', ago(7)]] },
+	{ app: 'petanque-meet', key: 'tournaments', label: 'Concours à venir', sub: 'visibles', table: 'meetup_tournaments', where: [['eq', 'status', 'open'], ['eq', 'hidden', false], ['gte', 'starts_at', ago(0)]] },
+	{ app: 'petanque-meet', key: 'tournaments28', label: 'Concours publiés', sub: '28 derniers jours', table: 'meetup_tournaments', where: [['gte', 'created_at', ago(28)]] },
+	{ app: 'petanque-meet', key: 'posters', label: 'Affiches à valider', sub: 'en attente', table: 'meetup_tournaments', where: [['eq', 'poster_status', 'pending']], warn: true },
+	{ app: 'petanque-meet', key: 'searches', label: 'Recherches de partenaire', sub: 'actives', table: 'meetup_partner_searches', where: [['eq', 'hidden', false], ['gte', 'contest_starts_at', ago(0)]] },
+	{ app: 'petanque-meet', key: 'contacts7', label: 'Contacts entre joueurs', sub: '7 derniers jours', table: 'meetup_partner_contacts', where: [['gte', 'created_at', ago(7)]] },
+	{ app: 'petanque-meet', key: 'reports28', label: 'Signalements', sub: 'concours et recherches, 28 jours', table: ['meetup_tournament_reports', 'meetup_partner_reports'], where: [['gte', 'created_at', ago(28)]], warn: true },
+	{ app: 'petanque-meet', key: 'spots', label: 'Terrains', sub: 'sur la carte', table: 'meetup_spots', where: [] },
+	{ app: 'petanque-game', key: 'prizes7', label: 'Lots du concours de tir', sub: 'gagnants, 7 derniers jours', table: 'shot_prizes', where: [['gte', 'created_at', ago(7)]] },
+	{ app: 'petanque-game', key: 'coins7', label: 'Pièces distribuées', sub: 'concours de tir, 7 derniers jours', table: 'shot_prizes', where: [['gte', 'created_at', ago(7)]], sum: 'coins' },
+];
+
+/** A spec's filters with their dates resolved against now. */
+export function dbWhere(where, now) {
+	return where.map(([op, column, value]) => [op, column, value && typeof value === 'object' && 'ago' in value
+		? new Date(now.getTime() - value.ago * 86_400_000).toISOString() : value]);
+}
+
+/** Every project's database figures through reader.count(table, where) and reader.sum(table, column, where);
+ *  a table that fails gives null and an error line, never the whole answer. */
+export async function dbFigures(reader, now) {
+	const errors = [];
+	const read = await Promise.all(DB_FIGURES.map(async (f) => {
+		const where = dbWhere(f.where, now);
+		try {
+			const tables = Array.isArray(f.table) ? f.table : [f.table];
+			const values = await Promise.all(tables.map((t) => (f.sum ? reader.sum(t, f.sum, where) : reader.count(t, where))));
+			return { f, value: values.reduce((a, b) => a + num(b), 0) };
+		} catch (e) {
+			errors.push(`${f.label} : ${String(e?.message ?? e).slice(0, 120)}`);
+			return { f, value: null };
+		}
+	}));
+	const apps = [];
+	for (const { f, value } of read) {
+		let app = apps.find((a) => a.app === f.app);
+		if (!app) apps.push(app = { app: f.app, figures: [] });
+		app.figures.push({ key: f.key, label: f.label, sub: f.sub, value, warn: !!f.warn && (value ?? 0) > 0 });
+	}
+	return { generatedAt: now.toISOString(), apps, errors };
+}
+
 /**
  * The function's request handler. deps:
  * - env: UMAMI_URL, UMAMI_USER, UMAMI_PASSWORD, PROMO_ADMIN_USER_ID, LEVELPLAY_SECRET_KEY, LEVELPLAY_REFRESH_TOKEN,
@@ -776,9 +832,11 @@ export async function recentPurchases(env, fetchFn, now) {
  * - isAdmin(req): true for Raphaël's account only (the same check as promo-admin);
  * - cache: { get(key) → { body, fetchedAt } | null, put(key, body) };
  * - board: { list() → studio_board rows } for /admin/versions/;
+ * - presence: { counts() → [{ app, online }] } for the live action;
+ * - tables: { count(table, where), sum(table, column, where) } for the db action (read only);
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, presence, fetch: fetchFn = fetch, now = () => new Date() }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, tables, fetch: fetchFn = fetch, now = () => new Date() }) {
 	return async (req) => {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -858,6 +916,15 @@ export function statsHandler({ env, isAdmin, cache, board, presence, fetch: fetc
 				return json({ error: 'LevelPlay did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
 			}
 			await Promise.resolve().then(() => cache.put(REVENUE_KEY, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
+		if (body?.action === 'db') {
+			if (!tables) return json({ error: 'not configured' }, 503);
+			const at = now();
+			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(DB_KEY)).catch(() => null);
+			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < DB_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			const data = await dbFigures(tables, at);
+			await Promise.resolve().then(() => cache.put(DB_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview, minutes: CACHE_MINUTES }

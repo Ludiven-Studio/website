@@ -175,12 +175,25 @@ export const LIVE_CACHE_MINUTES: number;
 export const PRESENCE_APPS: Record<string, string>;
 export function readActive(raw: unknown): number;
 export function liveCounts(env: StatsEnv, fetchFn: typeof fetch, presence: { counts(): Promise<{ app: string; online: number }[]> } | undefined, now: Date): Promise<Live>;
+/** A database filter: [operator, column, value]; a value { ago: days } is a date that many days before now. */
+export type DbFilter = ['eq' | 'gte' | 'lt', string, unknown];
+export interface DbFigureSpec { app: string; key: string; label: string; sub: string; table: string | string[]; where: DbFilter[]; warn?: boolean; sum?: string }
+export interface DbFigure { key: string; label: string; sub: string; value: number | null; warn: boolean }
+export interface DbApp { app: string; figures: DbFigure[] }
+export interface DbFigures { generatedAt: string; apps: DbApp[]; errors: string[]; cached?: boolean }
+export interface DbReader { count(table: string, where: DbFilter[]): Promise<number>; sum(table: string, column: string, where: DbFilter[]): Promise<number> }
+export const DB_KEY: string;
+export const DB_CACHE_MINUTES: number;
+export const DB_FIGURES: DbFigureSpec[];
+export function dbWhere(where: DbFilter[], now: Date): DbFilter[];
+export function dbFigures(reader: DbReader, now: Date): Promise<DbFigures>;
 export function statsHandler(deps: {
 	env: StatsEnv;
 	isAdmin: (req: Request) => Promise<boolean>;
 	cache: Cache;
 	board?: { list(): Promise<BoardRow[]> };
 	presence?: { counts(): Promise<{ app: string; online: number }[]> };
+	tables?: DbReader;
 	fetch?: typeof fetch;
 	now?: () => Date;
 }): (req: Request) => Promise<Response>;

@@ -15,13 +15,14 @@
 // ASC_PRIVATE_KEY (the .p8's text) and ASC_VENDOR_NUMBER, an App Store Connect team key with the Sales role, for the
 // App Store's in-app sales of /admin/revenus/ (_shared/appStoreSales.mjs, with the ECB's euro rates).
 // The « live » action also reads app_presence (read only), counted as app-presence does: heard in the last 6 minutes,
-// from the second beat.
+// from the second beat. The « db » action counts rows of the apps' own tables (read only, never a row's content):
+// cloud saves, Pétanque Meet's games, contests and partner searches, Pétanque Game's shooting prizes; _shared's DB_FIGURES lists them.
 // Deploy: supabase functions deploy stats-admin --project-ref mzrdfahmzllgbpudpsdi
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
 import { statsHandler } from '../_shared/statsAdmin.mjs';
-import type { BoardRow } from '../_shared/statsAdmin.d.mts';
+import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
 
 const env = Deno.env.toObject();
 const db = createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -64,4 +65,20 @@ const presence = {
 	},
 };
 
-Deno.serve(statsHandler({ env, isAdmin, cache, board, presence }));
+// deno-lint-ignore no-explicit-any
+const filtered = (q: any, where: DbFilter[]) => where.reduce((x, [op, column, value]) => x[op](column, value), q);
+
+const tables = {
+	async count(table: string, where: DbFilter[]) {
+		const { count, error } = await filtered(db.from(table).select('*', { count: 'exact', head: true }), where);
+		if (error) throw new Error(error.message);
+		return count ?? 0;
+	},
+	async sum(table: string, column: string, where: DbFilter[]) {
+		const { data, error } = await filtered(db.from(table).select(column).limit(10_000), where);
+		if (error) throw new Error(error.message);
+		return ((data ?? []) as Record<string, unknown>[]).reduce((n, r) => n + (Number(r[column]) || 0), 0);
+	},
+};
+
+Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables }));
