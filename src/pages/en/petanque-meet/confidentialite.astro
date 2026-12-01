@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Pétanque Meet mobile app</strong>
 			(<code>com.ludivenstudio.petanquemeet</code>) and the meet-up map it shares with the website
 			(<a href="/en/petanque-meet/">ludiven-studio.fr/petanque-meet</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a>. Last updated: 25 November 2026 (when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics).
+			<a href="/confidentialite/">own policy</a>. Last updated: 1 December 2026 (on iPhone, since 1.1.6, Apple's tracking question is the only question about ads).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -302,9 +302,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				asked again after 6 months. Since versions 1.0.6 (beta) and 1.1.0, it is also counted, with no identifier, in our usage statistics (see §8). When you made your choice (first launch, settings or when asking for a reward) and, on an iPhone, your answer to Apple's tracking question are counted too, still with no identifier. <strong>If you refuse, no advertising module is started</strong> and
 				nothing is sent to them: only our banner for our other apps is shown. You can change your mind at any
 				time: "Account and help" → "Ad choices". If you withdraw your consent, our partners' banner disappears
-				at once and the app reports the withdrawal to Unity LevelPlay. On iPhone, after an "Accept", the app
-				also asks for Apple's tracking permission; without it, the iPhone's advertising identifier is not used
-				and the ads are not personalised.
+				at once and the app reports the withdrawal to Unity LevelPlay. On iPhone, since version 1.1.6, Apple's tracking question is the only one: if you allow tracking, a card
+				tells you about these ads with a single "OK" button, which counts as your consent; if you refuse it, or tracking
+				is restricted, no window about ads shows, the "Ad choices" row is hidden, no ad module is started and nothing
+				is kept. If you change your answer later in the iPhone's settings, the app follows it when you come back. Up to
+				1.1.5, on iPhone, after an "Accept", the app also asked for Apple's tracking permission; without it, the
+				iPhone's advertising identifier was not used and the ads were not personalised.
 			</p>
 			<p>
 				With your consent, to show ads, choose them according to your interests, measure them and fight fraud,
