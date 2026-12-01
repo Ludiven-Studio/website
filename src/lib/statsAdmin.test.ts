@@ -577,9 +577,12 @@ describe('the revenue action', () => {
 			{ date: '2026-11-20', appName: 'Petanque game', platform: 'iOS', revenue: 2 },
 			{ date: '2026-11-20', appName: "Dragon's Gems", platform: 'Android', revenue: 1 },
 			{ date: '2026-11-20', appName: 'Dragons Gems', platform: 'iOS', revenue: 1 },
+			{ date: '2026-11-20', appName: 'Dragon Gems Swipe', platform: 'Android', revenue: 0.5 },
+			{ date: '2026-11-20', appName: 'Dragon Gems Swipe: Bijou', platform: 'iOS', revenue: 0.25 },
 		];
 		const r = revenueSummary(rows, NOW);
-		expect(r.apps.map((a) => [a.name, a.month])).toEqual([['Pétanque Game', 3], ["Dragon's Gems", 2]]);
+		expect(r.apps.map((a) => [a.name, a.month])).toEqual([['Pétanque Game', 3], ["Dragon's Gems", 2], ['Dragon Gems Swipe', 0.75]]);
+		expect(r.apps[2].platforms.map((p) => p.platform).sort()).toEqual(['android', 'ios']);
 	});
 
 	it('gets a token, reads every page, then serves the cache for an hour', async () => {

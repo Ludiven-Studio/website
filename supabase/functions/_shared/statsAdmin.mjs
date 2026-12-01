@@ -517,7 +517,8 @@ export function adFormat(v) {
 // LevelPlay's networkName values (docs: naming and configurations), as the page shows them.
 export const NETWORK_NAMES = { unityAds: 'Unity Ads', ironSource: 'ironSource Ads', ironSourceExchange: 'ironSource Ads' };
 
-const appName = (name) => name.replace(/\s*\((android|ios)\)\s*$/i, '');
+// « (Android) », « (iOS) » and a store subtitle (« Dragon Gems Swipe: Bijou ») name the same app.
+const appName = (name) => name.replace(/\s*\((android|ios)\)\s*$/i, '').replace(/\s*:\s.*$/, '');
 // One app whatever the accents, apostrophes or case of its name on each platform.
 const appId = (name) => appName(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
