@@ -74,3 +74,18 @@ export function projectLine(d: ProjectData): string {
 	if (d.board?.waits.length) parts.push(`${d.board.waits.length} t'attend${d.board.waits.length > 1 ? 'ent' : ''}`);
 	return parts.join(' · ');
 }
+
+export type TopBy = 'visitors' | 'revenue';
+export interface TopRow { key: string; name: string; visitors: number | null; revenue: number | null }
+
+/** The projects that do best, by Umami visitors over 7 days or net income in euros over 30 days; a project with
+ *  neither figure is left out. */
+export function topProjects(overview: Overview | null, apps: IncomeApp[] | null, by: TopBy, n = 5): TopRow[] {
+	return PROJECTS.map((p) => {
+		const d = projectData(p.key, { overview, income: apps });
+		return { key: p.key, name: p.name, visitors: d.stats?.periods.d7?.visitors ?? null, revenue: d.income?.total ?? null };
+	})
+		.filter((r) => (r.visitors ?? 0) > 0 || (r.revenue ?? 0) > 0)
+		.sort((a, b) => (b[by] ?? -1) - (a[by] ?? -1) || (b.visitors ?? 0) - (a.visitors ?? 0))
+		.slice(0, n);
+}

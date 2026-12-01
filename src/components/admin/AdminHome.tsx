@@ -16,13 +16,14 @@ import type { Live, Overview } from '../../lib/statsAdmin';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { AppName } from './AdminParts';
-import { projectHref, projectKey } from '../../lib/adminProject';
+import { projectHref, projectKey, topProjects, type TopBy } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 // The studio's apps in the order of their colours.
 const APPS = ['Pétanque Game', "Dragon's Gems", 'Pétanque Meet', 'Nino Rush', 'Pétanque Scan'];
 
-interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[] }
+interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; top?: boolean }
 type Build = { name: string; version: string; date: Date | null };
 type Money = HomeMoney & { why: string };
 const TICK_MS = 60_000;
@@ -51,6 +52,7 @@ export default function AdminHome() {
 	const [signInError, setSignInError] = useState<string | null>(null);
 	// Every money source at once, so a figure never switches source as the answers come in.
 	const [money, setMoney] = useState<Money | null>(null);
+	const [topBy, setTopBy] = useState<TopBy>('visitors');
 	const signedIn = STATS_LOCAL || !!session;
 
 	useEffect(() => {
@@ -145,13 +147,14 @@ export default function AdminHome() {
 		return d ? { delta: deltaLabel(d, unit), up: d > 0 } : {};
 	};
 	const present = now ? liveTile(now) : null;
+	const top = topProjects(ov, counted?.apps ?? null, topBy);
 	const tiles: Tile[] = [
 		{
 			href: '/admin/stats/', title: 'En ce moment', text: 'Les personnes dans chaque appli, à la minute.',
 			figure: present ? int.format(present.total) : undefined,
 			lines: present ? [`personne${present.total > 1 ? 's' : ''} en ce moment`, ...present.lines] : [liveError ?? undefined],
 		},
-		{ href: '/admin/projet/', title: 'Projets', text: 'Chaque projet sur une page : versions, base de données, statistiques, revenus et avis.' },
+		{ href: '/admin/projet/', title: 'Projets', text: 'Chaque projet sur une page : versions, base de données, statistiques, revenus et avis.', top: true },
 		{
 			href: '/admin/stats/', title: 'Statistiques', text: 'Visiteurs, achats, connexions et pubs maison, appli par appli.',
 			figure: stats ? int.format(stats.visitors7) : undefined, ...badge('visitors'),
@@ -199,7 +202,31 @@ export default function AdminHome() {
 			</div>
 			{(error || signInError) && <p className="pa-card as-error">{error ?? signInError}</p>}
 			<ul className="ah-tiles">
-				{tiles.map((t) => (
+				{tiles.map((t) => t.top ? (
+					<li key={t.title}>
+						<div className="ak-tile ah-tile ah-top">
+							<span>{t.title}</span>
+							{top.length > 0 && (
+								<>
+									<span className="ah-toggle" role="group" aria-label="Classer par visiteurs sur 7 jours ou revenus sur 30 jours">
+										{(['visitors', 'revenue'] as const).map((by) => (
+											<button key={by} type="button" aria-pressed={topBy === by} onClick={() => setTopBy(by)}>{by === 'visitors' ? 'Visiteurs' : 'Revenus'}</button>
+										))}
+									</span>
+									<ol>
+										{top.map((r) => (
+											<li key={r.key}>
+												<a href={projectHref(r.key)}><AppName name={r.name} of={r.key} /></a>
+												<small title="Visiteurs sur 7 jours · revenus nets sur 30 jours">{r.visitors === null ? '–' : int.format(r.visitors)} · {r.revenue === null ? '–' : eur.format(r.revenue)}</small>
+											</li>
+										))}
+									</ol>
+								</>
+							)}
+							<a className="ah-all" href={t.href}>{top.length ? 'Tous les projets' : t.text}</a>
+						</div>
+					</li>
+				) : (
 					<li key={t.title}>
 						<a className="ak-tile ah-tile" href={t.href}>
 							<span>{t.title}</span>

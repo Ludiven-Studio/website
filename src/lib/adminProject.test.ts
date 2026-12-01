@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROJECTS, projectData, projectFrom, projectHref, projectKey, projectLine } from './adminProject';
+import { PROJECTS, projectData, projectFrom, projectHref, projectKey, projectLine, topProjects } from './adminProject';
 import type { Board, DbFigures, Live, Overview, PlayOrders, Purchases, Reviews } from './statsAdmin';
 
 describe('projectKey', () => {
@@ -57,5 +57,26 @@ describe('projectData', () => {
 		expect(d.stats).toBeUndefined();
 		expect(projectData('nino-rush', {}).purchases).toEqual([]);
 		expect(projectLine(projectData('nino-rush', {}))).toBe('');
+	});
+});
+
+describe('topProjects', () => {
+	const ov = { generatedAt: '', apps: [
+		{ name: 'Pétanque Game', domain: 'pg', periods: { d7: { visitors: 640 } } },
+		{ name: 'Nino Rush', domain: 'nino', periods: { d7: { visitors: 170 } } },
+		{ name: 'Pétanque Scan', domain: 'scan', periods: { d7: { visitors: 0 } } },
+		{ name: 'Pétanque Meet', domain: 'meet', periods: {} },
+	] } as unknown as Overview;
+	const money = [
+		{ key: 'nino-rush', name: 'Nino Rush', total: 80 },
+		{ key: 'petanque-game', name: 'Pétanque Game', total: 44 },
+		{ key: 'dragon-gems', name: "Dragon's Gems", total: 3 },
+	] as unknown as Parameters<typeof topProjects>[1];
+
+	it('sorts by visitors or by revenue and leaves out projects with neither', () => {
+		expect(topProjects(ov, money, 'visitors').map((r) => r.key)).toEqual(['petanque-game', 'nino-rush', 'dragon-gems']);
+		expect(topProjects(ov, money, 'revenue').map((r) => r.key)).toEqual(['nino-rush', 'petanque-game', 'dragon-gems']);
+		expect(topProjects(ov, money, 'revenue', 1)[0]).toEqual({ key: 'nino-rush', name: 'Nino Rush', visitors: 170, revenue: 80 });
+		expect(topProjects(null, null, 'visitors')).toEqual([]);
 	});
 });
