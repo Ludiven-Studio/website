@@ -94,6 +94,11 @@ if (path === '/' || path === '') {
 		{(isGamePage || gameChrome) && <GameFullscreen />}
 
 		<script>
+			import { startStoreCampaign } from '../lib/storeCampaignClient';
+			startStoreCampaign();
+		</script>
+
+		<script>
 			// Add “loaded” class once the document has completely loaded.
 			addEventListener('load', () => document.documentElement.classList.add('loaded'));
 

@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { clickData, readUtm, storeOf, withCampaign } from './storeCampaign';
+
+const PLAY = 'https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame';
+const APPLE = 'https://apps.apple.com/fr/app/petanque-game/id6827514133';
+
+describe('storeCampaign', () => {
+	it('reads the utm_* of an address, trimmed and capped', () => {
+		expect(readUtm('?utm_source=facebook&utm_medium=paid&utm_campaign=pg-noel&x=1')).toEqual({ utm_source: 'facebook', utm_medium: 'paid', utm_campaign: 'pg-noel' });
+		expect(readUtm('?utm_source=%20&fbclid=abc')).toEqual({});
+		expect(readUtm(`?utm_campaign=${'a'.repeat(80)}`).utm_campaign).toHaveLength(60);
+	});
+
+	it("knows the studio apps' store links only", () => {
+		expect(storeOf(PLAY)).toEqual({ store: 'play', app: 'petanque-game' });
+		expect(storeOf(APPLE)).toEqual({ store: 'appstore', app: 'petanque-game' });
+		expect(storeOf('https://apps.apple.com/fr/app/skoolz/id6744245849')).toBeNull();
+		expect(storeOf('https://play.google.com/store/apps/details?id=com.meltyn.higow')).toBeNull();
+		expect(storeOf('/jeux/')).toBeNull();
+	});
+
+	it("puts the campaign in Google Play's referrer, utm_source=site without one", () => {
+		const q = new URL(withCampaign(PLAY, { utm_source: 'facebook', utm_medium: 'paid', utm_campaign: 'pg-noel' })).searchParams;
+		expect(q.get('id')).toBe('com.ludivenstudio.petanquegame');
+		expect(q.get('referrer')).toBe('utm_source=facebook&utm_medium=paid&utm_campaign=pg-noel');
+		expect(new URL(withCampaign(PLAY, {})).searchParams.get('referrer')).toBe('utm_source=site');
+		expect(withCampaign(`${PLAY}&referrer=old`, {})).not.toContain('old');
+	});
+
+	it("adds Apple's tokens only with a provider id and a campaign", () => {
+		expect(withCampaign(APPLE, { utm_campaign: 'pg-noel' }, '')).toBe(APPLE);
+		expect(withCampaign(APPLE, {}, '123456')).toBe(APPLE);
+		const q = new URL(withCampaign(APPLE, { utm_source: 'facebook', utm_campaign: 'pg-noel' }, '123456')).searchParams;
+		expect([q.get('pt'), q.get('ct'), q.get('mt')]).toEqual(['123456', 'pg-noel', '8']);
+	});
+
+	it('leaves client apps and other links unchanged', () => {
+		const higow = 'https://play.google.com/store/apps/details?id=com.meltyn.higow';
+		expect(withCampaign(higow, { utm_campaign: 'x' }, '1')).toBe(higow);
+	});
+
+	it('builds the click event with the campaign only when there is one', () => {
+		expect(clickData({ store: 'play', app: 'petanque-game' }, {}, 'fr-FR', '/petanque-game/')).toEqual({ store: 'play', app: 'petanque-game', lang: 'fr', page: '/petanque-game/' });
+		expect(clickData({ store: 'appstore', app: 'petanque-game' }, { utm_source: 'facebook', utm_campaign: 'pg-noel', utm_medium: 'paid' }, 'en', '/en/')).toEqual({
+			store: 'appstore', app: 'petanque-game', lang: 'en', page: '/en/', utm_source: 'facebook', utm_campaign: 'pg-noel',
+		});
+	});
+});
