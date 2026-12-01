@@ -16,6 +16,7 @@ import type { Live, Overview } from '../../lib/statsAdmin';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { AppName } from './AdminParts';
+import { projectHref, projectKey } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
 // The studio's apps in the order of their colours.
@@ -150,6 +151,7 @@ export default function AdminHome() {
 			figure: present ? int.format(present.total) : undefined,
 			lines: present ? [`personne${present.total > 1 ? 's' : ''} en ce moment`, ...present.lines] : [liveError ?? undefined],
 		},
+		{ href: '/admin/projet/', title: 'Projets', text: 'Chaque projet sur une page : versions, base de données, statistiques, revenus et avis.' },
 		{
 			href: '/admin/stats/', title: 'Statistiques', text: 'Visiteurs, achats, connexions et pubs maison, appli par appli.',
 			figure: stats ? int.format(stats.visitors7) : undefined, ...badge('visitors'),
@@ -213,7 +215,7 @@ export default function AdminHome() {
 				))}
 			</ul>
 			<p className="ak-legend ah-apps" aria-label="La couleur de chaque appli, la même sur toutes les pages">
-				{APPS.map((a) => <AppName key={a} name={a} />)}
+				{APPS.map((a) => <a key={a} href={projectHref(projectKey(a) ?? '')}><AppName name={a} /></a>)}
 			</p>
 		</div>
 	);

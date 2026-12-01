@@ -1,0 +1,246 @@
+// /admin/projet/?app=<key>: everything the admin pages know about one project on one page: who is in it now, its
+// versions and what waits, its database figures, its Umami statistics, its money and its store reviews. Without
+// ?app=, the list of projects. The cards are the other pages' own, fed with this project's part of each source.
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import GoogleSignIn from './GoogleSignIn';
+import {
+	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, live, overview, playOrders, purchases, rates, revenue, reviews, statsMessage,
+	type AppStoreSales, type Board, type DbFigures, type Live, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type Reviews,
+} from '../../lib/statsAdmin';
+import { PROJECTS, projectData, projectFrom, projectHref, projectLine, type Project, type ProjectData } from '../../lib/adminProject';
+import { LIVE_RELOAD_MS } from '../../lib/adminHome';
+import { income } from '../../lib/income';
+import { startsLine } from '../../lib/adFormats';
+import { appColor } from '../../lib/appColors';
+import { STORE_NAMES } from '../../lib/reviews';
+import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
+import { useAdminSession } from './useAdminSession';
+import { Help, Pill, Tile } from './AdminParts';
+import { AppCard as StatsCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
+import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
+import { AppCard as BoardCard } from './AdminVersions';
+import { Rating, ReviewItem } from './AdminReviews';
+
+const int = new Intl.NumberFormat('fr-FR');
+const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
+const usd = (currency: string) => {
+	const f = new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: 2 });
+	return (n: number) => f.format(n);
+};
+const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+const REVIEWS_SHOWN = 5;
+
+interface Loaded {
+	board: Board | null; live: Live | null; overview: Overview | null; revenue: Revenue | null; purchases: Purchases | null;
+	orders: PlayOrders | null; apple: AppStoreSales | null; rates: Rates | null; reviews: Reviews | null; db: DbFigures | null;
+}
+const NOTHING: Loaded = { board: null, live: null, overview: null, revenue: null, purchases: null, orders: null, apple: null, rates: null, reviews: null, db: null };
+
+function dbMessage(e: unknown): string {
+	if (e instanceof StatsError && e.status === 400) return "attend le redéploiement de stats-admin (action « db »)";
+	return statsMessage(e);
+}
+
+function ProjectNav({ current }: { current: Project | null }) {
+	return (
+		<nav className="ap-nav" aria-label="Projets">
+			<a href="/admin/projet/" aria-current={current ? undefined : 'page'}>Tous</a>
+			{PROJECTS.map((p) => (
+				<a key={p.key} href={projectHref(p.key)} aria-current={current?.key === p.key ? 'page' : undefined} style={{ '--app': appColor(p.name, p.key) } as CSSProperties}>
+					<i aria-hidden="true" />{p.name}
+				</a>
+			))}
+		</nav>
+	);
+}
+
+function DbCard({ d, problem }: { d: ProjectData; problem: string | null }) {
+	return (
+		<section className="pa-card ak-card">
+			<header><h2>Base de données <small>comptes seulement, gardés 5 min</small></h2></header>
+			{problem && <p className="as-muted">{problem}</p>}
+			{d.db ? (
+				<div className="ak-tiles ap-db">
+					{d.db.figures.map((f) => (
+						<Tile key={f.key} label={f.label}
+							value={f.value === null ? '–' : f.warn ? <span className="ak-warn-text">{int.format(f.value)}</span> : int.format(f.value)}
+							sub={f.value === null ? 'non lu' : f.sub} />
+					))}
+				</div>
+			) : !problem && <p className="as-muted">Ce projet n'a pas de table à lui dans la base du site.</p>}
+		</section>
+	);
+}
+
+function ReviewsCard({ d, data }: { d: ProjectData; data: Reviews }) {
+	const stores = d.rating?.stores ?? [];
+	return (
+		<section className="pa-card ak-card">
+			<header><h2>Avis des stores</h2><a className="pa-note" href="/admin/avis/">Tous les avis</a></header>
+			{stores.length ? (
+				<dl className="ak-rows">
+					{stores.map((s) => (
+						<div key={s.store}><dt>{STORE_NAMES[s.store]}</dt><dd>{s.store === 'play' && data.play !== 'ok' ? <span className="as-muted">pas encore lu</span> : <Rating r={s} />}</dd></div>
+					))}
+				</dl>
+			) : <p className="as-muted">Pas encore sur les stores.</p>}
+			{d.reviews.length > 0 && (
+				<>
+					<h3>Derniers avis <small>Google Play</small></h3>
+					<ul className="av-list">{d.reviews.slice(0, REVIEWS_SHOWN).map((r) => <ReviewItem key={`${r.at}-${r.stars}-${r.text.slice(0, 20)}`} r={r} name={d.rating?.name ?? r.app} />)}</ul>
+				</>
+			)}
+		</section>
+	);
+}
+
+function ProjectPage({ project, data, catalog, problems }: { project: Project; data: Loaded; catalog: Catalog | null; problems: Record<string, string | null> }) {
+	const r = income({ revenue: data.revenue, orders: data.orders, apple: data.apple, seen: data.purchases, rates: data.rates, now: new Date() });
+	const d = projectData(project.key, { ...data, income: r.apps });
+	const bought = data.purchases && { ...data.purchases, purchases: d.purchases, counted: d.purchases.filter((p) => COUNTED_KINDS.includes(p.kind)).length };
+	const sold = data.orders && { ...data.orders, orders: d.orders };
+	const now = data.board ? Date.parse(data.board.generatedAt) : Date.now();
+	const money = d.income;
+	const houseShows = d.stats?.ads ? d.stats.ads.reduce((n, a) => n + a.show, 0) : null;
+	const average = d.rating?.stores.filter((s) => s.live && s.average !== null) ?? [];
+	return (
+		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
+			<h2 className="ap-title"><i aria-hidden="true" />{project.name}</h2>
+			<div className="ak-tiles">
+				<Tile label="En ce moment" value={d.live?.live == null ? '–' : int.format(d.live.live)}
+					sub={d.live ? (d.live.source === 'presence' ? `téléphones en jeu (${d.live.minutes} min)` : `visiteurs (${d.live.minutes} min)`) : problems.live ?? 'pas suivi'} />
+				<Tile label="Visiteurs · 7 jours" value={d.stats?.periods.d7 ? int.format(d.stats.periods.d7.visitors) : '–'} sub={d.stats ? 'Umami' : 'pas de site Umami'} />
+				<Tile label="Revenus · 30 jours" value={money ? eur.format(money.total) : '–'}
+					sub={money ? [money.ads && `pub ${eur.format(money.ads)}`, money.play && `Play ${eur.format(money.play)}`, money.appstore && `App Store ${eur.format(money.appstore)}`].filter(Boolean).join(' · ') || 'net, en euros' : 'rien sur 30 jours'} />
+				<Tile label="Note" value={average.length ? average.map((s) => `★ ${s.average?.toFixed(1).replace('.', ',')}`).join(' · ') : '–'}
+					sub={average.length ? average.map((s) => `${STORE_NAMES[s.store]} ${int.format(s.count)}`).join(' · ') : 'pas encore de note'} />
+			</div>
+			{d.board ? (
+				<div className="ap-pair">
+					<BoardCard app={d.board} now={now} rated={data.reviews} title="Versions" />
+					{d.board.waits.length > 0 && (
+						<section className="pa-card ak-card">
+							<header><h2>T'attend</h2></header>
+							<ul className="ak-waits">{d.board.waits.map((w) => <li key={w}><Pill tone="warn">à faire</Pill><span>{w}</span></li>)}</ul>
+						</section>
+					)}
+				</div>
+			) : data.board && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
+			<DbCard d={d} problem={problems.db} />
+			{d.stats ? <StatsCard app={d.stats} catalog={catalog} title="Statistiques Umami" /> : data.overview && <p className="pa-card as-muted">Aucun site Umami pour ce projet.</p>}
+			{d.revenue && data.revenue && (
+				<RevenueCard app={d.revenue} fmt={usd(data.revenue.currency)} monthStart={data.revenue.monthStart} starts={startsLine(d.stats?.adStarts ?? null)} title="Publicité LevelPlay" />
+			)}
+			{!d.revenue && money && money.inApp.last30 > 0 && (
+				<InAppCard name={project.name} app={money} days={r.days} monthStart={r.monthStart} shows={houseShows} />
+			)}
+			{sold && d.orders.length > 0 && <PlayOrdersCard data={sold} message={null} />}
+			{bought && d.purchases.length > 0 && <RecentPurchases data={bought} message={null} />}
+			{data.reviews && <ReviewsCard d={d} data={data.reviews} />}
+			<Help>
+				<p>
+					Cette page reprend, pour ce seul projet, les cartes des autres pages de l'admin : Versions, Statistiques, Revenus et
+					Avis, avec les mêmes chiffres et les mêmes délais. « En ce moment » se relit chaque minute.
+				</p>
+				<p>
+					Base de données : des comptes de lignes des tables du projet (sauvegardes en ligne, parties, concours…), jamais leur
+					contenu. Une case orange attend quelqu'un : une affiche à valider, un signalement.
+				</p>
+			</Help>
+		</div>
+	);
+}
+
+function ProjectList({ data }: { data: Loaded }) {
+	return (
+		<ul className="ah-tiles">
+			{PROJECTS.map((p) => {
+				const d = projectData(p.key, data);
+				const line = projectLine(d);
+				return (
+					<li key={p.key}>
+						<a className="ak-tile ah-tile" href={projectHref(p.key)} style={{ '--app': appColor(p.name, p.key) } as CSSProperties}>
+							<span className="ap-name"><i aria-hidden="true" />{p.name}</span>
+							{line ? <small>{line}</small> : <em>Versions, statistiques, revenus, avis et base de données.</em>}
+						</a>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
+export default function AdminProject() {
+	const { session, ready, error } = useAdminSession(STATS_LOCAL);
+	const [project] = useState(() => projectFrom(window.location.search));
+	const [data, setData] = useState<Loaded>(NOTHING);
+	const [problems, setProblems] = useState<Record<string, string | null>>({});
+	const [catalog, setCatalog] = useState<Catalog | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [message, setMessage] = useState<string | null>(null);
+	const liveAt = useRef(0);
+	const signedIn = STATS_LOCAL || !!session;
+
+	useEffect(() => {
+		document.title = `${project ? project.name : 'Projets'} — admin | Ludiven Studio`;
+	}, [project]);
+
+	async function load(refresh = false) {
+		setBusy(true);
+		setMessage(null);
+		const put = <K extends keyof Loaded>(key: K) => (v: Loaded[K]) => setData((old) => ({ ...old, [key]: v }));
+		const why = (key: string, text: (e: unknown) => string) => (e: unknown) => setProblems((old) => ({ ...old, [key]: text(e) }));
+		await Promise.all([
+			board().then(put('board')).catch(why('board', statsMessage)),
+			live(refresh).then(put('live')).catch(why('live', statsMessage)),
+			overview(refresh).then(put('overview')).catch((e: unknown) => setMessage(statsMessage(e))),
+			revenue(refresh).then(put('revenue')).catch(why('revenue', statsMessage)),
+			purchases(refresh).then(put('purchases')).catch(why('purchases', statsMessage)),
+			playOrders(refresh).then(put('orders')).catch(why('orders', statsMessage)),
+			appStore(refresh).then(put('apple')).catch(why('apple', statsMessage)),
+			rates().then(put('rates')).catch(why('rates', statsMessage)),
+			reviews(refresh).then(put('reviews')).catch(why('reviews', statsMessage)),
+			dbFigures(refresh).then((v) => {
+				put('db')(v);
+				setProblems((old) => ({ ...old, db: null }));
+			}).catch(why('db', dbMessage)),
+		]);
+		liveAt.current = Date.now();
+		setBusy(false);
+	}
+
+	useEffect(() => {
+		if (!signedIn) return;
+		void load();
+		fetch('/promo/v1/catalog.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setCatalog).catch(() => setCatalog(null));
+		// « En ce moment » every minute while the tab is visible; the rest on « Actualiser ».
+		const id = window.setInterval(() => {
+			if (document.visibilityState !== 'visible' || Date.now() - liveAt.current < LIVE_RELOAD_MS) return;
+			liveAt.current = Date.now();
+			live().then((l) => setData((old) => ({ ...old, live: l }))).catch(() => undefined);
+		}, 15_000);
+		return () => window.clearInterval(id);
+	}, [signedIn]);
+
+	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!signedIn)
+		return (
+			<div className="pa-card as-signin">
+				<p>Les projets sont réservés à l'administration du studio.</p>
+				<GoogleSignIn onError={setMessage} />
+				{(message || error) && <p className="as-error">{message ?? error}</p>}
+			</div>
+		);
+
+	return (
+		<div className="as-root">
+			<ProjectNav current={project} />
+			<div className="pa-bar">
+				<span className="as-muted">{busy ? 'Lecture…' : data.overview ? `Chiffres du ${when(data.overview.generatedAt)}` : ''}</span>
+				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+			</div>
+			{message && <p className="pa-card as-error">{message}</p>}
+			{project ? <ProjectPage project={project} data={data} catalog={catalog} problems={problems} /> : <ProjectList data={data} />}
+		</div>
+	);
+}

@@ -327,7 +327,7 @@ function ConsentCard({ data }: { data: Overview }) {
 }
 
 /** Google Play's own orders: the real price, its currency and the buyer's country; nothing else about the buyer. */
-function PlayOrdersCard({ data, message }: { data: PlayOrders | null; message: string | null }) {
+export function PlayOrdersCard({ data, message }: { data: PlayOrders | null; message: string | null }) {
 	const charged = data?.orders.filter((o) => paid(o.status)) ?? [];
 	const apps = [...new Set(charged.map((o) => o.app))];
 	const series: DaySeries[] = apps.map((app) => {
@@ -368,7 +368,7 @@ function PlayOrdersCard({ data, message }: { data: PlayOrders | null; message: s
 
 /** Purchases only: the time, the app, the product, the store. Never a session, an account or an event id.
  *  Real ones by default; testers', promo codes and simulated (dev and beta builds) on request. */
-function RecentPurchases({ data, message }: { data: Purchases | null; message: string | null }) {
+export function RecentPurchases({ data, message }: { data: Purchases | null; message: string | null }) {
 	const [all, setAll] = useState(false);
 	const listed = data?.purchases.filter((p) => all || COUNTED_KINDS.includes(p.kind)) ?? [];
 	const others = (data?.purchases.length ?? 0) - (data?.counted ?? 0);
@@ -412,10 +412,10 @@ function RecentPurchases({ data, message }: { data: Purchases | null; message: s
 	);
 }
 
-function AppCard({ app, catalog }: { app: AppStats; catalog: Catalog | null }) {
+export function AppCard({ app, catalog, title = app.name }: { app: AppStats; catalog: Catalog | null; title?: string }) {
 	// The store build's id: its hostname, else the website's domain.
 	const id = baseAppId(app.hosts?.find((h) => !h.test)?.host ?? app.domain);
-	const title = (ad: string): string => catalog?.entries.find((e) => e.id === ad)?.title.fr ?? ad;
+	const adTitle = (ad: string): string => catalog?.entries.find((e) => e.id === ad)?.title.fr ?? ad;
 	const share = (ad: string, platform: 'android' | 'ios'): string => {
 		if (!catalog || !id) return '–';
 		const row = shares(catalog, id, { platform, spot: 'banner' }).rows.find((r) => r.id === ad);
@@ -432,7 +432,7 @@ function AppCard({ app, catalog }: { app: AppStats; catalog: Catalog | null }) {
 	return (
 		<article className="pa-card ak-appcard" style={{ '--app': color } as CSSProperties}>
 			<header>
-				<h2><i aria-hidden="true" />{app.name}</h2>
+				<h2><i aria-hidden="true" />{title}</h2>
 				<Unread errors={app.errors} />
 			</header>
 			<section>
@@ -481,7 +481,7 @@ function AppCard({ app, catalog }: { app: AppStats; catalog: Catalog | null }) {
 							<tbody>
 								{app.ads.map((r) => (
 									<tr key={r.ad}>
-										<th scope="row"><AppName name={title(r.ad)} /></th>
+										<th scope="row"><AppName name={adTitle(r.ad)} /></th>
 										<td>{int.format(r.show)}</td>
 										<td className="ak-wide">{int.format(r.tap)}</td>
 										<td><strong>{pct(r.rate)}</strong></td>

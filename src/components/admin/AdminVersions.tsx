@@ -44,12 +44,12 @@ function boardMessage(e: unknown): string {
 	return statsMessage(e);
 }
 
-function AppCard({ app, now, rated }: { app: BoardApp; now: number; rated: Reviews | null }) {
+export function AppCard({ app, now, rated, title = app.name }: { app: BoardApp; now: number; rated: Reviews | null; title?: string }) {
 	const stale = !!app.updatedAt && now - Date.parse(app.updatedAt) > STALE_HOURS * HOUR;
 	return (
 		<article className="pa-card ak-appcard" id={`app-${app.app}`} style={appStyle(app.name, app.app)}>
 			<header>
-				<h2><i aria-hidden="true" />{app.name}</h2>
+				<h2><i aria-hidden="true" />{title}</h2>
 				{app.waits.length > 0 && <Pill tone="warn">{`${app.waits.length} t'attend${app.waits.length > 1 ? 'ent' : ''}`}</Pill>}
 			</header>
 			<dl className="ak-rows">

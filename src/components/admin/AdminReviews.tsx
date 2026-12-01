@@ -20,7 +20,7 @@ function reviewsMessage(e: unknown): string {
 	return statsMessage(e);
 }
 
-function Rating({ r }: { r: StoreRating | undefined }) {
+export function Rating({ r }: { r: StoreRating | undefined }) {
 	const label = starLabel(r);
 	if (!r?.live) return <span className="as-muted">{label}</span>;
 	const title = r.countries.length ? r.countries.map((c) => `${COUNTRY.of(c.country.toUpperCase())} : ${one.format(c.average)} (${c.count})`).join('\n') : undefined;
@@ -31,7 +31,7 @@ function Stars({ n }: { n: number }) {
 	return <span className="av-stars" role="img" aria-label={`${n} étoile${n > 1 ? 's' : ''} sur 5`}>{'★'.repeat(n)}<span aria-hidden="true">{'★'.repeat(5 - n)}</span></span>;
 }
 
-function ReviewItem({ r, name }: { r: Review; name: string }) {
+export function ReviewItem({ r, name }: { r: Review; name: string }) {
 	const lang = r.lang ? (LANG.of(r.lang) ?? r.lang) : '';
 	return (
 		<li className={`av-review${r.stars <= 2 ? ' av-low' : ''}`}>

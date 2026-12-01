@@ -149,11 +149,11 @@ function Income({ ads, orders, apple, seen, fx }: { ads: Revenue | null; orders:
 	);
 }
 
-function AppCard({ app, fmt, monthStart, starts }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string; starts: string | null }) {
+export function AppCard({ app, fmt, monthStart, starts, title = app.name }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string; starts: string | null; title?: string }) {
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(app.name)}>
 			<header>
-				<h2><i aria-hidden="true" />{app.name}</h2>
+				<h2><i aria-hidden="true" />{title}</h2>
 				{app.platforms.length > 1 && (
 					<small>{app.platforms.map((p) => `${PLATFORMS[p.platform] ?? p.platform} ${fmt(p.month)}`).join(' · ')} {since(monthStart)}</small>
 				)}
@@ -197,7 +197,7 @@ function houseShows(o: Overview | null, key: string): number | null {
 }
 
 /** An app that sells without ads: its in-app sales in euros, net, and the house videos it showed. */
-function InAppCard({ name, app, days, monthStart, shows }: { name: string; app: IncomeApp | undefined; days: string[]; monthStart: string; shows: number | null }) {
+export function InAppCard({ name, app, days, monthStart, shows }: { name: string; app: IncomeApp | undefined; days: string[]; monthStart: string; shows: number | null }) {
 	const a = app?.inApp;
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(name)}>

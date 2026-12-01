@@ -1,0 +1,14 @@
+---
+// One page per studio project (?app=<key>), or the list of projects (Raphaël's account only).
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdminProject from '../../components/admin/AdminProject';
+import '../../components/admin/admin.css';
+---
+
+<BaseLayout title="Projets — admin | Ludiven Studio" description="Chaque projet du studio sur une page : versions, statistiques, revenus, avis et base de données." noindex>
+	<div class="wrapper stack gap-6">
+		<p class="pa-note"><a href="/admin/">← Admin du studio</a></p>
+		<h1 class="pa-h1">Projets</h1>
+		<AdminProject client:only="react" />
+	</div>
+</BaseLayout>

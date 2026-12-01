@@ -197,7 +197,19 @@ const LIVE = { generatedAt: new Date(NOW).toISOString(), errors: [], apps: [
 	{ name: 'Nino Rush', live: 0, source: 'umami', minutes: 5 },
 	{ name: 'Pétanque Meet', live: 0, source: 'umami', minutes: 5 },
 ] };
-const ANSWERS = { live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, ...PROMO };
+const fig = (key, label, sub, value, warn = false) => ({ key, label, sub, value, warn });
+const DB = { generatedAt: new Date(NOW).toISOString(), errors: [], apps: [
+	{ app: 'dragon-gems', figures: [fig('saves', 'Sauvegardes en ligne', 'comptes', 214), fig('saves7', 'Sauvegardes mises à jour', '7 derniers jours', 61)] },
+	{ app: 'nino-rush', figures: [fig('saves', 'Sauvegardes en ligne', 'comptes', 48), fig('saves7', 'Sauvegardes mises à jour', '7 derniers jours', 12)] },
+	{ app: 'petanque-meet', figures: [
+		fig('events', 'Parties à venir', 'ouvertes', 9), fig('events28', 'Parties créées', '28 derniers jours', 37), fig('signups7', 'Inscriptions aux parties', '7 derniers jours', 22),
+		fig('tournaments', 'Concours à venir', 'visibles', 15), fig('tournaments28', 'Concours publiés', '28 derniers jours', 11), fig('posters', 'Affiches à valider', 'en attente', 2, true),
+		fig('searches', 'Recherches de partenaire', 'actives', 6), fig('contacts7', 'Contacts entre joueurs', '7 derniers jours', 4), fig('reports28', 'Signalements', 'concours et recherches, 28 jours', 0),
+		fig('spots', 'Terrains', 'sur la carte', 1342),
+	] },
+	{ app: 'petanque-game', figures: [fig('prizes7', 'Lots du concours de tir', 'gagnants, 7 derniers jours', 70), fig('coins7', 'Pièces distribuées', 'concours de tir, 7 derniers jours', 10500)] },
+] };
+const ANSWERS = { db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
 // SNAP_RELOAD=1: the home read once, then again 10 minutes later with 15 more visitors, one wait done and $1 more
@@ -285,7 +297,7 @@ try {
 				await page.locator('.pw-root:not(.pm-root) .pw-changed').last().evaluate((el) => el.scrollIntoView({ block: 'center' }));
 				await page.waitForTimeout(300);
 			}
-			const name = `${path.replace(/^\/|\/$/g, '').replace(/\//g, '_')}-${view}${edit ? '-edit' : ''}.png`;
+			const name = `${path.replace(/^\/|\/$/g, '').replace(/[/?=&]/g, '_')}-${view}${edit ? '-edit' : ''}.png`;
 			await page.screenshot({ path: `${out}/${name}`, fullPage: !edit });
 			console.log(`${out}/${name}`);
 			await ctx.close();
