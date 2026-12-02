@@ -561,10 +561,18 @@ export function adFormat(v) {
 // LevelPlay's networkName values (docs: naming and configurations), as the page shows them.
 export const NETWORK_NAMES = { unityAds: 'Unity Ads', ironSource: 'ironSource Ads', ironSourceExchange: 'ironSource Ads' };
 
-// « (Android) », « (iOS) » and a store subtitle (« Dragon Gems Swipe: Bijou ») name the same app.
-const appName = (name) => name.replace(/\s*\((android|ios)\)\s*$/i, '').replace(/\s*:\s.*$/, '');
-// One app whatever the accents, apostrophes or case of its name on each platform.
-const appId = (name) => appName(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+// « (Android) » and « (iOS) » name the same app; a store subtitle (« Dragon Gems Swipe: Bijou ») too, but only when
+// another of the report's apps carries exactly the part before it, so two apps sharing a prefix never merge.
+const platformLess = (name) => name.replace(/\s*\((android|ios)\)\s*$/i, '');
+const plainKey = (name) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const appNamer = (names) => {
+	const bare = new Set(names.map((n) => plainKey(platformLess(n))));
+	return (name) => {
+		const base = platformLess(name);
+		const prefix = base.replace(/\s*:\s.*$/, '');
+		return prefix !== base && bare.has(plainKey(prefix)) ? prefix : base;
+	};
+};
 
 function addNetwork(map, network, month, last30) {
 	const key = network || '?';
@@ -586,8 +594,10 @@ export function revenueSummary(rows, now) {
 	for (let t = new Date(`${r.from30}T00:00:00Z`).getTime(); isoDay(t) <= r.today; t += DAY) days.push(isoDay(t));
 	const apps = new Map();
 	const total = { month: 0, last30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map() };
-	for (const row of rows.map(readRevenueRow).filter(Boolean)) {
-		const id = appId(row.name);
+	const read = rows.map(readRevenueRow).filter(Boolean);
+	const appName = appNamer(read.map((x) => x.name));
+	for (const row of read) {
+		const id = plainKey(appName(row.name));
 		let app = apps.get(id);
 		if (!app) {
 			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), formats: new Map() };

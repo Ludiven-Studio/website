@@ -585,6 +585,14 @@ describe('the revenue action', () => {
 		expect(r.apps[2].platforms.map((p) => p.platform).sort()).toEqual(['android', 'ios']);
 	});
 
+	it('keeps apart two apps that only share the part before a colon', () => {
+		const rows = [
+			{ date: '2026-11-20', appName: 'Studio: Jeu A', platform: 'Android', revenue: 1 },
+			{ date: '2026-11-20', appName: 'Studio: Jeu B', platform: 'Android', revenue: 2 },
+		];
+		expect(revenueSummary(rows, NOW).apps.map((a) => [a.name, a.month])).toEqual([['Studio: Jeu B', 2], ['Studio: Jeu A', 1]]);
+	});
+
 	it('gets a token, reads every page, then serves the cache for an hour', async () => {
 		const { fetchFn, calls } = fakeLevelPlay(REV_ROWS, { pageSize: 2 });
 		const cache = fakeCache();
