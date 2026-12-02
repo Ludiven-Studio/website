@@ -29,6 +29,9 @@ const usd = (currency: string) => {
 };
 const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const REVIEWS_SHOWN = 5;
+// The apps with no ad network: their in-app card says « sans publicité ». An app with ads but no LevelPlay
+// figures yet only shows its money in the tiles.
+const NO_ADS: readonly string[] = ['nino-rush'];
 // The sources whose failure would otherwise only hide a card.
 const SOURCE_NAMES: Record<string, string> = {
 	board: 'versions', revenue: 'publicité', orders: 'commandes Google Play', apple: 'ventes App Store', purchases: 'achats',
@@ -138,7 +141,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			{d.revenue && data.revenue && (
 				<RevenueCard app={d.revenue} fmt={usd(data.revenue.currency)} monthStart={data.revenue.monthStart} starts={startsLine(d.stats?.adStarts ?? null)} title="Publicité LevelPlay" />
 			)}
-			{!d.revenue && money && money.inApp.last30 > 0 && (
+			{!d.revenue && NO_ADS.includes(project.key) && money && money.inApp.last30 > 0 && (
 				<InAppCard name={project.name} app={money} days={r.days} monthStart={r.monthStart} shows={houseShows} />
 			)}
 			{sold && d.orders.length > 0 && <PlayOrdersCard data={sold} message={null} />}

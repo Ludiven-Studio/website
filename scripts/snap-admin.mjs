@@ -228,7 +228,16 @@ const BUMPED = {
 	board: { ...BOARD, apps: BOARD.apps.map((a, i) => (i ? a : { ...a, waits: a.waits.slice(1) })) },
 	revenue: { ...REVENUE, total: { ...REVENUE.total, month: REVENUE.total.month + 1 } },
 };
-const answerOf = (action) => (bumped && BUMPED[action]) || ANSWERS[action];
+// SNAP_EMPTY=1: every source answers, with nothing in it (a studio with no data yet), for the hostile shots.
+const NOW_ISO = new Date(NOW).toISOString();
+const EMPTY = {
+	live: { generatedAt: NOW_ISO, errors: [], apps: [] }, overview: { generatedAt: NOW_ISO, apps: [] },
+	purchases: { generatedAt: NOW_ISO, from: NOW_ISO, purchases: [], counted: 0, buyers: 0, errors: [] },
+	orders: { generatedAt: NOW_ISO, orders: [], totals: [], errors: [] }, board: { generatedAt: NOW_ISO, apps: [] },
+	revenue: { ...REVENUE, apps: [], total: { ...REVENUE.total, month: 0, last30: 0, days: REVENUE.total.days.map((d) => ({ ...d, revenue: 0 })), networks: [] } },
+	reviews: { generatedAt: NOW_ISO, play: 'ok', apps: [], reviews: [], errors: [] }, db: { generatedAt: NOW_ISO, apps: [], errors: [] },
+};
+const answerOf = (action) => (process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');
