@@ -466,16 +466,19 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	// A read that worked counts a beating app that nobody plays as 0, not as missing (that fell back to Umami's count).
 	const heard = new Map(beats ? Object.keys(PRESENCE_APPS).map((id) => [id, 0]) : []);
 	for (const b of beats ?? []) heard.set(b.app, num(b.online));
-	// Umami down still gives the beating apps' counts, read above.
-	const { u, sites } = await umamiSites(env, fetchFn).catch((e) => {
+	// Umami down or not set up still gives the beating apps' counts, read above.
+	const umamiSet = !!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD);
+	const { u, sites } = await (umamiSet ? umamiSites(env, fetchFn) : Promise.reject(new Error('not configured'))).catch((e) => {
 		errors.push(`umami: ${String(e?.message ?? e).slice(0, 160)}`);
 		return { u: null, sites: [] };
 	});
-	// Each beating app goes to one Umami website only, the first that names it, so its count is never added twice.
+	// Each beating app goes to one Umami website only, so its count is never added twice: the one whose domain
+	// ends with the app's id (the store app's bundle id) first, then the first that names it.
+	const letters = (v) => plainName(v).replace(/[^a-z]/g, '');
 	const owner = new Map();
-	for (const s of sites) {
-		const id = Object.keys(PRESENCE_APPS).find((k) => plainName(`${s.name} ${s.domain}`).replace(/[^a-z]/g, '').includes(k));
-		if (id && !owner.has(id)) owner.set(id, s.id);
+	for (const id of Object.keys(PRESENCE_APPS)) {
+		const site = sites.find((s) => letters(s.domain).endsWith(id)) ?? sites.find((s) => letters(`${s.name} ${s.domain}`).includes(id));
+		if (site) owner.set(id, site.id);
 	}
 	const apps = await Promise.all(sites.map(async (s) => {
 		const name = String(s.name ?? s.domain ?? s.id);
@@ -1003,7 +1006,9 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
 			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);
-		if (!env.UMAMI_URL || !env.UMAMI_USER || !env.UMAMI_PASSWORD) return json({ error: 'not configured' }, 503);
+		// The live count still gives app-presence's phones without Umami's secrets.
+		const umamiSet = !!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD);
+		if (!umamiSet && !(body.action === 'live' && presence)) return json({ error: 'not configured' }, 503);
 		const at = now();
 		const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(read.key)).catch(() => null);
 		if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < read.minutes * 60_000) return json({ ...hit.body, cached: true });

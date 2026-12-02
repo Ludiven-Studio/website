@@ -9,7 +9,7 @@ const BASE = 'https://stats.example';
 const ENV = { UMAMI_URL: BASE, UMAMI_USER: 'dashboard', UMAMI_PASSWORD: 'pw', PROMO_ADMIN_USER_ID: 'raph' };
 
 /** A fake Umami: two websites, v2 or v3 answer shapes, and the calls it got. */
-function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; inTeam?: boolean; eventsOnly?: boolean; iapEvents?: Record<string, unknown[]>; osIgnored?: boolean; pgName?: string } = {}) {
+function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; inTeam?: boolean; eventsOnly?: boolean; iapEvents?: Record<string, unknown[]>; osIgnored?: boolean; pgName?: string; extraFirst?: { id: string; name: string; domain: string } } = {}) {
 	const calls: string[] = [];
 	const fetchFn = async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
 		const u = new URL(String(url));
@@ -23,7 +23,7 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 		}
 		if ((init.headers as Record<string, string>)?.Authorization !== 'Bearer tok') return new Response('{}', { status: 401 });
 		if (opts.fail?.test(`${path}?${q}`)) return new Response('{}', { status: 500 });
-		const SITES = [{ id: 'w-meet', name: 'Pétanque Meet', domain: 'com.ludivenstudio.petanquemeet' }, { id: 'w-pg', name: opts.pgName ?? 'Pétanque Game', domain: 'com.ludivenstudio.petanquegame' }];
+		const SITES = [...(opts.extraFirst ? [opts.extraFirst] : []), { id: 'w-meet', name: 'Pétanque Meet', domain: 'com.ludivenstudio.petanquemeet' }, { id: 'w-pg', name: opts.pgName ?? 'Pétanque Game', domain: 'com.ludivenstudio.petanquegame' }];
 		// inTeam: the sites belong to a team the user views; /websites lists only its own (one, also in the team).
 		if (path === '/websites') return ok(opts.inTeam ? { data: [SITES[1]], count: 1 } : { data: SITES, count: 2 });
 		if (path === (version === 3 ? '/me/teams' : '/teams')) return ok({ data: opts.inTeam ? [{ id: 't-ludiven', name: 'Ludiven' }] : [], count: opts.inTeam ? 1 : 0 });
@@ -791,6 +791,21 @@ describe('live counts', () => {
 		const presence = { counts: async () => [{ app: 'petanquegame', online: 7 }] };
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
 		expect(body.apps.filter((a) => a.source === 'presence')).toEqual([{ name: 'Petanque Game', live: 7, source: 'presence', minutes: 6, umami: 4 }]);
+	});
+
+	it('gives the presence count without Umami secrets', async () => {
+		const presence = { counts: async () => [{ app: 'petanquegame', online: 2 }] };
+		const res = await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin, cache: memCache(), presence })(post({ action: 'live' }));
+		expect(res.status).toBe(200);
+		expect((await res.json() as Live).apps).toEqual([{ name: 'Pétanque Game', live: 2, source: 'presence', minutes: 6, umami: null }]);
+		expect((await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin, cache: memCache() })(post({ action: 'overview' }))).status).toBe(503);
+	});
+
+	it('gives the phones to the store app website, not to an earlier one that also names the game', async () => {
+		const { fetchFn } = fakeUmami(3, { extraFirst: { id: 'w-stage', name: 'Pétanque Game staging', domain: 'stage.petanquegame.dev' } });
+		const presence = { counts: async () => [{ app: 'petanquegame', online: 7 }] };
+		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
+		expect(body.apps.filter((a) => a.source === 'presence').map((a) => a.name)).toEqual(['Pétanque Game']);
 	});
 
 	it('still gives the presence count when Umami does not answer', async () => {
