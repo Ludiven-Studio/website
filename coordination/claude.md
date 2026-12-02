@@ -4294,3 +4294,10 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 12:19 : commité et poussé à la demande de l'utilisateur : public/app-ads.txt (+ undertone.com, 4325, RESELLER, après
   la ligne 4108) et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-02 — Nino Rush : page de téléchargement 1.0.29 (session NinoRush)
+- Statut : en cours (2026-12-02T19:45+01:00). Demande de l'utilisateur : publie (Raphaël, test APK 1.0.29)
+- Réservations actives : `src/data/ninoRush.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 19:45 : commité et poussé à la demande de l'utilisateur : src/data/ninoRush.ts (APK_VERSION 1.0.29) et cette section
+  seulement. Statut : terminé. Réservations libérées.
