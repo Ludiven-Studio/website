@@ -463,21 +463,29 @@ export async function liveCounts(env, fetchFn, presence, now) {
 			return null;
 		})
 		: null;
-	const heard = new Map((beats ?? []).map((b) => [b.app, num(b.online)]));
+	// A read that worked counts a beating app that nobody plays as 0, not as missing (that fell back to Umami's count).
+	const heard = new Map(beats ? Object.keys(PRESENCE_APPS).map((id) => [id, 0]) : []);
+	for (const b of beats ?? []) heard.set(b.app, num(b.online));
 	const { u, sites } = await umamiSites(env, fetchFn);
+	// Each beating app goes to one Umami website only, the first that names it, so its count is never added twice.
+	const owner = new Map();
+	for (const s of sites) {
+		const id = Object.keys(PRESENCE_APPS).find((k) => plainName(`${s.name} ${s.domain}`).replace(/[^a-z]/g, '').includes(k));
+		if (id && !owner.has(id)) owner.set(id, s.id);
+	}
 	const apps = await Promise.all(sites.map(async (s) => {
 		const name = String(s.name ?? s.domain ?? s.id);
 		const umamiLive = await u.get(`/websites/${encodeURIComponent(s.id)}/active`).then(readActive).catch((e) => {
 			errors.push(`${name}: ${String(e?.message ?? e).slice(0, 160)}`);
 			return null;
 		});
-		const beat = Object.keys(PRESENCE_APPS).find((id) => plainName(`${s.name} ${s.domain}`).replace(/[^a-z]/g, '').includes(id));
+		const beat = [...owner].find(([, site]) => site === s.id)?.[0];
 		if (beat && heard.has(beat)) return { name, live: heard.get(beat), source: 'presence', minutes: 6, umami: umamiLive };
 		return { name, live: umamiLive, source: 'umami', minutes: 5 };
 	}));
 	// An app that beats but has no Umami website still shows.
 	for (const [id, name] of Object.entries(PRESENCE_APPS)) {
-		if (heard.has(id) && !apps.some((a) => a.source === 'presence' && a.name === name)) apps.push({ name, live: heard.get(id), source: 'presence', minutes: 6, umami: null });
+		if (heard.has(id) && !owner.has(id)) apps.push({ name, live: heard.get(id), source: 'presence', minutes: 6, umami: null });
 	}
 	apps.sort((a, b) => (b.live ?? -1) - (a.live ?? -1) || a.name.localeCompare(b.name));
 	return { generatedAt: now.toISOString(), apps, errors };
