@@ -113,13 +113,26 @@ async function call<T>(payload: Record<string, unknown>): Promise<T> {
 	return body as T;
 }
 
+/** Which service a 502 is about, from the function's own error text. */
+export function unanswered(message: string): string {
+	if (/umami/i.test(message)) return "Umami n'a pas répondu (serveur de statistiques ou identifiants du compte « dashboard »).";
+	if (/levelplay/i.test(message)) return "LevelPlay n'a pas répondu ou a refusé les clés.";
+	if (/google play/i.test(message)) return "Google Play n'a pas répondu.";
+	if (/app store/i.test(message)) return "App Store Connect n'a pas répondu.";
+	if (/ecb/i.test(message)) return "La BCE n'a pas donné ses taux de change.";
+	if (/stores/i.test(message)) return "Les stores n'ont pas répondu.";
+	if (/auth/i.test(message)) return "La connexion n'a pas pu être vérifiée : réessaie dans un moment.";
+	if (/board/i.test(message)) return "Le tableau des versions n'est pas lisible.";
+	return "Un service n'a pas répondu : réessaie dans un moment.";
+}
+
 /** The error in French for the page. */
 export function statsMessage(e: unknown): string {
 	const err = e instanceof StatsError ? e : new StatsError(0, String(e));
 	if (err.status === 401) return 'Ta session a expiré : déconnecte-toi puis reconnecte-toi.';
 	if (err.status === 403) return "Ce compte n'a pas accès au tableau de bord.";
 	if (err.status === 503) return "Le tableau de bord n'est pas encore installé (fonction stats-admin ou ses secrets).";
-	if (err.status === 502) return "Umami n'a pas répondu (serveur de statistiques ou identifiants du compte « dashboard »).";
+	if (err.status === 502) return unanswered(err.message);
 	if (err.status === 404) return "La fonction stats-admin n'est pas encore déployée.";
 	if (err.status === 0) return 'Le serveur ne répond pas.';
 	return `Refusé : ${err.message}`;
