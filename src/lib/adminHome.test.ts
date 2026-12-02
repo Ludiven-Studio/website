@@ -109,3 +109,12 @@ describe('admin home live card', () => {
 		expect(t).toEqual({ total: 0, lines: ['Pétanque Game : 0 téléphone en jeu (6 min)'] });
 	});
 });
+
+describe('admin home test builds, hostile dates', () => {
+	it('drops a build whose date is not a date', () => {
+		expect(testLines([
+			{ name: 'Nino Rush', version: '1.0', date: new Date(NaN) },
+			{ name: 'Nino Rush', version: '1.1', date: new Date('2026-12-03T12:00:00Z') },
+		], 1)).toEqual(['Nino Rush 1.1, le 3 déc.']);
+	});
+});

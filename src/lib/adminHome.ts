@@ -43,7 +43,8 @@ export function waitLines(b: Board, max = 3): string[] {
 /** The Versions de test card: the newest test builds, « Pétanque Game 1.0.19, le 25 nov. ». */
 export function testLines(builds: { name: string; version: string; date: Date | null }[], max = 2): string[] {
 	return builds
-		.filter((b): b is { name: string; version: string; date: Date } => !!b.date)
+		// A date the manifest got wrong never pushes a good one out, nor reads « Invalid Date ».
+		.filter((b): b is { name: string; version: string; date: Date } => !!b.date && Number.isFinite(b.date.getTime()))
 		.sort((a, b) => b.date.getTime() - a.date.getTime())
 		.slice(0, max)
 		.map((b) => `${b.name} ${b.version}, le ${b.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}`);
