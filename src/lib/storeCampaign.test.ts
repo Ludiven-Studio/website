@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clickData, readUtm, storeOf, withCampaign } from './storeCampaign';
+import { cleanUtm, clickData, readUtm, storeOf, withCampaign } from './storeCampaign';
 
 const PLAY = 'https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame';
 const APPLE = 'https://apps.apple.com/fr/app/petanque-game/id6827514133';
@@ -8,7 +8,15 @@ describe('storeCampaign', () => {
 	it('reads the utm_* of an address, trimmed and capped', () => {
 		expect(readUtm('?utm_source=facebook&utm_medium=paid&utm_campaign=pg-noel&x=1')).toEqual({ utm_source: 'facebook', utm_medium: 'paid', utm_campaign: 'pg-noel' });
 		expect(readUtm('?utm_source=%20&fbclid=abc')).toEqual({});
-		expect(readUtm(`?utm_campaign=${'a'.repeat(80)}`).utm_campaign).toHaveLength(60);
+		expect(readUtm(`?utm_campaign=${'a'.repeat(80)}`).utm_campaign).toBeUndefined();
+	});
+
+	it('drops a value that is not a plain campaign name, from the address or from storage', () => {
+		expect(readUtm('?utm_source=facebook&utm_campaign=jean.dupont%40mail.fr')).toEqual({ utm_source: 'facebook' });
+		expect(readUtm('?utm_campaign=no%C3%ABl%202026&utm_medium=%3Cscript%3E')).toEqual({});
+		expect(cleanUtm({ utm_source: 'facebook', utm_campaign: 'a b', utm_term: 'x', other: 1 })).toEqual({ utm_source: 'facebook' });
+		expect(cleanUtm('{"utm_source":"x"}')).toEqual({});
+		expect(cleanUtm(null)).toEqual({});
 	});
 
 	it("knows the studio apps' store links only", () => {
@@ -24,7 +32,7 @@ describe('storeCampaign', () => {
 		expect(q.get('id')).toBe('com.ludivenstudio.petanquegame');
 		expect(q.get('referrer')).toBe('utm_source=facebook&utm_medium=paid&utm_campaign=pg-noel');
 		expect(new URL(withCampaign(PLAY, {})).searchParams.get('referrer')).toBe('utm_source=site');
-		expect(withCampaign(`${PLAY}&referrer=old`, {})).not.toContain('old');
+		expect(withCampaign(`${PLAY}&referrer=utm_source%3Dnewsletter`, { utm_source: 'facebook' })).toBe(`${PLAY}&referrer=utm_source%3Dnewsletter`);
 	});
 
 	it("adds Apple's tokens only with a provider id and a campaign", () => {
@@ -32,6 +40,7 @@ describe('storeCampaign', () => {
 		expect(withCampaign(APPLE, {}, '123456')).toBe(APPLE);
 		const q = new URL(withCampaign(APPLE, { utm_source: 'facebook', utm_campaign: 'pg-noel' }, '123456')).searchParams;
 		expect([q.get('pt'), q.get('ct'), q.get('mt')]).toEqual(['123456', 'pg-noel', '8']);
+		expect(withCampaign(`${APPLE}?pt=9&ct=press`, { utm_campaign: 'pg-noel' }, '123456')).toBe(`${APPLE}?pt=9&ct=press`);
 	});
 
 	it('leaves client apps and other links unchanged', () => {

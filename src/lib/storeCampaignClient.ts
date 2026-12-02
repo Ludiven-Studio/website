@@ -1,6 +1,6 @@
 // The browser side of storeCampaign.ts: keep the visit's utm_* for the visit, put them in the studio apps' store
 // links, count each click on one. Links added later (React islands) are fixed when clicked.
-import { clickData, readUtm, storeOf, withCampaign, type Utm } from './storeCampaign';
+import { cleanUtm, clickData, readUtm, storeOf, withCampaign, type Utm } from './storeCampaign';
 import { trackEvent } from './analytics';
 
 const KEY = 'ludiven-utm';
@@ -13,7 +13,7 @@ export function visitUtm(): Utm {
 			sessionStorage.setItem(KEY, JSON.stringify(fresh));
 			return fresh;
 		}
-		return JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as Utm;
+		return cleanUtm(JSON.parse(sessionStorage.getItem(KEY) ?? '{}'));
 	} catch {
 		return fresh;
 	}

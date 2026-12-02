@@ -23,17 +23,26 @@ export const STORE_APPS: Record<string, string> = {
 export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'] as const;
 export type Utm = Partial<Record<(typeof UTM_KEYS)[number], string>>;
 
-const clean = (v: string | null): string | undefined => {
-	const s = (v ?? '').trim().slice(0, 60);
-	return s || undefined;
+// A campaign name is letters, digits, dots, dashes and underscores: anything else (an e-mail address pasted in an
+// ad's URL, spaces, accents) is dropped, so nothing that could identify someone reaches Umami or the stores.
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/;
+const clean = (v: unknown): string | undefined => {
+	const s = typeof v === 'string' ? v.trim() : '';
+	return NAME.test(s) ? s : undefined;
 };
 
 /** The utm_* of a page address; empty when it has none. */
 export function readUtm(search: string): Utm {
 	const q = new URLSearchParams(search);
+	return cleanUtm(Object.fromEntries(UTM_KEYS.map((k) => [k, q.get(k)])));
+}
+
+/** Only the utm_* keys, each a plain campaign name: for an address or for what the visit stored. */
+export function cleanUtm(raw: unknown): Utm {
 	const out: Utm = {};
+	if (!raw || typeof raw !== 'object') return out;
 	for (const k of UTM_KEYS) {
-		const v = clean(q.get(k));
+		const v = clean((raw as Record<string, unknown>)[k]);
 		if (v) out[k] = v;
 	}
 	return out;
@@ -64,13 +73,15 @@ export function withCampaign(href: string, utm: Utm, provider = APPLE_PROVIDER_I
 	const s = storeOf(href);
 	if (!s) return href;
 	const u = new URL(href);
+	// A link that already names its campaign keeps it.
 	if (s.store === 'play') {
+		if (u.searchParams.has('referrer')) return href;
 		const ref = new URLSearchParams();
 		ref.set('utm_source', utm.utm_source ?? 'site');
 		if (utm.utm_medium) ref.set('utm_medium', utm.utm_medium);
 		if (utm.utm_campaign) ref.set('utm_campaign', utm.utm_campaign);
 		u.searchParams.set('referrer', ref.toString());
-	} else if (provider && (utm.utm_campaign || utm.utm_source)) {
+	} else if (provider && (utm.utm_campaign || utm.utm_source) && !u.searchParams.has('pt') && !u.searchParams.has('ct')) {
 		u.searchParams.set('pt', provider);
 		u.searchParams.set('ct', (utm.utm_campaign ?? utm.utm_source ?? '').slice(0, 40));
 		u.searchParams.set('mt', '8');
