@@ -29,6 +29,11 @@ const usd = (currency: string) => {
 };
 const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const REVIEWS_SHOWN = 5;
+// The sources whose failure would otherwise only hide a card.
+const SOURCE_NAMES: Record<string, string> = {
+	board: 'versions', revenue: 'publicité', orders: 'commandes Google Play', apple: 'ventes App Store', purchases: 'achats',
+	reviews: 'avis', rates: 'taux de change',
+};
 
 interface Loaded {
 	board: Board | null; live: Live | null; overview: Overview | null; revenue: Revenue | null; purchases: Purchases | null;
@@ -103,9 +108,11 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 	const money = d.income;
 	const houseShows = d.stats?.ads ? d.stats.ads.reduce((n, a) => n + a.show, 0) : null;
 	const average = d.rating?.stores.filter((s) => s.live && s.average !== null) ?? [];
+	const unread = Object.entries(SOURCE_NAMES).filter(([k]) => problems[k]).map(([k, label]) => `${label} (${problems[k]})`);
 	return (
 		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
 			<h2 className="ap-title"><i aria-hidden="true" />{project.name}</h2>
+			{unread.length > 0 && <p className="ak-note">Non lu : {unread.join(' · ')}. « Actualiser » relit tout.</p>}
 			<div className="ak-tiles">
 				<Tile label="En ce moment" value={d.live?.live == null ? '–' : int.format(d.live.live)}
 					sub={d.live ? (d.live.source === 'presence' ? `téléphones en jeu (${d.live.minutes} min)` : `visiteurs (${d.live.minutes} min)`) : problems.live ?? 'pas suivi'} />
@@ -188,7 +195,11 @@ export default function AdminProject() {
 	async function load(refresh = false) {
 		setBusy(true);
 		setMessage(null);
-		const put = <K extends keyof Loaded>(key: K) => (v: Loaded[K]) => setData((old) => ({ ...old, [key]: v }));
+		// An answer replaces the figures and clears that source's earlier failure.
+		const put = <K extends keyof Loaded>(key: K) => (v: Loaded[K]) => {
+			setData((old) => ({ ...old, [key]: v }));
+			setProblems((old) => ({ ...old, [key]: null }));
+		};
 		const why = (key: string, text: (e: unknown) => string) => (e: unknown) => setProblems((old) => ({ ...old, [key]: text(e) }));
 		await Promise.all([
 			board().then(put('board')).catch(why('board', statsMessage)),
