@@ -918,7 +918,9 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		try {
 			if (!(await isAdmin(req))) return json({ error: 'not allowed' }, 403);
 		} catch (e) {
-			return e?.status === 401 ? json({ error: 'session expired' }, 401) : json({ error: 'not allowed' }, 403);
+			if (e?.status === 401) return json({ error: 'session expired' }, 401);
+			if (e?.status === 502) return json({ error: 'auth not reachable' }, 502);
+			return json({ error: 'not allowed' }, 403);
 		}
 		let body;
 		try {

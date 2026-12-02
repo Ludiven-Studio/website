@@ -897,6 +897,8 @@ describe('session', () => {
 		expect((await statsHandler({ env: ENV, isAdmin: expired, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(401);
 		expect((await statsHandler({ env: ENV, isAdmin: async () => false, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(403);
 		expect((await statsHandler({ env: ENV, isAdmin: async () => { throw new Error('network'); }, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(403);
+		const down = async () => { throw Object.assign(new Error('auth not reachable'), { status: 502 }); };
+		expect((await statsHandler({ env: ENV, isAdmin: down, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(502);
 	});
 });
 

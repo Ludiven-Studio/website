@@ -32,7 +32,9 @@ async function isAdmin(req: Request): Promise<boolean> {
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
 	if (!admin || !jwt) return false;
 	const { data, error } = await createClient(env.SUPABASE_URL!, env.SUPABASE_ANON_KEY!).auth.getUser(jwt);
-	// An expired or broken session is not a refusal: the page asks to sign in again.
+	// An expired or broken session is not a refusal: the page asks to sign in again. Auth down (no status, or a
+	// 5xx) is neither: the page says the server did not answer.
+	if (error && !(error.status && error.status < 500)) throw Object.assign(new Error('auth not reachable'), { status: 502 });
 	if (error || !data?.user) throw Object.assign(new Error('session expired'), { status: 401 });
 	return data.user.id === admin;
 }
