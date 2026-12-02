@@ -5,6 +5,9 @@
 
 export const DAY_BOARD = 'shots_day';
 export const WEEK_BOARD = 'shots_week';
+/** The classic challenge's rankings (20 shots, owner's call 2026-12-02), paid as the quick one's. */
+export const CLASSIC_DAY_BOARD = 'shots20_day';
+export const CLASSIC_WEEK_BOARD = 'shots20_week';
 
 /** (last rank, coins), best first. */
 export const DAY_PRIZES: readonly [number, number][] = [[1, 500], [2, 300], [3, 200], [4, 150], [5, 125], [6, 100], [7, 90], [8, 80], [9, 70], [10, 60]];
@@ -42,8 +45,12 @@ const iso = (d: Date): string => d.toISOString().slice(0, 10);
 export function closing(day: string, now: Date): { board: string; week: boolean; period: string }[] | null {
 	if (!DAY_RE.test(day) || day !== iso(now)) return null;
 	const d = new Date(day + 'T00:00:00Z');
-	const out = [{ board: DAY_BOARD, week: false, period: day }];
-	if (d.getUTCDay() === 0) out.push({ board: WEEK_BOARD, week: true, period: iso(new Date(d.getTime() - 6 * 86_400_000)) });
+	const out: Period[] = [];
+	for (const pair of PAIRS) {
+		if (d.getTime() + DAY_MS < pair.firstEnd) continue;
+		out.push({ board: pair.day, week: false, period: day });
+		if (d.getUTCDay() === 0) out.push({ board: pair.week, week: true, period: iso(new Date(d.getTime() - 6 * DAY_MS)) });
+	}
 	return out;
 }
 
@@ -84,7 +91,12 @@ export interface Period {
 export function openPeriods(now: Date): Period[] {
 	const day = iso(now);
 	const monday = new Date(Date.parse(day + 'T00:00:00Z') - ((now.getUTCDay() + 6) % 7) * DAY_MS);
-	return [{ board: DAY_BOARD, week: false, period: day }, { board: WEEK_BOARD, week: true, period: iso(monday) }];
+	const out: Period[] = [];
+	for (const pair of PAIRS) {
+		if (bounds(false, day).end < pair.firstEnd) continue;
+		out.push({ board: pair.day, week: false, period: day }, { board: pair.week, week: true, period: iso(monday) });
+	}
+	return out;
 }
 
 /** How far back a run looks for a period left unclosed. */
@@ -93,17 +105,29 @@ export const CATCH_UP_DAYS = 8;
 /** The first reset the server snapshotted (2026-11-17's day): earlier periods were never kept. */
 export const FIRST_END = Date.parse('2026-11-18T00:00:00Z');
 
+/** The classic rankings' first reset kept: the first midnight after this function's deploy (set it at deploy time),
+ * so the days before it are not caught up as missed. */
+export const CLASSIC_FIRST_END = Date.parse('2026-12-04T00:00:00Z');
+
+/** Each pair of rankings, day and week, and its first reset kept. */
+export const PAIRS: readonly { day: string; week: string; firstEnd: number }[] = [
+	{ day: DAY_BOARD, week: WEEK_BOARD, firstEnd: FIRST_END },
+	{ day: CLASSIC_DAY_BOARD, week: CLASSIC_WEEK_BOARD, firstEnd: CLASSIC_FIRST_END },
+];
+
 /** The periods that ended in the last `CATCH_UP_DAYS` days (none before `FIRST_END`), by start. */
 export function endedPeriods(now: Date): Period[] {
-	const from = Math.max(now.getTime() - CATCH_UP_DAYS * DAY_MS, FIRST_END);
 	const today = Date.parse(iso(now) + 'T00:00:00Z');
 	const out: Period[] = [];
-	for (let start = today - (CATCH_UP_DAYS + 7) * DAY_MS; start < today; start += DAY_MS) {
-		const period = iso(new Date(start));
-		for (const week of [false, true]) {
-			if (week && new Date(start).getUTCDay() !== 1) continue;
-			const { end } = bounds(week, period);
-			if (end >= from && end <= now.getTime()) out.push({ board: week ? WEEK_BOARD : DAY_BOARD, week, period });
+	for (const pair of PAIRS) {
+		const from = Math.max(now.getTime() - CATCH_UP_DAYS * DAY_MS, pair.firstEnd);
+		for (let start = today - (CATCH_UP_DAYS + 7) * DAY_MS; start < today; start += DAY_MS) {
+			const period = iso(new Date(start));
+			for (const week of [false, true]) {
+				if (week && new Date(start).getUTCDay() !== 1) continue;
+				const { end } = bounds(week, period);
+				if (end >= from && end <= now.getTime()) out.push({ board: week ? pair.week : pair.day, week, period });
+			}
 		}
 	}
 	return out;

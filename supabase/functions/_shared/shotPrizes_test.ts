@@ -148,6 +148,7 @@ Deno.test('the series time is read under the fives and the threes, none on an ol
 	assertEquals(seriesTenths(timed(46, 3, 2, 99_998)), 99_998);
 	assertEquals(seriesTenths(46.0302), null, '1.0.24 and the first 1.0.26 send no time');
 	assertEquals(seriesTenths(46), null);
+	assertEquals(seriesTenths(48.090100000000007), null, 'a live value, read back as Unity stores it');
 	assertEquals(seriesTenths(Number.NaN), null);
 });
 
@@ -168,4 +169,17 @@ Deno.test('a too fast line is skipped and the places below move up', () => {
 		{ playerId: 'fast', rank: 2, score: timed(47, 9, 0, 30) },
 	], 'shots_day', false, '2026-12-20');
 	assertEquals(rows.map((r) => [r.player_id, r.rank, r.score, r.coins]), [['old', 1, 48, 500], ['fast', 2, 47, 300]]);
+});
+
+Deno.test('the classic rankings (20 shots) are closed, drafted and caught up as the quick ones, from their first reset', () => {
+	const names = (ps: { board: string; period: string }[] | null) => (ps ?? []).map((p) => `${p.board}:${p.period}`);
+	assertEquals(names(closing('2026-12-03', new Date('2026-12-03T23:59:10Z'))), ['shots_day:2026-12-03', 'shots20_day:2026-12-03']);
+	assertEquals(names(closing('2026-12-02', new Date('2026-12-02T23:59:10Z'))), ['shots_day:2026-12-02'], 'nothing before its first reset');
+	assertEquals(names(closing('2026-12-06', new Date('2026-12-06T23:59:40Z'))), [
+		'shots_day:2026-12-06', 'shots_week:2026-11-30', 'shots20_day:2026-12-06', 'shots20_week:2026-11-30']);
+	assertEquals(names(openPeriods(new Date('2026-12-03T10:00:00Z'))), [
+		'shots_day:2026-12-03', 'shots_week:2026-11-30', 'shots20_day:2026-12-03', 'shots20_week:2026-11-30']);
+	const ended = names(endedPeriods(new Date('2026-12-05T00:07:00Z')));
+	assertEquals(ended.filter((p) => p.startsWith('shots20')), ['shots20_day:2026-12-03', 'shots20_day:2026-12-04'], 'none missed before its first reset');
+	assertEquals(prize(false, 1), 500, 'the same prizes');
 });
