@@ -695,6 +695,7 @@ const PAGE_ROWS = 5000;
 
 async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 	const rows = [];
+	let total = null;
 	for (let page = 1; page <= MAX_PAGES; page++) {
 		const q = query({ startDate, endDate: today, breakdowns, metrics: 'revenue,impressions', page, resultsPerPage: PAGE_ROWS });
 		const res = await fetchFn(`${LEVELPLAY}/levelPlay/reporting/v1?${q}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
@@ -707,14 +708,20 @@ async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 		const data = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : null;
 		if (!data) throw new Error('LevelPlay report: unexpected answer');
 		rows.push(...data);
-		const total = Number(body?.totalResults);
-		if (Number.isFinite(total) && rows.length >= total) return rows;
+		// The total any page announced holds for the next ones; null or junk is no total.
+		const told = body?.totalResults;
+		if (told != null) {
+			const n = Number(told);
+			if (!Number.isInteger(n) || n < 0 || (total != null && n !== total)) throw new Error(`LevelPlay report: total ${told}`);
+			total = n;
+		}
+		if (total != null && rows.length >= total) return rows;
 		if (!data.length) {
-			if (Number.isFinite(total)) throw new Error(`LevelPlay report: ${rows.length} of ${total} rows`);
+			if (total != null) throw new Error(`LevelPlay report: ${rows.length} of ${total} rows`);
 			return rows;
 		}
-		// Without a total, a full page means there may be more.
-		if (!Number.isFinite(total) && data.length < PAGE_ROWS) return rows;
+		// Without a total, a page that is not full is the last one.
+		if (total == null && data.length < PAGE_ROWS) return rows;
 	}
 	// The last page allowed was full: the report goes on, and a part of it must not pass for the whole.
 	throw new Error(`LevelPlay report: more than ${MAX_PAGES} pages`);

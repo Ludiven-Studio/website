@@ -1018,6 +1018,32 @@ describe('LevelPlay answers', () => {
 		expect((await res.json() as Revenue).apps[0].impressions30).toBe((5000 * 5001) / 2);
 	});
 
+	it('keeps the first page total: a short second page without one is still partial', async () => {
+		const pages: unknown[] = [{ data: Array.from({ length: 5000 }, () => REV_ROWS[0]), totalResults: 12000 }, Array.from({ length: 10 }, () => REV_ROWS[0])];
+		let i = 0;
+		const base = fakeLevelPlay(REV_ROWS).fetchFn;
+		const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => (String(url).includes('/levelPlay/')
+			? new Response(JSON.stringify(pages[i++] ?? []), { status: 200 }) : base(url, init))) as typeof fetch;
+		const cache = fakeCache();
+		expect((await statsHandler({ env: LP_ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }))).status).toBe(502);
+		expect(cache.rows.size).toBe(0);
+	});
+
+	it('stops after 20 full pages that never reach the total, without a 21st call', async () => {
+		const page = { data: Array.from({ length: 5000 }, () => REV_ROWS[0]), totalResults: 999999 };
+		const calls: string[] = [];
+		const base = fakeLevelPlay(REV_ROWS).fetchFn;
+		const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
+			if (!String(url).includes('/levelPlay/')) return base(url, init);
+			calls.push(new URL(String(url)).searchParams.get('page') ?? '');
+			return new Response(JSON.stringify(page), { status: 200 });
+		}) as typeof fetch;
+		const cache = fakeCache();
+		expect((await statsHandler({ env: LP_ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }))).status).toBe(502);
+		expect(calls.at(-1)).toBe('20');
+		expect(cache.rows.size).toBe(0);
+	});
+
 	it('fails when a page comes back empty before the announced total', async () => {
 		const { fetchFn } = fakeLevelPlay(REV_ROWS, { body: { data: [], totalResults: 40 } });
 		const cache = fakeCache();
