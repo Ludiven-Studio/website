@@ -70,7 +70,8 @@ const presence = {
 			const { count, error } = await db.from('app_presence').select('*', { count: 'exact', head: true })
 				.eq('app', app).gte('seen', since).gte('beats', 2);
 			if (error) throw new Error(error.message);
-			return { app, online: count ?? 0 };
+			if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) throw new Error('no exact count');
+			return { app, online: count };
 		}));
 	},
 };
@@ -89,7 +90,7 @@ const tables = {
 		const { data, count, error } = await filtered(db.from(table).select(column, { count: 'exact' }), where);
 		if (error) throw new Error(error.message);
 		const rows = (data ?? []) as Record<string, unknown>[];
-		if (count != null && rows.length < count) throw new Error(`${count} rows, ${rows.length} read: not summed`);
+		if (typeof count !== 'number' || rows.length !== count) throw new Error(`${count} rows, ${rows.length} read: not summed`);
 		return rows.reduce((n, r) => n + (Number(r[column]) || 0), 0);
 	},
 };
