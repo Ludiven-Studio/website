@@ -15,6 +15,11 @@
 //
 // POST { app, session, proto?, seek? } -> { online, seeker: { nick, players, game, proto, since } | null }
 //
+// A phone leaving the app (sent to the background or closed) beats once with { leave: true }: its row is deleted, so
+// it is no longer counted for minutes after (owner's call, 2026-12-02). It counts again from its next two beats.
+//
+// POST { app, session, leave: true } -> { left: true }
+//
 // Deploy:  supabase functions deploy app-presence, after the migrations: before 20261127120000 every beat fails
 // Table:   migrations/20261114120000_app_presence.sql, 20261117120000_app_presence_confirmed.sql,
 //          20261118130000_app_presence_seek.sql, 20261127120000_app_presence_proto.sql (presence_beat_seek)
@@ -55,6 +60,15 @@ Deno.serve(async (req) => {
 	if (!APPS.has(app)) return json({ error: 'unknown app' }, 400);
 	if (!isSession(session)) return json({ error: 'bad session' }, 400);
 	if (!limiter.allow(clientIp(req.headers), session)) return json({ error: 'too many' }, 429);
+
+	if (body.leave === true) {
+		const { error } = await db.from('app_presence').delete().eq('app', app).eq('session', session);
+		if (error) {
+			console.error('presence leave', error.message);
+			return json({ error: 'not left' }, 500);
+		}
+		return json({ left: true });
+	}
 
 	const seek = parseSeek(body.seek);
 	const { data, error } = await db.rpc('presence_beat_seek', {
