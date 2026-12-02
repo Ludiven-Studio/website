@@ -21,7 +21,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
-import { statsHandler } from '../_shared/statsAdmin.mjs';
+import { PRESENCE_APPS, statsHandler } from '../_shared/statsAdmin.mjs';
 import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
 
 const env = Deno.env.toObject();
@@ -56,27 +56,16 @@ const board = {
 	},
 };
 
-// PostgREST answers at most its max-rows per request (1000 by default): read every page, in the primary key's
-// order so a page boundary never skips or repeats a row.
-const PAGE = 1000;
-// deno-lint-ignore no-explicit-any
-async function allRows<T>(q: () => any): Promise<T[]> {
-	const out: T[] = [];
-	for (let from = 0; ; from += PAGE) {
-		const { data, error } = await q().range(from, from + PAGE - 1);
-		if (error) throw new Error(error.message);
-		out.push(...((data ?? []) as T[]));
-		if (!data || data.length < PAGE) return out;
-	}
-}
-
+// Counted by the database (a head request returns no rows), so PostgREST's row cap never cuts a count.
 const presence = {
 	async counts() {
 		const since = new Date(Date.now() - 6 * 60_000).toISOString();
-		const rows = await allRows<{ app: string }>(() => db.from('app_presence').select('app').gte('seen', since).gte('beats', 2).order('app').order('session'));
-		const n = new Map<string, number>();
-		for (const r of rows) n.set(r.app, (n.get(r.app) ?? 0) + 1);
-		return [...n].map(([app, online]) => ({ app, online }));
+		return await Promise.all(Object.keys(PRESENCE_APPS).map(async (app) => {
+			const { count, error } = await db.from('app_presence').select('*', { count: 'exact', head: true })
+				.eq('app', app).gte('seen', since).gte('beats', 2);
+			if (error) throw new Error(error.message);
+			return { app, online: count ?? 0 };
+		}));
 	},
 };
 
@@ -90,11 +79,12 @@ const tables = {
 		return count ?? 0;
 	},
 	async sum(table: string, column: string, where: DbFilter[]) {
-		// A table here has no common key to page on: past one page, say so rather than sum part of it.
-		const { data, error } = await filtered(db.from(table).select(column).range(0, PAGE - 1), where);
+		// The exact count tells whether PostgREST's row cap cut the answer: a part is never summed as the whole.
+		const { data, count, error } = await filtered(db.from(table).select(column, { count: 'exact' }), where);
 		if (error) throw new Error(error.message);
-		if ((data ?? []).length >= PAGE) throw new Error(`more than ${PAGE} rows, not summed`);
-		return ((data ?? []) as Record<string, unknown>[]).reduce((n, r) => n + (Number(r[column]) || 0), 0);
+		const rows = (data ?? []) as Record<string, unknown>[];
+		if (count != null && rows.length < count) throw new Error(`${count} rows, ${rows.length} read: not summed`);
+		return rows.reduce((n, r) => n + (Number(r[column]) || 0), 0);
 	},
 };
 
