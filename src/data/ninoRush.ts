@@ -16,8 +16,8 @@ export const STORES = {
 // The Nino Rush test build, published by NinoRush/tools/publish_test_apk.py under a name that never changes.
 // Raise the version and size by hand at each new one.
 export const APK_URL = 'https://github.com/Ludiven-Studio/website/releases/download/nino-rush-dev/NinoRush-test.apk';
-export const APK_VERSION = '1.0.29';
-export const APK_SIZE = '80,7 Mo';
+export const APK_VERSION = '1.0.30';
+export const APK_SIZE = '80,8 Mo';
 
 export const LANDING_PATHS: Record<Lang, string> = {
 	fr: '/nino-rush/',
