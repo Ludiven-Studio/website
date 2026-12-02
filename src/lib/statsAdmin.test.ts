@@ -994,7 +994,18 @@ describe('LevelPlay answers', () => {
 	it('reads the next page when a bare list fills one', async () => {
 		const rows = Array.from({ length: 5001 }, (_, i) => ({ date: '2026-11-20', appName: 'Pétanque Game', platform: 'Android', revenue: 1, impressions: i }));
 		const { fetchFn, calls } = fakeLevelPlay(rows, { noTotal: true, pageSize: 5000 });
-		await statsHandler({ env: LP_ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }));
-		expect(calls.filter((c) => c.startsWith('/levelPlay/'))).toHaveLength(2);
+		const res = await statsHandler({ env: LP_ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }));
+		expect(res.status).toBe(200);
+		const pages = calls.filter((c) => c.startsWith('/levelPlay/')).map((c) => new URL(`https://x${c}`).searchParams.get('page'));
+		expect(pages).toEqual(['1', '2']);
+		expect((await res.json() as Revenue).apps[0].impressions30).toBe((5000 * 5001) / 2);
+	});
+
+	it('fails when a page comes back empty before the announced total', async () => {
+		const { fetchFn } = fakeLevelPlay(REV_ROWS, { body: { data: [], totalResults: 40 } });
+		const cache = fakeCache();
+		const res = await statsHandler({ env: LP_ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }));
+		expect(res.status).toBe(502);
+		expect(cache.rows.size).toBe(0);
 	});
 });

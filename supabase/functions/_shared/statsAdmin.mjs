@@ -705,10 +705,16 @@ async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 		if (!data) throw new Error('LevelPlay report: unexpected answer');
 		rows.push(...data);
 		const total = Number(body?.totalResults);
+		if (Number.isFinite(total) && rows.length >= total) return rows;
+		if (!data.length) {
+			if (Number.isFinite(total)) throw new Error(`LevelPlay report: ${rows.length} of ${total} rows`);
+			return rows;
+		}
 		// Without a total, a full page means there may be more.
-		if (!data.length || (Number.isFinite(total) ? rows.length >= total : data.length < PAGE_ROWS)) break;
+		if (!Number.isFinite(total) && data.length < PAGE_ROWS) return rows;
 	}
-	return rows;
+	// The last page allowed was full: the report goes on, and a part of it must not pass for the whole.
+	throw new Error(`LevelPlay report: more than ${MAX_PAGES} pages`);
 }
 
 // Recent purchases: the apps' iap_result events (ShopEvents in LudivenTools), read one by one with their
