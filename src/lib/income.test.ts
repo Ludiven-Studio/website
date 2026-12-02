@@ -107,3 +107,13 @@ describe('the studio income in euros', () => {
 		expect(r.unconverted).toEqual(['CHF']);
 	});
 });
+
+describe('toEur, hostile currencies', () => {
+	it('gives null for a currency the table does not hold, even one an object inherits', () => {
+		const rates = { perEur: { EUR: 1, USD: 1.08 } };
+		expect(toEur(10, 'constructor', rates)).toBeNull();
+		expect(toEur(10, 'toString', rates)).toBeNull();
+		expect(toEur(10, 'XXX', rates)).toBeNull();
+		expect(toEur(10.8, 'USD', rates)).toBeCloseTo(10);
+	});
+});

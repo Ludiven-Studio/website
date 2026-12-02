@@ -54,8 +54,9 @@ function appOf(...names: (string | undefined)[]): { key: string; name: string } 
 /** The euros an amount in a currency is worth at the ECB's rate; null without a rate. */
 export function toEur(amount: number, currency: string, rates: Pick<Rates, 'perEur'> | null): number | null {
 	if (currency === 'EUR') return amount;
-	const rate = rates?.perEur[currency];
-	return rate ? amount / rate : null;
+	// Only the table's own currencies: « constructor » or « toString » are not rates.
+	const rate = rates && Object.hasOwn(rates.perEur, currency) ? rates.perEur[currency] : undefined;
+	return typeof rate === 'number' && rate > 0 ? amount / rate : null;
 }
 
 export function income({ revenue, orders, apple, seen = null, rates, now }: {
