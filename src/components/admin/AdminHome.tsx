@@ -15,7 +15,7 @@ import { TEST_APPS } from '../../data/testBuilds';
 import type { Live, Overview } from '../../lib/statsAdmin';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
-import { AppName } from './AdminParts';
+import { AppName, Help } from './AdminParts';
 import { projectHref, projectKey, topProjects, type TopBy } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -246,6 +246,13 @@ export default function AdminHome() {
 					</li>
 				))}
 			</ul>
+			{present && now?.apps.some((a) => a.source === 'presence' && a.umami != null) && (
+				<Help>
+					En ce moment : « en jeu », les téléphones avec le jeu à l'écran dans les 6 dernières minutes (le jeu se signale toutes les 5 minutes) ;
+					« actifs », d'après Umami, ceux qui ont fait une action dans les 5 dernières minutes. Un joueur dans une longue partie reste « en jeu »
+					sans être « actif » ; un téléphone qui vient de quitter le jeu reste « en jeu » quelques minutes.
+				</Help>
+			)}
 			<p className="ak-legend ah-apps" aria-label="La couleur de chaque appli, la même sur toutes les pages">
 				{APPS.map((a) => <a key={a} href={projectHref(projectKey(a) ?? '')}><AppName name={a} /></a>)}
 			</p>

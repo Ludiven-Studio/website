@@ -97,7 +97,7 @@ describe('admin home live card', () => {
 		] });
 		expect(t.total).toBe(4);
 		expect(t.lines.map(nbsp)).toEqual([
-			'Pétanque Game : 3 téléphones en jeu (6 min)',
+			'Pétanque Game : 3 en jeu · 2 actifs',
 			'Nino Rush : 1 visiteur (5 min)',
 			'Pétanque Meet : non lu',
 			'2 autres sites sans personne',

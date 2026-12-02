@@ -76,6 +76,8 @@ export function liveTile(l: Live): { total: number; lines: string[] } {
 		.map((a) => {
 			const n = a.live;
 			if (n === null) return `${nameOf(a.name)} : non lu`;
+			// A beating app also shows Umami's figure: phones on screen (6 min) and players who did something (5 min).
+			if (a.source === 'presence' && a.umami != null) return `${nameOf(a.name)} : ${int.format(n)} en jeu · ${int.format(a.umami)} actif${a.umami > 1 ? 's' : ''}`;
 			const what = a.source === 'presence' ? `téléphone${n > 1 ? 's' : ''} en jeu` : `visiteur${n > 1 ? 's' : ''}`;
 			return `${nameOf(a.name)} : ${int.format(n)} ${what} (${a.minutes} min)`;
 		});
