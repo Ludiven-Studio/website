@@ -908,8 +908,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		if (!env.PROMO_ADMIN_USER_ID) return json({ error: 'not configured' }, 503);
 		try {
 			if (!(await isAdmin(req))) return json({ error: 'not allowed' }, 403);
-		} catch {
-			return json({ error: 'not allowed' }, 403);
+		} catch (e) {
+			return e?.status === 401 ? json({ error: 'session expired' }, 401) : json({ error: 'not allowed' }, 403);
 		}
 		let body;
 		try {

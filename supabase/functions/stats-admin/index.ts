@@ -31,8 +31,10 @@ async function isAdmin(req: Request): Promise<boolean> {
 	const admin = env.PROMO_ADMIN_USER_ID;
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
 	if (!admin || !jwt) return false;
-	const { data } = await createClient(env.SUPABASE_URL!, env.SUPABASE_ANON_KEY!).auth.getUser(jwt);
-	return data?.user?.id === admin;
+	const { data, error } = await createClient(env.SUPABASE_URL!, env.SUPABASE_ANON_KEY!).auth.getUser(jwt);
+	// An expired or broken session is not a refusal: the page asks to sign in again.
+	if (error || !data?.user) throw Object.assign(new Error('session expired'), { status: 401 });
+	return data.user.id === admin;
 }
 
 const cache = {

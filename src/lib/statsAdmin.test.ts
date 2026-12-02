@@ -875,6 +875,16 @@ describe('ad starts from the apps', () => {
 	});
 });
 
+describe('session', () => {
+	const post = (b: unknown) => new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify(b) });
+	it('answers 401 to an expired session and 403 to another account', async () => {
+		const expired = async () => { throw Object.assign(new Error('session expired'), { status: 401 }); };
+		expect((await statsHandler({ env: ENV, isAdmin: expired, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(401);
+		expect((await statsHandler({ env: ENV, isAdmin: async () => false, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(403);
+		expect((await statsHandler({ env: ENV, isAdmin: async () => { throw new Error('network'); }, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(403);
+	});
+});
+
 describe('database figures', () => {
 	/** A fake reader: a count per table, the filters it got, and a table that fails. */
 	function fakeTables(counts: Record<string, number>, broken = '') {

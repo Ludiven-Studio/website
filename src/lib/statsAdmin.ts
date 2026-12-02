@@ -116,6 +116,7 @@ async function call<T>(payload: Record<string, unknown>): Promise<T> {
 /** The error in French for the page. */
 export function statsMessage(e: unknown): string {
 	const err = e instanceof StatsError ? e : new StatsError(0, String(e));
+	if (err.status === 401) return 'Ta session a expiré : déconnecte-toi puis reconnecte-toi.';
 	if (err.status === 403) return "Ce compte n'a pas accès au tableau de bord.";
 	if (err.status === 503) return "Le tableau de bord n'est pas encore installé (fonction stats-admin ou ses secrets).";
 	if (err.status === 502) return "Umami n'a pas répondu (serveur de statistiques ou identifiants du compte « dashboard »).";
