@@ -20,6 +20,7 @@ export function playProblem(play: Reviews['play']): string | null {
 	if (play === 'closed') return "accès pas encore ouvert : le compte de service des relevés n'a pas encore le droit « Voir les informations sur l'application et télécharger les rapports groupés »";
 	if (play === 'unset') return 'clé Google Play non posée';
 	if (play === 'error') return "Google Play n'a pas répondu";
+	if (play !== 'ok') return 'état de Google Play inconnu';
 	return null;
 }
 

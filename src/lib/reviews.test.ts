@@ -37,3 +37,12 @@ describe('the stores ratings on the admin pages', () => {
 		expect(playProblem('ok')).toBeNull();
 	});
 });
+
+describe('reviews, hostile Google Play state', () => {
+	it('names an unknown state instead of writing undefined', () => {
+		expect(playProblem('timeout' as never)).toBe('état de Google Play inconnu');
+		expect(playProblem('ok')).toBeNull();
+		const tile = reviewTile({ generatedAt: '2026-12-03T12:00:00Z', play: 'timeout' as never, apps: [], reviews: [], errors: [] }, new Date('2026-12-03T12:00:00Z'));
+		expect(tile.lines.join(' ')).not.toContain('undefined');
+	});
+});
