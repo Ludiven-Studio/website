@@ -477,7 +477,7 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	const letters = (v) => plainName(v).replace(/[^a-z]/g, '');
 	const owner = new Map();
 	for (const id of Object.keys(PRESENCE_APPS)) {
-		const site = sites.find((s) => letters(s.domain).endsWith(id)) ?? sites.find((s) => letters(`${s.name} ${s.domain}`).includes(id));
+		const site = sites.find((s) => letters(s.domain) === `comludivenstudio${id}`) ?? sites.find((s) => letters(`${s.name} ${s.domain}`).includes(id));
 		if (site) owner.set(id, site.id);
 	}
 	const apps = await Promise.all(sites.map(async (s) => {

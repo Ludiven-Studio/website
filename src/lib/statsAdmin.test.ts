@@ -802,7 +802,7 @@ describe('live counts', () => {
 	});
 
 	it('gives the phones to the store app website, not to an earlier one that also names the game', async () => {
-		const { fetchFn } = fakeUmami(3, { extraFirst: { id: 'w-stage', name: 'Pétanque Game staging', domain: 'stage.petanquegame.dev' } });
+		const { fetchFn } = fakeUmami(3, { extraFirst: { id: 'w-stage', name: 'Pétanque Game staging', domain: 'com.autre.petanquegame' } });
 		const presence = { counts: async () => [{ app: 'petanquegame', online: 7 }] };
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
 		expect(body.apps.filter((a) => a.source === 'presence').map((a) => a.name)).toEqual(['Pétanque Game']);
