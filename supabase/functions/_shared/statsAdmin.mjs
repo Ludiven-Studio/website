@@ -466,7 +466,11 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	// A read that worked counts a beating app that nobody plays as 0, not as missing (that fell back to Umami's count).
 	const heard = new Map(beats ? Object.keys(PRESENCE_APPS).map((id) => [id, 0]) : []);
 	for (const b of beats ?? []) heard.set(b.app, num(b.online));
-	const { u, sites } = await umamiSites(env, fetchFn);
+	// Umami down still gives the beating apps' counts, read above.
+	const { u, sites } = await umamiSites(env, fetchFn).catch((e) => {
+		errors.push(`umami: ${String(e?.message ?? e).slice(0, 160)}`);
+		return { u: null, sites: [] };
+	});
 	// Each beating app goes to one Umami website only, the first that names it, so its count is never added twice.
 	const owner = new Map();
 	for (const s of sites) {

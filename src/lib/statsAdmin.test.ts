@@ -793,6 +793,14 @@ describe('live counts', () => {
 		expect(body.apps.filter((a) => a.source === 'presence')).toEqual([{ name: 'Petanque Game', live: 7, source: 'presence', minutes: 6, umami: 4 }]);
 	});
 
+	it('still gives the presence count when Umami does not answer', async () => {
+		const { fetchFn } = fakeUmami(3, { loginFails: true });
+		const presence = { counts: async () => [{ app: 'petanquegame', online: 7 }] };
+		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
+		expect(body.apps).toEqual([{ name: 'Pétanque Game', live: 7, source: 'presence', minutes: 6, umami: null }]);
+		expect(body.errors[0]).toMatch(/^umami: /);
+	});
+
 	it('keeps a failed Umami count empty instead of 0', async () => {
 		const { fetchFn } = fakeUmami(3, { fail: /w-meet\/active/ });
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'live' }))).json() as Live;
