@@ -491,7 +491,7 @@ describe('the board action', () => {
 });
 
 /** A fake LevelPlay: the auth endpoint and the report, paged by resultsPerPage. */
-function fakeLevelPlay(rows: Record<string, unknown>[], opts: { authFails?: boolean; quoted?: boolean; pageSize?: number; refuse?: RegExp } = {}) {
+function fakeLevelPlay(rows: Record<string, unknown>[], opts: { authFails?: boolean; quoted?: boolean; pageSize?: number; refuse?: RegExp; status?: number; body?: unknown; noTotal?: boolean } = {}) {
 	const calls: string[] = [];
 	const fetchFn = async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
 		const u = new URL(String(url));
@@ -503,9 +503,12 @@ function fakeLevelPlay(rows: Record<string, unknown>[], opts: { authFails?: bool
 		}
 		if (h.Authorization !== 'Bearer jwt-1') return new Response('{}', { status: 401 });
 		if (opts.refuse?.test(u.searchParams.get('breakdowns') ?? '')) return new Response('{"error":"invalid breakdown"}', { status: 400 });
+		if (opts.status) return new Response('{"error":"no"}', { status: opts.status });
+		if (opts.body !== undefined) return new Response(JSON.stringify(opts.body), { status: 200 });
 		const size = opts.pageSize ?? 5000;
 		const page = Number(u.searchParams.get('page'));
-		return new Response(JSON.stringify({ data: rows.slice((page - 1) * size, page * size), page, pageSize: size, totalResults: rows.length }), { status: 200 });
+		const slice = rows.slice((page - 1) * size, page * size);
+		return new Response(JSON.stringify(opts.noTotal ? slice : { data: slice, page, pageSize: size, totalResults: rows.length }), { status: 200 });
 	};
 	return { fetchFn: fetchFn as typeof fetch, calls };
 }
@@ -946,5 +949,34 @@ describe('coins', () => {
 	it('gives null for an app with no coin event', async () => {
 		expect(await readCoins(async () => [], [c('level_end', 4)])).toBeNull();
 		expect(await readCoins(async () => [], null)).toBeNull();
+	});
+});
+
+describe('LevelPlay answers', () => {
+	const isAdmin = async () => true;
+	const post = (b: unknown) => new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify(b) });
+
+	it('fails on a refused token or a rate limit instead of trying other breakdowns', async () => {
+		for (const status of [401, 403, 429]) {
+			const { fetchFn, calls } = fakeLevelPlay(REV_ROWS, { status });
+			const res = await statsHandler({ env: LP_ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }));
+			expect(res.status).toBe(502);
+			expect(calls.filter((c) => c.startsWith('/levelPlay/'))).toHaveLength(1);
+		}
+	});
+
+	it('fails on an answer of an unknown shape, and caches nothing', async () => {
+		const { fetchFn } = fakeLevelPlay(REV_ROWS, { body: { rows: [] } });
+		const cache = fakeCache();
+		const res = await statsHandler({ env: LP_ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }));
+		expect(res.status).toBe(502);
+		expect(cache.rows.size).toBe(0);
+	});
+
+	it('reads the next page when a bare list fills one', async () => {
+		const rows = Array.from({ length: 5001 }, (_, i) => ({ date: '2026-11-20', appName: 'Pétanque Game', platform: 'Android', revenue: 1, impressions: i }));
+		const { fetchFn, calls } = fakeLevelPlay(rows, { noTotal: true, pageSize: 5000 });
+		await statsHandler({ env: LP_ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'revenue' }));
+		expect(calls.filter((c) => c.startsWith('/levelPlay/'))).toHaveLength(2);
 	});
 });

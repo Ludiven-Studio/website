@@ -677,26 +677,32 @@ export async function levelPlayRows(env, fetchFn, now) {
 		try {
 			return await reportRows(fetchFn, token, startDate, today, `date,app,platform,adNetwork${extra}`);
 		} catch (e) {
-			if (!extra || !/report: 4\d\d/.test(String(e?.message))) throw e;
+			// Only a refused breakdown (400, 422) tries the next one: a refused token or a rate limit is an error.
+			if (!extra || !/report: (400|422)\b/.test(String(e?.message))) throw e;
 		}
 	}
 	return [];
 }
 
+const PAGE_ROWS = 5000;
+
 async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 	const rows = [];
 	for (let page = 1; page <= MAX_PAGES; page++) {
-		const q = query({ startDate, endDate: today, breakdowns, metrics: 'revenue,impressions', page, resultsPerPage: 5000 });
+		const q = query({ startDate, endDate: today, breakdowns, metrics: 'revenue,impressions', page, resultsPerPage: PAGE_ROWS });
 		const res = await fetchFn(`${LEVELPLAY}/levelPlay/reporting/v1?${q}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
 		if (!res.ok) {
 			const why = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
 			throw new Error(`LevelPlay report: ${res.status}${why ? ` ${why}` : ''}`);
 		}
 		const body = await res.json();
-		const data = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : [];
+		// Any other shape is an error, never an empty report cached for an hour as zero revenue.
+		const data = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : null;
+		if (!data) throw new Error('LevelPlay report: unexpected answer');
 		rows.push(...data);
 		const total = Number(body?.totalResults);
-		if (!data.length || !Number.isFinite(total) || rows.length >= total) break;
+		// Without a total, a full page means there may be more.
+		if (!data.length || (Number.isFinite(total) ? rows.length >= total : data.length < PAGE_ROWS)) break;
 	}
 	return rows;
 }
