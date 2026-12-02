@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
@@ -897,6 +897,9 @@ describe('session', () => {
 		expect((await statsHandler({ env: ENV, isAdmin: expired, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(401);
 		expect((await statsHandler({ env: ENV, isAdmin: async () => false, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(403);
 		expect((await statsHandler({ env: ENV, isAdmin: async () => { throw new Error('network'); }, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(403);
+		expect([400, 401, 403].map((status) => authStatus({ status }))).toEqual([401, 401, 401]);
+		expect([429, 500, 503, undefined].map((status) => authStatus({ status }))).toEqual([502, 502, 502, 502]);
+		expect(authStatus(null)).toBe(502);
 		const down = async () => { throw Object.assign(new Error('auth not reachable'), { status: 502 }); };
 		expect((await statsHandler({ env: ENV, isAdmin: down, cache: fakeCache() })(post({ action: 'board' }))).status).toBe(502);
 	});

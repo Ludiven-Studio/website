@@ -21,7 +21,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
-import { PRESENCE_APPS, statsHandler } from '../_shared/statsAdmin.mjs';
+import { PRESENCE_APPS, authStatus, statsHandler } from '../_shared/statsAdmin.mjs';
 import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
 
 const env = Deno.env.toObject();
@@ -31,12 +31,16 @@ async function isAdmin(req: Request): Promise<boolean> {
 	const admin = env.PROMO_ADMIN_USER_ID;
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
 	if (!admin || !jwt) return false;
-	const { data, error } = await createClient(env.SUPABASE_URL!, env.SUPABASE_ANON_KEY!).auth.getUser(jwt);
-	// An expired or broken session is not a refusal: the page asks to sign in again. Auth down (no status, or a
-	// 5xx) is neither: the page says the server did not answer.
-	if (error && !(error.status && error.status < 500)) throw Object.assign(new Error('auth not reachable'), { status: 502 });
-	if (error || !data?.user) throw Object.assign(new Error('session expired'), { status: 401 });
-	return data.user.id === admin;
+	const fail = (status: number) => Object.assign(new Error(status === 401 ? 'session expired' : 'auth not reachable'), { status });
+	let answer;
+	try {
+		answer = await createClient(env.SUPABASE_URL!, env.SUPABASE_ANON_KEY!).auth.getUser(jwt);
+	} catch {
+		throw fail(502);
+	}
+	if (answer.error) throw fail(authStatus(answer.error));
+	if (!answer.data?.user) throw fail(401);
+	return answer.data.user.id === admin;
 }
 
 const cache = {

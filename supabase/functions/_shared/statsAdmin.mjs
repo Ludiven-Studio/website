@@ -498,6 +498,13 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	return { generatedAt: now.toISOString(), apps, errors };
 }
 
+/** What a failed getUser means: 401 for a token Supabase refused (400, 401, 403), so the page asks to sign in
+ *  again; 502 for anything else (a 429, a 5xx, no status): the server did not answer. */
+export function authStatus(error) {
+	const s = Number(error?.status);
+	return s === 400 || s === 401 || s === 403 ? 401 : 502;
+}
+
 // The board's text fields, as board.py writes them; anything else in a row is left out.
 export const BOARD_FIELDS = ['name', 'play_prod', 'play_test', 'ios', 'beta', 'main'];
 

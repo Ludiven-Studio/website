@@ -201,6 +201,7 @@ export const DB_CACHE_MINUTES: number;
 export const DB_FIGURES: DbFigureSpec[];
 export function dbWhere(where: DbFilter[], now: Date): DbFilter[];
 export function dbFigures(reader: DbReader, now: Date): Promise<DbFigures>;
+export function authStatus(error: unknown): 401 | 502;
 export function statsHandler(deps: {
 	env: StatsEnv;
 	isAdmin: (req: Request) => Promise<boolean>;
