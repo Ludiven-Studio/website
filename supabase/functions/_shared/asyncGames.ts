@@ -83,14 +83,14 @@ export function nextDeadline(mode: Mode, was: string | null, sideBefore: number,
 	return next === sideBefore && was ? was : deadline(mode, now);
 }
 
-/** What « Mes parties » shows of a game, from the asking player's side. */
+/** What « Mes parties » shows of a game, from the asking player's side; -1 for no winner (the game's JSON reader has no null). */
 export function view(g: Record<string, unknown>, me: 0 | 1) {
 	const them = me === 0 ? g.guest_kit : g.host_kit;
 	return {
 		id: g.id, mode: g.mode, points: g.points, status: g.status, public: g.public,
 		code: g.status === 'open' && me === 0 ? g.code : null,
 		side: me, turn: g.turn, deadline: g.deadline, moves: g.moves,
-		score: [g.score0, g.score1], winner: g.winner, reason: g.reason, seed: g.seed, proto: g.proto,
+		score: [g.score0, g.score1], winner: g.winner ?? -1, reason: g.reason, seed: g.seed, proto: g.proto,
 		seen: me === 0 ? g.seen0 : g.seen1,
 		mine: me === 0 ? g.host_kit : g.guest_kit, them: them ?? null,
 		updated: g.updated_at,
