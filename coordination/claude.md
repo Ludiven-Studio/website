@@ -4286,3 +4286,11 @@
   3d375224…9b3d). eslint OK, astro check 0 erreur, capture téléphone OK ; pas de build complet (une constante).
 - 23:53 : commité et poussé sur la parole de Raphaël relayée par le Producer : mon fichier et cette section seulement.
   Statut : terminé. Réservations libérées.
+
+## 2026-12-02 — Pétanque Game : app-ads.txt, ligne Undertone 4325 (session PetanqueGame)
+- Statut : en cours (2026-12-02T12:19+01:00). Demande de l'utilisateur : Raphaël, tapé dans la session : « Ajoute la
+  ligne undertone.com, 4325, RESELLER à l'app-ads.txt du site et pousse-le » (LevelPlay la signale manquante)
+- Réservations actives : `public/app-ads.txt`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 12:19 : commité et poussé à la demande de l'utilisateur : public/app-ads.txt (+ undertone.com, 4325, RESELLER, après
+  la ligne 4108) et cette section seulement. Statut : terminé. Réservations libérées.
