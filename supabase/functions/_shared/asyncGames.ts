@@ -1,0 +1,98 @@
+// async-game's rules, apart so they are tested without a database (asyncGames_test.ts). Pétanque Game's games over
+// days: each player has a turn of 1 or 3 days (owner's call, 2026-12-02), a turn not played in time loses the game.
+
+export const MODES = { daily1: 1, daily3: 3 } as const;
+export type Mode = keyof typeof MODES;
+
+/** Games open or under way a player may hold at once. */
+export const MAX_ACTIVE = 10;
+
+/** A move, a ruling or a state bigger than this is refused: a real one is a few kilobytes. */
+export const MAX_JSON = 64_000;
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+
+export const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in MODES;
+export const isPoints = (p: unknown): p is 7 | 13 => p === 7 || p === 13;
+export const isProto = (p: unknown): p is string => typeof p === 'string' && /^\d{1,4}$/.test(p);
+export const isId = (s: unknown): s is string =>
+	typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+
+/** A friend's code, six letters and digits that cannot be misread (no I, O, 0, 1). */
+export function newCode(random: (n: number) => number = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n): string {
+	let s = '';
+	for (let i = 0; i < 6; i++) s += CODE_CHARS[random(CODE_CHARS.length)];
+	return s;
+}
+
+/** The end of a turn that starts at `now`. */
+export const deadline = (mode: Mode, now: number): string => new Date(now + MODES[mode] * 86_400_000).toISOString();
+
+/** The side a player plays in a game: 0 the host, 1 the guest, null for a stranger. */
+export function sideOf(game: { host: string; guest: string | null }, player: string): 0 | 1 | null {
+	if (game.host === player) return 0;
+	if (game.guest === player) return 1;
+	return null;
+}
+
+/** A player's name and look as their phone says them, trimmed to what the game shows. Null when it is not one. */
+export function parseKit(k: unknown): Record<string, string | number> | null {
+	if (!k || typeof k !== 'object') return null;
+	const o = k as Record<string, unknown>;
+	const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '');
+	const rating = typeof o.Rating === 'number' && Number.isFinite(o.Rating) ? Math.max(0, Math.min(5000, Math.round(o.Rating))) : 0;
+	return { Boule: str(o.Boule, 40), Avatar: str(o.Avatar, 60), Nick: str(o.Nick, 30), Outfit: str(o.Outfit, 40), Rating: rating };
+}
+
+/** A JSON value the phone sends as it is (a move, a ruling, a state): an object, not too big. */
+export function jsonOk(v: unknown): boolean {
+	return !!v && typeof v === 'object' && JSON.stringify(v).length <= MAX_JSON;
+}
+
+export interface MoveCall {
+	n: number;
+	next: 0 | 1;
+	score: [number, number];
+	over: boolean;
+	winner: 0 | 1 | null;
+}
+
+/** A move's call checked: its number, the side playing next, the score, the end. Null when it is not one. */
+export function parseMove(b: Record<string, unknown>): MoveCall | null {
+	const n = b.n, next = b.next, score = b.score, over = b.over === true, winner = b.winner;
+	if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 10_000) return null;
+	if (next !== 0 && next !== 1) return null;
+	if (!Array.isArray(score) || score.length !== 2 || !score.every((s) => Number.isInteger(s) && s >= 0 && s <= 13)) return null;
+	if (over && winner !== 0 && winner !== 1) return null;
+	if (!jsonOk(b.move)) return null;
+	if (b.ruling !== undefined && b.ruling !== null && !jsonOk(b.ruling)) return null;
+	return { n, next, score: [score[0], score[1]], over, winner: over ? (winner as 0 | 1) : null };
+}
+
+/** Whether a move may be played: the game under way, its turn, the next number. */
+export function mayMove(game: { status: string; turn: number; moves: number }, side: 0 | 1, n: number): string | null {
+	if (game.status !== 'playing') return 'not under way';
+	if (game.turn !== side) return 'not your turn';
+	if (game.moves !== n) return 'out of order';
+	return null;
+}
+
+/** The turn's end after a move: kept while the same side plays on, a new one when the other side's turn comes. */
+export function nextDeadline(mode: Mode, was: string | null, sideBefore: number, next: number, now: number): string {
+	return next === sideBefore && was ? was : deadline(mode, now);
+}
+
+/** What « Mes parties » shows of a game, from the asking player's side. */
+export function view(g: Record<string, unknown>, me: 0 | 1) {
+	const them = me === 0 ? g.guest_kit : g.host_kit;
+	return {
+		id: g.id, mode: g.mode, points: g.points, status: g.status, public: g.public,
+		code: g.status === 'open' && me === 0 ? g.code : null,
+		side: me, turn: g.turn, deadline: g.deadline, moves: g.moves,
+		score: [g.score0, g.score1], winner: g.winner, reason: g.reason, seed: g.seed, proto: g.proto,
+		seen: me === 0 ? g.seen0 : g.seen1,
+		mine: me === 0 ? g.host_kit : g.guest_kit, them: them ?? null,
+		updated: g.updated_at,
+	};
+}

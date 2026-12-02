@@ -1,0 +1,59 @@
+import { assert, assertEquals } from 'jsr:@std/assert@1';
+import { CODE_RE, deadline, mayMove, newCode, nextDeadline, parseKit, parseMove, sideOf, view } from './asyncGames.ts';
+
+Deno.test('a friend code is six characters nobody misreads', () => {
+	for (let i = 0; i < 200; i++) assert(CODE_RE.test(newCode()));
+	assertEquals(newCode(() => 0), 'AAAAAA');
+	assert(!CODE_RE.test('ABCDE0') && !CODE_RE.test('ABCDEI'), 'no 0, no I');
+});
+
+Deno.test('a turn lasts its mode: 1 or 3 days', () => {
+	const now = Date.parse('2026-12-02T10:00:00Z');
+	assertEquals(deadline('daily1', now), '2026-12-03T10:00:00.000Z');
+	assertEquals(deadline('daily3', now), '2026-12-05T10:00:00.000Z');
+});
+
+Deno.test('the turn keeps its end while the same side plays on, a new one when it passes', () => {
+	const now = Date.parse('2026-12-02T10:00:00Z');
+	assertEquals(nextDeadline('daily1', '2026-12-02T20:00:00.000Z', 0, 0, now), '2026-12-02T20:00:00.000Z');
+	assertEquals(nextDeadline('daily1', '2026-12-02T20:00:00.000Z', 0, 1, now), '2026-12-03T10:00:00.000Z');
+});
+
+Deno.test('only the side to play moves, in order, in a game under way', () => {
+	const g = { status: 'playing', turn: 1, moves: 7 };
+	assertEquals(mayMove(g, 1, 7), null);
+	assertEquals(mayMove(g, 0, 7), 'not your turn');
+	assertEquals(mayMove(g, 1, 6), 'out of order');
+	assertEquals(mayMove({ ...g, status: 'over' }, 1, 7), 'not under way');
+});
+
+Deno.test('the host is side 0, the guest side 1, a stranger none', () => {
+	const g = { host: 'a', guest: 'b' };
+	assertEquals(sideOf(g, 'a'), 0);
+	assertEquals(sideOf(g, 'b'), 1);
+	assertEquals(sideOf(g, 'c'), null);
+});
+
+Deno.test('a move call is checked before anything is written', () => {
+	const ok = { n: 3, next: 1, score: [2, 5], move: { Vx: 1 }, ruling: { N: 3 } };
+	assertEquals(parseMove(ok)?.n, 3);
+	assertEquals(parseMove({ ...ok, next: 2 }), null);
+	assertEquals(parseMove({ ...ok, score: [14, 0] }), null);
+	assertEquals(parseMove({ ...ok, over: true }), null, 'an end names its winner');
+	assertEquals(parseMove({ ...ok, over: true, winner: 0 })?.winner, 0);
+	assertEquals(parseMove({ ...ok, move: 'x'.repeat(10) }), null);
+});
+
+Deno.test('a kit keeps only what the game shows', () => {
+	assertEquals(parseKit({ Nick: 'Bébert'.repeat(10), Rating: 1234.6, Extra: 'x' })?.Nick, 'BébertBébertBébertBébertBébert');
+	assertEquals(parseKit({ Rating: 1e9 })?.Rating, 5000);
+	assertEquals(parseKit(null), null);
+});
+
+Deno.test('the list shows a game from the asking side, the code to its host only while open', () => {
+	const g = { id: 'x', status: 'open', code: 'ABCDEF', host_kit: { Nick: 'A' }, guest_kit: null, seen0: 2, seen1: 1 };
+	assertEquals(view(g, 0).code, 'ABCDEF');
+	assertEquals(view({ ...g, status: 'playing' }, 0).code, null);
+	assertEquals(view({ ...g, guest_kit: { Nick: 'B' } }, 1).them, { Nick: 'A' });
+	assertEquals(view(g, 1).seen, 1);
+});
