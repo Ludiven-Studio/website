@@ -217,7 +217,12 @@ export default function AdminHome() {
 										{top.map((r) => (
 											<li key={r.key}>
 												<a href={projectHref(r.key)}><AppName name={r.name} of={r.key} /></a>
-												<small title="Visiteurs sur 7 jours · revenus nets sur 30 jours">{r.visitors === null ? '–' : int.format(r.visitors)} · {r.revenue === null ? '–' : eur.format(r.revenue)}</small>
+												<small title="Visiteurs sur 7 jours · revenus nets sur 30 jours">
+													{[
+														r.visitors !== null && <span key="v" className={topBy === 'visitors' ? 'ah-key' : undefined}>{int.format(r.visitors)} visit.</span>,
+														r.revenue !== null && <span key="r" className={topBy === 'revenue' ? 'ah-key' : undefined}>{eur.format(r.revenue)}</span>,
+													].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}
+												</small>
 											</li>
 										))}
 									</ol>
