@@ -54,13 +54,26 @@ const board = {
 	},
 };
 
+// PostgREST answers at most its max-rows per request (1000 by default): read every page, in the primary key's
+// order so a page boundary never skips or repeats a row.
+const PAGE = 1000;
+// deno-lint-ignore no-explicit-any
+async function allRows<T>(q: () => any): Promise<T[]> {
+	const out: T[] = [];
+	for (let from = 0; ; from += PAGE) {
+		const { data, error } = await q().range(from, from + PAGE - 1);
+		if (error) throw new Error(error.message);
+		out.push(...((data ?? []) as T[]));
+		if (!data || data.length < PAGE) return out;
+	}
+}
+
 const presence = {
 	async counts() {
 		const since = new Date(Date.now() - 6 * 60_000).toISOString();
-		const { data, error } = await db.from('app_presence').select('app').gte('seen', since).gte('beats', 2);
-		if (error) throw new Error(error.message);
+		const rows = await allRows<{ app: string }>(() => db.from('app_presence').select('app').gte('seen', since).gte('beats', 2).order('app').order('session'));
 		const n = new Map<string, number>();
-		for (const r of (data ?? []) as { app: string }[]) n.set(r.app, (n.get(r.app) ?? 0) + 1);
+		for (const r of rows) n.set(r.app, (n.get(r.app) ?? 0) + 1);
 		return [...n].map(([app, online]) => ({ app, online }));
 	},
 };
@@ -75,8 +88,10 @@ const tables = {
 		return count ?? 0;
 	},
 	async sum(table: string, column: string, where: DbFilter[]) {
-		const { data, error } = await filtered(db.from(table).select(column).limit(10_000), where);
+		// A table here has no common key to page on: past one page, say so rather than sum part of it.
+		const { data, error } = await filtered(db.from(table).select(column).range(0, PAGE - 1), where);
 		if (error) throw new Error(error.message);
+		if ((data ?? []).length >= PAGE) throw new Error(`more than ${PAGE} rows, not summed`);
 		return ((data ?? []) as Record<string, unknown>[]).reduce((n, r) => n + (Number(r[column]) || 0), 0);
 	},
 };
