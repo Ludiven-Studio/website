@@ -4308,3 +4308,11 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 22:16 : commité et poussé à la demande de l'utilisateur : src/data/ninoRush.ts (APK_VERSION 1.0.30) et cette section
   seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-03 — Pétanque Game : version.json 1.0.24 (session PetanqueGame)
+- Statut : en cours (2026-12-03T14:28+01:00). Demande de l'utilisateur : Raphaël : « petanque game 1.0.24 est publiée
+  sur tous les stores » puis « on peut mettre a jour la version minimale ou conseillée »
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 14:29 : commité et poussé à la demande de l'utilisateur : mes 1 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.
