@@ -18,7 +18,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { deleteAccount } from '../_shared/account.ts';
 import { appleOf } from '../_shared/apple.ts';
-import { mergeStars } from '../_shared/stars.ts';
+import { MOST_STAR_CHESTS, mergeStars } from '../_shared/stars.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -60,7 +60,7 @@ async function boundDragonsGems(db: SupabaseClient, data: Record<string, unknown
 	clamp('SummitBest', 0, ceiling('eclats-sommet'));
 	for (const key of ['Cave', 'PerleCave']) clamp(key, 0, 23); // 20 treasures and 3 wonders
 	for (const key of ['CaveFound', 'PerleCaveFound']) clamp(key, 0, 100);
-	clamp('StarChests', 0, 75);
+	clamp('StarChests', 0, MOST_STAR_CHESTS);
 	clamp('GiftStreak', 0, 7);
 	clamp('GiftDay', 0, Math.floor(Date.now() / 86_400_000) + 1);
 	if ('DailyPlayed' in out) {
