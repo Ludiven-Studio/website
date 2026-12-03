@@ -18,6 +18,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { deleteAccount } from '../_shared/account.ts';
 import { appleOf } from '../_shared/apple.ts';
+import { mergeStars } from '../_shared/stars.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -41,15 +42,16 @@ const parisDay = (offset: number): string =>
  * Dragon's Gems: an impossible copy is brought back within reach instead of refused, so a phone that hit a
  * bound does not retry forever. Fields it does not know are left as sent.
  */
-async function boundDragonsGems(db: SupabaseClient, data: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function boundDragonsGems(db: SupabaseClient, data: Record<string, unknown>, stored: unknown): Promise<Record<string, unknown>> {
 	const int = (v: unknown, lo: number, hi: number): number =>
 		Math.min(hi, Math.max(lo, typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : lo));
 	const out = { ...data };
 	const clamp = (key: string, lo: number, hi: number): void => {
 		if (key in out) out[key] = int(out[key], lo, hi);
 	};
-	// Three runs (day, night, and one more) of 250 levels, three stars at most.
-	if ('Stars' in out) out.Stars = Array.isArray(out.Stars) ? out.Stars.slice(0, 750).map((v) => int(v, 0, 3)) : [];
+	// Each level keeps its best of the copy this put replaces and the one sent (_shared/stars.ts).
+	const before = stored && typeof stored === 'object' ? (stored as Record<string, unknown>).Stars : undefined;
+	if ('Stars' in out || before !== undefined) out.Stars = mergeStars(before, out.Stars);
 	clamp('Hoard', 0, 10_000_000);
 	clamp('Played', 0, 1_000_000);
 	const { data: games } = await db.from('games').select('id, max_score').in('id', ['eclats-inf', 'eclats-sommet']);
@@ -109,7 +111,11 @@ Deno.serve(async (req) => {
 				if (typeof data !== 'object' || data === null || Array.isArray(data)) return bad('data must be an object');
 				if (!Number.isInteger(base) || (base as number) < 0) return bad('base must be a version');
 				if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_BYTES) return bad('data too large', 413);
-				const copy = app === 'dragonsgems' ? await boundDragonsGems(db, data as Record<string, unknown>) : data;
+				// The copy this put replaces: a put over another version gets 409 below anyway.
+				const stored = app === 'dragonsgems' && base !== 0 ? await read(db, uid, app) : null;
+				const copy = app === 'dragonsgems'
+					? await boundDragonsGems(db, data as Record<string, unknown>, stored && stored.version === base ? stored.data : null)
+					: data;
 				const version = (base as number) + 1;
 				const updated_at = new Date().toISOString();
 				if (base === 0) {
