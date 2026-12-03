@@ -23,7 +23,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Dragon Gems Swipe mobile app</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) and its leaderboards, shared with the game on the website
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a> (in French). Last updated: November 25, 2026 (when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics).
+			<a href="/confidentialite/">own policy</a> (in French). Last updated: December 3, 2026 (the ledger of purchases and rewards, tied to your account).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -70,7 +70,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your <strong>name</strong>: "Dragon" followed by four digits until you pick one in Settings ("Your name on the rankings"), 20 characters at most;</li>
 				<li>your <strong>score</strong> (for the daily challenge, your moves then your time; for endless mode and the summit challenge, your points) and how long the game lasted;</li>
 				<li>for the daily challenge, <strong>its date</strong>;</li>
-				<li>a <strong>technical id</strong>, drawn at random when the app is installed. It counts your daily try and ties your scores together. It is never shown, never linked to your account, and it changes if you reinstall the app;</li>
+				<li>a <strong>technical id</strong>, drawn at random when the app is installed. It counts your daily try and ties your scores together. It is never shown, never linked to your account, and it changes if you reinstall the app. The online save has its own install id (see §3);</li>
 				<li>a <strong>submission number</strong>, drawn at random for each game. If the server's answer gets lost, the app sends the same result again, and this number keeps it from being counted twice. The server keeps this number with its answer.</li>
 			</ul>
 			<p>Without a network, the result waits on your phone and goes out when the connection comes back.</p>
@@ -95,6 +95,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				your daily gift (day and streak), the day of your last daily challenge, your unlimited hearts if you
 				bought them, and the treasures of Bijou's and Perle's caves. Your hearts and your settings stay on the
 				phone. Your email address is shown only to you, in Settings.
+			</p>
+			<p>
+				So that a purchase or a reward is neither lost nor counted twice from one phone to another, our server
+				also keeps a ledger tied to your account: each coin purchase (Google Play or App Store order number,
+				product, coins) and each one-time reward (daily gift and daily goal by date, star chests by number,
+				mystery chests by level and star, with their coins). It also keeps an id drawn at random at install,
+				with the number and time of the last save sent, for your 10 most recent installs. Without an account
+				nothing is sent: what you earn waits on your phone and goes at your next sign-in.
 			</p>
 		</section>
 
@@ -143,6 +151,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 						<tr>
 							<td>Save (if you sign in): stars, treasure, games played, best endless and summit challenge scores, star chests opened, daily gift (day and streak), day of the last daily challenge, unlimited hearts bought, treasures of Bijou's and Perle's caves</td>
 							<td>Find your progress on all your devices</td>
+							<td>Performance of a contract</td>
+							<td>Supabase</td>
+						</tr>
+						<tr>
+							<td>Ledger of purchases and rewards (if you sign in): order number, product, coins; one-time rewards and their coins; install id, number and time of the last save</td>
+							<td>Credit each coin purchase and each reward once on all your devices, without losing them</td>
 							<td>Performance of a contract</td>
 							<td>Supabase</td>
 						</tr>
@@ -229,7 +243,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The shop sells coin packs and "Unlimited hearts" (a one-time purchase). Payment is handled entirely by
 				Google Play or the App Store: we never see your payment method or your billing address. Unity's
 				purchase module receives the proof of purchase from the store; the game credits your purchase and
-				keeps its transaction number on your phone. According to Unity, this module may also send it your
+				keeps its transaction number on your phone. If you are signed in, for each coin purchase, this number,
+				the product and its coins are also kept in your account's ledger (see §3); a purchase made without an
+				account goes there at your next sign-in. According to Unity, this module may also send it your
 				purchase history and technical information about the device.
 			</p>
 			<p>
@@ -290,7 +306,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your sign-in session and your email address, if you are signed in;</li>
 				<li>your name and the leaderboards' technical id;</li>
 				<li>your settings: language, theme and reminders;</li>
-				<li>your choice about ads, the number of videos watched that day, the numbers of your latest purchases and the results waiting to be sent to the leaderboards; Unity's modules also keep their own data there;</li>
+				<li>your choice about ads, the number of videos watched that day, the numbers of your latest purchases, the results waiting to be sent to the leaderboards, the purchases and rewards not yet sent to your account and the save's install id; Unity's modules also keep their own data there;</li>
 				<li>a copy of the list and pictures of our other games' and apps' videos, to show them without waiting for the network; it holds nothing about you. The videos themselves are played online, except one that comes with the app.</li>
 			</ul>
 			<p>
@@ -321,7 +337,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>Retention:</p>
 			<ul>
-				<li><strong>Account and save</strong>: until you delete your account.</li>
+				<li><strong>Account, save and ledger of purchases and rewards</strong>: until you delete your account.</li>
 				<li><strong>Leaderboard scores</strong> and their submission numbers: as long as the leaderboard is online. On request, we remove your name and your scores (see §13).</li>
 				<li><strong>IP address</strong>: only in Supabase's technical logs, which it erases within a few days.</li>
 				<li><strong>Usage statistics</strong>: kept <strong>24 months</strong> on our server, then erased; its backups, 14 days.</li>
@@ -337,7 +353,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>your Ludiven Studio account and your email address are erased;</li>
-				<li>your online save is erased;</li>
+				<li>your online save and the ledger of your purchases and rewards are erased;</li>
 				<li>since this account is also used by Pétanque Meet, what it holds there is erased or anonymized the same way (see the <a href="/petanque-meet/confidentialite/">Pétanque Meet policy</a>, in French).</li>
 			</ul>
 			<p>
@@ -385,7 +401,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Security</h2>
 			<p>
-				All exchanges are encrypted (HTTPS). Saves can only be reached through our server: no direct access
+				All exchanges are encrypted (HTTPS). Saves and the ledger can only be reached through our server: no direct access
 				to the database is open. The leaderboards' technical id is never published. Your session is kept in
 				the app's storage on your phone.
 			</p>

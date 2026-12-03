@@ -22,7 +22,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			Cette politique concerne <strong>l'application mobile Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) et ses classements, partagés avec le jeu du site
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Le reste du site a sa
-			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 25 novembre 2026 (le moment de ton choix sur la publicité et, sur iPhone, ta réponse à la question de suivi d'Apple, comptés dans les statistiques).
+			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 3 décembre 2026 (le registre des achats et récompenses, lié à ton compte).
 		</p>
 
 		<div class="summary">
@@ -65,7 +65,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>ton <strong>pseudo</strong>&nbsp;: «&nbsp;Dragon&nbsp;» suivi de quatre chiffres tant que tu n'en choisis pas un dans les Réglages («&nbsp;Ton pseudo pour les classements&nbsp;»), 20 caractères au plus&nbsp;;</li>
 				<li>ton <strong>score</strong> (pour le défi du jour, tes coups puis ton temps&nbsp;; pour le mode infini et le défi du sommet, tes points) et la durée de la partie&nbsp;;</li>
 				<li>pour le défi du jour, <strong>sa date</strong>&nbsp;;</li>
-				<li>un <strong>identifiant technique</strong>, tiré au hasard à l'installation de l'application. Il sert à compter ton essai du jour et à rattacher tes scores entre eux. Il n'est jamais affiché, ni lié à ton compte, et il change si tu réinstalles l'application&nbsp;;</li>
+				<li>un <strong>identifiant technique</strong>, tiré au hasard à l'installation de l'application. Il sert à compter ton essai du jour et à rattacher tes scores entre eux. Il n'est jamais affiché, ni lié à ton compte, et il change si tu réinstalles l'application. La sauvegarde en ligne a son propre identifiant d'installation (voir §3)&nbsp;;</li>
 				<li>un <strong>numéro d'envoi</strong>, tiré au hasard à chaque partie. Si la réponse du serveur se perd, l'application renvoie le même résultat, et ce numéro évite de le compter deux fois. Le serveur garde ce numéro avec sa réponse.</li>
 			</ul>
 			<p>Sans réseau, le résultat attend sur ton téléphone et part quand la connexion revient.</p>
@@ -92,6 +92,15 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				d'étoiles ouverts, ton cadeau du jour (jour et série), le jour de ton dernier défi du jour, tes cœurs
 				illimités si tu les as achetés et les trésors des grottes de Bijou et de Perle. Tes cœurs et tes
 				réglages restent sur le téléphone. Ton adresse mail n'est montrée qu'à toi, dans les Réglages.
+			</p>
+			<p>
+				Pour qu'un achat ou une récompense ne soit ni perdu ni compté deux fois d'un téléphone à l'autre, notre
+				serveur garde aussi, lié à ton compte, un registre&nbsp;: chaque achat de pièces (numéro de commande
+				Google Play ou App Store, produit, pièces) et chaque récompense unique (cadeau et objectif du jour par
+				date, coffres d'étoiles par numéro, coffres mystère par niveau et étoile, avec leurs pièces). Il garde
+				aussi un identifiant tiré au hasard à l'installation, avec le numéro et l'heure de la dernière
+				sauvegarde envoyée, pour tes 10 installations les plus récentes. Sans compte, rien n'est envoyé&nbsp;: ce
+				que tu gagnes attend sur ton téléphone et part à ta prochaine connexion.
 			</p>
 		</section>
 
@@ -141,6 +150,12 @@ import LangSwitch from '../../components/LangSwitch.astro';
 						<tr>
 							<td>Sauvegarde (si tu te connectes)&nbsp;: étoiles, trésor, parties jouées, meilleurs scores du mode infini et du défi du sommet, coffres d'étoiles ouverts, cadeau du jour (jour et série), jour du dernier défi du jour, cœurs illimités achetés, trésors des grottes de Bijou et de Perle</td>
 							<td>Retrouver ta progression sur tous tes appareils</td>
+							<td>Exécution du contrat</td>
+							<td>Supabase</td>
+						</tr>
+						<tr>
+							<td>Registre des achats et récompenses (si tu te connectes)&nbsp;: numéro de commande, produit, pièces&nbsp;; récompenses uniques et leurs pièces&nbsp;; identifiant d'installation, numéro et heure de la dernière sauvegarde</td>
+							<td>Créditer chaque achat de pièces et chaque récompense une seule fois sur tous tes appareils, sans les perdre</td>
 							<td>Exécution du contrat</td>
 							<td>Supabase</td>
 						</tr>
@@ -234,7 +249,9 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				La boutique vend des packs de pièces et les «&nbsp;Cœurs illimités&nbsp;» (un achat unique). Le
 				paiement est traité entièrement par Google Play ou l'App Store&nbsp;: nous ne voyons jamais tes moyens
 				de paiement, ni ton adresse de facturation. Le module d'achat de Unity reçoit du store la preuve
-				d'achat&nbsp;; le jeu crédite ton achat et garde son numéro de transaction sur ton téléphone. Selon
+				d'achat&nbsp;; le jeu crédite ton achat et garde son numéro de transaction sur ton téléphone. Si tu es
+				connecté, pour chaque achat de pièces, ce numéro, le produit et ses pièces sont aussi gardés dans le
+				registre de ton compte (voir §3)&nbsp;; un achat fait sans compte y part à ta prochaine connexion. Selon
 				Unity, ce module peut aussi lui transmettre l'historique d'achats et des informations techniques sur
 				l'appareil.
 			</p>
@@ -296,7 +313,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>ta session de connexion et ton adresse mail, si tu es connecté&nbsp;;</li>
 				<li>ton pseudo et l'identifiant technique des classements&nbsp;;</li>
 				<li>tes réglages&nbsp;: langue, thème et rappels&nbsp;;</li>
-				<li>ton choix sur la publicité, le nombre de vidéos regardées dans la journée, les numéros de tes derniers achats et les résultats en attente d'envoi aux classements&nbsp;; les modules de Unity y gardent aussi leurs propres données&nbsp;;</li>
+				<li>ton choix sur la publicité, le nombre de vidéos regardées dans la journée, les numéros de tes derniers achats, les résultats en attente d'envoi aux classements, les achats et récompenses pas encore envoyés à ton compte et l'identifiant d'installation de la sauvegarde&nbsp;; les modules de Unity y gardent aussi leurs propres données&nbsp;;</li>
 				<li>une copie de la liste et des images des vidéos de nos autres jeux et applis, pour les montrer sans attendre le réseau&nbsp;; elle ne contient rien sur toi. Les vidéos, elles, sont lues en ligne, sauf une, livrée avec l'application.</li>
 			</ul>
 			<p>
@@ -327,7 +344,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			</p>
 			<p>Durées de conservation&nbsp;:</p>
 			<ul>
-				<li><strong>Compte et sauvegarde</strong>&nbsp;: jusqu'à ce que tu supprimes ton compte.</li>
+				<li><strong>Compte, sauvegarde et registre des achats et récompenses</strong>&nbsp;: jusqu'à ce que tu supprimes ton compte.</li>
 				<li><strong>Scores des classements</strong> et leurs numéros d'envoi&nbsp;: tant que le classement est en ligne. Sur simple demande, nous retirons ton pseudo et tes scores (voir §13).</li>
 				<li><strong>Adresse IP</strong>&nbsp;: uniquement dans les journaux techniques de Supabase, effacés par lui au bout de quelques jours.</li>
 				<li><strong>Statistiques d'usage</strong>&nbsp;: gardées <strong>24 mois</strong> sur notre serveur, puis effacées&nbsp;; ses sauvegardes, 14 jours.</li>
@@ -343,7 +360,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>ton compte Ludiven Studio et ton adresse mail sont effacés&nbsp;;</li>
-				<li>ta sauvegarde en ligne est effacée&nbsp;;</li>
+				<li>ta sauvegarde en ligne et le registre de tes achats et récompenses sont effacés&nbsp;;</li>
 				<li>ce compte servant aussi à Pétanque Meet, ce qu'il y détient est effacé ou anonymisé de la même façon (voir la <a href="/petanque-meet/confidentialite/">politique de Pétanque Meet</a>).</li>
 			</ul>
 			<p>
@@ -393,7 +410,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Sécurité</h2>
 			<p>
-				Tous les échanges sont chiffrés (HTTPS). Les sauvegardes ne sont accessibles que par notre
+				Tous les échanges sont chiffrés (HTTPS). Les sauvegardes et le registre ne sont accessibles que par notre
 				serveur&nbsp;: aucun accès direct à la base n'est ouvert. L'identifiant technique des classements n'est
 				jamais publié. Ta session est conservée dans le stockage de l'application sur ton téléphone.
 			</p>
