@@ -8,7 +8,8 @@ const one = (g: unknown) => priceGrants([g], NOW)!;
 Deno.test('a store order is priced from the product, never from the coins the phone sends', () => {
 	const r = one({ id: 'iap:google:GPA.1234-5678', product: 'com.ludivenstudio.dragonsgems.coins3', coins: 1_000_000 });
 	assertEquals(r.rows, [{ grant_id: 'iap:google:GPA.1234-5678', kind: 'purchase', product: 'com.ludivenstudio.dragonsgems.coins3', coins: 15000, hearts: false }]);
-	assertEquals(one({ id: 'iap:apple:2000000123', product: 'com.ludivenstudio.dragonsgems.hearts' }).rows[0].hearts, true);
+	// The unlimited hearts stay out of the ledger.
+	assertEquals(one({ id: 'iap:apple:2000000123', product: 'com.ludivenstudio.dragonsgems.hearts' }).refused, ['iap:apple:2000000123']);
 });
 
 Deno.test('an unknown or inherited product is refused', () => {

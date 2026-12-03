@@ -118,11 +118,13 @@ Deno.test('grant: the same id twice counts once, and get and a 409 give the tota
 
 Deno.test('grant: a store order another account holds is refused, a reward is not', async () => {
 	const t = setup();
-	const g = { id: 'iap:apple:2000000999', product: 'com.ludivenstudio.dragonsgems.hearts' };
+	const g = { id: 'iap:apple:2000000999', product: 'com.ludivenstudio.dragonsgems.coins2' };
 	await t.call({ action: 'grant', app: 'dragonsgems', grants: [g, { id: 'chest:1' }] });
 	t.as('user-b');
 	assertEquals((await t.call({ action: 'grant', app: 'dragonsgems', grants: [g, { id: 'chest:1' }, { id: 'chest:0' }] })).body,
 		{ taken: ['chest:1'], refused: ['iap:apple:2000000999', 'chest:0'], coins: 300, hearts: false });
+	t.as('user-a');
+	assertEquals((await t.call({ action: 'get', app: 'dragonsgems' })).body.coins, 6300);
 });
 
 Deno.test('grant: more than 50 ids is a bad call', async () => {

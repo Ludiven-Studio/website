@@ -6,9 +6,9 @@ import { MOST_LEVELS, MOST_STAR_CHESTS } from './stars.ts';
 export const MAX_GRANTS = 50;
 export const MAX_DEVICES = 10;
 
-/** Store products by their store id: coins, or the unlimited hearts. */
+/** The coin packs by their store id. The unlimited hearts stay out of the ledger (Raphaël, 2026-12-03): the store
+ *  restores them, and an order for them is refused here. */
 export const PRODUCTS: Record<string, { coins: number; hearts: boolean }> = {
-	'com.ludivenstudio.dragonsgems.hearts': { coins: 0, hearts: true },
 	'com.ludivenstudio.dragonsgems.coins1': { coins: 2000, hearts: false },
 	'com.ludivenstudio.dragonsgems.coins2': { coins: 6000, hearts: false },
 	'com.ludivenstudio.dragonsgems.coins3': { coins: 15000, hearts: false },
