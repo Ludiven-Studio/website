@@ -4,7 +4,7 @@
 // turn it is and the moves' order. Players are known by their Unity player id, proved by their Unity access token.
 //
 // POST header x-unity-token, body { action, ... }:
-//   create { mode, points, proto, kit }           -> { game }           a friend's game, its code to give
+//   create { mode, points, proto, kit, surface, pitch } -> { game }     a friend's game, its code to give, its ground
 //   join   { code, proto, kit }                   -> { game }
 //   seek   { mode, points, proto, kit }           -> { game }           joins the oldest public game waiting, else opens one
 //   list   {}                                    -> { games }          this player's games, open, under way, over (30 days)
@@ -36,6 +36,7 @@ import {
 	nextDeadline,
 	parseKit,
 	parseMove,
+	parseGround,
 	sideOf,
 	tossOf,
 	view,
@@ -114,6 +115,8 @@ async function open(player: string, b: Record<string, unknown>, isPublic: boolea
 		const r = await db.from('async_games').insert({
 			mode: b.mode, points: b.points, proto: b.proto, public: isPublic, code: isPublic ? null : newCode(),
 			host: player, host_kit: kit, seed: newSeed(),
+			// A search's game keeps its ground to chance, as a quick match does.
+			...(isPublic ? {} : parseGround(b)),
 		}).select('*').single();
 		if (!r.error) return r.data as Record<string, unknown>;
 		if (!r.error.message.includes('duplicate')) throw new Error('create: ' + r.error.message);

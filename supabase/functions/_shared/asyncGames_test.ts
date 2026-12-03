@@ -1,5 +1,14 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, mayMove, newCode, nextDeadline, parseKit, parseMove, sideOf, tossOf, view } from './asyncGames.ts';
+import { CODE_RE, deadline, mayMove, newCode, nextDeadline, parseKit, parseMove, sideOf, tossOf, view, parseGround } from './asyncGames.ts';
+
+Deno.test("a friend's game keeps the ground chosen, anything else left to chance", () => {
+	assertEquals(parseGround({ surface: 3, pitch: 70 }), { surface: 3, pitch: 70 });
+	assertEquals(parseGround({ surface: -1, pitch: -1 }), { surface: null, pitch: null });
+	assertEquals(parseGround({ surface: 4, pitch: 0 }), { surface: null, pitch: null });
+	assertEquals(parseGround({}), { surface: null, pitch: null });
+	assertEquals(view({ surface: null, pitch: 30 }, 0).surface, -1);
+	assertEquals(view({ surface: 2, pitch: 30 }, 0).pitch, 30);
+});
 
 Deno.test('the toss reads the seed as the phones do: its ninth bit', () => {
 	assertEquals(tossOf(0), 0);

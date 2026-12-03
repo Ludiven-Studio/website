@@ -16,6 +16,9 @@ create table if not exists public.async_games (
 	host_kit jsonb not null,
 	guest_kit jsonb,
 	seed bigint not null,
+	-- A friend's game's ground as its creator chose it (owner's call, 03/12); null left to chance, drawn from the seed.
+	surface smallint check (surface between 0 and 3),
+	pitch smallint check (pitch between 1 and 100),
 	-- The side to play (0 the host, 1 the guest) and until when.
 	turn smallint not null default 0 check (turn in (0, 1)),
 	deadline timestamptz,

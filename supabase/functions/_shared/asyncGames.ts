@@ -30,6 +30,13 @@ export function newCode(random: (n: number) => number = (n) => crypto.getRandomV
  * phones read it (Pétanque Game's Rules13.Toss). */
 export const tossOf = (seed: number): 0 | 1 => ((seed >>> 8) & 1) as 0 | 1;
 
+/** The ground a friend's game's creator chose (owner's call, 03/12): a surface 0-3 and a roughness 1-100, each null when
+ * left to chance or not a valid one, so the phones draw it from the seed as before. */
+export function parseGround(b: Record<string, unknown>): { surface: number | null; pitch: number | null } {
+	const int = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+	return { surface: int(b.surface, 0, 3), pitch: int(b.pitch, 1, 100) };
+}
+
 /** The end of a turn that starts at `now`. */
 export const deadline = (mode: Mode, now: number): string => new Date(now + MODES[mode] * 86_400_000).toISOString();
 
@@ -95,6 +102,7 @@ export function view(g: Record<string, unknown>, me: 0 | 1) {
 		code: g.status === 'open' && me === 0 ? g.code : null,
 		side: me, turn: g.turn, deadline: g.deadline, moves: g.moves,
 		score: [g.score0, g.score1], winner: g.winner ?? -1, reason: g.reason, seed: g.seed, proto: g.proto,
+		surface: g.surface ?? -1, pitch: g.pitch ?? -1,
 		seen: me === 0 ? g.seen0 : g.seen1,
 		mine: me === 0 ? g.host_kit : g.guest_kit, them: them ?? null,
 		updated: g.updated_at,
