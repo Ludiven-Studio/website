@@ -37,6 +37,7 @@ import {
 	parseKit,
 	parseMove,
 	sideOf,
+	tossOf,
 	view,
 } from '../_shared/asyncGames.ts';
 
@@ -120,10 +121,10 @@ async function open(player: string, b: Record<string, unknown>, isPublic: boolea
 	throw new Error('create: no free code');
 }
 
-/** Takes an open game for `player`: the guest's side, the game under way, the host's turn (they throw the first jack). */
+/** Takes an open game for `player`: the guest's side, the game under way, the turn of the toss's winner (the first jack). */
 async function take(g: Record<string, unknown>, player: string, kit: Record<string, string | number>) {
 	const r = await db.from('async_games').update({
-		guest: player, guest_kit: kit, status: 'playing', turn: 0, deadline: deadline(g.mode as 'daily1', Date.now()), updated_at: new Date().toISOString(),
+		guest: player, guest_kit: kit, status: 'playing', turn: tossOf(Number(g.seed)), deadline: deadline(g.mode as 'daily1', Date.now()), updated_at: new Date().toISOString(),
 	}).eq('id', g.id as string).eq('status', 'open').is('guest', null).select('*').maybeSingle();
 	if (r.error) throw new Error('join: ' + r.error.message);
 	return r.data as Record<string, unknown> | null;

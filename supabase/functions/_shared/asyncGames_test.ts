@@ -1,5 +1,12 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, mayMove, newCode, nextDeadline, parseKit, parseMove, sideOf, view } from './asyncGames.ts';
+import { CODE_RE, deadline, mayMove, newCode, nextDeadline, parseKit, parseMove, sideOf, tossOf, view } from './asyncGames.ts';
+
+Deno.test('the toss reads the seed as the phones do: its ninth bit', () => {
+	assertEquals(tossOf(0), 0);
+	assertEquals(tossOf(0x100), 1);
+	assertEquals(tossOf(0x7fffffff), 1);
+	assertEquals(tossOf(0x7ffffeff), 0);
+});
 
 Deno.test('a friend code is six characters nobody misreads', () => {
 	for (let i = 0; i < 200; i++) assert(CODE_RE.test(newCode()));

@@ -26,6 +26,10 @@ export function newCode(random: (n: number) => number = (n) => crypto.getRandomV
 	return s;
 }
 
+/** The toss before a game (owner's call, 03/12): the side that throws the first jack, from the game's seed, as the
+ * phones read it (Pétanque Game's Rules13.Toss). */
+export const tossOf = (seed: number): 0 | 1 => ((seed >>> 8) & 1) as 0 | 1;
+
 /** The end of a turn that starts at `now`. */
 export const deadline = (mode: Mode, now: number): string => new Date(now + MODES[mode] * 86_400_000).toISOString();
 
