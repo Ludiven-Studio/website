@@ -33,6 +33,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		ads: extra.ads ?? [],
 		adStarts: extra.adStarts ?? null,
 		coins: extra.coins ?? null,
+		online: extra.online ?? null,
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
 		consent: extra.consent ?? { answers: [], opens: [], platforms: null },
 		errors: extra.errors ?? [],
@@ -53,6 +54,7 @@ const OVERVIEW = {
 	generatedAt: ago(0.1), cached: true,
 	apps: [
 		app('pg', 'Pétanque Game', 'com.ludivenstudio.petanquegame', [182, 640, 1204], {
+			online: { versions: counts({ '1.0.24': 46, '1.0.23': 118, '1.0.21': 64, '1.0.18': 12 }), total: 262 },
 			adStarts: { formats: counts({ rewarded: 1860, interstitial: 420, banner: 310 }), sources: counts({ network: 2410, house: 180 }) },
 			coins: {
 				balance: counts({ '0-99': 210, '100-499': 340, '500-1999': 180, '2000-4999': 60, '5000+': 25 }),

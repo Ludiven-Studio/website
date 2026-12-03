@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
@@ -9,7 +9,7 @@ const BASE = 'https://stats.example';
 const ENV = { UMAMI_URL: BASE, UMAMI_USER: 'dashboard', UMAMI_PASSWORD: 'pw', PROMO_ADMIN_USER_ID: 'raph' };
 
 /** A fake Umami: two websites, v2 or v3 answer shapes, and the calls it got. */
-function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; inTeam?: boolean; eventsOnly?: boolean; iapEvents?: Record<string, unknown[]>; osIgnored?: boolean; pgName?: string; extraFirst?: { id: string; name: string; domain: string } } = {}) {
+function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; inTeam?: boolean; eventsOnly?: boolean; iapEvents?: Record<string, unknown[]>; osIgnored?: boolean; screenIgnored?: boolean; pgName?: string; extraFirst?: { id: string; name: string; domain: string } } = {}) {
 	const calls: string[] = [];
 	const fetchFn = async (url: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
 		const u = new URL(String(url));
@@ -68,6 +68,13 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 				'Android OS': { 'ad_consent.result': [['yes', 20], ['no', 8]], 'app_open.ads': [['yes', 70], ['no', 15], ['unasked', 20]] },
 				iOS: { 'ad_consent.result': [['yes', 10], ['no', 2]], 'app_open.ads': [['yes', 30], ['no', 5], ['unasked', 10]] },
 			};
+			// Pétanque Game's starts: 14 online of 69 by mode; by version, on the online screen or across every screen.
+			if (big && event === 'match_start') {
+				const screen = opts.screenIgnored ? null : q.get(version === 2 ? 'url' : 'path');
+				const pairs: [string, number][] = prop === 'mode' ? [['free', 50], ['online', 14], ['cup', 5]]
+					: screen === '/match/online' ? [['1.0.24', 8], ['1.0.9', 2], ['1.0.23', 4]] : [['1.0.24', 40], ['1.0.23', 29]];
+				return ok(pairs.map(([value, total]) => ({ value, total })));
+			}
 			const os = opts.osIgnored ? '' : q.get('os') ?? '';
 			if (big && consent[os]?.[`${event}.${prop}`]) return ok(consent[os][`${event}.${prop}`].map(([value, total]) => ({ value, total })));
 			return ok((rows[`${event}.${prop}`] ?? []).map(([value, total]) => ({ value, total })));
@@ -887,6 +894,36 @@ describe('ad starts from the apps', () => {
 			formats: [{ key: 'rewarded', count: 12 }, { key: 'interstitial', count: 6 }, { key: 'banner', count: 5 }],
 			sources: [{ key: 'network', count: 20 }, { key: 'house', count: 3 }],
 		});
+	});
+});
+
+describe('online matches per version', () => {
+	it.each([2, 3] as const)('reads match_start on the online screen by version, newest first (Umami %i)', async (version) => {
+		const { fetchFn } = fakeUmami(version);
+		const res = await statsHandler({ env: ENV, isAdmin: async () => true, cache: { get: async () => null, put: async () => undefined }, fetch: fetchFn, now: () => NOW })(
+			new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'overview' }) }));
+		const apps = ((await res.json()) as Overview).apps;
+		expect(apps.find((a) => a.name === 'Pétanque Game')?.online).toEqual({
+			versions: [{ key: '1.0.24', count: 8 }, { key: '1.0.23', count: 4 }, { key: '1.0.9', count: 2 }],
+			total: 14,
+		});
+		expect(apps.find((a) => a.name !== 'Pétanque Game')?.online).toBeNull();
+	});
+
+	it('shows nothing, and says why, when Umami ignored the screen filter', async () => {
+		const { fetchFn } = fakeUmami(3, { screenIgnored: true });
+		const res = await statsHandler({ env: ENV, isAdmin: async () => true, cache: { get: async () => null, put: async () => undefined }, fetch: fetchFn, now: () => NOW })(
+			new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'overview' }) }));
+		const pg = ((await res.json()) as Overview).apps.find((a) => a.name === 'Pétanque Game');
+		expect(pg?.online).toBeNull();
+		expect(pg?.errors.some((e) => e.includes('/match/online'))).toBe(true);
+	});
+
+	it('puts versions without a number last and keeps a mode read that failed out of the check', () => {
+		const errors: string[] = [];
+		expect(onlineMatches([{ key: 'unknown', count: 1 }, { key: '1.0.10', count: 2 }, { key: '1.0.9-beta', count: 3 }], null, errors))
+			.toEqual({ versions: [{ key: '1.0.10', count: 2 }, { key: '1.0.9-beta', count: 3 }, { key: 'unknown', count: 1 }], total: null });
+		expect([onlineMatches(null, [], errors), onlineMatches([], [{ key: 'free', count: 3 }], errors), errors]).toEqual([null, null, []]);
 	});
 });
 

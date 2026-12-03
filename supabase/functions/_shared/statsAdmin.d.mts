@@ -42,6 +42,8 @@ export interface AppStats {
 	events: Count[] | null;
 	/** Missing from an overview cached before it. */
 	coins?: Coins | null;
+	/** Online match starts over 28 days per app version (two per game: each phone sends its own); missing from figures cached before it. */
+	online?: OnlineMatches | null;
 	hosts: Host[] | null;
 	/** outcomes: missing from a cache written before them, null when unread or without any result. */
 	purchases: { items: Count[] | null; results: Count[] | null; outcomes?: Outcomes | null };
@@ -141,6 +143,10 @@ export function outcomeOf(result: unknown): Exclude<Outcome, 'mixed'>;
 export const NO_CANCEL: Record<string, { sign_in?: string; iap_result?: string }>;
 export function baseVersion(v: unknown): string | null;
 export function versionAtMost(a: string, b: string): boolean;
+export const ONLINE_PATH: string;
+/** versions: newest first; total: match_start's whole « online » count, null when unread. */
+export interface OnlineMatches { versions: Count[]; total: number | null }
+export function onlineMatches(byVersion: Count[] | null, modes: Count[] | null, errors: string[]): OnlineMatches | null;
 export function buildOf(hostname: string | undefined, appVersion?: string): 'store' | 'dev' | 'beta' | '?';
 export function readOutcomes(
 	u: { get: (path: string) => Promise<unknown> },

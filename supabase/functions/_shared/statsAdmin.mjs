@@ -206,6 +206,32 @@ export function buildOf(hostname, appVersion = '') {
 	return hostname ? 'store' : '?';
 }
 
+/** The screen an online match is played on (Pétanque Game 1.0.15 and later, where each screen is a page view). */
+export const ONLINE_PATH = '/match/online';
+
+/** Online match starts per app version, newest first, with match_start's whole « online » count beside them.
+ *  Each phone sends its own start, so a game between two phones counts twice. Null when the app sends none, or
+ *  when the screen filter was ignored (more starts by version than online starts in all). */
+export function onlineMatches(byVersion, modes, errors) {
+	if (!byVersion) return null;
+	const total = modes ? modes.find((c) => c.key === 'online')?.count ?? 0 : null;
+	const sum = byVersion.reduce((s, c) => s + c.count, 0);
+	if (total !== null && sum > total) {
+		errors.push(`match_start.app_version (${ONLINE_PATH}): filtre d'écran ignoré par Umami`);
+		return null;
+	}
+	if (sum === 0 && !total) return null;
+	const rank = (c) => baseVersion(c.key);
+	const versions = [...byVersion].sort((a, b) => {
+		const x = rank(a), y = rank(b);
+		if (x && y && x !== y) return versionAtMost(x, y) ? 1 : -1;
+		if (x && !y) return -1;
+		if (y && !x) return 1;
+		return String(b.key).localeCompare(String(a.key));
+	});
+	return { versions, total };
+}
+
 /** One event's properties, lowercased. */
 function eventProps(entry) {
 	const props = new Map();
@@ -323,7 +349,7 @@ export async function appStats(u, site, now) {
 		const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
 		return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
 	});
-	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource] = await Promise.all([
+	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource, onlineVersions, matchModes] = await Promise.all([
 		...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
 		// The 7 days before the last 7, for the week's trend.
 		periodStats('stats 7 j précédents', range(7, 7)),
@@ -352,6 +378,9 @@ export async function appStats(u, site, now) {
 		// The ads the app put on screen (AdStats in LudivenTools): a banner counts once per session.
 		values('ad_start', 'format'),
 		values('ad_start', 'source'),
+		// Umami 2 filters the screen on `url`, Umami 3 on `path`; each ignores the other's name.
+		values('match_start', 'app_version', { url: ONLINE_PATH, path: ONLINE_PATH }),
+		values('match_start', 'mode'),
 	]);
 	const consent = await readConsent(values, os, errors);
 	const coins = await readCoins(values, events);
@@ -373,6 +402,7 @@ export async function appStats(u, site, now) {
 		ads: adShow && adTap ? tapRates(adShow, adTap) : null,
 		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		coins,
+		online: onlineMatches(onlineVersions, matchModes, errors),
 		retention,
 		consent,
 		errors,

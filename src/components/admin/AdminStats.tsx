@@ -2,7 +2,7 @@
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor } from '../../lib/appColors';
 import { consentTable, type ConsentRow } from '../../lib/adConsent';
@@ -414,6 +414,36 @@ export function RecentPurchases({ data, message }: { data: Purchases | null; mes
 }
 
 /** The coins: who holds how many at launch and after a match, when they lack some, what challenges and prizes gave. */
+/** Each phone sends its own match_start, so a game between two phones is two starts. */
+const games = (starts: number): string => `≈ ${int.format(Math.round(starts / 2))}`;
+
+function OnlineSection({ online, color }: { online: OnlineMatches; color: string }) {
+	const dated = online.versions.reduce((s, c) => s + c.count, 0);
+	const older = online.total === null ? 0 : online.total - dated;
+	const max = Math.max(1, ...online.versions.map((c) => c.count));
+	return (
+		<section>
+			<h3>Parties en ligne par version <small>28 j, une partie pour deux téléphones</small></h3>
+			{/* Newest version first, not the largest: Bars would sort by count. */}
+			<ul className="ak-bars">
+				{online.versions.map((c) => (
+					<li key={c.key} title={`${c.key} : ${int.format(c.count)} débuts de partie`}>
+						<span className="ak-bar-label">{c.key}</span>
+						<span className="ak-bar-track"><span className="ak-bar" style={{ width: `${Math.max(2, (c.count / max) * 100)}%`, background: color }} /></span>
+						<strong>{games(c.count)}</strong>
+					</li>
+				))}
+			</ul>
+			{online.total !== null && (
+				<p className="as-muted">
+					En tout : {games(online.total)} parties en ligne
+					{older > 0 ? `, dont ${games(older)} sur une version d'avant la 1.0.15, qui n'envoyait pas l'écran du match` : ''}.
+				</p>
+			)}
+		</section>
+	);
+}
+
 function CoinsSection({ coins, color }: { coins: Coins; color: string }) {
 	const share = (n: number) => `${Math.round(n * 100)}\u00a0%`;
 	const band = (bands: Count[] | null, label: string) => {
@@ -517,6 +547,7 @@ export function AppCard({ app, catalog, title = app.name }: { app: AppStats; cat
 				</section>
 			</div>
 			{app.coins && <CoinsSection coins={app.coins} color={color} />}
+			{app.online && <OnlineSection online={app.online} color={color} />}
 			<Failures what="des achats" o={app.purchases.outcomes} label={productName} />
 			<Cancels what="des achats" o={app.purchases.outcomes} label={productName} />
 			<Failures what="des connexions" o={app.signIn.outcomes} label={provider} />
