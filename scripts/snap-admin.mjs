@@ -236,6 +236,7 @@ const EMPTY = {
 	orders: { generatedAt: NOW_ISO, orders: [], totals: [], errors: [] }, board: { generatedAt: NOW_ISO, apps: [] },
 	revenue: { ...REVENUE, apps: [], total: { ...REVENUE.total, month: 0, last30: 0, days: REVENUE.total.days.map((d) => ({ ...d, revenue: 0 })), networks: [] } },
 	reviews: { generatedAt: NOW_ISO, play: 'ok', apps: [], reviews: [], errors: [] }, db: { generatedAt: NOW_ISO, apps: [], errors: [] },
+	appstore: { ...APPSTORE, sales: [] },
 };
 const answerOf = (action) => (process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
