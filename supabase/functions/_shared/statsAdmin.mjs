@@ -6,7 +6,7 @@
 // `host` or `hostname`): every read below accepts both, and a call that fails leaves its figure empty, named
 // in `errors`, instead of failing the page.
 
-import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders } from './playSales.mjs';
+import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './playSales.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
@@ -1108,6 +1108,15 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 			}
 			await Promise.resolve().then(() => cache.put(ORDERS_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
+		}
+		// Read-only: can the Play reports' service account see the install reports? Never cached.
+		if (body?.action === 'installs-probe') {
+			if (!env.PLAY_REPORTS_KEY || !env.PLAY_REPORTS_BUCKET) return json({ error: 'orders not configured' }, 503);
+			try {
+				return json(await probeInstalls(env, fetchFn, now()));
+			} catch (e) {
+				return json({ error: 'Google Play did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			}
 		}
 		if (body?.action === 'revenue') {
 			if (!env.LEVELPLAY_SECRET_KEY || !env.LEVELPLAY_REFRESH_TOKEN) return json({ error: 'revenue not configured' }, 503);

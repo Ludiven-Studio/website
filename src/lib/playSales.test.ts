@@ -208,3 +208,38 @@ describe('the orders action', () => {
 		expect(bad.detail).toBe('PLAY_REPORTS_KEY is not a service account JSON key');
 	});
 });
+
+describe('the install reports probe', () => {
+	/** Cloud Storage for the probe: the list of stats/installs/ and one file's metadata, or a refusal. */
+	function storage(opts: { list?: number; meta?: number } = {}) {
+		const g = fakeGoogle({});
+		const seen: string[] = [];
+		const fetchFn = (async (url: string | URL | Request, init: RequestInit = {}) => {
+			const u = new URL(String(url));
+			if (u.host !== 'storage.googleapis.com') return g.fetchFn(url, init);
+			seen.push(`${u.pathname}${u.search}`);
+			if (u.searchParams.get('alt') === 'media') return new Response('content must not be read', { status: 500 });
+			if (u.pathname.endsWith('/o')) {
+				if (opts.list) return new Response('', { status: opts.list });
+				expect(u.searchParams.get('prefix')).toBe('stats/installs/');
+				return Response.json({ items: [{ name: 'stats/installs/installs_com.ludiven.a_202611_app_version.csv' }, { name: 'stats/installs/installs_com.ludiven.a_202611_overview.csv' }, { name: 'stats/installs/installs_com.ludiven.a_202610_app_version.csv' }] });
+			}
+			return new Response(opts.meta ? '' : '{"name":"x"}', { status: opts.meta ?? 200 });
+		}) as typeof fetch;
+		return { fetchFn, seen };
+	}
+	const probe = (f: typeof fetch) => statsHandler({ env: ENV(), isAdmin, cache: fakeCache(), fetch: f, now: () => NOW } as never)(post({ action: 'installs-probe' }));
+
+	it('lists the files and reads one file\'s metadata, never its content', async () => {
+		const s = storage();
+		const body = await (await probe(s.fetchFn)).json();
+		expect(body).toEqual({ list: 200, read: 200, files: 3, versionFiles: ['installs_com.ludiven.a_202611_app_version.csv', 'installs_com.ludiven.a_202610_app_version.csv'], checkedAt: NOW.toISOString() });
+		expect(s.seen.some((p) => p.includes('alt=media'))).toBe(false);
+		expect(JSON.stringify(body)).not.toMatch(/pubsite|PRIVATE KEY|gtok/);
+	});
+
+	it('says 403 when the account may not list them, or may list but not read', async () => {
+		expect(await (await probe(storage({ list: 403 }).fetchFn)).json()).toMatchObject({ list: 403, read: null, files: 0 });
+		expect(await (await probe(storage({ meta: 403 }).fetchFn)).json()).toMatchObject({ list: 200, read: 403 });
+	});
+});

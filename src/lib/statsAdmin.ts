@@ -3,13 +3,13 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../data/site';
 import { accessToken } from './meetupAuth';
 import type { Board, DbFigures, Live, Overview, PurchaseKind, Purchases, Revenue } from '../../supabase/functions/_shared/statsAdmin.mjs';
-import type { PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
+import type { InstallsProbe, PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
 import type { AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 export type { CampaignDay, CampaignStats, Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 
-export type { PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
+export type { InstallsProbe, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
 export type { AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 export type { CountryRating, Review, ReviewApp, ReviewStore, Reviews, StoreRating } from '../../supabase/functions/_shared/storeReviews.mjs';
 export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork } from '../../supabase/functions/_shared/statsAdmin.mjs';
@@ -68,6 +68,11 @@ export function live(refresh = false): Promise<Live> {
 }
 
 /** The studio board of /admin/versions/. */
+/** Read-only: may the Play reports' service account list and read the install reports? */
+export function installsProbe(): Promise<InstallsProbe> {
+	return call<InstallsProbe>({ action: 'installs-probe' });
+}
+
 export function board(): Promise<Board> {
 	return call<Board>({ action: 'board' });
 }

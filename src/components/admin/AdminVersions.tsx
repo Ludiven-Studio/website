@@ -3,7 +3,7 @@
 // rating beside its live version (/admin/avis/).
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, board, overview, reviews, statsMessage, type Board, type BoardApp, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, board, installsProbe, overview, reviews, statsMessage, type Board, type BoardApp, type InstallsProbe, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
 import { projectKey } from '../../lib/adminProject';
 import { usageLine } from '../../lib/versionShares';
 import { ratingOf, starLabel } from '../../lib/reviews';
@@ -69,6 +69,15 @@ function VersionRow({ app, vj }: { app: BoardApp; vj: Vj }) {
 	);
 }
 
+/** What the Play reports' account may do with the install reports (stats/installs/). */
+export function probeLine(p: InstallsProbe | string): string {
+	if (typeof p === 'string') return `pas de réponse (${p})`;
+	if (p.list !== 200) return `refusés (${p.list}) : il manque le droit « Afficher les informations de l'application et télécharger les rapports groupés » au compte de service`;
+	if (!p.versionFiles.length) return `liste lisible (${p.files} fichiers), aucun rapport par version`;
+	if (p.read !== 200) return `liste lisible, fichiers refusés (${p.read})`;
+	return `lisibles : ${p.versionFiles.length} rapports par version, le dernier ${p.versionFiles[0]}`;
+}
+
 function boardMessage(e: unknown): string {
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « board » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 502) return "La table studio_board n'est pas lisible : la migration attend d'être appliquée.";
@@ -125,6 +134,7 @@ export default function AdminVersions() {
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [files, setFiles] = useState<Record<string, Vj>>({});
 	const [stats, setStats] = useState<Overview | null>(null);
+	const [probe, setProbe] = useState<InstallsProbe | string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
@@ -135,6 +145,7 @@ export default function AdminVersions() {
 		// The ratings come on their own: the board never waits for the stores.
 		reviews().then(setRated).catch(() => undefined);
 		overview().then(setStats).catch(() => undefined);
+		installsProbe().then(setProbe).catch((e) => setProbe(e instanceof StatsError && e.status === 400 ? null : statsMessage(e)));
 		try {
 			const b = await board();
 			setData(b);
@@ -206,6 +217,7 @@ export default function AdminVersions() {
 				</section>
 			)}
 			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} vj={versionFile(a.app, a.name) ? files[a.app] ?? 'loading' : undefined} usage={usageOf(a)} />)}</div>}
+			{probe && <p className="ak-note">Rapports d'installation Google Play : {probeLine(probe)}</p>}
 		</div>
 	);
 }

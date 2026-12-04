@@ -24,3 +24,6 @@ export function csvFromZip(buf: ArrayBuffer | Uint8Array): Promise<string>;
 export function parseCsv(text: string): string[][];
 export function readOrders(csvRows: string[][]): PlayOrder[];
 export function playOrders(env: { PLAY_REPORTS_KEY?: string; PLAY_REPORTS_BUCKET?: string }, fetchFn: typeof fetch, now: Date): Promise<PlayOrders>;
+/** list and read: Cloud Storage's HTTP status for listing stats/installs/ and for one file's metadata (null: no file). */
+export interface InstallsProbe { list: number; read: number | null; files: number; versionFiles: string[]; checkedAt: string }
+export function probeInstalls(env: { PLAY_REPORTS_KEY?: string; PLAY_REPORTS_BUCKET?: string }, fetchFn: typeof fetch, now: Date): Promise<InstallsProbe>;

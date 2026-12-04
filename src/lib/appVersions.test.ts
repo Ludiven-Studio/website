@@ -69,3 +69,13 @@ describe('version shares', async () => {
 		expect(usageLine(null)).toBeNull();
 	});
 });
+
+describe('the install reports probe line', async () => {
+	const { probeLine } = await import('../components/admin/AdminVersions');
+	it('says what the account may do', () => {
+		const at = '2026-12-04T00:00:00Z';
+		expect(probeLine({ list: 403, read: null, files: 0, versionFiles: [], checkedAt: at })).toMatch(/^refusés \(403\)/);
+		expect(probeLine({ list: 200, read: 403, files: 3, versionFiles: ['a.csv'], checkedAt: at })).toBe('liste lisible, fichiers refusés (403)');
+		expect(probeLine({ list: 200, read: 200, files: 3, versionFiles: ['b.csv', 'a.csv'], checkedAt: at })).toBe('lisibles : 2 rapports par version, le dernier b.csv');
+	});
+});

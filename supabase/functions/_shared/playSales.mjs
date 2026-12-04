@@ -185,3 +185,22 @@ export async function playOrders(env, fetchFn, now) {
 		errors,
 	};
 }
+
+/** A read-only probe of the install reports (stats/installs/installs_<package>_<YYYYMM>_app_version.csv): lists them,
+ *  then reads one file's metadata, never its content. Says what the service account may do; no bucket name, no key. */
+export async function probeInstalls(env, fetchFn, now) {
+	const key = readKey(env.PLAY_REPORTS_KEY);
+	const bucket = encodeURIComponent(readBucket(env.PLAY_REPORTS_BUCKET));
+	const token = await googleToken(key, fetchFn, now);
+	const auth = { headers: { Authorization: `Bearer ${token}` } };
+	const list = await fetchFn(`${STORAGE}/b/${bucket}/o?prefix=${encodeURIComponent('stats/installs/')}&maxResults=1000&fields=items(name)`, auth);
+	if (!list.ok) return { list: list.status, read: null, files: 0, versionFiles: [], checkedAt: now.toISOString() };
+	const names = ((await list.json().catch(() => null))?.items ?? []).map((o) => String(o?.name ?? '')).filter(Boolean);
+	const versionFiles = names.filter((n) => /_app_version\.csv$/.test(n)).map((n) => n.replace(/^stats\/installs\//, '')).sort().reverse();
+	let read = null;
+	if (versionFiles.length) {
+		const meta = await fetchFn(`${STORAGE}/b/${bucket}/o/${encodeURIComponent(`stats/installs/${versionFiles[0]}`)}?fields=name,size,updated`, auth);
+		read = meta.status;
+	}
+	return { list: list.status, read, files: names.length, versionFiles: versionFiles.slice(0, 12), checkedAt: now.toISOString() };
+}
