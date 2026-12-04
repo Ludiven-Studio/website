@@ -7,6 +7,10 @@ import { STATS_LOCAL, StatsError, board, reviews, statsMessage, type Board, type
 import { ratingOf, starLabel } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Pill, Tile, appStyle, type Tone } from './AdminParts';
+import { liveVersion, readVersionJson, versionFile, versionGaps, type VersionJson } from '../../lib/versionBoard';
+
+/** An app's version.json: read, unreadable, or on its way. */
+type Vj = VersionJson | 'error' | 'loading';
 
 const HOUR = 3600_000;
 // A board line older than this has likely missed a send.
@@ -38,13 +42,38 @@ function tone(text: string): Tone {
 	return 'plain';
 }
 
+/** The version.json row: its values, the gaps with the stores in orange, an empty min in grey. */
+function VersionRow({ app, vj }: { app: BoardApp; vj: Vj }) {
+	if (vj === 'loading') return <span className="as-muted">…</span>;
+	if (vj === 'error') return <Pill tone="warn">illisible</Pill>;
+	const g = versionGaps(vj, app.play_prod, app.ios);
+	const val = (k: keyof VersionJson, text: string) => (g.flagged.has(k) ? <Pill tone="warn">{text}</Pill> : text);
+	const pair = (a: keyof VersionJson, i: keyof VersionJson, both: string, android: string, ios: string) => {
+		const [x, y] = [vj[a], vj[i]];
+		if (x === y || !x || !y) return val(g.flagged.has(i) ? i : a, `${both} ${x || y}`);
+		return <>{val(a, `${android} ${x}`)} · {val(i, `${ios} ${y}`)}</>;
+	};
+	const parts = [
+		pair('latest_android', 'latest_ios', 'dernière', 'Android', 'iPhone'),
+		vj.min ? val('min', `min ${vj.min}`) : <span className="as-muted">aucun minimum</span>,
+	];
+	if (vj.online_min_android || vj.online_min_ios) parts.push(pair('online_min_android', 'online_min_ios', 'en ligne dès', 'en ligne Android dès', 'iPhone dès'));
+	return (
+		<>
+			{parts.flatMap((x, i) => (i ? [' · ', <span key={i}>{x}</span>] : [<span key={i}>{x}</span>]))}
+			{!g.onStores && <> <Pill tone="plain">pas encore sur les stores</Pill></>}
+			{g.lines.map((l) => <small key={l} className="av-gap">{l}</small>)}
+		</>
+	);
+}
+
 function boardMessage(e: unknown): string {
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « board » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 502) return "La table studio_board n'est pas lisible : la migration attend d'être appliquée.";
 	return statsMessage(e);
 }
 
-export function AppCard({ app, now, rated, title = app.name }: { app: BoardApp; now: number; rated: Reviews | null; title?: string }) {
+export function AppCard({ app, now, rated, title = app.name, vj }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj }) {
 	const stale = !!app.updatedAt && now - Date.parse(app.updatedAt) > STALE_HOURS * HOUR;
 	return (
 		<article className="pa-card ak-appcard" id={`app-${app.app}`} style={appStyle(app.name, app.app)}>
@@ -68,6 +97,12 @@ export function AppCard({ app, now, rated, title = app.name }: { app: BoardApp; 
 						</div>
 					);
 				})}
+				{vj && (
+					<div>
+						<dt><a href={versionFile(app.app, app.name)}>version.json</a></dt>
+						<dd><VersionRow app={app} vj={vj} /></dd>
+					</div>
+				)}
 			</dl>
 			{app.updatedAt && (
 				<p className="ak-foot">{stale ? <Pill tone="warn">{`relevé ${ago(app.updatedAt, now)}`}</Pill> : `relevé ${ago(app.updatedAt, now)}`}</p>
@@ -80,6 +115,7 @@ export default function AdminVersions() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Board | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
+	const [files, setFiles] = useState<Record<string, Vj>>({});
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
@@ -90,7 +126,18 @@ export default function AdminVersions() {
 		// The ratings come on their own: the board never waits for the stores.
 		reviews().then(setRated).catch(() => undefined);
 		try {
-			setData(await board());
+			const b = await board();
+			setData(b);
+			// Each app's version.json, fresh, as the apps' update prompt reads it.
+			for (const a of b.apps) {
+				const path = versionFile(a.app, a.name);
+				if (!path) continue;
+				fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' })
+					.then((r) => (r.ok ? r.json() : null))
+					.then((j): Vj => readVersionJson(j) ?? 'error')
+					.catch((): Vj => 'error')
+					.then((v) => setFiles((f) => ({ ...f, [a.app]: v })));
+			}
 		} catch (e) {
 			setMessage(boardMessage(e));
 		} finally {
@@ -126,8 +173,8 @@ export default function AdminVersions() {
 			{apps.length > 0 && (
 				<div className="ak-tiles">
 					<Tile label="T'attendent" value={waits.length ? <span className="ak-warn-text">{waits.length}</span> : '0'} sub={waits.length ? `dans ${new Set(waits.map((w) => w.app.app)).size} applis` : 'rien à faire'} />
-					<Tile label="Sur Google Play" value={apps.filter((a) => a.play_prod).length} sub={`sur ${apps.length} applis`} />
-					<Tile label="Sur l'App Store" value={apps.filter((a) => a.ios).length} sub={`sur ${apps.length} applis`} />
+					<Tile label="Sur Google Play" value={apps.filter((a) => liveVersion(a.play_prod, 'play')).length} sub={`sur ${apps.length} applis`} />
+					<Tile label="Sur l'App Store" value={apps.filter((a) => liveVersion(a.ios, 'ios')).length} sub={`sur ${apps.length} applis`} />
 					<Tile label="Chez les testeurs" value={apps.filter((a) => a.beta).length} sub={`sur ${apps.length} applis`} />
 				</div>
 			)}
@@ -144,7 +191,7 @@ export default function AdminVersions() {
 					</ul>
 				</section>
 			)}
-			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} />)}</div>}
+			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} vj={versionFile(a.app, a.name) ? files[a.app] ?? 'loading' : undefined} />)}</div>}
 		</div>
 	);
 }

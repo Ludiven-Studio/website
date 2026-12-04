@@ -313,3 +313,4 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-coins h4 { margin: 0.5rem 0 0.35rem; font-size: var(--text-sm); color: var(--sc-ink-2); }
 .ak-coins h4 small { font-weight: 400; color: var(--sc-muted); }
 .ak-coins .ak-bars strong { white-space: nowrap; }
+.ak-rows .av-gap { display: block; margin-top: 0.2rem; color: var(--st-warn); font-size: 0.75rem; }

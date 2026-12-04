@@ -162,6 +162,7 @@ const BOARD = {
 		board('petanque-meet', 3, 'Pétanque Meet', { play_prod: '1.0.6 (16) en ligne', play_test: '1.0.7 (17) piste interne', ios: '1.0.6 en ligne', beta: '1.0.7', main: '1.0.7 · c09a15d' }),
 		board('nino-rush', 4, 'Nino Rush', { play_test: '0.3.0 (30) piste interne', beta: '0.3.0 beta1', main: '0.3.1 · 7b2d901', waits: ['Choisir le prix de lancement'], h: 30 }),
 		board('petanque-scan', 5, 'Pétanque Scan', { play_prod: '2.4.0 (240) en ligne', ios: '2.4.0 en ligne', main: '2.4.1 · 51aa0c3', h: 70 }),
+		board('domino', 6, 'Dominoland', { play_prod: 'aucune', ios: 'aucune', beta: '0.1.2', main: '0.1.3 · 1f0c2de' }),
 	],
 };
 
