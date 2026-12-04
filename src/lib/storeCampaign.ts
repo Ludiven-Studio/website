@@ -4,7 +4,7 @@
 
 /** Apple's provider id of the studio (App Store Connect › Apps › an app › App Analytics › Campaigns, the `pt=`
  *  of a generated link). Empty: no Apple tokens, the links stay plain. Not a secret. */
-export const APPLE_PROVIDER_ID = '';
+export const APPLE_PROVIDER_ID = '127296298';
 
 /** The studio's apps by store id: Google Play package, App Store numeric id. */
 export const STORE_APPS: Record<string, string> = {
@@ -20,7 +20,7 @@ export const STORE_APPS: Record<string, string> = {
 	'6833866936': 'nino-rush',
 };
 
-export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign'] as const;
+export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as const;
 export type Utm = Partial<Record<(typeof UTM_KEYS)[number], string>>;
 
 // A campaign name is letters, digits, dots, dashes and underscores: anything else (an e-mail address pasted in an
@@ -80,10 +80,12 @@ export function withCampaign(href: string, utm: Utm, provider = APPLE_PROVIDER_I
 		ref.set('utm_source', utm.utm_source ?? 'site');
 		if (utm.utm_medium) ref.set('utm_medium', utm.utm_medium);
 		if (utm.utm_campaign) ref.set('utm_campaign', utm.utm_campaign);
+		if (utm.utm_content) ref.set('utm_content', utm.utm_content);
 		u.searchParams.set('referrer', ref.toString());
 	} else if (provider && (utm.utm_campaign || utm.utm_source) && !u.searchParams.has('pt') && !u.searchParams.has('ct')) {
 		u.searchParams.set('pt', provider);
-		u.searchParams.set('ct', (utm.utm_campaign ?? utm.utm_source ?? '').slice(0, 40));
+		// Source, campaign and ad: « meta-1024-ios ». Apple keeps 40 characters.
+		u.searchParams.set('ct', [utm.utm_source, utm.utm_campaign, utm.utm_content].filter(Boolean).join('-').slice(0, 40));
 		u.searchParams.set('mt', '8');
 	}
 	return u.toString();
@@ -94,5 +96,24 @@ export function clickData(s: { store: string; app: string }, utm: Utm, lang: str
 	const d: Record<string, string> = { store: s.store, app: s.app, lang: lang.slice(0, 2) || 'fr', page };
 	if (utm.utm_source) d.utm_source = utm.utm_source;
 	if (utm.utm_campaign) d.utm_campaign = utm.utm_campaign;
+	if (utm.utm_content) d.utm_content = utm.utm_content;
+	const ad = adKey(utm);
+	if (ad) {
+		d.ad = ad;
+		d.tap = `${s.store}|${ad}`;
+	}
 	return d;
+}
+
+/** The `campaign_visit` event's data, sent when a page opens with utm_* in its address: Umami never sees the
+ *  address's query (data-exclude-search), so the campaign's visits are counted by this event. */
+export function visitData(utm: Utm, lang: string, page: string): Record<string, string> {
+	const ad = adKey(utm);
+	return { ...cleanUtm(utm), lang: lang.slice(0, 2) || 'fr', page, ...(ad ? { ad } : {}) };
+}
+
+/** One value per campaign and ad, « meta|1024|ios », so stats-admin counts them per day with one property (the
+ *  `ad` of both events, and `tap` = « play|meta|1024|ios » of store_click). Empty without a source. */
+export function adKey(utm: Utm): string {
+	return utm.utm_source ? `${utm.utm_source}|${utm.utm_campaign ?? ''}|${utm.utm_content ?? ''}` : '';
 }

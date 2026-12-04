@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanUtm, clickData, readUtm, storeOf, withCampaign } from './storeCampaign';
+import { APPLE_PROVIDER_ID, cleanUtm, clickData, readUtm, storeOf, visitData, withCampaign } from './storeCampaign';
 
 const PLAY = 'https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame';
 const APPLE = 'https://apps.apple.com/fr/app/petanque-game/id6827514133';
@@ -39,7 +39,7 @@ describe('storeCampaign', () => {
 		expect(withCampaign(APPLE, { utm_campaign: 'pg-noel' }, '')).toBe(APPLE);
 		expect(withCampaign(APPLE, {}, '123456')).toBe(APPLE);
 		const q = new URL(withCampaign(APPLE, { utm_source: 'facebook', utm_campaign: 'pg-noel' }, '123456')).searchParams;
-		expect([q.get('pt'), q.get('ct'), q.get('mt')]).toEqual(['123456', 'pg-noel', '8']);
+		expect([q.get('pt'), q.get('ct'), q.get('mt')]).toEqual(['123456', 'facebook-pg-noel', '8']);
 		expect(withCampaign(`${APPLE}?pt=9&ct=press`, { utm_campaign: 'pg-noel' }, '123456')).toBe(`${APPLE}?pt=9&ct=press`);
 	});
 
@@ -52,6 +52,18 @@ describe('storeCampaign', () => {
 		expect(clickData({ store: 'play', app: 'petanque-game' }, {}, 'fr-FR', '/petanque-game/')).toEqual({ store: 'play', app: 'petanque-game', lang: 'fr', page: '/petanque-game/' });
 		expect(clickData({ store: 'appstore', app: 'petanque-game' }, { utm_source: 'facebook', utm_campaign: 'pg-noel', utm_medium: 'paid' }, 'en', '/en/')).toEqual({
 			store: 'appstore', app: 'petanque-game', lang: 'en', page: '/en/', utm_source: 'facebook', utm_campaign: 'pg-noel',
+			ad: 'facebook|pg-noel|', tap: 'appstore|facebook|pg-noel|',
 		});
+	});
+
+	it("splits the Meta ads by utm_content: Play's referrer, Apple's ct, both events", () => {
+		const ad = readUtm('?utm_source=meta&utm_medium=paid_social&utm_campaign=1024&utm_content=ios&fbclid=IwAR0x');
+		expect(ad).toEqual({ utm_source: 'meta', utm_medium: 'paid_social', utm_campaign: '1024', utm_content: 'ios' });
+		expect(new URL(withCampaign(PLAY, ad)).searchParams.get('referrer')).toBe('utm_source=meta&utm_medium=paid_social&utm_campaign=1024&utm_content=ios');
+		const q = new URL(withCampaign(APPLE, ad)).searchParams;
+		expect([q.get('pt'), q.get('ct'), q.get('mt')]).toEqual(['127296298', 'meta-1024-ios', '8']);
+		expect(APPLE_PROVIDER_ID).toBe('127296298');
+		expect(clickData({ store: 'appstore', app: 'petanque-game' }, ad, 'fr', '/petanque-game/telecharger/')).toMatchObject({ utm_campaign: '1024', utm_content: 'ios', ad: 'meta|1024|ios', tap: 'appstore|meta|1024|ios' });
+		expect(visitData(ad, 'fr-FR', '/petanque-game/telecharger/')).toEqual({ ...ad, lang: 'fr', page: '/petanque-game/telecharger/', ad: 'meta|1024|ios' });
 	});
 });

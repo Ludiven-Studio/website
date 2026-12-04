@@ -37,7 +37,9 @@ import Hero from '../components/Hero.astro';
 				langue de la page et, si vous venez d'une de nos publicités, le nom de la campagne (paramètres <code>utm_</code>
 				de l'adresse). Ce nom de campagne est gardé le temps de la visite dans votre navigateur (<em>sessionStorage</em>,
 				effacé à la fermeture de l'onglet) et transmis au store dans le lien, pour que nous sachions quelle campagne
-				amène des installations&nbsp;; rien qui vous identifie.
+				amène des installations&nbsp;; rien qui vous identifie. L'arrivée sur une page depuis une de ces publicités
+				est comptée de la même façon, avec le seul nom de la campagne et de l'annonce&nbsp;: le reste de l'adresse
+				n'est jamais envoyé.
 			</p>
 			<p>
 				Umami est installé sur notre propre serveur, loué à <strong>Hetzner Online GmbH</strong> et situé en

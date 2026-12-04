@@ -1,6 +1,6 @@
 // The browser side of storeCampaign.ts: keep the visit's utm_* for the visit, put them in the studio apps' store
 // links, count each click on one. Links added later (React islands) are fixed when clicked.
-import { cleanUtm, clickData, readUtm, storeOf, withCampaign, type Utm } from './storeCampaign';
+import { cleanUtm, clickData, readUtm, storeOf, visitData, withCampaign, type Utm } from './storeCampaign';
 import { trackEvent } from './analytics';
 
 const KEY = 'ludiven-utm';
@@ -19,8 +19,16 @@ export function visitUtm(): Utm {
 	}
 }
 
+/** Umami's script loads deferred like this one: wait for it a few seconds at most. */
+function trackSoon(name: string, data: Record<string, string>, tries = 20): void {
+	if ((window as unknown as { umami?: unknown }).umami) trackEvent(name, data);
+	else if (tries > 0) setTimeout(() => trackSoon(name, data, tries - 1), 250);
+}
+
 export function startStoreCampaign(): void {
 	const utm = visitUtm();
+	const fresh = readUtm(location.search);
+	if (Object.keys(fresh).length) trackSoon('campaign_visit', visitData(fresh, document.documentElement.lang, location.pathname));
 	const fix = (a: HTMLAnchorElement) => {
 		const next = withCampaign(a.href, utm);
 		if (next !== a.href) a.href = next;
