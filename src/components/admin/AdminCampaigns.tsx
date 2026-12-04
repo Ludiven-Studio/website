@@ -36,6 +36,28 @@ export function campaignTotals(c: CampaignStats) {
 	return { visits, byAd, play, appstore, taps: play + appstore, spent, perTap: play + appstore ? spent / (play + appstore) : null, players, playerDays: read.length };
 }
 
+/** The home tile: the latest campaign's taps, and its key figures in a few lines. */
+export function campaignTile(list: CampaignStats[]): { taps: number; figure: string; lines: string[] } | null {
+	const c = list.filter((x) => x.days.length).sort((a, b) => b.start.localeCompare(a.start))[0];
+	if (!c) return null;
+	const t = campaignTotals(c);
+	const length = Math.round((Date.parse(c.end) - Date.parse(c.start)) / 86_400_000) + 1;
+	const s = (n: number) => (n > 1 ? 's' : '');
+	const perDay = t.players && t.playerDays ? (t.players.android + t.players.ios) / t.playerDays : null;
+	const before = c.playersBefore ? c.playersBefore.android + c.playersBefore.ios : null;
+	return {
+		taps: t.taps,
+		figure: int.format(t.taps),
+		lines: [
+			`appui${s(t.taps)} sur un store`,
+			`${int.format(t.visits)} visite${s(t.visits)} de la pub${t.visits ? `, ${int.format(Math.round((100 * t.taps) / t.visits))} % ont appuyé` : ''}`,
+			`${t.perTap === null ? '' : `${euro(t.perTap, c.currency)} par appui · `}${euro(t.spent, c.currency)} sur ${euro(c.budget, c.currency)}`,
+			...(perDay === null ? [] : [`nouveaux joueurs : ${dec.format(perDay)} par jour${before === null ? '' : `, contre ${dec.format(before)} avant`}`]),
+			`${c.name}, ${c.days.length < length ? `jour ${c.days.length} sur ${length}` : 'terminée'}`,
+		],
+	};
+}
+
 function Campaign({ c }: { c: CampaignStats }) {
 	const t = campaignTotals(c);
 	const unread = c.days.filter((d) => !d.read).length;

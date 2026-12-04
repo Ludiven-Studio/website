@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, live, overview, playOrders, purchases, rates, revenue, reviews, statsMessage, totals, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, rates, revenue, reviews, statsMessage, totals, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { homeIncome, revenueTile, weekLine, type HomeMoney } from '../../lib/homeRevenue';
 import { LIVE_RELOAD_MS, NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
@@ -15,6 +15,7 @@ import { TEST_APPS } from '../../data/testBuilds';
 import type { Live, Overview } from '../../lib/statsAdmin';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
+import { campaignTile } from './AdminCampaigns';
 import { AppName, Help } from './AdminParts';
 import { projectHref, projectKey, topProjects, type TopBy } from '../../lib/adminProject';
 
@@ -47,6 +48,7 @@ export default function AdminHome() {
 	const lastMoney = useRef<Money | null>(null);
 	const [statsError, setStatsError] = useState<string | null>(null);
 	const [ads, setAds] = useState<number | null>(null);
+	const [ad, setAd] = useState<ReturnType<typeof campaignTile>>(null);
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
@@ -84,6 +86,11 @@ export default function AdminHome() {
 			reviews().then((r) => {
 				setRated(r);
 				note('reviews', r.reviews.length);
+			}).catch(() => undefined);
+			campaigns().then((r) => {
+				const tile = campaignTile(r.campaigns);
+				setAd(tile);
+				if (tile) note('taps', tile.taps);
 			}).catch(() => undefined);
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);
@@ -168,7 +175,10 @@ export default function AdminHome() {
 			href: '/admin/revenus/', title: 'Revenus', text: 'La publicité et les achats intégrés, en euros.',
 			figure: month.figure, ...(counted ? badge(`revenue:${counted.monthStart}`, '€') : {}), lines: month.lines,
 		},
-		{ href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.', lines: [] },
+		{
+			href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.',
+			figure: ad?.figure, ...badge('taps'), lines: ad?.lines ?? [],
+		},
 		{
 			href: '/admin/versions/', title: 'Versions', text: 'Chaque appli sur les stores, chez les testeurs et sur main.',
 			figure: waits === null ? undefined : <span className={waits ? 'ak-warn-text' : undefined}>{waits}</span>, ...badge('waits'),
