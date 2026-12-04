@@ -20,6 +20,7 @@ import { siteSections } from '../../lib/siteSections';
 import { AppCard as StatsCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
 import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
 import { AppCard as BoardCard } from './AdminVersions';
+import VersionsInUse from './AdminVersionsInUse';
 import { Rating, ReviewItem } from './AdminReviews';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -167,6 +168,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			{d.board ? (
 				<div className="ap-pair">
 					<BoardCard app={d.board} now={now} rated={data.reviews} title="Versions" />
+					{d.stats?.versions && <VersionsInUse v={d.stats.versions} color={appColor(project.name, project.key)} />}
 					{d.board.waits.length > 0 && (
 						<section className="pa-card ak-card">
 							<header><h2>T'attend</h2></header>

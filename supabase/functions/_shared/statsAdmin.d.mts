@@ -44,6 +44,8 @@ export interface AppStats {
 	coins?: Coins | null;
 	/** Online match starts over 28 days per app version (two per game: each phone sends its own); missing from figures cached before it. */
 	online?: OnlineMatches | null;
+	/** The store builds' launches per version over 28 days; missing from figures cached before it, null without app_open. */
+	versions?: AppVersions | null;
 	/** The website only: its views per page path over 7 days; null when unread, missing for the apps. */
 	paths?: Count[] | null;
 	hosts: Host[] | null;
@@ -148,6 +150,16 @@ export function versionAtMost(a: string, b: string): boolean;
 export const ONLINE_PATH: string;
 /** versions: newest first; total: match_start's whole « online » count, null when unread. */
 export interface OnlineMatches { versions: Count[]; total: number | null }
+/** total and each platform's versions: newest first. allBuilds: Umami ignored the host filter, test builds counted. */
+export interface AppVersions { days: number; total: Count[]; platforms: { platform: ConsentPlatform; versions: Count[] }[] | null; allBuilds: boolean }
+export function storeVersions(counts: Count[] | null): Count[];
+export function readVersions(
+	values: (event: string, property: string, filters?: Record<string, string>) => Promise<Count[] | null>,
+	osVisitors: Count[] | null,
+	hosts: Count[] | null,
+	domain: string,
+	errors: string[],
+): Promise<AppVersions | null>;
 export function onlineMatches(byVersion: Count[] | null, modes: Count[] | null, errors: string[]): OnlineMatches | null;
 export function buildOf(hostname: string | undefined, appVersion?: string): 'store' | 'dev' | 'beta' | '?';
 export function readOutcomes(

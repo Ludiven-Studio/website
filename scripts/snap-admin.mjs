@@ -34,6 +34,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		adStarts: extra.adStarts ?? null,
 		coins: extra.coins ?? null,
 		online: extra.online ?? null,
+		versions: extra.versions ?? null,
 		...(extra.paths ? { paths: extra.paths } : {}),
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
 		consent: extra.consent ?? { answers: [], opens: [], platforms: null },
@@ -66,6 +67,14 @@ const OVERVIEW = {
 		}),
 		app('pg', 'Pétanque Game', 'com.ludivenstudio.petanquegame', [182, 640, 1204], {
 			online: { versions: counts({ '1.0.24': 46, '1.0.23': 118, '1.0.21': 64, '1.0.18': 12 }), total: 262 },
+			versions: {
+				days: 28, allBuilds: false,
+				total: counts({ '1.0.24': 2140, '1.0.23': 610, '1.0.21': 180, '1.0.18': 64, '1.0.14': 22, '1.0.9': 9 }),
+				platforms: [
+					{ platform: 'android', versions: counts({ '1.0.24': 1610, '1.0.23': 520, '1.0.21': 150, '1.0.18': 50, '1.0.14': 22, '1.0.9': 9 }) },
+					{ platform: 'ios', versions: counts({ '1.0.24': 530, '1.0.23': 90, '1.0.21': 30, '1.0.18': 14 }) },
+				],
+			},
 			adStarts: { formats: counts({ rewarded: 1860, interstitial: 420, banner: 310 }), sources: counts({ network: 2410, house: 180 }) },
 			coins: {
 				balance: counts({ '0-99': 210, '100-499': 340, '500-1999': 180, '2000-4999': 60, '5000+': 25 }),

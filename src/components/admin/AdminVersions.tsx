@@ -3,7 +3,9 @@
 // rating beside its live version (/admin/avis/).
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, board, reviews, statsMessage, type Board, type BoardApp, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, board, overview, reviews, statsMessage, type Board, type BoardApp, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
+import { projectKey } from '../../lib/adminProject';
+import { usageLine } from '../../lib/versionShares';
 import { ratingOf, starLabel } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Pill, Tile, appStyle, type Tone } from './AdminParts';
@@ -73,7 +75,7 @@ function boardMessage(e: unknown): string {
 	return statsMessage(e);
 }
 
-export function AppCard({ app, now, rated, title = app.name, vj }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj }) {
+export function AppCard({ app, now, rated, title = app.name, vj, usage }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj; usage?: string | null }) {
 	const stale = !!app.updatedAt && now - Date.parse(app.updatedAt) > STALE_HOURS * HOUR;
 	return (
 		<article className="pa-card ak-appcard" id={`app-${app.app}`} style={appStyle(app.name, app.app)}>
@@ -97,6 +99,12 @@ export function AppCard({ app, now, rated, title = app.name, vj }: { app: BoardA
 						</div>
 					);
 				})}
+				{usage && (
+					<div>
+						<dt>Lancements</dt>
+						<dd>{usage}</dd>
+					</div>
+				)}
 				{vj && (
 					<div>
 						<dt><a href={versionFile(app.app, app.name)}>version.json</a></dt>
@@ -116,6 +124,7 @@ export default function AdminVersions() {
 	const [data, setData] = useState<Board | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [files, setFiles] = useState<Record<string, Vj>>({});
+	const [stats, setStats] = useState<Overview | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
@@ -125,6 +134,7 @@ export default function AdminVersions() {
 		setMessage(null);
 		// The ratings come on their own: the board never waits for the stores.
 		reviews().then(setRated).catch(() => undefined);
+		overview().then(setStats).catch(() => undefined);
 		try {
 			const b = await board();
 			setData(b);
@@ -161,6 +171,10 @@ export default function AdminVersions() {
 
 	const now = data ? Date.parse(data.generatedAt) : Date.now();
 	const apps = data?.apps ?? [];
+	const usageOf = (a: BoardApp) => {
+		const k = projectKey(a.name, a.app);
+		return usageLine(stats?.apps.find((x) => k && projectKey(x.name, x.domain) === k)?.versions);
+	};
 	const waits = apps.flatMap((a) => a.waits.map((w) => ({ app: a, text: w })));
 	return (
 		<div className="as-root">
@@ -191,7 +205,7 @@ export default function AdminVersions() {
 					</ul>
 				</section>
 			)}
-			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} vj={versionFile(a.app, a.name) ? files[a.app] ?? 'loading' : undefined} />)}</div>}
+			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} vj={versionFile(a.app, a.name) ? files[a.app] ?? 'loading' : undefined} usage={usageOf(a)} />)}</div>}
 		</div>
 	);
 }

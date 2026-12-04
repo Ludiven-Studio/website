@@ -167,6 +167,56 @@ export async function readConsent(values, osVisitors, errors) {
 	return consent;
 }
 
+/** app_open's versions, beta builds left out: one row per x.y.z, newest first. */
+export function storeVersions(counts) {
+	const sums = new Map();
+	for (const { key, count } of counts ?? []) {
+		if (/beta/i.test(key)) continue;
+		const v = baseVersion(key);
+		if (v) sums.set(v, (sums.get(v) ?? 0) + count);
+	}
+	return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => (a.key === b.key ? 0 : versionAtMost(a.key, b.key) ? 1 : -1));
+}
+
+/** The launches of the store builds per app version over 28 days (app_open.app_version, sent by every event of the
+ *  Ludiven template), then per platform with Umami's OS filter. A store build's hostname is its bundle id, a test
+ *  build's ends in .dev or .beta: each store host is read with Umami's host filter (host in v2, hostname in v3) and
+ *  summed. Launches, not players. */
+export async function readVersions(values, osVisitors, hosts, domain, errors) {
+	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !/\.(dev|beta)$/i.test(h));
+	const storeHosts = listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
+	if (!storeHosts.length) return null;
+	const read = async (filters = {}) => {
+		const lists = await Promise.all(storeHosts.map((h) => values('app_open', 'app_version', { host: h, hostname: h, ...filters })));
+		return lists.includes(null) ? null : lists.flat();
+	};
+	const [all, store] = await Promise.all([values('app_open', 'app_version'), read()]);
+	if (store === null || !total(all ?? store)) return null;
+	// An Umami that ignores the host filter answers each host with every build's launches: as many as without it, or more.
+	const tests = (hosts ?? []).some((h) => /\.(dev|beta)$/i.test(h.key) && h.count > 0);
+	const allBuilds = all !== null && total(all) > 0 && (tests || storeHosts.length > 1) && total(store) >= total(all);
+	if (allBuilds) errors.push('app_version: Umami did not filter by host, test builds included');
+	const versions = { days: 28, total: storeVersions(allBuilds ? all : store), platforms: null, allBuilds };
+	if (allBuilds) return versions;
+	const byPlatform = new Map();
+	for (const { key } of osVisitors ?? []) {
+		const platform = osPlatform(key);
+		if (platform) byPlatform.set(platform, [...(byPlatform.get(platform) ?? []), key]);
+	}
+	if (!byPlatform.size) return versions;
+	const platforms = await Promise.all([...byPlatform].map(async ([platform, names]) => {
+		const lists = await Promise.all(names.map((os) => read({ os })));
+		return lists.includes(null) ? null : { platform, versions: storeVersions(lists.flat()) };
+	}));
+	if (platforms.includes(null)) return versions;
+	if (platforms.reduce((n, p) => n + total(p.versions), 0) > total(versions.total)) {
+		errors.push('app_version per platform: Umami did not filter by OS');
+		return versions;
+	}
+	versions.platforms = platforms.sort((x, y) => x.platform.localeCompare(y.platform));
+	return versions;
+}
+
 // The outcome of each purchase and sign-in, read event by event (Umami 3's event-data list): the gauges split by
 // outcome, and the failures by reason, platform and build. The event list gives each failure's hostname and OS.
 export const OUTCOME_PAGE = 100;
@@ -383,7 +433,7 @@ export async function appStats(u, site, now) {
 		values('match_start', 'app_version', { url: ONLINE_PATH, path: ONLINE_PATH }),
 		values('match_start', 'mode'),
 	]);
-	const consent = await readConsent(values, os, errors);
+	const [consent, versions] = await Promise.all([readConsent(values, os, errors), readVersions(values, os, hostname, site.domain, errors)]);
 	// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
 	const paths = String(site.id) === SITE_WEBSITE_ID
 		? await safe('paths 7 j', async () => {
@@ -411,6 +461,7 @@ export async function appStats(u, site, now) {
 		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		coins,
 		online: onlineMatches(onlineVersions, matchModes, errors),
+		versions,
 		paths,
 		retention,
 		consent,
