@@ -15,7 +15,8 @@ import { appColor } from '../../lib/appColors';
 import { STORE_NAMES } from '../../lib/reviews';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
-import { Help, Pill, Tile } from './AdminParts';
+import { Bars, Help, Pill, Tile } from './AdminParts';
+import { siteSections } from '../../lib/siteSections';
 import { AppCard as StatsCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
 import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
 import { AppCard as BoardCard } from './AdminVersions';
@@ -102,6 +103,42 @@ function ReviewsCard({ d, data }: { d: ProjectData; data: Reviews }) {
 	);
 }
 
+/** The website's sections (mini-games, services, work, apps) by views over 7 days, with their most viewed pages. */
+function SectionsCard({ paths }: { paths: { key: string; count: number }[] | null }) {
+	const sections = siteSections(paths, 3);
+	return (
+		<section className="pa-card ak-card">
+			<header><h2>Rubriques du site <small>pages vues, 7 jours</small></h2></header>
+			{sections ? (
+				<>
+					<Bars rows={sections.map((s) => ({ key: s.key, label: s.label, value: s.views, color: 'var(--app)' }))} format={(n) => int.format(n)} empty="aucune page vue" />
+					<div className="as-scroll">
+						<table className="ak-table ak-num">
+							<thead><tr><th scope="col">Rubrique</th><th scope="col">Pages les plus vues</th><th scope="col">Vues</th></tr></thead>
+							<tbody>
+								{sections.flatMap((s) => s.pages.map((pg, i) => (
+									<tr key={pg.path}>
+										<th scope="row">{i === 0 ? s.label : ''}</th>
+										<td className="ak-name" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{pg.path}</td>
+										<td>{int.format(pg.views)}</td>
+									</tr>
+								)))}
+							</tbody>
+						</table>
+					</div>
+				</>
+			) : <p className="as-muted">Pas lu : Umami n'a pas donné les pages vues.</p>}
+			<Help>
+				Les pages vues sur 7 jours, rubrique par rubrique, d'après les chemins des pages (jamais leurs paramètres) ; une
+				personne qui ouvre trois jeux compte trois vues. Les versions en anglais, espagnol, allemand et italien comptent avec
+				leur rubrique. Mini-jeux : /jeux/, /labo/, /prototypes/. Services : services, prestations, partenariats, publicité,
+				contact, tournoi. Travaux : /work/, Prefab Fusion. Applis : les pages des applis, /petanque/, la carte des
+				rencontres, /tests/.
+			</Help>
+		</section>
+	);
+}
+
 function ProjectPage({ project, data, catalog, problems }: { project: Project; data: Loaded; catalog: Catalog | null; problems: Record<string, string | null> }) {
 	const r = income({ revenue: data.revenue, orders: data.orders, apple: data.apple, seen: data.purchases, rates: data.rates, now: new Date() });
 	const d = projectData(project.key, { ...data, income: r.apps });
@@ -111,6 +148,8 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 	const money = d.income;
 	const houseShows = d.stats?.ads ? d.stats.ads.reduce((n, a) => n + a.show, 0) : null;
 	const average = d.rating?.stores.filter((s) => s.live && s.average !== null) ?? [];
+	// The website: no store, no version, no table of its own.
+	const isSite = project.key === 'site';
 	const unread = Object.entries(SOURCE_NAMES).filter(([k]) => problems[k]).map(([k, label]) => `${label} (${problems[k]})`);
 	return (
 		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
@@ -135,8 +174,8 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 						</section>
 					)}
 				</div>
-			) : data.board && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
-			<DbCard d={d} problem={problems.db} />
+			) : data.board && !isSite && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
+			{isSite ? d.stats && <SectionsCard paths={d.stats.paths ?? null} /> : <DbCard d={d} problem={problems.db} />}
 			{d.stats ? <StatsCard app={d.stats} catalog={catalog} title="Statistiques Umami" /> : data.overview && <p className="pa-card as-muted">Aucun site Umami pour ce projet.</p>}
 			{d.revenue && data.revenue && (
 				<RevenueCard app={d.revenue} fmt={usd(data.revenue.currency)} monthStart={data.revenue.monthStart} starts={startsLine(d.stats?.adStarts ?? null)} title="Publicité LevelPlay" />
@@ -146,7 +185,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			)}
 			{sold && d.orders.length > 0 && <PlayOrdersCard data={sold} message={null} />}
 			{bought && d.purchases.length > 0 && <RecentPurchases data={bought} message={null} />}
-			{data.reviews && <ReviewsCard d={d} data={data.reviews} />}
+			{data.reviews && !isSite && <ReviewsCard d={d} data={data.reviews} />}
 			<Help>
 				<p>
 					Cette page reprend, pour ce seul projet, les cartes des autres pages de l'admin : Versions, Statistiques, Revenus et

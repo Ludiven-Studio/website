@@ -34,6 +34,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		adStarts: extra.adStarts ?? null,
 		coins: extra.coins ?? null,
 		online: extra.online ?? null,
+		...(extra.paths ? { paths: extra.paths } : {}),
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
 		consent: extra.consent ?? { answers: [], opens: [], platforms: null },
 		errors: extra.errors ?? [],
@@ -53,6 +54,16 @@ const consent = (platforms, all) => ({
 const OVERVIEW = {
 	generatedAt: ago(0.1), cached: true,
 	apps: [
+		app('site', 'Ludiven Studio', 'www.ludiven-studio.fr', [410, 2380, 8120], {
+			r1: 0.08, r7: 0.03,
+			paths: counts({
+				'/jeux/sudoku/': 640, '/jeux/': 520, '/jeux/2048/': 410, '/jeux/petanque/': 380, '/en/jeux/': 0, '/jeux/defi/': 260,
+				'/petanque-game/telecharger/': 590, '/petanque-game/': 240, '/petanque/': 120, '/de/petanque-scanner/': 45, '/rencontres/': 160,
+				'/': 450, '/about/': 60, '/mentions-legales/': 12,
+				'/prestations/': 85, '/services/': 70, '/en/services/': 30, '/contact/': 40,
+				'/work/': 55, '/work/petanque-meet/': 38, '/en/work/axon/': 9, '/prefab-fusion/': 22,
+			}),
+		}),
 		app('pg', 'Pétanque Game', 'com.ludivenstudio.petanquegame', [182, 640, 1204], {
 			online: { versions: counts({ '1.0.24': 46, '1.0.23': 118, '1.0.21': 64, '1.0.18': 12 }), total: 262 },
 			adStarts: { formats: counts({ rewarded: 1860, interstitial: 420, banner: 310 }), sources: counts({ network: 2410, house: 180 }) },

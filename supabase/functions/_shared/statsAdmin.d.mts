@@ -44,6 +44,8 @@ export interface AppStats {
 	coins?: Coins | null;
 	/** Online match starts over 28 days per app version (two per game: each phone sends its own); missing from figures cached before it. */
 	online?: OnlineMatches | null;
+	/** The website only: its views per page path over 7 days; null when unread, missing for the apps. */
+	paths?: Count[] | null;
 	hosts: Host[] | null;
 	/** outcomes: missing from a cache written before them, null when unread or without any result. */
 	purchases: { items: Count[] | null; results: Count[] | null; outcomes?: Outcomes | null };

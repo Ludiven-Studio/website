@@ -9,7 +9,7 @@
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders } from './playSales.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
-import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, readCampaigns, umamiValues } from './campaigns.mjs';
+import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, SITE_WEBSITE_ID, readCampaigns, umamiValues } from './campaigns.mjs';
 
 export const CACHE_MINUTES = 10;
 export const CACHE_KEY = 'overview';
@@ -384,6 +384,13 @@ export async function appStats(u, site, now) {
 		values('match_start', 'mode'),
 	]);
 	const consent = await readConsent(values, os, errors);
+	// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
+	const paths = String(site.id) === SITE_WEBSITE_ID
+		? await safe('paths 7 j', async () => {
+			const v3 = await u.get(`/websites/${id}/metrics?${query({ ...range(7), type: 'path', limit: 500 })}`).then(readCounts).catch(() => null);
+			return v3 ?? readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(7), type: 'url', limit: 500 })}`));
+		})
+		: undefined;
 	const coins = await readCoins(values, events);
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
 	const noCancel = Object.hasOwn(NO_CANCEL, baseAppKey(site.domain)) ? NO_CANCEL[baseAppKey(site.domain)] : undefined;
@@ -404,6 +411,7 @@ export async function appStats(u, site, now) {
 		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		coins,
 		online: onlineMatches(onlineVersions, matchModes, errors),
+		paths,
 		retention,
 		consent,
 		errors,
@@ -467,6 +475,11 @@ export async function umamiSites(env, fetchFn) {
 	const sites = [...own, ...teamSites.flat()]
 		.filter((s) => s && (typeof s.id === 'string' || typeof s.id === 'number'))
 		.filter((s) => !seen.has(s.id) && seen.add(s.id));
+	// The website itself, when it sits outside the user's lists but the user may read it.
+	if (!seen.has(SITE_WEBSITE_ID)) {
+		const site = await u.get(`/websites/${encodeURIComponent(SITE_WEBSITE_ID)}`).catch(() => null);
+		if (site && site.id != null) sites.push(site);
+	}
 	return { u, sites };
 }
 

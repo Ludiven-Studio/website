@@ -13,10 +13,11 @@ export const PROJECTS: Project[] = [
 	{ key: 'dominoland', name: 'Dominoland' },
 	{ key: 'cap-etoile', name: 'Cap Étoile' },
 	{ key: 'drone-battle', name: 'Drone Battle' },
+	{ key: 'site', name: 'Site web' },
 ];
 
 const plain = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const OTHERS: [RegExp, string][] = [[/domino/, 'dominoland'], [/^cap$|cap[ -]?etoile/, 'cap-etoile'], [/drone/, 'drone-battle']];
+const OTHERS: [RegExp, string][] = [[/domino/, 'dominoland'], [/^cap$|cap[ -]?etoile/, 'cap-etoile'], [/drone/, 'drone-battle'], [/ludiven[ -]?studio\.fr$|^ludiven studio$/, 'site']];
 
 /** The project behind a name, a domain, a board key or a bundle id; null for anything else. */
 export function projectKey(...names: (string | null | undefined)[]): string | null {
