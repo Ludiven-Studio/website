@@ -4316,3 +4316,13 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 14:29 : commité et poussé à la demande de l'utilisateur : mes 1 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-04 — Nino Rush : page de téléchargement 1.0.31 (session Producer)
+- Statut : en cours (2026-12-04T16:15+01:00). Demande de l'utilisateur : publie nino (Raphaël, Producer, 04/12/2026,
+  test APK 1.0.31)
+- Réservations actives : `src/data/ninoRush.ts` (worktree D:/tmp/site-publish-nino-1.0.31).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 16:18 : src/data/ninoRush.ts : APK_VERSION 1.0.31 (APK déjà envoyé, lien vérifié sha256 f2eb1800b568bc3f…) ; eslint
+  OK, astro check 0 erreur
+- 16:18 : commité et poussé à la demande de l'utilisateur : mes 1 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.
