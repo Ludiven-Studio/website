@@ -9,6 +9,7 @@
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders } from './playSales.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
+import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, readCampaigns, umamiValues } from './campaigns.mjs';
 
 export const CACHE_MINUTES = 10;
 export const CACHE_KEY = 'overview';
@@ -444,6 +445,13 @@ export async function readCoins(values, events) {
 	};
 }
 
+
+/** The paid campaigns' days (campaigns.mjs), from the website's Umami. */
+export async function campaignStats(env, fetchFn, now) {
+	const u = umami(env.UMAMI_URL, fetchFn);
+	await u.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
+	return readCampaigns(umamiValues(u, readCounts), now.getTime());
+}
 
 /** A logged-in Umami client and every website its user sees. */
 export async function umamiSites(env, fetchFn) {
@@ -1049,6 +1057,7 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		}
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview, minutes: CACHE_MINUTES }
 			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases, minutes: CACHE_MINUTES }
+			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: campaignStats, minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
 			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);

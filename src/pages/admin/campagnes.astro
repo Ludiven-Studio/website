@@ -1,0 +1,14 @@
+---
+// The paid campaigns per day: visits from each ad, store taps, spend (Raphaël's account only).
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdminCampaigns from '../../components/admin/AdminCampaigns';
+import '../../components/admin/admin.css';
+---
+
+<BaseLayout title="Campagnes — admin | Ludiven Studio" description="Campagnes publicitaires du studio, jour par jour." noindex>
+	<div class="wrapper stack gap-6">
+		<p class="pa-note"><a href="/admin/">← Admin du studio</a></p>
+		<h1 class="pa-h1">Campagnes</h1>
+		<AdminCampaigns client:only="react" />
+	</div>
+</BaseLayout>

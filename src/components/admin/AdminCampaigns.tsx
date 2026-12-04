@@ -1,0 +1,144 @@
+// /admin/campagnes/: each paid campaign per day — the visits from each ad, the taps on the store buttons after
+// them, and the spend set in supabase/functions/_shared/campaigns.mjs — through stats-admin.
+import { useEffect, useState } from 'react';
+import GoogleSignIn from './GoogleSignIn';
+import { STATS_LOCAL, StatsError, campaigns, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
+import { useAdminSession } from './useAdminSession';
+import { Help, Tile } from './AdminParts';
+
+const int = new Intl.NumberFormat('fr-FR');
+const euro = (n: number, currency = 'EUR') => new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n);
+const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+const dayLabel = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+const AD_NAMES: Record<string, string> = { android: 'Android', ios: 'iPhone' };
+const adName = (ad: string) => AD_NAMES[ad] ?? ad;
+
+function campaignsMessage(e: unknown): string {
+	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « campaigns » : elle attend son déploiement.";
+	return statsMessage(e);
+}
+
+/** The campaign's totals so far. */
+export function campaignTotals(c: CampaignStats) {
+	const visits = c.days.reduce((n, d) => n + Object.values(d.visits).reduce((a, b) => a + b, 0), 0);
+	const byAd = Object.fromEntries(c.ads.map((ad) => [ad, c.days.reduce((n, d) => n + (d.visits[ad] ?? 0), 0)]));
+	const play = c.days.reduce((n, d) => n + d.taps.play, 0);
+	const appstore = c.days.reduce((n, d) => n + d.taps.appstore, 0);
+	const spent = c.days.reduce((n, d) => n + d.spend, 0);
+	return { visits, byAd, play, appstore, taps: play + appstore, spent, perTap: play + appstore ? spent / (play + appstore) : null };
+}
+
+function Campaign({ c }: { c: CampaignStats }) {
+	const t = campaignTotals(c);
+	const unread = c.days.filter((d) => !d.read).length;
+	return (
+		<section className="pa-card ak-card">
+			<header>
+				<h2>{c.name} <small>campagne {c.campaign}, du {dayLabel(c.start)} au {dayLabel(c.end)}, {euro(c.dailySpend, c.currency)} par jour</small></h2>
+			</header>
+			<div className="ak-tiles">
+				<Tile label="Visites venues de la pub" value={int.format(t.visits)} sub={c.ads.map((ad) => `${adName(ad)} ${int.format(t.byAd[ad])}`).join(' · ')} />
+				<Tile label="Appuis sur un store" value={int.format(t.taps)} sub={`Google Play ${int.format(t.play)} · App Store ${int.format(t.appstore)}`} />
+				<Tile label="Dépensé" value={euro(t.spent, c.currency)} sub={`sur ${euro(c.budget, c.currency)} prévus`} />
+				<Tile label="Coût par appui" value={t.perTap === null ? '–' : euro(t.perTap, c.currency)} sub={t.visits ? `${int.format(Math.round((100 * t.taps) / t.visits))} % des visites` : 'pas encore de visite'} />
+			</div>
+			{unread > 0 && <p className="ak-note">{unread} jour{unread > 1 ? 's' : ''} pas lu{unread > 1 ? 's' : ''} : Umami n'a pas répondu (détail en bas de page).</p>}
+			<div className="as-scroll">
+				<table className="ak-table ak-num">
+					<thead>
+						<tr>
+							<th scope="col">Jour</th>
+							{c.ads.map((ad) => <th scope="col" key={ad}>Visites {adName(ad)}</th>)}
+							<th scope="col">Google Play</th>
+							<th scope="col">App Store</th>
+							<th scope="col">Dépense</th>
+							<th scope="col">Par appui</th>
+						</tr>
+					</thead>
+					<tbody>
+						{[...c.days].reverse().map((d) => {
+							const taps = d.taps.play + d.taps.appstore;
+							return (
+								<tr key={d.day}>
+									<th scope="row">{dayLabel(d.day).replace(/ /g, '\u00a0')}</th>
+									{c.ads.map((ad) => <td key={ad}>{d.read ? int.format(d.visits[ad] ?? 0) : '?'}</td>)}
+									<td>{d.read ? int.format(d.taps.play) : '?'}</td>
+									<td>{d.read ? int.format(d.taps.appstore) : '?'}</td>
+									<td>{euro(d.spend, c.currency)}</td>
+									<td>{d.read && taps ? euro(d.spend / taps, c.currency) : '–'}</td>
+								</tr>
+							);
+						})}
+						<tr className="ak-total">
+							<th scope="row">Total</th>
+							{c.ads.map((ad) => <td key={ad}>{int.format(t.byAd[ad])}</td>)}
+							<td>{int.format(t.play)}</td>
+							<td>{int.format(t.appstore)}</td>
+							<td>{euro(t.spent, c.currency)}</td>
+							<td>{t.perTap === null ? '–' : euro(t.perTap, c.currency)}</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+	);
+}
+
+export default function AdminCampaigns() {
+	const { session, ready, error } = useAdminSession(STATS_LOCAL);
+	const [data, setData] = useState<Campaigns | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [message, setMessage] = useState<string | null>(null);
+	const signedIn = STATS_LOCAL || !!session;
+
+	async function load(refresh = false) {
+		setBusy(true);
+		setMessage(null);
+		try {
+			setData(await campaigns(refresh));
+		} catch (e) {
+			setMessage(campaignsMessage(e));
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	useEffect(() => {
+		if (signedIn) void load();
+	}, [signedIn]);
+
+	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!signedIn)
+		return (
+			<div className="pa-card as-signin">
+				<p>Les campagnes sont réservées à l'administration du studio.</p>
+				<GoogleSignIn onError={setMessage} />
+				{(message || error) && <p className="as-error">{message ?? error}</p>}
+			</div>
+		);
+
+	return (
+		<div className="as-root">
+			<div className="pa-bar">
+				<span className="as-muted">
+					{busy ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.cached ? ' (gardés 10 min)' : ''}` : ''}
+				</span>
+				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+			</div>
+			{message && <p className="pa-card as-error">{message}</p>}
+			<Help>
+				Une visite : une page du site ouverte depuis le lien d'une pub (ses utm_*), comptée par le site lui-même, car Umami
+				ne voit jamais les paramètres des adresses. Un appui : un toucher sur un bouton Google Play ou App Store après
+				cette visite, dans le même onglet. Les deux ne sont comptés que depuis la mise à jour du site du 4 décembre 2026 :
+				les visites d'avant ne sont pas connues. Les jours sont ceux de Paris. La dépense est le budget quotidien de la campagne, pas le montant facturé par Meta. Les
+				installations se lisent dans la Play Console (acquisition, campagnes UTM) et dans App Store Connect (App
+				Analytics, campagnes), qui reçoivent la campagne avec le lien.
+			</Help>
+			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
+			{data && data.campaigns.length === 0 && <p className="pa-card as-muted">Aucune campagne.</p>}
+			{data && data.errors.length > 0 && (
+				<p className="ak-note"><strong>Non lus</strong> : {data.errors.slice(0, 5).join(' · ')}{data.errors.length > 5 ? ` · et ${data.errors.length - 5} autres` : ''}</p>
+			)}
+		</div>
+	);
+}

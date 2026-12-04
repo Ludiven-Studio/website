@@ -6,6 +6,8 @@ import type { Board, DbFigures, Live, Overview, PurchaseKind, Purchases, Revenue
 import type { PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
 import type { AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
+import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
+export type { CampaignDay, CampaignStats, Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 
 export type { PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
 export type { AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
@@ -81,6 +83,11 @@ export function appStore(refresh = false): Promise<AppStoreSales> {
 }
 
 /** The stores' ratings and reviews of the studio's apps (iTunes lookup and the Play Console's exports), cached 6 hours. */
+/** The paid campaigns per day: visits from each ad, store taps, spend (/admin/campagnes/). */
+export function campaigns(refresh = false): Promise<Campaigns> {
+	return call<Campaigns>({ action: 'campaigns', refresh });
+}
+
 export function reviews(refresh = false): Promise<Reviews> {
 	return call<Reviews>({ action: 'reviews', refresh });
 }
