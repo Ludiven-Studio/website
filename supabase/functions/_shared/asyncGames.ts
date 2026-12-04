@@ -30,6 +30,10 @@ export function newCode(random: (n: number) => number = (n) => crypto.getRandomV
  * phones read it (Pétanque Game's Rules13.Toss). */
 export const tossOf = (seed: number): 0 | 1 => ((seed >>> 8) & 1) as 0 | 1;
 
+/** Who throws the first jack: the toss's winner from protocol 16, the host before it, as those phones lay their board
+ * (Codex's review, 04/12: two phones of protocol 15 would each wait for the other). */
+export const firstTurn = (seed: number, proto: unknown): 0 | 1 => (Number(proto) >= 16 ? tossOf(seed) : 0);
+
 /** The ground a friend's game's creator chose (owner's call, 03/12): a surface 0-3 and a roughness 1-100, each null when
  * left to chance or not a valid one, so the phones draw it from the seed as before. */
 export function parseGround(b: Record<string, unknown>): { surface: number | null; pitch: number | null } {
