@@ -64,6 +64,37 @@ describe('campaigns', () => {
 		expect(today[3]).toBe(now - 1);
 	});
 
+	it("reads the app's new players per day and platform, and the 7 days before as a daily average", async () => {
+		const calls: [number, number, string | undefined][] = [];
+		const app = {
+			platforms: { android: ['Android OS'], ios: ['iOS', 'iPadOS'] },
+			values: async (event: string, property: string, startAt: number, endAt: number, filters: Record<string, string> = {}) => {
+				expect([event, property]).toEqual(['app_open', 'first']);
+				calls.push([startAt, endAt, filters.os]);
+				if (!filters.os) return [{ key: 'yes', count: 100 }, { key: 'no', count: 900 }];
+				const n = filters.os === 'Android OS' ? 3 : 1;
+				return [{ key: 'yes', count: startAt < parisMidnight('2026-12-04') ? 7 * n : n }, { key: 'no', count: 50 }];
+			},
+		};
+		const r = await readCampaigns(async () => [], at('2026-12-05T10:00:00Z'), undefined, async () => app);
+		const c = r.campaigns[0];
+		expect(r.errors).toEqual([]);
+		expect(c.days.map((d) => d.players)).toEqual([{ android: 3, ios: 2 }, { android: 3, ios: 2 }]);
+		expect(c.playersBefore).toEqual({ android: 3, ios: 2 });
+		const before = calls.find(([s, , os]) => os === 'iOS' && s < parisMidnight('2026-12-04'))!;
+		expect([new Date(before[0]).toISOString(), before[1]]).toEqual(['2026-11-26T23:00:00.000Z', parisMidnight('2026-12-04') - 1]);
+	});
+
+	it('drops the players when Umami ignores the OS filter, and keeps the rest when the app is not found', async () => {
+		const app = { platforms: { android: ['Android OS'], ios: ['iOS'] }, values: async () => [{ key: 'yes', count: 40 }] };
+		const r = await readCampaigns(async () => [], at('2026-12-05T10:00:00Z'), undefined, async () => app);
+		expect([r.campaigns[0].playersBefore, r.campaigns[0].days[0].players]).toEqual([null, null]);
+		expect(r.errors).toEqual(['players per platform: Umami did not filter by OS']);
+		const none = await readCampaigns(async () => [], at('2026-12-05T10:00:00Z'), undefined, async () => { throw new Error('no Umami website with that domain'); });
+		expect(none.campaigns[0].days[0]).toMatchObject({ players: null, read: true });
+		expect(none.errors).toEqual(['players com.ludivenstudio.petanquegame: no Umami website with that domain']);
+	});
+
 	it("asks Umami's event-data values of the website", async () => {
 		const paths: string[] = [];
 		const read = umamiValues({ get: async (p: string) => (paths.push(p), [{ value: 'meta|1024|ios', total: 4 }]) }, readCounts);
@@ -74,7 +105,12 @@ describe('campaigns', () => {
 	it('answers the campaigns action through stats-admin', async () => {
 		const fetchFn = (async (url: string) => {
 			const u = String(url);
-			const body = u.endsWith('/auth/login') ? { token: 't' } : u.includes('propertyName=ad') ? [{ value: 'meta|1024|ios', total: 2 }] : [];
+			const body = u.endsWith('/auth/login') ? { token: 't' }
+				: u.includes('/websites?') ? [{ id: 'pg', name: 'Pétanque Game', domain: 'com.ludivenstudio.petanquegame' }]
+				: u.includes('/websites/pg/metrics') ? [{ x: 'Android OS', y: 9 }, { x: 'Windows', y: 1 }]
+				: u.includes('/websites/pg/') && u.includes('os=Android') ? [{ value: 'yes', total: 4 }]
+				: u.includes('/websites/pg/') && !u.includes('os=') ? [{ value: 'yes', total: 100 }]
+				: u.includes('propertyName=ad') ? [{ value: 'meta|1024|ios', total: 2 }] : [];
 			return new Response(JSON.stringify(body), { status: 200 });
 		}) as typeof fetch;
 		const handler = statsHandler({
@@ -88,5 +124,8 @@ describe('campaigns', () => {
 		const body = await res.json();
 		expect(res.status).toBe(200);
 		expect(body.campaigns[0].days).toEqual([expect.objectContaining({ day: '2026-12-04', visits: { android: 0, ios: 2, other: 0 }, read: true })]);
+		// The app's website found by its domain, read per OS name; an OS of no platform (Windows) is left out.
+		expect(body.errors).toEqual([]);
+		expect([body.campaigns[0].days[0].players, body.campaigns[0].playersBefore]).toEqual([{ android: 4, ios: 0 }, { android: 4 / 7, ios: 0 }]);
 	});
 });

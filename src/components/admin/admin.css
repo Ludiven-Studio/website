@@ -46,6 +46,7 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-section h2 { margin: 0.75rem 0 0; font-size: var(--text-xl); }
 .ak-sources .ak-pill { margin-left: 0.5rem; }
 .ak-table .ak-total :is(th, td) { font-weight: 700; color: var(--sc-ink); border-top: 1px solid var(--sc-line); }
+.ak-table .ak-before :is(th, td) { color: var(--sc-muted); font-weight: 400; }
 
 /* /admin/stats/: no borders, big figures, small charts. */
 .as-root { gap: 1.25rem; }

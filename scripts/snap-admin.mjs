@@ -233,15 +233,15 @@ const DB = { generatedAt: new Date(NOW).toISOString(), errors: [], apps: [
 // /admin/campagnes/: the Meta campaign's first days (made-up counts), one day not read.
 const CAMPAIGN_DAYS = [[31, 12, 4, 1], [44, 19, 6, 2], [38, 15, 3, 3], [52, 21, 7, 2]].map(([android, ios, play, appstore], i) => ({
 	day: `2026-12-0${4 + i}`, visits: { android, ios, other: i === 1 ? 1 : 0 }, taps: { play, appstore }, tapsByAd: { android: play, ios: appstore },
-	spend: 5, read: i !== 2,
+	spend: 5, read: i !== 2, players: i === 3 ? null : { android: [9, 12, 8][i], ios: [4, 6, 5][i] },
 }));
 const CAMPAIGNS = {
 	generatedAt: '2026-12-07T18:00:00Z',
 	campaigns: [{
 		id: 'meta-1024', name: 'Meta · Pétanque Game', app: 'petanque-game', source: 'meta', campaign: '1024', ads: ['android', 'ios'],
-		start: '2026-12-04', end: '2026-12-18', dailySpend: 5, currency: 'EUR', budget: 75, days: CAMPAIGN_DAYS,
+		start: '2026-12-04', end: '2026-12-18', dailySpend: 5, currency: 'EUR', budget: 75, playersBefore: { android: 5.4, ios: 2.1 }, days: CAMPAIGN_DAYS,
 	}],
-	errors: ['store_click.tap 2026-12-06: Umami GET /websites/…/event-data/values: 500'],
+	errors: ['store_click.tap 2026-12-06: Umami GET /websites/…/event-data/values: 500', 'app_open.first ios 2026-12-07: Umami GET /websites/…/event-data/values: 500'],
 };
 const ANSWERS = { db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.

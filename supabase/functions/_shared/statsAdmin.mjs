@@ -9,7 +9,7 @@
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders } from './playSales.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
-import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, SITE_WEBSITE_ID, readCampaigns, umamiValues } from './campaigns.mjs';
+import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
 
 export const CACHE_MINUTES = 10;
 export const CACHE_KEY = 'overview';
@@ -454,11 +454,24 @@ export async function readCoins(values, events) {
 }
 
 
-/** The paid campaigns' days (campaigns.mjs), from the website's Umami. */
+/** The paid campaigns' days (campaigns.mjs), from the website's Umami, with the advertised app's new players read
+ *  on the app's own website (found by its domain) for each OS name it saw since PLAYERS_BEFORE_DAYS before the start. */
 export async function campaignStats(env, fetchFn, now) {
-	const u = umami(env.UMAMI_URL, fetchFn);
-	await u.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
-	return readCampaigns(umamiValues(u, readCounts), now.getTime());
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const appReader = async (c) => {
+		const site = sites.find((s) => String(s.domain ?? '').toLowerCase() === c.appDomain);
+		if (!site) throw new Error('no Umami website with that domain');
+		const id = encodeURIComponent(site.id);
+		const startAt = parisMidnight(c.start) - (PLAYERS_BEFORE_DAYS + 1) * DAY;
+		const os = readCounts(await u.get(`/websites/${id}/metrics?${query({ startAt, endAt: now.getTime(), type: 'os' })}`));
+		const platforms = {};
+		for (const { key } of os) {
+			const p = osPlatform(key);
+			if (p) (platforms[p] ??= []).push(key);
+		}
+		return { values: umamiValues(u, readCounts, site.id), platforms };
+	};
+	return readCampaigns(umamiValues(u, readCounts), now.getTime(), undefined, appReader);
 }
 
 /** A logged-in Umami client and every website its user sees. */

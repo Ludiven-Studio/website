@@ -1,5 +1,6 @@
 // /admin/campagnes/: each paid campaign per day — the visits from each ad, the taps on the store buttons after
-// them, and the spend set in supabase/functions/_shared/campaigns.mjs — through stats-admin.
+// them, the spend set in supabase/functions/_shared/campaigns.mjs, and the app's new players beside them (a
+// correlation) — through stats-admin.
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, campaigns, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
@@ -12,6 +13,8 @@ const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { da
 const dayLabel = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 const AD_NAMES: Record<string, string> = { android: 'Android', ios: 'iPhone' };
 const adName = (ad: string) => AD_NAMES[ad] ?? ad;
+const PLATFORMS = ['android', 'ios'] as const;
+const dec = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
 function campaignsMessage(e: unknown): string {
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « campaigns » : elle attend son déploiement.";
@@ -25,12 +28,19 @@ export function campaignTotals(c: CampaignStats) {
 	const play = c.days.reduce((n, d) => n + d.taps.play, 0);
 	const appstore = c.days.reduce((n, d) => n + d.taps.appstore, 0);
 	const spent = c.days.reduce((n, d) => n + d.spend, 0);
-	return { visits, byAd, play, appstore, taps: play + appstore, spent, perTap: play + appstore ? spent / (play + appstore) : null };
+	// New players: the days read only, so an unread day does not count as 0.
+	const read = c.days.filter((d) => d.players);
+	const players = read.length
+		? (Object.fromEntries(PLATFORMS.map((p) => [p, read.reduce((n, d) => n + (d.players?.[p] ?? 0), 0)])) as Record<(typeof PLATFORMS)[number], number>)
+		: null;
+	return { visits, byAd, play, appstore, taps: play + appstore, spent, perTap: play + appstore ? spent / (play + appstore) : null, players, playerDays: read.length };
 }
 
 function Campaign({ c }: { c: CampaignStats }) {
 	const t = campaignTotals(c);
 	const unread = c.days.filter((d) => !d.read).length;
+	const before = c.playersBefore;
+	const perDay = t.players && t.playerDays ? (t.players.android + t.players.ios) / t.playerDays : null;
 	return (
 		<section className="pa-card ak-card">
 			<header>
@@ -41,6 +51,11 @@ function Campaign({ c }: { c: CampaignStats }) {
 				<Tile label="Appuis sur un store" value={int.format(t.taps)} sub={`Google Play ${int.format(t.play)} · App Store ${int.format(t.appstore)}`} />
 				<Tile label="Dépensé" value={euro(t.spent, c.currency)} sub={`sur ${euro(c.budget, c.currency)} prévus`} />
 				<Tile label="Coût par appui" value={t.perTap === null ? '–' : euro(t.perTap, c.currency)} sub={t.visits ? `${int.format(Math.round((100 * t.taps) / t.visits))} % des visites` : 'pas encore de visite'} />
+				<Tile
+					label="Nouveaux joueurs de l'appli"
+					value={t.players ? int.format(t.players.android + t.players.ios) : '–'}
+					sub={t.players ? `${dec.format(perDay ?? 0)} par jour${before ? `, contre ${dec.format(before.android + before.ios)} avant` : ''}` : 'pas lus'}
+				/>
 			</div>
 			{unread > 0 && <p className="ak-note">{unread} jour{unread > 1 ? 's' : ''} pas lu{unread > 1 ? 's' : ''} : Umami n'a pas répondu (détail en bas de page).</p>}
 			<div className="as-scroll">
@@ -53,6 +68,7 @@ function Campaign({ c }: { c: CampaignStats }) {
 							<th scope="col">App Store</th>
 							<th scope="col">Dépense</th>
 							<th scope="col">Par appui</th>
+							<th scope="col">Nouveaux joueurs<br /><small>Android · iPhone</small></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -66,6 +82,7 @@ function Campaign({ c }: { c: CampaignStats }) {
 									<td>{d.read ? int.format(d.taps.appstore) : '?'}</td>
 									<td>{euro(d.spend, c.currency)}</td>
 									<td>{d.read && taps ? euro(d.spend / taps, c.currency) : '–'}</td>
+									<td>{d.players ? PLATFORMS.map((p) => int.format(d.players![p])).join(' · ') : '?'}</td>
 								</tr>
 							);
 						})}
@@ -76,7 +93,15 @@ function Campaign({ c }: { c: CampaignStats }) {
 							<td>{int.format(t.appstore)}</td>
 							<td>{euro(t.spent, c.currency)}</td>
 							<td>{t.perTap === null ? '–' : euro(t.perTap, c.currency)}</td>
+							<td>{t.players ? PLATFORMS.map((p) => int.format(t.players![p])).join(' · ') : '?'}</td>
 						</tr>
+						{before && (
+							<tr className="ak-before">
+								<th scope="row">Moyenne 7&nbsp;j avant</th>
+								<td colSpan={c.ads.length + 4} />
+								<td>{PLATFORMS.map((p) => dec.format(before[p])).join(' · ')}</td>
+							</tr>
+						)}
 					</tbody>
 				</table>
 			</div>
@@ -133,6 +158,12 @@ export default function AdminCampaigns() {
 				les visites d'avant ne sont pas connues. Les jours sont ceux de Paris. La dépense est le budget quotidien de la campagne, pas le montant facturé par Meta. Les
 				installations se lisent dans la Play Console (acquisition, campagnes UTM) et dans App Store Connect (App
 				Analytics, campagnes), qui reçoivent la campagne avec le lien.
+				<br />
+				Nouveaux joueurs : les téléphones qui ont ouvert l'appli pour la première fois ce jour-là (Pétanque Game 1.0.14 et
+				suivantes), lus dans les statistiques de l'appli, par système. Ce sont tous les nouveaux joueurs, venus de la pub
+				ou non : rien ne relie une visite du site à un téléphone, la colonne montre une corrélation, pas une attribution.
+				La ligne grise donne la moyenne par jour des 7 jours d'avant la campagne, pour comparer. Une réinstallation compte
+				comme un nouveau joueur, comme un téléphone qui passe d'une version d'avant la 1.0.14.
 			</Help>
 			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
 			{data && data.campaigns.length === 0 && <p className="pa-card as-muted">Aucune campagne.</p>}

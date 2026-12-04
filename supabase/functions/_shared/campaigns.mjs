@@ -1,6 +1,8 @@
 // The studio's paid campaigns for /admin/campagnes/: per Paris day, the visits that came from each ad
 // (campaign_visit) and the taps on the store buttons after them (store_click), read from the website's Umami, beside
 // the spend set here. The site sends both events with `ad` = « source|campaign|content » (src/lib/storeCampaign.ts).
+// Beside them, the advertised app's new players per day and platform (app_open first=yes, its own Umami website):
+// all of them, ad or not, so a correlation only; the days before the campaign give the usual level.
 
 export const CAMPAIGNS_KEY = 'campaigns';
 export const CAMPAIGNS_CACHE_MINUTES = 10;
@@ -15,6 +17,8 @@ export const CAMPAIGNS = [
 		id: 'meta-1024',
 		name: 'Meta · Pétanque Game',
 		app: 'petanque-game',
+		// The app's Umami website (its domain is the store bundle id), for its new players.
+		appDomain: 'com.ludivenstudio.petanquegame',
 		source: 'meta',
 		campaign: '1024',
 		ads: ['android', 'ios'],
@@ -24,6 +28,10 @@ export const CAMPAIGNS = [
 		currency: 'EUR',
 	},
 ];
+
+/** The days before a campaign whose new players give the usual level (a daily average). */
+export const PLAYERS_BEFORE_DAYS = 7;
+export const PLATFORMS = ['android', 'ios'];
 
 const DAY = 86_400_000;
 const query = (o) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
@@ -76,29 +84,75 @@ export function campaignDay(c, day, visits, taps) {
 	return row;
 }
 
-/** Every campaign's days. `values(event, property, startAt, endAt)` → [{ key, count }] or null (refused). */
-export async function readCampaigns(values, now, campaigns = CAMPAIGNS) {
+/** The instant the next Paris day starts. */
+const nextMidnight = (startAt) => parisMidnight(parisDay(startAt + 26 * 3_600_000));
+
+/** The app_open first=yes events in one count. */
+const firstYes = (counts) => (counts ?? []).filter((c) => c.key === 'yes').reduce((s, c) => s + c.count, 0);
+
+/** The new players per platform between two instants: one read per OS name Umami gave the platform. */
+async function playersBetween(app, startAt, endAt, fail) {
+	const out = {};
+	for (const p of PLATFORMS) {
+		const lists = await Promise.all((app.platforms[p] ?? []).map((os) =>
+			app.values('app_open', 'first', startAt, endAt, { os }).catch((e) => fail(`app_open.first ${p} ${parisDay(startAt)}`, e))));
+		if (lists.includes(null)) return null;
+		out[p] = lists.reduce((s, l) => s + firstYes(l), 0);
+	}
+	return out;
+}
+
+/** Every campaign's days. `values(event, property, startAt, endAt)` → [{ key, count }] or null (refused).
+ *  `appReader(campaign)` → null (no players read) or { values(event, property, startAt, endAt, filters), platforms:
+ *  { android: [os names], ios: [os names] } } on the campaign app's Umami website. */
+export async function readCampaigns(values, now, campaigns = CAMPAIGNS, appReader = null) {
 	const errors = [];
+	const fail = (what, e) => {
+		errors.push(`${what}: ${String(e?.message ?? e).slice(0, 160)}`);
+		return null;
+	};
 	const out = [];
 	for (const c of campaigns) {
 		const days = campaignDays(c, now);
+		const app = c.appDomain && appReader ? await appReader(c).catch((e) => fail(`players ${c.appDomain}`, e)) : null;
 		const rows = await Promise.all(days.map(async (day) => {
 			const startAt = parisMidnight(day);
 			// The next day's midnight: 26 h later is always on the next day, even across a 23 h or 25 h day.
-			const endAt = Math.min(parisMidnight(parisDay(startAt + 26 * 3_600_000)), now) - 1;
+			const endAt = Math.min(nextMidnight(startAt), now) - 1;
 			const read = async (event, property) => {
 				try {
 					return await values(event, property, startAt, endAt);
 				} catch (e) {
-					errors.push(`${event}.${property} ${day}: ${String(e?.message ?? e).slice(0, 160)}`);
-					return null;
+					return fail(`${event}.${property} ${day}`, e);
 				}
 			};
-			const [visits, taps] = await Promise.all([read('campaign_visit', 'ad'), read('store_click', 'tap')]);
-			return { ...campaignDay(c, day, visits, taps), read: visits !== null && taps !== null };
+			const [visits, taps, players] = await Promise.all([
+				read('campaign_visit', 'ad'),
+				read('store_click', 'tap'),
+				app ? playersBetween(app, startAt, endAt, fail) : null,
+			]);
+			return { ...campaignDay(c, day, visits, taps), players, read: visits !== null && taps !== null };
 		}));
-		const { id, name, app, source, campaign, ads, start, end, dailySpend, currency } = c;
-		out.push({ id, name, app, source, campaign, ads, start, end, dailySpend, currency, budget: dailySpend * campaignDays(c, Date.parse(`${end}T12:00:00Z`)).length, days: rows });
+		let playersBefore = null;
+		if (app) {
+			const start = parisMidnight(c.start);
+			const from = parisMidnight(parisDay(start - PLAYERS_BEFORE_DAYS * DAY + DAY / 2));
+			const [before, all] = await Promise.all([
+				playersBetween(app, from, start - 1, fail),
+				app.values('app_open', 'first', from, now).catch((e) => fail('app_open.first all', e)),
+			]);
+			const daysBefore = Math.round((start - from) / DAY);
+			playersBefore = before && Object.fromEntries(PLATFORMS.map((p) => [p, before[p] / daysBefore]));
+			// An Umami that ignores the OS filter answers each platform with the app's totals: more than the whole.
+			const sum = [before, ...rows.map((r) => r.players)].reduce((s, x) => s + (x ? PLATFORMS.reduce((t, p) => t + x[p], 0) : 0), 0);
+			if (all && sum > firstYes(all)) {
+				errors.push('players per platform: Umami did not filter by OS');
+				playersBefore = null;
+				for (const r of rows) r.players = null;
+			}
+		}
+		const { id, name, app: appKey, source, campaign, ads, start, end, dailySpend, currency } = c;
+		out.push({ id, name, app: appKey, source, campaign, ads, start, end, dailySpend, currency, budget: dailySpend * campaignDays(c, Date.parse(`${end}T12:00:00Z`)).length, playersBefore, days: rows });
 	}
 	return { generatedAt: new Date(now).toISOString(), campaigns: out, errors };
 }
@@ -106,6 +160,6 @@ export async function readCampaigns(values, now, campaigns = CAMPAIGNS) {
 /** The campaigns read through an Umami client (statsAdmin.mjs's umami() and readCounts). */
 export function umamiValues(u, readCounts, websiteId = SITE_WEBSITE_ID) {
 	const id = encodeURIComponent(websiteId);
-	return async (event, property, startAt, endAt) =>
-		readCounts(await u.get(`/websites/${id}/event-data/values?${query({ startAt, endAt, event, eventName: event, propertyName: property })}`));
+	return async (event, property, startAt, endAt, filters = {}) =>
+		readCounts(await u.get(`/websites/${id}/event-data/values?${query({ startAt, endAt, event, eventName: event, propertyName: property, ...filters })}`));
 }
