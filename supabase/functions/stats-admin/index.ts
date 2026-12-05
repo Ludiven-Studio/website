@@ -16,7 +16,7 @@
 // App Store's in-app sales of /admin/revenus/ (_shared/appStoreSales.mjs, with the ECB's euro rates).
 // The « live » action also reads app_presence (read only), counted as app-presence does: heard in the last 6 minutes,
 // from the second beat. The « db » action counts rows of the apps' own tables (read only, never a row's content):
-// cloud saves, Pétanque Meet's games, contests and partner searches, Pétanque Game's shooting prizes; _shared's DB_FIGURES lists them.
+// cloud saves, Pétanque Meet's games (also per day, gameDays.mjs), contests and partner searches, Pétanque Game's shooting prizes; _shared's DB_FIGURES lists them.
 // Deploy: supabase functions deploy stats-admin --project-ref mzrdfahmzllgbpudpsdi
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';

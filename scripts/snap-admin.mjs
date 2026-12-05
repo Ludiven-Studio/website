@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { startServer } from './preview-server.mjs';
 import { revenueSummary } from '../supabase/functions/_shared/statsAdmin.mjs';
+import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -20,6 +21,8 @@ const views = opt('views', 'desk,desk-dark,phone,phone-dark').split(',');
 
 const NOW = Date.parse('2026-11-23T10:00:00Z');
 const ago = (h) => new Date(NOW - h * 3600_000).toISOString();
+/** 28 Paris days of games; perGame: Umami's starts per game (the mock gives starts). */
+const gameDays = (f, perGame = 1) => lastParisDays(new Date(NOW)).map((d, i) => ({ day: d.day, games: f(i) / perGame, ...(perGame > 1 ? { starts: f(i) } : {}) }));
 const stats = (visitors, visits) => ({ visitors, visits, pageviews: 0 });
 const counts = (o) => Object.entries(o).map(([key, count]) => ({ key, count }));
 
@@ -34,6 +37,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		adStarts: extra.adStarts ?? null,
 		coins: extra.coins ?? null,
 		online: extra.online ?? null,
+		gameDays: extra.gameDays ?? null,
 		versions: extra.versions ?? null,
 		...(extra.paths ? { paths: extra.paths } : {}),
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
@@ -67,6 +71,7 @@ const OVERVIEW = {
 		}),
 		app('pg', 'Pétanque Game', 'com.ludivenstudio.petanquegame', [182, 640, 1204], {
 			online: { versions: counts({ '1.0.24': 46, '1.0.23': 118, '1.0.21': 64, '1.0.18': 12 }), total: 262 },
+			gameDays: { source: 'umami', modes: [{ mode: 'online', startsPerGame: 2 }], days: gameDays((i) => 2 * (3 + ((i * 7) % 9) + (i > 19 ? 5 : 0)), 2) },
 			versions: {
 				days: 28, allBuilds: false,
 				total: counts({ '1.0.24': 2140, '1.0.23': 610, '1.0.21': 180, '1.0.18': 64, '1.0.14': 22, '1.0.9': 9 }),
@@ -229,7 +234,7 @@ const LIVE = { generatedAt: new Date(NOW).toISOString(), errors: [], apps: [
 	{ name: 'Pétanque Meet', live: 0, source: 'umami', minutes: 5 },
 ] };
 const fig = (key, label, sub, value, warn = false) => ({ key, label, sub, value, warn });
-const DB = { generatedAt: new Date(NOW).toISOString(), errors: [], apps: [
+const DB = { generatedAt: new Date(NOW).toISOString(), errors: [], gameDays: [{ app: 'petanque-meet', source: 'db', days: gameDays((i) => [0, 1, 0, 2, 1, 3, 4][i % 7]) }], apps: [
 	{ app: 'dragon-gems', figures: [fig('saves', 'Sauvegardes en ligne', 'comptes', 214), fig('saves7', 'Sauvegardes mises à jour', '7 derniers jours', 61)] },
 	{ app: 'nino-rush', figures: [fig('saves', 'Sauvegardes en ligne', 'comptes', 48), fig('saves7', 'Sauvegardes mises à jour', '7 derniers jours', 12)] },
 	{ app: 'petanque-meet', figures: [

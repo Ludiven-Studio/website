@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
 	CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
-	type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
+	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
+import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
 const BASE = 'https://stats.example';
@@ -43,7 +44,7 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 		}
 		if (path.endsWith('/metrics')) {
 			const type = q.get('type');
-			if (type === 'event') return ok([{ x: 'house_ad_show', y: 40 }, { x: 'iap_result', y: 3 }]);
+			if (type === 'event') return ok([{ x: 'house_ad_show', y: 40 }, { x: 'iap_result', y: 3 }, ...(big ? [{ x: 'match_start', y: 69 }] : [])]);
 			if (version === 2 && type === 'hostname') return new Response('{}', { status: 400 });
 			if (type === (version === 2 ? 'host' : 'hostname')) return ok([{ x: 'com.ludivenstudio.petanquegame.dev', y: 2 }, { x: 'com.ludivenstudio.petanquegame', y: 70 }]);
 			if (type === 'os') return ok([{ x: 'Android OS', y: 40 }, { x: 'iOS', y: 20 }, { x: 'Windows 10', y: 1 }]);
@@ -897,6 +898,76 @@ describe('ad starts from the apps', () => {
 	});
 });
 
+describe('games per day', () => {
+	it('gives 28 Paris days, oldest first, the last ending now, across a clock change', () => {
+		const days = lastParisDays(NOW);
+		expect(days).toHaveLength(GAME_DAYS);
+		expect([days[0].day, days[27].day, days[27].end]).toEqual(['2026-10-24', '2026-11-20', NOW.getTime()]);
+		// 25 October 2026: Paris goes back to UTC+1, a 25 h day.
+		const d = days.find((x) => x.day === '2026-10-25')!;
+		expect([new Date(d.start).toISOString(), (d.end - d.start) / 3_600_000]).toEqual(['2026-10-24T22:00:00.000Z', 25]);
+		expect(new Set(days.map((x) => x.day)).size).toBe(GAME_DAYS);
+	});
+
+	it('halves online starts, counts a host-only duel once, and ignores solo modes', async () => {
+		const errors: string[] = [];
+		const first = lastParisDays(NOW)[0].start;
+		const values = async (_e: string, _p: string, startAt: number) => (startAt === first
+			? [{ key: 'free', count: 50 }, { key: 'online', count: 6 }, { key: 'duel_wifi', count: 3 }]
+			: startAt > first + 26.5 * 86_400_000 ? Promise.reject(new Error('502')) : [{ key: 'online', count: 4 }]);
+		const g = await umamiGameDays(values, NOW, errors);
+		expect(g?.modes).toEqual([{ mode: 'duel_wifi', startsPerGame: 1 }, { mode: 'online', startsPerGame: 2 }]);
+		expect(g?.days[0]).toEqual({ day: '2026-10-24', games: 6, starts: 9 });
+		expect(g?.days[1]).toEqual({ day: '2026-10-25', games: 2, starts: 4 });
+		expect(g?.days[27]).toEqual({ day: '2026-11-20', games: null, starts: null });
+		expect(errors).toEqual(['match_start.mode 2026-11-20: 502']);
+	});
+
+	it('gives nothing for an app that plays no duel', async () => {
+		expect(await umamiGameDays(async () => [{ key: 'free', count: 9 }], NOW, [])).toBeNull();
+	});
+
+	it('counts a table per day between two midnights, never reading a row', async () => {
+		const calls: DbFilter[][] = [];
+		const errors: string[] = [];
+		const out = await dbGameDays({ count: async (_t: string, where: DbFilter[]) => (calls.push(where), calls.length === 2 ? Promise.reject(new Error('timeout')) : 3) }, NOW, errors,
+			[{ app: 'petanque-meet', table: 'meetup_events', column: 'starts_at', where: [['eq', 'status', 'open']] }]);
+		expect(calls[0]).toEqual([['eq', 'status', 'open'], ['gte', 'starts_at', '2026-10-23T22:00:00.000Z'], ['lt', 'starts_at', '2026-10-24T22:00:00.000Z']]);
+		expect(calls[27][2]).toEqual(['lt', 'starts_at', NOW.toISOString()]);
+		expect(out[0].days.slice(0, 3).map((d) => d.games)).toEqual([3, null, 3]);
+		expect(errors).toEqual(['meetup_events 2026-10-25: timeout']);
+		expect(DB_GAME_DAYS.map((s) => [s.app, s.table])).toEqual([['petanque-meet', 'meetup_events']]);
+	});
+
+	it('comes with the overview for the app that sends match_start only', async () => {
+		const { fetchFn } = fakeUmami(3);
+		const res = await statsHandler({ env: ENV, isAdmin: async () => true, cache: { get: async () => null, put: async () => undefined }, fetch: fetchFn, now: () => NOW })(
+			new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'overview' }) }));
+		const apps = ((await res.json()) as Overview).apps;
+		const pg = apps.find((a) => a.name === 'Pétanque Game')?.gameDays;
+		// The fake answers 14 online starts whatever the range: 7 games a day.
+		expect([pg?.source, pg?.days.length, pg?.days[0].games]).toEqual(['umami', GAME_DAYS, 7]);
+		expect(apps.find((a) => a.name !== 'Pétanque Game')?.gameDays).toBeNull();
+	});
+
+	it('lays the card out: Umami apps then tables, totals, unread days and how each counts', async () => {
+		const { gameRows } = await import('./gameDays');
+		const days = (games: (number | null)[]) => games.map((g, i) => ({ day: `2026-11-0${i + 1}`, games: g }));
+		const pg = { id: 'x', name: 'Pétanque Game', domain: 'com.ludivenstudio.petanquegame', gameDays: { source: 'umami' as const, modes: [{ mode: 'online', startsPerGame: 2 }], days: days([3, null, 4.5]) } };
+		const drone = { id: 'y', name: 'DroneBattle', domain: 'com.ludivenstudio.dronebattle', gameDays: { source: 'umami' as const, modes: [{ mode: 'duel_wifi', startsPerGame: 1 }], days: days([1, 0, 2]) } };
+		const rows = gameRows([pg, { id: 'z', name: 'Nino Rush', domain: 'n', gameDays: null }, drone] as unknown as AppStats[],
+			{ gameDays: [{ app: 'petanque-meet', source: 'db', days: days([0, 2, 1]) }] } as unknown as DbFigures);
+		expect(rows.map((r) => [r.key, r.name, r.total, r.unread])).toEqual([
+			['petanque-game', 'Pétanque Game', 7.5, 1], ['drone-battle', 'DroneBattle', 3, 0], ['petanque-meet-db', 'Pétanque Meet', 3, 0],
+		]);
+		expect([...rows[0].byDay]).toEqual([['2026-11-01', 3], ['2026-11-03', 4.5]]);
+		expect(rows[0].note).toBe('Pétanque Game : chaque téléphone envoie son début de partie (online), donc parties = débuts ÷ 2.');
+		expect(rows[1].note).toBe("DroneBattle : seul l'hôte envoie le début de partie (duel_wifi), donc une partie par début.");
+		expect(rows[2].note).toMatch(/^Pétanque Meet : les parties organisées/);
+		expect(gameRows(null, null)).toEqual([]);
+	});
+});
+
 describe('online matches per version', () => {
 	it.each([2, 3] as const)('reads match_start on the online screen by version, newest first (Umami %i)', async (version) => {
 		const { fetchFn } = fakeUmami(version);
@@ -992,7 +1063,8 @@ describe('database figures', () => {
 		const first = await (await statsHandler({ env: ENV, isAdmin, cache, tables: t, now: () => NOW })(post({ action: 'db' }))).json() as DbFigures;
 		expect(first.cached).toBe(false);
 		const calls = t.calls.length;
-		expect(calls).toBe(DB_FIGURES.length + 1);
+		// One count per figure (two tables for one), then one a day per games table.
+		expect(calls).toBe(DB_FIGURES.length + 1 + GAME_DAYS * DB_GAME_DAYS.length);
 		const again = await (await statsHandler({ env: ENV, isAdmin, cache, tables: t, now: () => new Date(NOW.getTime() + 4 * 60_000) })(post({ action: 'db' }))).json() as DbFigures;
 		expect(again.cached).toBe(true);
 		expect(t.calls.length).toBe(calls);

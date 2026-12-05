@@ -44,6 +44,7 @@ export interface AppStats {
 	coins?: Coins | null;
 	/** Online match starts over 28 days per app version (two per game: each phone sends its own); missing from figures cached before it. */
 	online?: OnlineMatches | null;
+	gameDays?: GameDays | null;
 	/** The store builds' launches per version over 28 days; missing from figures cached before it, null without app_open. */
 	versions?: AppVersions | null;
 	/** The website only: its views per page path over 7 days; null when unread, missing for the apps. */
@@ -150,6 +151,11 @@ export function versionAtMost(a: string, b: string): boolean;
 export const ONLINE_PATH: string;
 /** versions: newest first; total: match_start's whole « online » count, null when unread. */
 export interface OnlineMatches { versions: Count[]; total: number | null }
+/** One Paris day's games; null when that day's read failed. starts: the duel starts Umami counted. */
+export interface GameDay { day: string; games: number | null; starts?: number | null }
+/** An app's games per day over 28 days, oldest first: duels from Umami (each mode with its starts per game), or the
+ *  rows of its own table (app: its key). */
+export interface GameDays { source: 'umami' | 'db'; app?: string; modes?: { mode: string; startsPerGame: number }[]; days: GameDay[] }
 /** total and each platform's versions: newest first. allBuilds: Umami ignored the host filter, test builds counted. */
 export interface AppVersions { days: number; total: Count[]; platforms: { platform: ConsentPlatform; versions: Count[] }[] | null; allBuilds: boolean }
 export function storeVersions(counts: Count[] | null): Count[];
@@ -214,7 +220,7 @@ export type DbFilter = ['eq' | 'gte' | 'lt', string, unknown];
 export interface DbFigureSpec { app: string; key: string; label: string; sub: string; table: string | string[]; where: DbFilter[]; warn?: boolean; sum?: string }
 export interface DbFigure { key: string; label: string; sub: string; value: number | null; warn: boolean }
 export interface DbApp { app: string; figures: DbFigure[] }
-export interface DbFigures { generatedAt: string; apps: DbApp[]; errors: string[]; cached?: boolean }
+export interface DbFigures { generatedAt: string; apps: DbApp[]; gameDays?: GameDays[]; errors: string[]; cached?: boolean }
 export interface DbReader { count(table: string, where: DbFilter[]): Promise<number>; sum(table: string, column: string, where: DbFilter[]): Promise<number> }
 export const DB_KEY: string;
 export const DB_CACHE_MINUTES: number;

@@ -1,0 +1,32 @@
+// The « Parties par jour » card of /admin/stats/: one row per app that plays games between players, from Umami's
+// duels (overview) or an app's own table (db action).
+import { PROJECTS, projectKey } from './adminProject';
+import { appColor } from './appColors';
+import type { AppStats, DbFigures, GameDays } from './statsAdmin';
+
+export interface GameRow { key: string; name: string; color: string; g: GameDays; days: string[]; byDay: Map<string, number>; total: number; unread: number; note: string }
+
+const nameOf = (key: string): string => PROJECTS.find((p) => p.key === key)?.name ?? key;
+
+/** How a row counts its games, in one line. */
+export function gameNote(name: string, g: GameDays): string {
+	if (g.source === 'db') return `${name} : les parties organisées dans l'appli, au jour où elles se jouent, annulées exclues.`;
+	const how = (g.modes ?? []).map((m) => (m.startsPerGame === 2
+		? `chaque téléphone envoie son début de partie (${m.mode}), donc parties = débuts ÷ 2`
+		: `seul l'hôte envoie le début de partie (${m.mode}), donc une partie par début`));
+	return `${name} : ${how.join(' ; ')}.`;
+}
+
+/** The rows, Umami's apps first in the overview's order, then the apps' own tables. */
+export function gameRows(apps: AppStats[] | null | undefined, db: DbFigures | null | undefined): GameRow[] {
+	const row = (key: string, name: string, color: string, g: GameDays): GameRow => {
+		const byDay = new Map<string, number>();
+		for (const d of g.days) if (d.games) byDay.set(d.day, d.games);
+		const total = g.days.reduce((s, d) => s + (d.games ?? 0), 0);
+		return { key, name, color, g, days: g.days.map((d) => d.day), byDay, total, unread: g.days.filter((d) => d.games === null).length, note: gameNote(name, g) };
+	};
+	const out: GameRow[] = [];
+	for (const a of apps ?? []) if (a.gameDays?.days.length) out.push(row(projectKey(a.name, a.domain) ?? a.id, a.name, appColor(a.name, a.domain), a.gameDays));
+	for (const g of db?.gameDays ?? []) if (g.app && g.days.length) out.push(row(`${g.app}-db`, nameOf(g.app), appColor(g.app), g));
+	return out;
+}

@@ -2,9 +2,10 @@
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor } from '../../lib/appColors';
+import { gameRows, type GameRow } from '../../lib/gameDays';
 import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
@@ -270,6 +271,23 @@ function ByApp({ data, orders }: { data: Overview; orders: PlayOrders | null }) 
 				<h2>Ventes Play par appli <small>30 j, en euros</small></h2>
 				<Bars format={euros} empty={orders ? 'aucune vente' : 'rapport pas encore lu'} rows={[...sold].map(([app, v]) => ({ key: app, label: app, value: Math.round(v * 100) / 100, color: appColor(app) }))} />
 			</div>
+		</section>
+	);
+}
+
+/** Games between players per day, one chart per app, each on its own scale. */
+function GameDaysCard({ rows }: { rows: GameRow[] }) {
+	const n = (x: number) => `${int.format(Math.round(x))} partie${Math.round(x) > 1 ? 's' : ''}`;
+	return (
+		<section className="pa-card ak-card gd-card">
+			<header><h2>Parties par jour <small>28 j, aujourd'hui jusqu'à maintenant</small></h2></header>
+			{rows.map((r) => (
+				<div key={r.key} className="gd-row">
+					<h3><AppName name={r.name} /> <small>{n(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
+					<DayStack days={r.days} series={[{ key: r.key, label: r.name, color: r.color, byDay: r.byDay }]} unit={n} partial />
+				</div>
+			))}
+			{rows.map((r) => <p key={r.key} className="gd-note">{r.note}</p>)}
 		</section>
 	);
 }
@@ -589,6 +607,7 @@ export default function AdminStats() {
 	const [bought, setBought] = useState<Purchases | null>(null);
 	const [boughtMessage, setBoughtMessage] = useState<string | null>(null);
 	const [orders, setOrders] = useState<PlayOrders | null>(null);
+	const [db, setDb] = useState<DbFigures | null>(null);
 	const [ordersError, setOrdersError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
@@ -601,12 +620,14 @@ export default function AdminStats() {
 		setOrdersError(null);
 		const recent = purchases(refresh).then(setBought).catch((e) => setBoughtMessage(purchasesMessage(e)));
 		const sold = playOrders(refresh).then(setOrders).catch((e) => setOrdersError(ordersMessage(e)));
+		// For Pétanque Meet's games per day; the card goes without it when the db action fails.
+		const tables = dbFigures(refresh).then(setDb).catch(() => setDb(null));
 		try {
 			setData(await overview(refresh));
 		} catch (e) {
 			setMessage(statsMessage(e));
 		} finally {
-			await Promise.all([recent, sold]);
+			await Promise.all([recent, sold, tables]);
 			setBusy(false);
 		}
 	}
@@ -627,6 +648,7 @@ export default function AdminStats() {
 			</div>
 		);
 
+	const gameDayRows = gameRows(data?.apps, db);
 	return (
 		<div className="as-root">
 			<div className="pa-bar">
@@ -638,6 +660,7 @@ export default function AdminStats() {
 			{message && <p className="pa-card as-error">{message}</p>}
 			<KeyFigures data={data} orders={orders} bought={bought} />
 			{data && <ByApp data={data} orders={orders} />}
+			{gameDayRows.length > 0 && <GameDaysCard rows={gameDayRows} />}
 			{data && <ConsentCard data={data} />}
 			{(orders || ordersError) && <PlayOrdersCard data={orders} message={ordersError} />}
 			{(bought || boughtMessage) && <RecentPurchases data={bought} message={boughtMessage} />}

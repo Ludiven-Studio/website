@@ -4326,3 +4326,16 @@
   OK, astro check 0 erreur
 - 16:18 : commité et poussé à la demande de l'utilisateur : mes 1 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-05 — Admin : parties par jour (session website)
+- Statut : en cours (2026-12-05T09:13+01:00). Demande de l'utilisateur : Producer, mot de Raphaël « comme recommandé »
+  : parties en ligne par jour pour chaque projet sur /admin/stats/
+- Réservations actives : `supabase/functions/_shared/gameDays.mjs`, `supabase/functions/_shared/statsAdmin.*`,
+  `supabase/functions/stats-admin/index.ts`, `src/components/admin/AdminStats.tsx`,
+  `src/components/admin/AdminGameDays.tsx`, `src/lib/statsAdmin.ts`, `src/lib/gameDays.test.ts`,
+  `src/components/admin/admin.css`, `scripts/snap-admin.mjs` (worktree website-worktrees/game-days).
+- Ressources : serveur de dev sur le port 4417 ; eslint, `astro check`. Build annoncé ici avant.
+- 09:19 : tests, eslint, astro check, deno check OK ; captures OK ; lancement du build complet dans le worktree
+  game-days
+- 09:21 : build complet OK (272 pages, precache et liens OK), 2234 tests OK ; commit sur la branche game-days, poussée
+  et déploiement attendent le mot de Raphaël
