@@ -4339,3 +4339,17 @@
   game-days
 - 09:21 : build complet OK (272 pages, precache et liens OK), 2234 tests OK ; commit sur la branche game-days, poussée
   et déploiement attendent le mot de Raphaël
+
+## 2026-12-06 — Admin : progression Dragon's Gems (session website)
+- Statut : en cours (2026-12-06T20:18+01:00). Demande de l'utilisateur : Producer, mot de Raphaël « Oui, maintenant
+  (Recommandé) » : carte Progression par niveau sur la page projet DG
+- Réservations actives : `supabase/functions/_shared/levelFunnel.*`, `supabase/functions/_shared/statsAdmin.*`,
+  `src/components/admin/AdminProject*.tsx`, `src/lib/levelFunnel*`, `src/components/admin/admin.css`,
+  `scripts/snap-admin.mjs` (worktree website-worktrees/dg-progression).
+- Ressources : serveur de dev sur le port 4418 ; eslint, `astro check`. Build annoncé ici avant.
+- 20:28 : tests (levelFunnel 6, statsAdmin), eslint, astro check 0 erreur, deno check OK ; captures OK ; lancement du
+  build complet dans le worktree dg-progression (écrit dist/, .astro/, public/vendor/ de ce worktree)…
+- 20:30 : build complet OK (272 pages, précache 454, liens OK), 2240 tests OK ; commit 2e2f3495 sur la branche
+  dg-progression (poussée sur origin) ; poussée sur main et déploiement de stats-admin attendent le mot de Raphaël
+- 20:31 : commité et poussé à la demande de l'utilisateur, stats-admin déployé : mes 11 fichiers et cette section
+  seulement. Statut : terminé. Réservations libérées.
