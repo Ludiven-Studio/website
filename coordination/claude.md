@@ -4367,3 +4367,17 @@
   (poussée sur origin) ; poussée sur main et déploiement de stats-admin attendent le mot de Raphaël
 - 21:35 : commité et poussé à la demande de l'utilisateur, stats-admin déployé : mes 8 fichiers et cette section
   seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-06 — Éclats : test de la règle des formes (session website)
+- Statut : en cours (2026-12-06T21:39+01:00). Demande de l'utilisateur : Producer, choix de Raphaël « Lien de test
+  seulement (Recommandé) » : règle des formes de Dragon's Gems derrière ?regle=formes, rien d'enregistré
+- Réservations actives : `src/games/eclats/engine.ts`, `src/games/eclats/engine.test.ts`,
+  `src/games/eclats/EclatsGame.tsx` (worktree website-worktrees/eclats-shapes).
+- Ressources : serveur de dev sur le port 4419 ; eslint, `astro check`. Build annoncé ici avant.
+- 21:44 : tests moteur (5 nouveaux), eslint, astro check 0 erreur ; partie jouée sur ?regle=formes (jour et nuit) :
+  bandeau, localStorage inchangé ; lancement du build complet dans le worktree eclats-shapes (écrit dist/, .astro/,
+  public/vendor/ de ce worktree)…
+- 21:46 : build complet OK (272 pages, précache et liens OK), 2247 tests OK ; commit fcd1cd6a sur la branche
+  eclats-shapes (poussée sur origin) ; poussée sur main attend le mot de Raphaël
+- 21:59 : commité et poussé à la demande de l'utilisateur : mes 3 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.
