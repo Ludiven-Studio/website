@@ -45,6 +45,7 @@ export interface AppStats {
 	/** Online match starts over 28 days per app version (two per game: each phone sends its own); missing from figures cached before it. */
 	online?: OnlineMatches | null;
 	gameDays?: GameDays | null;
+	levels?: LevelFunnel | null;
 	/** The store builds' launches per version over 28 days; missing from figures cached before it, null without app_open. */
 	versions?: AppVersions | null;
 	/** The website only: its views per page path over 7 days; null when unread, missing for the apps. */
@@ -155,6 +156,11 @@ export interface OnlineMatches { versions: Count[]; total: number | null }
 export interface GameDay { day: string; games: number | null; starts?: number | null }
 /** An app's games per day over 28 days, oldest first: duels from Umami (each mode with its starts per game), or the
  *  rows of its own table (app: its key). */
+/** One level of a world over the funnel's days: level_start, and level_end won or lost. */
+export interface FunnelLevel { level: number; starts: number; won: number; lost: number }
+/** A world (level_start's mode) of numbered levels; partial when Umami cut its values at 100. */
+export interface FunnelWorld { mode: string; starts: number; partial: boolean; ends: boolean; levels: FunnelLevel[] }
+export interface LevelFunnel { days: number; worlds: FunnelWorld[] }
 export interface GameDays { source: 'umami' | 'db'; app?: string; modes?: { mode: string; startsPerGame: number }[]; days: GameDay[] }
 /** total and each platform's versions: newest first. allBuilds: Umami ignored the host filter, test builds counted. */
 export interface AppVersions { days: number; total: Count[]; platforms: { platform: ConsentPlatform; versions: Count[] }[] | null; allBuilds: boolean }

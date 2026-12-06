@@ -330,3 +330,10 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .gd-row h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--text-sm); }
 .gd-row h3 small { color: var(--sc-muted); font-weight: normal; }
 .gd-note { margin: 0; color: var(--sc-muted); font-size: 0.75rem; }
+.lf-card { display: grid; gap: 0.9rem; }
+.lf-world { display: grid; gap: 0.5rem; }
+.lf-world h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--text-sm); }
+.lf-world h3 small { color: var(--sc-muted); font-weight: normal; }
+.lf-flags { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8125rem; }
+.lf-table { max-height: 22rem; overflow-y: auto; }
+.lf-table thead th { position: sticky; top: 0; background: var(--sc-surface); }

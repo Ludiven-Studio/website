@@ -22,6 +22,17 @@ const views = opt('views', 'desk,desk-dark,phone,phone-dark').split(',');
 const NOW = Date.parse('2026-11-23T10:00:00Z');
 const ago = (h) => new Date(NOW - h * 3600_000).toISOString();
 /** 28 Paris days of games; perGame: Umami's starts per game (the mock gives starts). */
+// A world of `n` levels: winners fall a little each level, more at `dropAt`; `hardAt` loses 70 % of its tries.
+const world = (mode, n, first, { dropAt = 0, hardAt = 0 } = {}) => {
+	let won = first;
+	const levels = Array.from({ length: n }, (_, i) => {
+		const level = i + 1;
+		if (i > 0) won = Math.round(won * (level === dropAt + 1 ? 0.55 : 0.965));
+		const lost = Math.round(won * (level === hardAt ? 2.3 : 0.18 + ((level * 7) % 5) / 100));
+		return { level, starts: won + lost + Math.round(won * 0.08), won, lost };
+	});
+	return { mode, starts: levels.reduce((t, l) => t + l.starts, 0), partial: false, ends: true, levels };
+};
 const gameDays = (f, perGame = 1) => lastParisDays(new Date(NOW)).map((d, i) => ({ day: d.day, games: f(i) / perGame, ...(perGame > 1 ? { starts: f(i) } : {}) }));
 const stats = (visitors, visits) => ({ visitors, visits, pageviews: 0 });
 const counts = (o) => Object.entries(o).map(([key, count]) => ({ key, count }));
@@ -38,6 +49,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		coins: extra.coins ?? null,
 		online: extra.online ?? null,
 		gameDays: extra.gameDays ?? null,
+		levels: extra.levels ?? null,
 		versions: extra.versions ?? null,
 		...(extra.paths ? { paths: extra.paths } : {}),
 		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
@@ -108,6 +120,7 @@ const OVERVIEW = {
 			items: { hearts: 4, coins_m: 3 }, results: { ok: 6, cancel: 3 },
 			ads: [ad('petanque-game', 1830, 37), ad('nino-rush', 1505, 18)], r1: 0.214, r7: 0.081,
 			consent: consent([split('android', 402, { yes: 118, no: 30 }), split('ios', 128, { yes: 26, no: 19 })]),
+			levels: { days: 28, worlds: [world('map', 64, 420, { dropAt: 12, hardAt: 18 }), world('night', 14, 46)] },
 		}),
 		app('nino', 'Nino Rush', 'com.ludivenstudio.ninorush', [41, 170, 388], {
 			items: { full: 2, wardrobe: 1 }, results: { ok: 3, fail: 1 },

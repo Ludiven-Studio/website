@@ -11,6 +11,7 @@ import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
 import { dbGameDays, umamiGameDays } from './gameDays.mjs';
+import { levelFunnel } from './levelFunnel.mjs';
 
 export const CACHE_MINUTES = 10;
 export const CACHE_KEY = 'overview';
@@ -447,6 +448,10 @@ export async function appStats(u, site, now) {
 	const gameDays = (events ?? []).some((e) => e.key === 'match_start' && e.count > 0)
 		? await umamiGameDays(umamiValues(u, readCounts, site.id), now, errors)
 		: null;
+	// Starts, wins and losses per level, for an app that sent any level_start.
+	const levels = (events ?? []).some((e) => e.key === 'level_start' && e.count > 0)
+		? await levelFunnel(umamiValues(u, readCounts, site.id), now, errors)
+		: null;
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
 	const noCancel = Object.hasOwn(NO_CANCEL, baseAppKey(site.domain)) ? NO_CANCEL[baseAppKey(site.domain)] : undefined;
 	const [purchaseOutcomes, signInOutcomes] = await Promise.all([
@@ -467,6 +472,7 @@ export async function appStats(u, site, now) {
 		coins,
 		online: onlineMatches(onlineVersions, matchModes, errors),
 		gameDays,
+		levels,
 		versions,
 		paths,
 		retention,
