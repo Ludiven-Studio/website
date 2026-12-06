@@ -4353,3 +4353,17 @@
   dg-progression (poussée sur origin) ; poussée sur main et déploiement de stats-admin attendent le mot de Raphaël
 - 20:31 : commité et poussé à la demande de l'utilisateur, stats-admin déployé : mes 11 fichiers et cette section
   seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-06 — Admin : niveau atteint et niveaux par visite Dragon's Gems (session website)
+- Statut : en cours (2026-12-06T21:21+01:00). Demande de l'utilisateur : Producer : app_open max_mode/max_level et
+  visit_end run_levels dans la carte Progression
+- Réservations actives : `supabase/functions/_shared/levelFunnel.*`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `src/components/admin/AdminProgression.tsx`, `src/lib/levelFunnel*`, `src/components/admin/admin.css`,
+  `scripts/snap-admin.mjs` (worktree website-worktrees/dg-reach).
+- Ressources : serveur de dev sur le port 4418 ; eslint, `astro check`. Build annoncé ici avant.
+- 21:24 : tests, eslint, captures OK ; lancement du build complet dans le worktree dg-reach (écrit dist/, .astro/,
+  public/vendor/ de ce worktree)…
+- 21:27 : build complet OK (272 pages, précache et liens OK), 2242 tests OK ; commit 8974d148 sur la branche dg-reach
+  (poussée sur origin) ; poussée sur main et déploiement de stats-admin attendent le mot de Raphaël
+- 21:35 : commité et poussé à la demande de l'utilisateur, stats-admin déployé : mes 8 fichiers et cette section
+  seulement. Statut : terminé. Réservations libérées.
