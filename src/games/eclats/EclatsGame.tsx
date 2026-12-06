@@ -446,6 +446,10 @@ const cheb = (a: number, b: number): number => Math.max(Math.abs((a % N) - (b % 
 function timeFx(step: Burst, balls: number[] = []): Omit<Fx, 'id'> {
 	const order = new Map<number, number>();
 	step.groups.forEach((g) => g.forEach((cell, k) => order.set(cell, Math.min(6, k) * 28)));
+	// A cross sweeps its row and column outward from its centre.
+	step.crosses.forEach((x) => {
+		for (let i = 0; i < N * N; i++) if ((i % N === x.cell % N || Math.floor(i / N) === Math.floor(x.cell / N)) && !order.has(i)) order.set(i, 60 + cheb(i, x.cell) * 35);
+	});
 	balls.forEach((b, k) => {
 		for (let i = 0; i < N * N; i++) if (cheb(i, b) <= 1 && !order.has(i)) order.set(i, k * BALL_GAP + cheb(i, b) * 40);
 	});
@@ -1141,7 +1145,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				if (step.wave >= 5 || step.releases.some((z) => z.rank >= MAX_RANK) || step.fused.some((f) => f.rank >= MAX_RANK)) reactTo('fly');
 				else if (step.wave >= 3) reactTo('cheer');
 				else if (step.opened.length) reactTo('wow');
-				if (step.wave >= 3 || step.releases.length >= 2 || top >= 3 || step.comets.length) setShake((x) => x + 1);
+				if (step.wave >= 3 || step.releases.length >= 2 || top >= 3 || step.comets.length || step.crosses.length) setShake((x) => x + 1);
 				bump();
 				// Not sped up: the screen must show a comet or a fireball land before its catch goes.
 				let at = 0;
@@ -1499,7 +1503,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			{mode === 'night' ? (
 				<div className="ec-nightbar">
 					<p className="ec-tag">
-						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent</>}
+						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
 						{s && <span className="ec-goal">Ouvre {chestsWord(s.cfg.goal)}{s.limit > 0 ? ` en ${s.limit} coups maximum` : ''}</span>}
 					</p>
 					<div className="ec-pills">
