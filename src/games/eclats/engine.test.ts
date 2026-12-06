@@ -221,6 +221,57 @@ describe('fusions', () => {
 	});
 });
 
+describe('the shape rule (test page only)', () => {
+	const STRICT = { shapes: 'strict' as const };
+
+	it('a line of 3 bursts', () => {
+		const s = blank(STRICT);
+		[0, 1, 2].forEach((c) => put(s, B, c, 'gem', 1));
+		expect(findGroups(s)).toEqual([[at(B, 0), at(B, 1), at(B, 2)]]);
+	});
+
+	it('an L of 3 does not, though it bursts under the usual rule', () => {
+		const s = blank(STRICT);
+		put(s, B, 0, 'gem', 1);
+		put(s, B, 1, 'gem', 1);
+		put(s, B - 1, 0, 'gem', 1);
+		expect(findGroups(s)).toEqual([]);
+		s.cfg = { ...s.cfg, shapes: undefined };
+		expect(findGroups(s)).toHaveLength(1);
+	});
+
+	it('a square sends a comet', () => {
+		const s = blank({ goal: 5, ...STRICT });
+		[[B - 1, 0], [B - 1, 1], [B, 0], [B, 1]].forEach(([r, c]) => put(s, r, c, 'gem', 1));
+		put(s, B, 4, 'chest');
+		const b = swipeDown(s);
+		expect(b.comets).toEqual([{ from: at(B, 0), to: at(B, 4) }]);
+		expect(b.opened).toEqual([at(B, 4)]);
+	});
+
+	it("a group's cells outside its shapes stay on the board, and 3 kept of 4 explode without fusing", () => {
+		const s = blank(STRICT);
+		[0, 1, 2].forEach((c) => put(s, B, c, 'gem', 1));
+		const left = put(s, B - 1, 0, 'gem', 1);
+		const b = swipeDown(s);
+		expect(b.groups).toEqual([[at(B, 0), at(B, 1), at(B, 2)]]);
+		expect(b.fused).toEqual([]);
+		expect(b.popped.map((p) => p.id)).not.toContain(left.id);
+		expect(s.cells.some((x) => x?.id === left.id)).toBe(true);
+	});
+
+	it('a T of 5 leaps to a jewel, a line of 4 charges', () => {
+		const t = blank(STRICT);
+		[0, 1, 2].forEach((c) => put(t, B, c, 'gem', 1));
+		put(t, B - 1, 1, 'gem', 1);
+		put(t, B - 2, 1, 'gem', 1);
+		expect(swipeDown(t).fused.map((f) => f.rank)).toEqual([3]);
+		const line = blank(STRICT);
+		[0, 1, 2, 3].forEach((c) => put(line, B, c, 'gem', 1));
+		expect(swipeDown(line).fused.map((f) => f.rank)).toEqual([2]);
+	});
+});
+
 describe('squares and comets', () => {
 	it('a 2×2 square sends a comet to the nearest chest, and it opens', () => {
 		const s = blank({ goal: 5 });

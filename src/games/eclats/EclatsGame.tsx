@@ -27,7 +27,7 @@ import {
 	type State,
 	type Step,
 } from './engine';
-import { APP, DAILY, TIERS, TIER_ORDER, WORLDS, appNightConfig, eclatsLevels, worldOf, type TierKey } from './levels';
+import { APP, DAILY, TIERS, TIER_ORDER, WORLDS, appNightConfig, eclatsLevels, worldOf, type EclatsLevelCfg, type TierKey } from './levels';
 import * as sfx from './sfx';
 import { encodePacked, fmtCentis, formatScore } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
@@ -55,7 +55,9 @@ import { withExpert } from '../../lib/difficulty';
    timeline of steps that this file plays one by one.
    ===================================================== */
 
-type Mode = 'levels' | 'daily' | 'free' | 'night'; // night: the app's night levels, on a hidden test page
+// night: a test board that saves nothing: the app's night levels (/jeux/eclats/nuit/), or the levels under the shape
+// rule (?regle=formes)
+type Mode = 'levels' | 'daily' | 'free' | 'night';
 type Phase = 'ready' | 'idle' | 'busy' | 'over';
 
 const U = 10; // SVG units per cell
@@ -472,6 +474,7 @@ function timeFx(step: Burst, balls: number[] = []): Omit<Fx, 'id'> {
 }
 
 const NIGHT_PICKS = [1, 3, 37, 120, 250];
+const SHAPE_PICKS = [1, 11, 30, 60, 100];
 
 const HINT_WORDS: Record<Dir, string> = { up: 'le haut ↑', down: 'le bas ↓', left: 'la gauche ←', right: 'la droite →' };
 
@@ -513,6 +516,10 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [pour, setPour] = useState(false); // the gauge pours into Bijou as he breathes
 	const [said, setSaid] = useState(''); // what a screen reader is told after a move
 	const [nightLevel, setNightLevel] = useState(1);
+	// Dragon's Gems' shape rule, on a test link only (Raphaël, 2026-12-06): nothing in the page leads to it.
+	const [shapeTest] = useState(() => new URLSearchParams(location.search).get('regle') === 'formes');
+	const testPage = nightTest || shapeTest;
+	const testCount = nightTest ? APP.count : eclatsLevels.count;
 
 	const sRef = useRef<State | null>(null);
 	const phaseRef = useRef<Phase>('idle');
@@ -890,21 +897,25 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		deal({ ...TIERS[t].cfg, seed: (Math.random() * 2 ** 32) >>> 0 }, true);
 	}, [deal]);
 
-	/* The night test: the app's night levels, nothing saved. */
+	/* The test boards: the app's night levels or the shape rule's, nothing saved. */
+	const testConfig = useCallback((l: number): EclatsLevelCfg => {
+		const cfg = nightTest ? appNightConfig(l) : eclatsLevels.config(l);
+		return shapeTest ? { ...cfg, shapes: 'strict' } : cfg;
+	}, [nightTest, shapeTest]);
 	const startNight = useCallback((level: number) => {
-		const l = Math.max(1, Math.min(APP.count, Math.round(level) || 1));
+		const l = Math.max(1, Math.min(testCount, Math.round(level) || 1));
 		setNightLevel(l);
 		setMode('night');
 		modeRef.current = 'night';
 		setAlreadyPlayed(false);
 		setDailyLoading(false);
-		deal(appNightConfig(l), true);
-	}, [deal]);
+		deal(testConfig(l), true);
+	}, [deal, testConfig, testCount]);
 
 	useEffect(() => {
-		if (nightTest) startNight(1);
+		if (testPage) startNight(1);
 		else newFree('facile');
-	}, [nightTest, newFree, startNight]);
+	}, [testPage, newFree, startNight]);
 
 	/* Levels */
 	const startLevel = useCallback((level: number) => {
@@ -920,7 +931,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 
 	useEffect(() => {
 		const params = new URLSearchParams(location.search);
-		if (nightTest || params.has('defi') || params.get('mode') === 'defi' || params.get('mode') === 'daily') return;
+		if (testPage || params.has('defi') || params.get('mode') === 'defi' || params.get('mode') === 'daily') return;
 		void lv.resume().then((next) => { if (next != null) startLevel(next); });
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []);
@@ -1474,7 +1485,9 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			<style>{CSS}</style>
 			<div ref={flyRef} className="ec-flylayer" aria-hidden="true" />
 
-			{!nightTest && <ModeToggle
+			{shapeTest && <p className="ec-testban" role="status">Test : règle des formes · rien n'est enregistré</p>}
+
+			{!testPage && <ModeToggle
 				daily={mode === 'daily'}
 				onFree={() => { if (mode !== 'free' || lv.active) { lv.exit(); newFree(tierKey); } }}
 				onDaily={() => { lv.exit(); void startDaily(); }}
@@ -1486,19 +1499,19 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			{mode === 'night' ? (
 				<div className="ec-nightbar">
 					<p className="ec-tag">
-						Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle
+						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent</>}
 						{s && <span className="ec-goal">Ouvre {chestsWord(s.cfg.goal)}{s.limit > 0 ? ` en ${s.limit} coups maximum` : ''}</span>}
 					</p>
 					<div className="ec-pills">
-						{NIGHT_PICKS.map((l) => (
+						{(nightTest ? NIGHT_PICKS : SHAPE_PICKS).map((l) => (
 							<button key={l} className={`ec-pill ${nightLevel === l ? 'active' : ''}`} onClick={() => startNight(l)}>{l}</button>
 						))}
 						<input
 							className="ec-pill ec-nightnum"
 							type="number"
 							min={1}
-							max={APP.count}
-							aria-label="Niveau de nuit, de 1 à 250"
+							max={testCount}
+							aria-label={`${nightTest ? 'Niveau de nuit' : 'Niveau'}, de 1 à ${testCount}`}
 							defaultValue={nightLevel}
 							key={nightLevel}
 							onKeyDown={(e) => { if (e.key === 'Enter') startNight(Number(e.currentTarget.value)); }}
@@ -1819,13 +1832,13 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 
 				{over && mode === 'night' && s && (
 					<div className="ec-overlay">
-						<div className="ec-card" role="dialog" aria-label="Partie de nuit terminée">
-							<div className="ec-mark">{won ? '🌙' : '🌑'}</div>
-							<h2>{won ? `Nuit ${nightLevel} réussie !` : 'Échoué'}</h2>
-							<p className="ec-sub">{s.moves} coups · {s.opened} {s.opened > 1 ? 'coffres' : 'coffre'} sur {s.cfg.goal}{won ? ` · ★★★ ≤ ${appNightConfig(nightLevel).three}` : ''}</p>
+						<div className="ec-card" role="dialog" aria-label={nightTest ? 'Partie de nuit terminée' : 'Partie de test terminée'}>
+							<div className="ec-mark">{nightTest ? (won ? '🌙' : '🌑') : (won ? '🎉' : '😕')}</div>
+							<h2>{won ? (nightTest ? `Nuit ${nightLevel} réussie !` : `Niveau ${nightLevel} réussi !`) : 'Échoué'}</h2>
+							<p className="ec-sub">{s.moves} coups · {s.opened} {s.opened > 1 ? 'coffres' : 'coffre'} sur {s.cfg.goal}{won ? ` · ★★★ ≤ ${testConfig(nightLevel).three}` : ''}</p>
 							<div className="ec-pills">
 								<button className="ec-start sm" onClick={() => startNight(nightLevel)}>Rejouer</button>
-								{nightLevel < APP.count && <button className="ec-start sm" onClick={() => startNight(nightLevel + 1)}>Nuit {nightLevel + 1} →</button>}
+								{nightLevel < testCount && <button className="ec-start sm" onClick={() => startNight(nightLevel + 1)}>{nightTest ? 'Nuit' : 'Niveau'} {nightLevel + 1} →</button>}
 							</div>
 						</div>
 					</div>
@@ -1955,6 +1968,7 @@ const CSS = `
 .ec-pill.active { background: var(--accent-regular); color: var(--accent-text-over); border-color: var(--accent-regular); }
 /* The night test page: its level picker, the dark over the cells and the fireflies. */
 .ec-nightbar { display: flex; flex-direction: column; align-items: center; }
+.ec-testban { margin: 0 auto 0.6rem; width: fit-content; padding: 0.35rem 0.9rem; border-radius: 999px; background: #b45309; color: #fff; font-weight: 700; font-size: 0.9rem; text-align: center; }
 .ec-nightnum { width: 4.6rem; text-align: center; }
 
 

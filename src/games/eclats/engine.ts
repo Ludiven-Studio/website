@@ -60,6 +60,7 @@ export interface EclatsCfg {
 	fire?: number; // Bijou's gauge at the start
 	night?: boolean; // a night level: Perle's breath instead of Bijou's fireballs
 	frostChests?: boolean; // every chest comes frozen: one explosion thaws it, the next opens it
+	shapes?: 'strict'; // test only (Dragon's Gems PuzzleStudy): a group bursts only through its lines of 3+ and 2×2 squares
 }
 
 export type Status = 'playing' | 'won' | 'lost';
@@ -352,25 +353,52 @@ export function findGroups(s: State, dir: Dir = 'down'): number[][] {
 			}
 		}
 		if (comp.length < 3) continue;
+		const set = new Set(comp);
+		if (s.cfg.shapes === 'strict') {
+			const keep = shapeCells(set);
+			if (!keep.size) continue;
+			for (const i of comp) if (!keep.has(i)) set.delete(i);
+		}
 		// Breadth-first from the leading cell (first in reading order on a tie), so the screen
 		// can pop it outward and a fusion lands on a cell the player can predict.
 		const start = comp.reduce((a, b) => (lead(b) > lead(a) || (lead(b) === lead(a) && b < a) ? b : a));
-		const set = new Set(comp);
+		const all = new Set(comp);
 		const order = [start];
 		const done = new Set([start]);
 		for (let q = 0; q < order.length; q++) {
 			const [r, c] = rc(order[q]);
 			for (const [dr, dc] of NEIGH) {
 				const n = at(r + dr, c + dc);
-				if (inside(r + dr, c + dc) && set.has(n) && !done.has(n)) {
+				if (inside(r + dr, c + dc) && all.has(n) && !done.has(n)) {
 					done.add(n);
 					order.push(n);
 				}
 			}
 		}
-		out.push(order);
+		// The shape rule keeps the whole group's order, as the app's study does: its fusion lands on the first cell kept.
+		out.push(order.filter((i) => set.has(i)));
 	}
 	return out;
+}
+
+/** The cells of a group lying in a row or column run of 3+ or in a 2×2 square (the shape rule). */
+export function shapeCells(group: Set<number>): Set<number> {
+	const keep = new Set<number>();
+	for (const i of group) {
+		const [r, c] = rc(i);
+		if (c === 0 || !group.has(i - 1)) {
+			let n = 0;
+			while (c + n < N && group.has(i + n)) n++;
+			if (n >= 3) for (let q = 0; q < n; q++) keep.add(i + q);
+		}
+		if (r === 0 || !group.has(i - N)) {
+			let n = 0;
+			while (r + n < N && group.has(i + n * N)) n++;
+			if (n >= 3) for (let q = 0; q < n; q++) keep.add(i + q * N);
+		}
+		if (c < N - 1 && r < N - 1 && group.has(i + 1) && group.has(i + N) && group.has(i + N + 1)) [i, i + 1, i + N, i + N + 1].forEach((k) => keep.add(k));
+	}
+	return keep;
 }
 
 /** The groups a swipe would set off by itself, before any arrival: what the screen previews. */
