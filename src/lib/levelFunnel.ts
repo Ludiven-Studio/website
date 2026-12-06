@@ -64,3 +64,23 @@ export function levelRows(world: FunnelWorld): LevelRow[] {
 	}
 	return rows;
 }
+
+/** The value at quantile q (0 to 1) of a distribution of counts, sorted by value; null when empty. */
+export function quantile(dist: { value: number; count: number }[], q: number): number | null {
+	const total = dist.reduce((n, d) => n + d.count, 0);
+	if (!total) return null;
+	let seen = 0;
+	for (const d of dist) {
+		seen += d.count;
+		if (seen >= q * total) return d.value;
+	}
+	return dist[dist.length - 1].value;
+}
+
+/** Visits by levels finished, one bar per count up to `cap`, the rest in a last « cap+ » bar. */
+export function visitBars(visits: { levels: number; count: number }[], cap = 20): { key: string; label: string; count: number }[] {
+	const bars = new Map<number, number>();
+	for (const v of visits) bars.set(Math.min(v.levels, cap), (bars.get(Math.min(v.levels, cap)) ?? 0) + v.count);
+	const top = Math.max(0, ...bars.keys());
+	return Array.from({ length: top }, (_, i) => i + 1).map((n) => ({ key: String(n), label: n === cap ? `${cap} et plus` : String(n), count: bars.get(n) ?? 0 }));
+}

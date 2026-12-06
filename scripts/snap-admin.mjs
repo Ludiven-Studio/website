@@ -120,7 +120,7 @@ const OVERVIEW = {
 			items: { hearts: 4, coins_m: 3 }, results: { ok: 6, cancel: 3 },
 			ads: [ad('petanque-game', 1830, 37), ad('nino-rush', 1505, 18)], r1: 0.214, r7: 0.081,
 			consent: consent([split('android', 402, { yes: 118, no: 30 }), split('ios', 128, { yes: 26, no: 19 })]),
-			levels: { days: 28, worlds: [world('map', 64, 420, { dropAt: 12, hardAt: 18 }), world('night', 14, 46)] },
+			levels: { days: 28, worlds: [world('map', 64, 420, { dropAt: 12, hardAt: 18 }), world('night', 14, 46)], reach: [{ mode: 'map', opens: 0, partial: false, levels: Array.from({ length: 70 }, (_, l) => ({ level: l, count: Math.round(l === 0 ? 60 : 40 * Math.exp(-l / 18) + (l === 12 ? 25 : 0)) })) }, { mode: 'night', opens: 0, partial: false, levels: Array.from({ length: 15 }, (_, l) => ({ level: l + 1, count: 16 - l })) }], visits: Array.from({ length: 30 }, (_, i) => ({ levels: i + 1, count: Math.round(180 * Math.exp(-i / 4)) })) },
 		}),
 		app('nino', 'Nino Rush', 'com.ludivenstudio.ninorush', [41, 170, 388], {
 			items: { full: 2, wardrobe: 1 }, results: { ok: 3, fail: 1 },

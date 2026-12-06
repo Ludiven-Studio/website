@@ -12,7 +12,7 @@ export type { CampaignDay, CampaignStats, Campaigns } from '../../supabase/funct
 export type { InstallsProbe, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
 export type { AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 export type { CountryRating, Review, ReviewApp, ReviewStore, Reviews, StoreRating } from '../../supabase/functions/_shared/storeReviews.mjs';
-export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, FunnelLevel, FunnelWorld, GameDay, GameDays, LevelFunnel, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork } from '../../supabase/functions/_shared/statsAdmin.mjs';
+export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, FunnelLevel, FunnelWorld, GameDay, GameDays, LevelFunnel, ReachLand, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const LOCAL = import.meta.env.PUBLIC_STATS_ADMIN_URL as string | undefined;
 export const STATS_URL = LOCAL || `${SUPABASE_URL}/functions/v1/stats-admin`;

@@ -1,9 +1,10 @@
 // The Progression card of a project page: starts, wins and losses per level over 28 days, per world, with the levels
-// where the drop to the next level or the losses stand out.
+// where the drop to the next level or the losses stand out; then the highest level won per land and the levels
+// finished per visit, once the app sends them.
 import type { CSSProperties } from 'react';
 import { Help, Pill } from './AdminParts';
-import { MIN_SAMPLE, levelRows, worldName, type LevelRow } from '../../lib/levelFunnel';
-import type { FunnelWorld, LevelFunnel } from '../../lib/statsAdmin';
+import { MIN_SAMPLE, levelRows, quantile, visitBars, worldName, type LevelRow } from '../../lib/levelFunnel';
+import type { FunnelWorld, LevelFunnel, ReachLand } from '../../lib/statsAdmin';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (r: number | null): string => (r === null ? '–' : `${Math.round(r * 100)} %`);
@@ -78,11 +79,72 @@ function World({ world }: { world: FunnelWorld }) {
 	);
 }
 
+const SOON = 'Arrive avec la prochaine version.';
+
+/** One bar per value, left to right; `title` names a bar in its tooltip. */
+function Histogram({ bars, title, caption }: { bars: { key: string; count: number }[]; title: (i: number) => string; caption: string }) {
+	const top = Math.max(1, ...bars.map((b) => b.count));
+	const W = 6, GAP = 2, H = 48;
+	const width = Math.max(28, bars.length) * (W + GAP);
+	return (
+		<figure className="ak-days">
+			<svg viewBox={`0 0 ${width} ${H}`} preserveAspectRatio="none" role="img" aria-label={caption}>
+				<line x1="0" x2={width} y1={H - 0.5} y2={H - 0.5} className="ak-base" />
+				{bars.map((b, i) => {
+					const h = (b.count / top) * (H - 4);
+					return (
+						<g key={b.key}>
+							<title>{title(i)}</title>
+							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
+							{b.count > 0 && <rect x={i * (W + GAP)} y={H - h} width={W} height={Math.max(0, h - 1)} rx="1.5" fill="var(--app)" />}
+						</g>
+					);
+				})}
+			</svg>
+			<figcaption><span>{caption}</span><span>au plus {int.format(top)}</span></figcaption>
+		</figure>
+	);
+}
+
+function Reach({ land }: { land: ReachLand }) {
+	const dist = land.levels.map((l) => ({ value: l.level, count: l.count }));
+	const median = quantile(dist, 0.5);
+	const total = dist.reduce((n, d) => n + d.count, 0);
+	return (
+		<div className="lf-world">
+			<h3>
+				{worldName(land.mode)}
+				<small>médiane niveau {median ?? '–'} · {int.format(total)} lancements{land.partial ? ' · coupé à 100 niveaux par Umami' : ''}</small>
+			</h3>
+			<Histogram bars={land.levels.map((l) => ({ key: String(l.level), count: l.count }))}
+				title={(i) => `Niveau ${land.levels[i].level} : ${int.format(land.levels[i].count)} lancements`}
+				caption={`lancements par niveau le plus haut, du ${land.levels[0].level} au ${land.levels[land.levels.length - 1].level}`} />
+		</div>
+	);
+}
+
+function Visits({ visits }: { visits: { levels: number; count: number }[] }) {
+	const bars = visitBars(visits);
+	const total = visits.reduce((n, v) => n + v.count, 0);
+	const mean = total ? visits.reduce((n, v) => n + v.levels * v.count, 0) / total : 0;
+	const median = quantile(visits.map((v) => ({ value: v.levels, count: v.count })), 0.5);
+	return (
+		<div className="lf-world">
+			<h3>Niveaux finis par visite<small>médiane {median ?? '–'} · moyenne {mean.toFixed(1).replace('.', ',')} · {int.format(total)} visites</small></h3>
+			<Histogram bars={bars} title={(i) => `${bars[i].label} niveau${bars[i].key === '1' ? '' : 'x'} : ${int.format(bars[i].count)} visites`} caption={`visites par niveaux finis, de 1 à ${bars[bars.length - 1].label}`} />
+		</div>
+	);
+}
+
 export default function Progression({ levels, color }: { levels: LevelFunnel; color: string }) {
 	return (
 		<section className="pa-card ak-card lf-card" style={{ '--app': color } as CSSProperties}>
 			<header><h2>Progression <small>par niveau, {levels.days} jours</small></h2></header>
 			{levels.worlds.length ? levels.worlds.map((w) => <World key={w.mode} world={w} />) : <p className="as-muted">Aucun monde avec assez de parties sur {levels.days} jours.</p>}
+			<h2 className="lf-sub">Niveau le plus haut gagné <small>au lancement, {levels.days} jours</small></h2>
+			{levels.reach == null ? <p className="as-muted">Pas lu.</p> : levels.reach.length ? levels.reach.map((l) => <Reach key={l.mode} land={l} />) : <p className="as-muted">{SOON}</p>}
+			<h2 className="lf-sub">Niveaux d'affilée <small>par visite, {levels.days} jours</small></h2>
+			{levels.visits == null ? <p className="as-muted">Pas lu.</p> : levels.visits.length ? <Visits visits={levels.visits} /> : <p className="as-muted">{SOON}</p>}
 			<Help>
 				<p>
 					D'après les débuts et fins de niveau que l'appli envoie à Umami, monde par monde, sans identifiant de joueur : un
@@ -95,7 +157,15 @@ export default function Progression({ levels, color }: { levels: LevelFunnel; co
 					dernier niveau joué n'en a pas. En orange : une perte ou une part d'échecs nettement au-dessus des autres niveaux du
 					monde (deux fois l'écart médian au-dessus de la médiane, au moins 10 et 15 points), jugée dès {MIN_SAMPLE} parties.
 				</p>
-				<p>Niveau le plus haut atteint et niveaux d'affilée par visite : dès la version de l'appli qui les envoie.</p>
+				<p>
+					Niveau le plus haut gagné : celui que l'appli envoie à chaque lancement, monde par monde ; un joueur compte une fois
+					par lancement, donc les joueurs assidus pèsent plus. 0 : un nouveau joueur, rien gagné encore.
+				</p>
+				<p>
+					Niveaux d'affilée : les niveaux de la carte et de ses mondes finis, gagnés ou perdus, en une visite. Une visite se
+					termine après 30 minutes d'absence, à la fermeture ou au lancement suivant ; une visite sans niveau fini ne compte
+					pas, et la dernière visite d'un joueur n'arrive que s'il revient.
+				</p>
 			</Help>
 		</section>
 	);

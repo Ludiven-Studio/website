@@ -19,6 +19,33 @@ const fail = (errors, what, e) => {
 	return null;
 };
 
+/** The highest level won per land, as app_open sends it (max_mode, max_level): one count per launch, so a player
+ *  counts once each time they open the app. Lands with no numbered level are left out; [] before the app sends it. */
+async function readReach(read, errors) {
+	const modes = await read('app_open.max_mode', 'app_open', 'max_mode');
+	if (!modes) return null;
+	const seen = modes.filter((m) => m.count > 0).sort((a, b) => b.count - a.count).slice(0, FUNNEL_MAX_MODES);
+	const levels = await Promise.all(seen.map((m) => read(`app_open.max_level (${m.key})`, 'app_open', 'max_level', { epf0: eq('max_mode', m.key) })));
+	const lands = seen.flatMap((m, i) => {
+		const l = levels[i];
+		if (!l) return [];
+		if (sum(l) > m.count) {
+			errors.push(`app_open.max_level (${m.key}): ${sum(l)} lancements lus pour ${m.count}, filtre par monde ignoré (Umami avant 3.3 ?)`);
+			return [];
+		}
+		const numbered = l.filter((c) => LEVEL.test(c.key)).map((c) => ({ level: Number(c.key), count: c.count })).sort((a, b) => a.level - b.level);
+		return numbered.length ? [{ mode: m.key, opens: m.count, partial: l.length >= VALUES_LIMIT, levels: numbered }] : [];
+	});
+	return lands.sort((a, b) => (b.mode === 'map') - (a.mode === 'map') || b.opens - a.opens);
+}
+
+/** Visits by the levels finished in them (visit_end.run_levels); [] before the app sends it. */
+async function readVisits(read) {
+	const runs = await read('visit_end.run_levels', 'visit_end', 'run_levels');
+	if (!runs) return null;
+	return runs.filter((c) => LEVEL.test(c.key) && c.count > 0).map((c) => ({ levels: Number(c.key), count: c.count })).sort((a, b) => a.levels - b.levels);
+}
+
 /** Each world's levels, numbered ones only (a daily's « easy », the summit are not levels of a path). Null when the
  *  app sent no level_start. */
 export async function levelFunnel(values, now, errors) {
@@ -29,6 +56,7 @@ export async function levelFunnel(values, now, errors) {
 
 	const modes = await read('level_start.mode', 'level_start', 'mode');
 	if (!modes || !modes.some((m) => m.count > 0)) return null;
+	const extra = Promise.all([readReach(read, errors), readVisits(read)]).then(([reach, visits]) => ({ reach, visits }));
 	const played = modes.filter((m) => m.count >= FUNNEL_MIN_STARTS).sort((a, b) => b.count - a.count).slice(0, FUNNEL_MAX_MODES);
 	const starts = await Promise.all(played.map((m) => read(`level_start.level (${m.key})`, 'level_start', 'level', { epf0: eq('mode', m.key) })));
 
@@ -45,7 +73,7 @@ export async function levelFunnel(values, now, errors) {
 		if (sum(numbered) < 0.8 * sum(s)) return;
 		kept.push({ mode: m.key, starts: numbered, partial: s.length >= VALUES_LIMIT });
 	});
-	if (!kept.length) return { days: FUNNEL_DAYS, worlds: [] };
+	if (!kept.length) return { days: FUNNEL_DAYS, worlds: [], ...(await extra) };
 
 	const ends = await Promise.all(kept.flatMap((w) => ['won', 'lost'].map((result) =>
 		read(`level_end.level (${w.mode}, ${result})`, 'level_end', 'level', { epf0: eq('mode', w.mode), epf1: eq('result', result) }))));
@@ -72,5 +100,5 @@ export async function levelFunnel(values, now, errors) {
 	});
 	// The main path first, then by starts.
 	worlds.sort((a, b) => (b.mode === 'map') - (a.mode === 'map') || b.starts - a.starts);
-	return { days: FUNNEL_DAYS, worlds };
+	return { days: FUNNEL_DAYS, worlds, ...(await extra) };
 }

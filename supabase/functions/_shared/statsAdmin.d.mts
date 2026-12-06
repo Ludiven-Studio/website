@@ -160,7 +160,10 @@ export interface GameDay { day: string; games: number | null; starts?: number | 
 export interface FunnelLevel { level: number; starts: number; won: number; lost: number }
 /** A world (level_start's mode) of numbered levels; partial when Umami cut its values at 100. */
 export interface FunnelWorld { mode: string; starts: number; partial: boolean; ends: boolean; levels: FunnelLevel[] }
-export interface LevelFunnel { days: number; worlds: FunnelWorld[] }
+/** A land's launches by the highest level won (app_open's max_mode and max_level). */
+export interface ReachLand { mode: string; opens: number; partial: boolean; levels: { level: number; count: number }[] }
+/** Null: not read; empty: the app does not send it yet. */
+export interface LevelFunnel { days: number; worlds: FunnelWorld[]; reach?: ReachLand[] | null; visits?: { levels: number; count: number }[] | null }
 export interface GameDays { source: 'umami' | 'db'; app?: string; modes?: { mode: string; startsPerGame: number }[]; days: GameDay[] }
 /** total and each platform's versions: newest first. allBuilds: Umami ignored the host filter, test builds counted. */
 export interface AppVersions { days: number; total: Count[]; platforms: { platform: ConsentPlatform; versions: Count[] }[] | null; allBuilds: boolean }

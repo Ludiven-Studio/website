@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FUNNEL_DAYS, levelFunnel } from '../../supabase/functions/_shared/levelFunnel.mjs';
-import { levelRows, outlierAbove } from './levelFunnel';
+import { levelRows, outlierAbove, quantile, visitBars } from './levelFunnel';
 import type { FunnelWorld } from './statsAdmin';
 
-type Ev = { name: string; mode: string; level: string; result?: string; n: number };
+type Ev = { name: string; n: number; [prop: string]: string | number };
 const NOW = new Date('2026-12-06T12:00:00Z');
 
 /** A fake Umami event-data values endpoint over `events`, honouring epf<n>=1.eq.<prop>.<value> unless `ignore`. */
@@ -15,8 +15,8 @@ function fakeValues(events: Ev[], calls: string[], ignore = false) {
 		const sums = new Map<string, number>();
 		for (const e of events) {
 			if (e.name !== event) continue;
-			if (conds.some(([p, v]) => (e as unknown as Record<string, string>)[p] !== v)) continue;
-			const key = (e as unknown as Record<string, string>)[property];
+			if (conds.some(([p, v]) => e[p] !== v)) continue;
+			const key = String(e[property]);
 			sums.set(key, (sums.get(key) ?? 0) + e.n);
 		}
 		return [...sums].map(([key, count]) => ({ key, count }));
@@ -53,7 +53,30 @@ describe('levelFunnel (stats-admin)', () => {
 		expect(calls).not.toContain('level_start.level 1.eq.mode.summit');
 		expect(calls).not.toContain('level_end.level 1.eq.mode.daily 1.eq.result.won');
 		expect(calls).toContain('level_end.level 1.eq.mode.night 1.eq.result.lost');
-		expect(calls.length).toBe(1 + 3 + 2 * 2);
+		// Modes, starts of 3 modes, won and lost of 2 worlds, then app_open.max_mode and visit_end, both empty.
+		expect(calls.length).toBe(1 + 3 + 2 * 2 + 2);
+		expect(f).toMatchObject({ reach: [], visits: [] });
+	});
+
+	it('reads the highest level per land and the levels per visit', async () => {
+		const calls: string[] = [];
+		const errors: string[] = [];
+		const f = await levelFunnel(fakeValues([
+			...EVENTS,
+			{ name: 'app_open', max_mode: 'map', max_level: '0', n: 12 },
+			{ name: 'app_open', max_mode: 'map', max_level: '14', n: 30 },
+			{ name: 'app_open', max_mode: 'map', max_level: '3', n: 20 },
+			{ name: 'app_open', max_mode: 'night', max_level: '2', n: 9 },
+			{ name: 'visit_end', run_levels: '4', n: 7 },
+			{ name: 'visit_end', run_levels: '1', n: 11 },
+		], calls), NOW, errors);
+		expect(errors).toEqual([]);
+		expect(f?.reach).toEqual([
+			{ mode: 'map', opens: 62, partial: false, levels: [{ level: 0, count: 12 }, { level: 3, count: 20 }, { level: 14, count: 30 }] },
+			{ mode: 'night', opens: 9, partial: false, levels: [{ level: 2, count: 9 }] },
+		]);
+		expect(f?.visits).toEqual([{ levels: 1, count: 11 }, { levels: 4, count: 7 }]);
+		expect(calls).toContain('app_open.max_level 1.eq.max_mode.night');
 	});
 
 	it('names an Umami that ignores the filters and shows nothing mixed', async () => {
@@ -71,6 +94,17 @@ describe('levelFunnel (stats-admin)', () => {
 		expect(f?.worlds[0].ends).toBe(false);
 		expect(f?.worlds[0].levels[0]).toEqual({ level: 1, starts: 100, won: 0, lost: 0 });
 		expect(errors[0]).toMatch(/^level_end\.level \(map, won\): 500/);
+	});
+});
+
+describe('distributions', () => {
+	it('gives the median of counts and caps the visit bars', () => {
+		expect(quantile([{ value: 0, count: 12 }, { value: 3, count: 20 }, { value: 14, count: 30 }], 0.5)).toBe(3);
+		expect(quantile([], 0.5)).toBeNull();
+		const bars = visitBars([{ levels: 2, count: 5 }, { levels: 25, count: 2 }, { levels: 31, count: 1 }], 20);
+		expect(bars).toHaveLength(20);
+		expect(bars[0]).toEqual({ key: '1', label: '1', count: 0 });
+		expect(bars[19]).toEqual({ key: '20', label: '20 et plus', count: 3 });
 	});
 });
 
