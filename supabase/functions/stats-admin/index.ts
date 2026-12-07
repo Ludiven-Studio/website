@@ -21,7 +21,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
-import { PRESENCE_APPS, authStatus, statsHandler } from '../_shared/statsAdmin.mjs';
+import { PRESENCE_APPS, authStatus, adminJwtLook, statsHandler } from '../_shared/statsAdmin.mjs';
 import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
 
 const env = Deno.env.toObject();
@@ -31,6 +31,9 @@ async function isAdmin(req: Request): Promise<boolean> {
 	const admin = env.PROMO_ADMIN_USER_ID;
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
 	if (!admin || !jwt) return false;
+	const look = adminJwtLook(jwt, admin, Date.now());
+	if (look === 'other') return false;
+	if (look === 'expired') throw Object.assign(new Error('session expired'), { status: 401 });
 	const fail = (status: number) => Object.assign(new Error(status === 401 ? 'session expired' : 'auth not reachable'), { status });
 	let answer;
 	try {

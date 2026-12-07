@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	CACHE_KEY, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -450,6 +450,27 @@ describe('the stats-admin function', () => {
 		const bare = statsHandler({ env: { ...ENV, UMAMI_PASSWORD: '' }, isAdmin, cache: fakeCache(), fetch: fetchFn });
 		expect((await bare(post({ action: 'overview' }))).status).toBe(503);
 		expect(calls).toEqual([]);
+	});
+});
+
+describe('the token look before auth', () => {
+	const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	const jwt = (claims: unknown) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}.c2ln`;
+	const now = Date.UTC(2026, 11, 8);
+	const later = now / 1000 + 3600;
+
+	it("sends only the admin's live token on to Supabase", () => {
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), 'raph', now)).toBe('check');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: now / 1000 - 1 }), 'raph', now)).toBe('expired');
+		expect(adminJwtLook(jwt({ sub: 'raph' }), 'raph', now)).toBe('expired');
+	});
+
+	it('refuses strangers and garbage without a network call', () => {
+		for (const bad of ['', 'abc', 'a.b', 'a.b.c.d', 'a.$$$.c', `x.${b64('not json')}x.y`, jwt({ sub: 'eve', exp: later }), jwt(null), jwt([1])])
+			expect(adminJwtLook(bad, 'raph', now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), '', now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), undefined, now)).toBe('other');
+		expect(adminJwtLook(null, 'raph', now)).toBe('other');
 	});
 });
 
