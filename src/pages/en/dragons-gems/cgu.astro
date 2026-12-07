@@ -8,11 +8,19 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 	title="Terms of use of the Dragon Gems Swipe app | Ludiven Studio"
 	description="Terms of use and sale of the Dragon Gems Swipe mobile game: optional account, coins and hearts, purchases, video ads, leaderboards and fair play, liability, governing law."
 	lang="en"
-	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/' }}
+	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/', es: '/es/dragons-gems/cgu/', de: '/de/dragons-gems/cgu/', it: '/it/dragons-gems/cgu/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="en" href="/dragons-gems/cgu/" />
+			<LangSwitch
+				lang="en"
+				links={[
+					{ lang: 'fr', href: '/dragons-gems/cgu/' },
+					{ lang: 'es', href: '/es/dragons-gems/cgu/' },
+					{ lang: 'de', href: '/de/dragons-gems/cgu/' },
+					{ lang: 'it', href: '/it/dragons-gems/cgu/' },
+				]}
+			/>
 			<Hero
 				title="Terms of use — Dragon Gems Swipe"
 				tagline="Coins for the game, and fair play on the leaderboards."

@@ -7,11 +7,19 @@ import LangSwitch from '../../components/LangSwitch.astro';
 <BaseLayout
 	title="Confidentialité de l'application Dragon Gems Swipe | Ludiven Studio"
 	description="Politique de confidentialité de l'application mobile Dragon Gems Swipe : jeu sans compte, compte Google ou Apple facultatif, classements publics, vidéos publicitaires facultatives, achats intégrés, suppression du compte, droits RGPD."
-	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/' }}
+	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/', es: '/es/dragons-gems/confidentialite/', de: '/de/dragons-gems/confidentialite/', it: '/it/dragons-gems/confidentialite/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="fr" href="/en/dragons-gems/confidentialite/" />
+			<LangSwitch
+				lang="fr"
+				links={[
+					{ lang: 'en', href: '/en/dragons-gems/confidentialite/' },
+					{ lang: 'es', href: '/es/dragons-gems/confidentialite/' },
+					{ lang: 'de', href: '/de/dragons-gems/confidentialite/' },
+					{ lang: 'it', href: '/it/dragons-gems/confidentialite/' },
+				]}
+			/>
 			<Hero
 				title="Confidentialité — Dragon Gems Swipe"
 				tagline="Seuls ton pseudo et ton score sont publics. Les vidéos publicitaires, c'est toi qui choisis."

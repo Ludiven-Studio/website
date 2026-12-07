@@ -33,8 +33,8 @@ export const DOWNLOAD_PATHS: Record<Lang, string> = {
 export const WEB_GAME = '/jeux/eclats/';
 export const TEST_APK = '/jeux/eclats/test/';
 export const MAKING_OF: Record<Lang, string> = { fr: '/work/dragons-gems/', en: '/en/work/dragons-gems/', es: '/en/work/dragons-gems/', de: '/en/work/dragons-gems/', it: '/en/work/dragons-gems/' };
-export const PRIVACY: Record<Lang, string> = { fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/', es: '/en/dragons-gems/confidentialite/', de: '/en/dragons-gems/confidentialite/', it: '/en/dragons-gems/confidentialite/' };
-export const TERMS: Record<Lang, string> = { fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/', es: '/en/dragons-gems/cgu/', de: '/en/dragons-gems/cgu/', it: '/en/dragons-gems/cgu/' };
+export const PRIVACY: Record<Lang, string> = { fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/', es: '/es/dragons-gems/confidentialite/', de: '/de/dragons-gems/confidentialite/', it: '/it/dragons-gems/confidentialite/' };
+export const TERMS: Record<Lang, string> = { fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/', es: '/es/dragons-gems/cgu/', de: '/de/dragons-gems/cgu/', it: '/it/dragons-gems/cgu/' };
 export const CONTACT: Record<Lang, string> = { fr: '/contact/', en: '/en/contact/', es: '/en/contact/', de: '/en/contact/', it: '/en/contact/' };
 
 const A = '/assets/dragons-gems';

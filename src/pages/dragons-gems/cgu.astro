@@ -7,11 +7,19 @@ import LangSwitch from '../../components/LangSwitch.astro';
 <BaseLayout
 	title="Conditions d'utilisation de l'application Dragon Gems Swipe | Ludiven Studio"
 	description="Conditions générales d'utilisation et de vente du jeu mobile Dragon Gems Swipe : compte facultatif, pièces et cœurs, achats, vidéos publicitaires, classements et franc-jeu, responsabilité, droit applicable."
-	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/' }}
+	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/', es: '/es/dragons-gems/cgu/', de: '/de/dragons-gems/cgu/', it: '/it/dragons-gems/cgu/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="fr" href="/en/dragons-gems/cgu/" />
+			<LangSwitch
+				lang="fr"
+				links={[
+					{ lang: 'en', href: '/en/dragons-gems/cgu/' },
+					{ lang: 'es', href: '/es/dragons-gems/cgu/' },
+					{ lang: 'de', href: '/de/dragons-gems/cgu/' },
+					{ lang: 'it', href: '/it/dragons-gems/cgu/' },
+				]}
+			/>
 			<Hero
 				title="Conditions d'utilisation — Dragon Gems Swipe"
 				tagline="Des pièces pour le jeu, et du franc-jeu aux classements."

@@ -8,11 +8,19 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 	title="Privacy policy of the Dragon Gems Swipe app | Ludiven Studio"
 	description="Privacy policy of the Dragon Gems Swipe mobile app: no account needed, optional Google or Apple account, public leaderboards, optional video ads, in-app purchases, account deletion, GDPR rights."
 	lang="en"
-	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/' }}
+	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/', es: '/es/dragons-gems/confidentialite/', de: '/de/dragons-gems/confidentialite/', it: '/it/dragons-gems/confidentialite/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="en" href="/dragons-gems/confidentialite/" />
+			<LangSwitch
+				lang="en"
+				links={[
+					{ lang: 'fr', href: '/dragons-gems/confidentialite/' },
+					{ lang: 'es', href: '/es/dragons-gems/confidentialite/' },
+					{ lang: 'de', href: '/de/dragons-gems/confidentialite/' },
+					{ lang: 'it', href: '/it/dragons-gems/confidentialite/' },
+				]}
+			/>
 			<Hero
 				title="Privacy — Dragon Gems Swipe"
 				tagline="Only your name and your score are public. Video ads only when you choose them."

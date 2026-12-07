@@ -1,0 +1,514 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Hero from '../../../components/Hero.astro';
+import LangSwitch from '../../../components/LangSwitch.astro';
+---
+
+<BaseLayout
+	title="Privacidad de la aplicación Dragon Gems Swipe | Ludiven Studio"
+	description="Política de privacidad de la aplicación móvil Dragon Gems Swipe: se juega sin cuenta, cuenta de Google o Apple opcional, clasificaciones públicas, vídeos publicitarios opcionales, compras integradas, eliminación de la cuenta, derechos RGPD."
+	lang="es"
+	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/', es: '/es/dragons-gems/confidentialite/', de: '/de/dragons-gems/confidentialite/', it: '/it/dragons-gems/confidentialite/' }}
+>
+	<div class="wrapper stack gap-12 legal">
+		<div class="stack gap-8">
+			<LangSwitch
+				lang="es"
+				links={[
+					{ lang: 'fr', href: '/dragons-gems/confidentialite/' },
+					{ lang: 'en', href: '/en/dragons-gems/confidentialite/' },
+					{ lang: 'de', href: '/de/dragons-gems/confidentialite/' },
+					{ lang: 'it', href: '/it/dragons-gems/confidentialite/' },
+				]}
+			/>
+			<Hero
+				title="Privacidad — Dragon Gems Swipe"
+				tagline="Solo tu nombre y tu puntuación son públicos. Los vídeos publicitarios los eliges tú."
+			/>
+		</div>
+
+		<p class="updated">
+			Esta política se refiere a <strong>la aplicación móvil Dragon Gems Swipe</strong>
+			(<code>com.ludivenstudio.dragonsgems</code>) y a sus clasificaciones, compartidas con el juego del sitio web
+			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). El resto del sitio web tiene su
+			<a href="/confidentialite/">propia política</a> (en francés). Última actualización: 3 de diciembre de 2026 (el registro de compras y recompensas, vinculado a tu cuenta).
+		</p>
+		<p class="updated">
+			Esta es una traducción de cortesía. En caso de discrepancia, prevalece la
+			<a href="/dragons-gems/confidentialite/" hreflang="fr">versión original en francés</a>.
+		</p>
+
+		<div class="summary">
+			<p><strong>Lo esencial:</strong></p>
+			<ul>
+				<li>El juego se juega <strong>sin cuenta</strong>. Tu progreso se guarda en tu teléfono.</li>
+				<li>Una <strong>cuenta de Google o Apple</strong>, opcional, guarda tu progreso en línea para recuperarlo en todos tus dispositivos.</li>
+				<li>Las clasificaciones del reto del día, del modo infinito y del reto de la cima muestran <strong>tu nombre y tu puntuación</strong> a todo el mundo. Nada más.</li>
+				<li>Unos <strong>vídeos opcionales</strong> dan corazones y monedas: los de Unity si los aceptas; si no, vídeos de nuestros otros juegos y apps. La aplicación no pide ni tu ubicación, ni tus contactos, ni tus fotos.</li>
+				<li>Unas <strong>estadísticas de uso</strong> sin identificador (niveles jugados, vídeos, compras…) se envían a nuestro propio servidor, en Alemania.</li>
+				<li><strong>Compras integradas</strong> opcionales (monedas, corazones ilimitados), pagadas a través de Google Play o el App Store.</li>
+				<li>Puedes <strong>eliminar tu cuenta</strong> en cualquier momento desde las Opciones de la aplicación.</li>
+			</ul>
+		</div>
+
+		<section class="stack gap-2">
+			<h2>1. Quién es el responsable del tratamiento</h2>
+			<p>Editor de la aplicación y responsable del tratamiento:</p>
+			<ul>
+				<li>Denominación social: <strong>Ludiven Studio</strong></li>
+				<li>Forma jurídica: EURL (sociedad unipersonal francesa) con un capital de 1&nbsp;000&nbsp;€</li>
+				<li>Registro: 999&nbsp;253&nbsp;586 R.C.S. Vienne — SIRET 999&nbsp;253&nbsp;586&nbsp;00013</li>
+				<li>Domicilio social: 1166 route de la Ranche, 38440 Châtonnay, Francia</li>
+				<li>Contacto: <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a></li>
+			</ul>
+			<p>Consulta también el <a href="/mentions-legales/">aviso legal</a> (en francés).</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>2. Sin cuenta</h2>
+			<p>
+				Tus niveles, tus estrellas, el tesoro de Bijou, tus corazones, tu regalo del día y tus ajustes se guardan
+				<strong>en tu teléfono</strong>. Los niveles se juegan sin conexión.
+			</p>
+			<p>
+				Cuando terminas un reto del día, una partida del modo infinito o el reto de la cima, la aplicación envía
+				tu resultado a la clasificación mundial:
+			</p>
+			<ul>
+				<li>tu <strong>nombre</strong>: «Dragon» seguido de cuatro cifras mientras no elijas uno en Opciones («Tu nombre en las clasificaciones»), 20 caracteres como máximo;</li>
+				<li>tu <strong>puntuación</strong> (en el reto del día, tus movimientos y luego tu tiempo; en el modo infinito y el reto de la cima, tus puntos) y la duración de la partida;</li>
+				<li>en el reto del día, <strong>su fecha</strong>;</li>
+				<li>un <strong>identificador técnico</strong>, generado al azar al instalar la aplicación. Sirve para contar tu intento del día y para relacionar tus puntuaciones entre sí. Nunca se muestra, no está vinculado a tu cuenta y cambia si reinstalas la aplicación. La copia en línea tiene su propio identificador de instalación (ver §3);</li>
+				<li>un <strong>número de envío</strong>, generado al azar en cada partida. Si la respuesta del servidor se pierde, la aplicación vuelve a enviar el mismo resultado, y este número evita que se cuente dos veces. El servidor guarda este número con su respuesta.</li>
+			</ul>
+			<p>Sin red, el resultado espera en tu teléfono y se envía cuando vuelve la conexión.</p>
+			<p>La aplicación también envía estadísticas de uso, sin identificador (ver §8).</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>3. Tu cuenta (opcional)</h2>
+			<p>
+				Para guardar tu progreso en línea, inicias sesión con <strong>Google</strong> o
+				<strong>Apple</strong>, desde Opciones o cuando el juego te lo propone después del nivel 10. Recibimos
+				entonces un identificador de cuenta y tu dirección de correo electrónico; con Apple, puede ser la
+				dirección de reenvío que oculta la tuya, o ninguna. Nunca recibimos tu contraseña. Con Google, el
+				servicio de inicio de sesión también guarda el nombre y la foto de tu perfil de Google: no los mostramos
+				ni los usamos.
+			</p>
+			<p>
+				Esta cuenta es la <strong>cuenta Ludiven Studio</strong>: la misma sirve para la aplicación Pétanque Meet
+				y para el sitio web.
+			</p>
+			<p>
+				Una vez que has iniciado sesión, tu progreso se copia en línea: tus estrellas en cada nivel, el tesoro de
+				Bijou, el número de partidas jugadas, tus mejores puntuaciones del modo infinito y del reto de la cima, los
+				cofres de estrellas abiertos, tu regalo del día (día y racha), el día de tu último reto del día, tus
+				corazones ilimitados si los has comprado y los tesoros de las cuevas de Bijou y de Perle. Tus corazones y
+				tus ajustes se quedan en el teléfono. Tu dirección de correo electrónico solo te la mostramos a ti, en
+				Opciones.
+			</p>
+			<p>
+				Para que una compra o una recompensa no se pierda ni se cuente dos veces de un teléfono a otro, nuestro
+				servidor también guarda, vinculado a tu cuenta, un registro: cada compra de monedas (número de pedido de
+				Google Play o del App Store, producto, monedas) y cada recompensa única (regalo y objetivo del día por
+				fecha, cofres de estrellas por número, cofres misteriosos por nivel y estrella, con sus monedas). También
+				guarda un identificador generado al azar en la instalación, con el número y la hora de la última copia
+				enviada, para tus 10 instalaciones más recientes. Sin cuenta, no se envía nada: lo que ganas espera en tu
+				teléfono y se envía la próxima vez que inicies sesión.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>4. Lo que es público</h2>
+			<p>
+				Cualquiera puede consultar las clasificaciones, en la aplicación y en el sitio web. En ellas figuran
+				<strong>tu nombre, tu puntuación y su fecha</strong>. Nunca tu identificador técnico, tu cuenta ni tu
+				dirección de correo electrónico.
+			</p>
+			<p>
+				El nombre no tiene por qué ser tu nombre real: no pongas en él ni apellido, ni número, ni dirección.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>5. Datos tratados</h2>
+			<div class="table-scroll">
+				<table>
+					<thead>
+						<tr>
+							<th>Dato</th>
+							<th>Finalidad</th>
+							<th>Base jurídica</th>
+							<th>Destinatario</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<td>Nombre, puntuación, duración de la partida, fecha del reto, identificador técnico, número de envío</td>
+							<td>Clasificaciones del reto del día, del modo infinito y del reto de la cima; un solo intento al día</td>
+							<td>Interés legítimo (art. 6.1.f RGPD) en ofrecer clasificaciones</td>
+							<td>Supabase; nombre y puntuación públicos</td>
+						</tr>
+						<tr>
+							<td>Identificador de cuenta y dirección de correo electrónico (si inicias sesión)</td>
+							<td>Iniciar tu sesión, vincular tu copia a ti</td>
+							<td>Ejecución del contrato (art. 6.1.b)</td>
+							<td>Supabase; Google o Apple para el inicio de sesión</td>
+						</tr>
+						<tr>
+							<td>Nombre y foto del perfil de Google (si inicias sesión con Google)</td>
+							<td>Ninguna: los guarda el servicio de inicio de sesión, nunca se usan</td>
+							<td>Ejecución del contrato</td>
+							<td>Supabase</td>
+						</tr>
+						<tr>
+							<td>Copia (si inicias sesión): estrellas, tesoro, partidas jugadas, mejores puntuaciones del modo infinito y del reto de la cima, cofres de estrellas abiertos, regalo del día (día y racha), día del último reto del día, corazones ilimitados comprados, tesoros de las cuevas de Bijou y de Perle</td>
+							<td>Recuperar tu progreso en todos tus dispositivos</td>
+							<td>Ejecución del contrato</td>
+							<td>Supabase</td>
+						</tr>
+						<tr>
+							<td>Registro de compras y recompensas (si inicias sesión): número de pedido, producto, monedas; recompensas únicas y sus monedas; identificador de instalación, número y hora de la última copia</td>
+							<td>Acreditar cada compra de monedas y cada recompensa una sola vez en todos tus dispositivos, sin perderlas</td>
+							<td>Ejecución del contrato</td>
+							<td>Supabase</td>
+						</tr>
+						<tr>
+							<td>Identificador publicitario (en iPhone, solo si autorizas el seguimiento), otros identificadores del dispositivo y de la aplicación, dirección IP (ubicación aproximada), interacciones con los anuncios, tiempo de uso, historial de compras, información técnica (modelo, idioma, pantalla, conexión, rendimiento) y, en Android, las tiendas de aplicaciones instaladas</td>
+							<td>Mostrar los vídeos que pides, medirlos, luchar contra el fraude y adaptarlos a tus intereses (en iPhone, solo si autorizas el seguimiento)</td>
+							<td>Tu consentimiento (art. 6.1.a)</td>
+							<td>Unity (LevelPlay, Unity Ads, ironSource Ads), que los comparte con anunciantes</td>
+						</tr>
+						<tr>
+							<td>Tu elección sobre la publicidad y su fecha</td>
+							<td>Recordarla seis meses y luego volver a preguntarte; transmitirla a Unity</td>
+							<td>Obligación legal</td>
+							<td>Tu teléfono; Unity; Umami cuenta los sí y los no, sin identificador (ver §8)</td>
+						</tr>
+						<tr>
+							<td>Producto comprado, recibo de la tienda, número de transacción</td>
+							<td>Vender, acreditar y restaurar tus compras</td>
+							<td>Ejecución del contrato</td>
+							<td>Google Play o App Store; Unity (módulo de compra)</td>
+						</tr>
+						<tr>
+							<td>Estadísticas de uso, sin cuenta ni identificador (ver §8)</td>
+							<td>Saber qué funciones se usan y mejorar el juego</td>
+							<td>Interés legítimo</td>
+							<td>Umami, en nuestro servidor (Hetzner, Alemania)</td>
+						</tr>
+						<tr>
+							<td>Dirección IP, como en cualquier visita al sitio web</td>
+							<td>Comprobar si existe una nueva versión y descargar los vídeos de nuestros otros juegos y apps (lista, imágenes, vídeos)</td>
+							<td>Interés legítimo (art. 6.1.f): mantener la aplicación actualizada y dar a conocer nuestros juegos</td>
+							<td>GitHub Pages, el proveedor de alojamiento de nuestro sitio web; Umami cuenta los vídeos mostrados y abiertos, sin identificador (ver §8)</td>
+						</tr>
+						<tr>
+							<td>Dirección IP</td>
+							<td>Encaminar los intercambios</td>
+							<td>Interés legítimo</td>
+							<td>Supabase; Unity; Google o Apple durante un inicio de sesión; nuestro servidor de estadísticas</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section class="stack gap-2" id="publicite">
+			<h2>6. Publicidad</h2>
+			<p>
+				El juego es gratuito. Se te proponen vídeos publicitarios de <strong>Unity Ads</strong> y de
+				<strong>ironSource Ads</strong>, dos redes de Unity, mediante la mediación <strong>Unity LevelPlay</strong>,
+				siempre a tu elección: un corazón cuando no te queda ninguno, continuar un nivel perdido, duplicar tu
+				regalo del día, monedas en la tienda, algunas veces al día. Nunca durante el reto del día, el modo
+				infinito o el reto de la cima.
+			</p>
+			<p>
+				Para mostrar estos vídeos, medirlos y luchar contra el fraude, el módulo de Unity recibe el
+				identificador publicitario de tu teléfono (en iPhone, solo si autorizas el seguimiento) y otros
+				identificadores del dispositivo y de la aplicación, tu dirección IP (que da una ubicación aproximada),
+				tus interacciones con los anuncios, tu tiempo de uso, el historial de tus compras, información técnica
+				(modelo, idioma, tamaño de pantalla, tipo de conexión, rendimiento) y, en Android, las tiendas de
+				aplicaciones instaladas en tu teléfono (Google Play, Samsung, Huawei…). No le transmitimos ni tu cuenta,
+				ni tu nombre, ni tu progreso.
+			</p>
+			<p>
+				<strong>Tu consentimiento.</strong> Antes del primer vídeo, el juego te pregunta si aceptas los vídeos
+				publicitarios de Unity («Sí, según mi perfil» o «No, solo nuestros juegos»); también remite a la
+				<a href="/es/publicite/societes/">lista de las empresas implicadas</a>. El módulo de Unity solo se pone
+				en marcha después de «Sí, según mi perfil». Después de «No, solo nuestros juegos», Unity no recibe nada:
+				las recompensas llegan mediante vídeos de nuestros otros juegos y apps, descargados desde nuestro sitio
+				web, y el juego te propone una vez por sesión activar los vídeos de Unity; «Activar anuncios» equivale
+				entonces a «Sí, según mi perfil». Tu elección vale seis meses; después, el juego te lo vuelve a
+				preguntar. Puedes cambiar de opinión en cualquier momento: Opciones › «Opciones de publicidad». En
+				iPhone, después de «Sí, según mi perfil» o «Activar anuncios», Apple te pide la autorización de
+				seguimiento; sin ella, el identificador publicitario del iPhone no se usa y los vídeos no se adaptan a
+				tus intereses, lo que también equivale, para Unity, a rechazar la venta de tus datos en el sentido de
+				las leyes de los estados de EE.&nbsp;UU. También puedes
+				restablecer o eliminar el identificador publicitario en los ajustes de tu teléfono. Para saber
+				más: la
+				<a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener">política de privacidad de Unity</a>.
+			</p>
+			<p>
+				<strong>Los vídeos de nuestros juegos y apps.</strong> No pasan por ninguna red publicitaria y no te siguen.
+				Su botón «Descubrir» abre la ficha del juego o de la app en la tienda; en Google Play, el enlace indica
+				que viene de Dragon Gems Swipe y de qué vídeo, sin ningún identificador. El enlace al App Store no
+				indica nada.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>7. Compras integradas</h2>
+			<p>
+				La tienda vende packs de monedas y los «Corazones ilimitados» (una compra única). El pago lo gestionan
+				por completo Google Play o el App Store: nunca vemos tus medios de pago ni tu dirección de facturación.
+				El módulo de compra de Unity recibe de la tienda la prueba de compra; el juego acredita tu compra y
+				guarda su número de transacción en tu teléfono. Si has iniciado sesión, para cada compra de monedas,
+				este número, el producto y sus monedas también se guardan en el registro de tu cuenta (ver §3); una
+				compra hecha sin cuenta se envía allí la próxima vez que inicies sesión. Según Unity, este módulo también
+				puede transmitirle el historial de compras e información técnica sobre el dispositivo.
+			</p>
+			<p>
+				Una compra no requiere cuenta; con la sesión iniciada, tus corazones ilimitados siguen a tu cuenta.
+				«Restaurar mis compras», en la tienda, te los devuelve tras una reinstalación. Si Google Play reembolsa una compra de los Corazones ilimitados, se acaban en este teléfono.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>8. Estadísticas de uso</h2>
+			<p>
+				La aplicación envía a <strong>Umami</strong>, una herramienta de estadísticas sin cookies instalada en
+				nuestro propio servidor, el nombre de cada pantalla abierta y el nombre de algunas acciones, con algunos
+				detalles:
+			</p>
+			<ul>
+				<li><code>app_open</code> — la aplicación se inicia (primera apertura o no, y tu elección sobre la publicidad: sí, no o aún no preguntado);</li>
+				<li><code>level_start</code> / <code>level_end</code> — un nivel empieza o termina (modo de juego, número del nivel, ganado o perdido, movimientos jugados, estrellas);</li>
+				<li><code>run_end</code> — termina una partida del reto del día, del modo infinito o del reto de la cima (modo, resultado, puntuación, movimientos jugados);</li>
+				<li><code>tutorial_start</code> / <code>tutorial_end</code> — un tutorial empieza o termina (cuál, saltado o no, paso alcanzado);</li>
+				<li><code>bonus_use</code>, <code>fragments_buy</code> — se usa un bonus (cuál, modo, nivel), se compran fragmentos de bonus con monedas (cuáles, cuántos);</li>
+				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — se propone un vídeo (para un corazón, continuar un nivel, duplicar el regalo o monedas de la tienda), empieza, y luego se ve, se salta o no está disponible (vídeo de Unity o de nuestros otros juegos);</li>
+				<li><code>house_ad_shown</code>, <code>house_ad_opened</code> (y <code>house_ad_show</code>, <code>house_ad_tap</code>) — se muestra o se abre un vídeo de nuestros otros juegos o apps (cuál, dónde);</li>
+				<li><code>continue_buy</code>, <code>breath_buy</code>, <code>coins_spend</code>, <code>coins_short</code> — se gastan monedas (en qué, cuántas, modo, nivel) o faltan (en qué tramo, y si se propone un vídeo);</li>
+				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — la tienda se abre (desde qué pantalla), una compra con dinero se solicita, se completa, se cancela, queda pendiente o falla (producto, Google Play o App Store, código de error corto), una restauración de las compras (resultado, número de compras devueltas);</li>
+				<li><code>daily_gift</code> (y <code>daily_claim</code>) — se recibe el regalo del día (día de la racha);</li>
+				<li><code>reminders</code> (y <code>reminders_answer</code>), <code>ad_consent</code> — tu respuesta sobre los recordatorios y sobre la publicidad (sí o no), con, para la publicidad, el momento en que la diste (primer inicio, ajustes o al pedir una recompensa) y, en iPhone, tu respuesta a la pregunta de seguimiento de Apple;</li>
+				<li><code>update_prompt</code>, <code>update_tapped</code> (y <code>update_shown</code>, <code>update_tap</code>) — el aviso de actualización se muestra o se toca (opcional u obligatoria);</li>
+				<li><code>theme</code> — cambias de tema o de modo oscuro (cuál);</li>
+				<li><code>sign_in_offer</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — el juego te propone iniciar sesión (en qué momento), un inicio de sesión (Google o Apple; logrado, cancelado, fallido o aplazado), un cierre de sesión, una eliminación de cuenta (lograda o no).</li>
+			</ul>
+			<p>
+				Cada envío lleva además la plataforma, el tipo de versión (de prueba o pública), la versión de la
+				aplicación y del sistema, el modelo de teléfono, el idioma del teléfono y el tamaño de la pantalla.
+				<strong>Ningún</strong> identificador de jugador, nombre, cuenta, dirección de correo ni identificador
+				publicitario figura en él: estas estadísticas no están vinculadas ni a tu cuenta ni a tu identidad.
+			</p>
+			<p>
+				Como cualquier servicio web, nuestro servidor ve la dirección IP de tu teléfono. No la conserva, pero
+				deduce de ella el país, la región y la ciudad. Para contar a los visitantes, agrupa las acciones hechas
+				desde una misma conexión y un mismo modelo de teléfono, durante un mes natural como máximo. Este
+				servidor está alquilado a <strong>Hetzner Online GmbH</strong>, que lo aloja en Alemania; nadie más
+				recibe estas estadísticas.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>9. Lo que la aplicación no hace</h2>
+			<ul>
+				<li><strong>Ningún informe de fallos</strong> por nuestra parte.</li>
+				<li>Ni ubicación precisa, ni contactos, ni fotos, ni archivos: la aplicación no pide ninguno de estos permisos.</li>
+			</ul>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>10. Lo que se guarda en tu teléfono</h2>
+			<ul>
+				<li>tu progreso: niveles, estrellas, tesoro, corazones, reto del día jugado, regalo del día;</li>
+				<li>tu sesión y tu dirección de correo electrónico, si has iniciado sesión;</li>
+				<li>tu nombre y el identificador técnico de las clasificaciones;</li>
+				<li>tus ajustes: idioma, tema y recordatorios;</li>
+				<li>tu elección sobre la publicidad, el número de vídeos vistos en el día, los números de tus últimas compras, los resultados pendientes de envío a las clasificaciones, las compras y recompensas aún no enviadas a tu cuenta y el identificador de instalación de la copia; los módulos de Unity también guardan allí sus propios datos;</li>
+				<li>una copia de la lista y de las imágenes de los vídeos de nuestros otros juegos y apps, para mostrarlos sin esperar a la red; no contiene nada sobre ti. Los vídeos, en cambio, se reproducen en línea, salvo uno, incluido con la aplicación.</li>
+			</ul>
+			<p>
+				Todo esto se queda en el dispositivo y desaparece cuando desinstalas la aplicación.
+			</p>
+			<p>
+				Si los aceptas, los <strong>recordatorios</strong> (el regalo del día, los corazones llenos de Bijou) son
+				notificaciones programadas por el propio teléfono: no se nos envía nada para ello. Puedes
+				desactivarlos en las Opciones de la aplicación o en los ajustes del teléfono.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>11. Destinatarios, transferencias y plazos</h2>
+			<p>
+				No vendemos tus datos. Solo los tratan:
+			</p>
+			<ul>
+				<li><strong>Supabase</strong> — base de datos, cuentas y copias. Datos alojados en la Unión Europea (Irlanda).</li>
+				<li><strong>Unity Technologies</strong> (y su filial ironSource) — vídeos publicitarios (LevelPlay, Unity Ads) y módulo de compra. Para la publicidad, Unity también actúa por cuenta propia y comparte datos con anunciantes (ver <a href="#publicite">Publicidad</a>).</li>
+				<li><strong>Google</strong> y <strong>Apple</strong> — inicio de sesión en tu cuenta, distribución de la aplicación y pago de las compras. En iPhone, el módulo de inicio de sesión de Google también recoge, para Google, tu ubicación aproximada, que sirve para que funcione el inicio de sesión, así como identificadores del dispositivo y de la cuenta y datos de uso, que sirven para las estadísticas de Google.</li>
+				<li><strong>Hetzner Online GmbH</strong> — alojamiento de nuestro servidor de estadísticas de uso, en Alemania (ver §8).</li>
+				<li><strong>GitHub</strong> (GitHub Pages) — alojamiento de nuestro sitio web, desde donde la aplicación comprueba si existe una nueva versión y descarga los vídeos de nuestros otros juegos y apps.</li>
+			</ul>
+			<p>
+				Supabase, Unity y GitHub son empresas estadounidenses. Esta transferencia está amparada por los mecanismos
+				del capítulo V del RGPD (cláusulas contractuales tipo).
+			</p>
+			<p>Plazos de conservación:</p>
+			<ul>
+				<li><strong>Cuenta, copia y registro de compras y recompensas</strong>: hasta que elimines tu cuenta.</li>
+				<li><strong>Puntuaciones de las clasificaciones</strong> y sus números de envío: mientras la clasificación esté en línea. A simple petición, retiramos tu nombre y tus puntuaciones (ver §13).</li>
+				<li><strong>Dirección IP</strong>: solo en los registros técnicos de Supabase, que este borra al cabo de unos días.</li>
+				<li><strong>Estadísticas de uso</strong>: se conservan <strong>24 meses</strong> en nuestro servidor y luego se borran; sus copias de seguridad, 14 días.</li>
+				<li><strong>Datos publicitarios</strong>: en Unity, según su política.</li>
+			</ul>
+		</section>
+
+		<section class="stack gap-2" id="suppression">
+			<h2>12. Eliminar tu cuenta</h2>
+			<p>
+				En la aplicación: <strong>Opciones → «Eliminar mi cuenta»</strong> (el botón aparece una vez que has
+				iniciado sesión). Es inmediato y definitivo:
+			</p>
+			<ul>
+				<li>tu cuenta Ludiven Studio y tu dirección de correo electrónico se borran;</li>
+				<li>tu copia en línea y el registro de tus compras y recompensas se borran;</li>
+				<li>como esta cuenta también sirve para Pétanque Meet, lo que tiene allí se borra o se anonimiza de la misma forma (consulta la <a href="/petanque-meet/confidentialite/">política de Pétanque Meet</a>, en francés).</li>
+			</ul>
+			<p>
+				El progreso guardado en tu teléfono se queda; desinstalar la aplicación lo borra.
+			</p>
+			<p>
+				Tus puntuaciones de las clasificaciones no están vinculadas a tu cuenta: se quedan con tu nombre. Para
+				que las retiremos, escríbenos indicando tu nombre.
+			</p>
+			<p>
+				Tus corazones ilimitados siguen vinculados a tu cuenta de Google Play o Apple: «Restaurar mis compras»
+				te los devuelve. Los datos publicitarios están en Unity: pídele que los borre
+				(<a href="#publicite">enlace más arriba</a>) o escríbenos y se lo transmitiremos.
+			</p>
+			<p>
+				También puedes pedir la eliminación de tu cuenta por correo electrónico a
+				<a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>, desde la dirección de tu
+				cuenta.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>13. Tus derechos</h2>
+			<p>
+				De acuerdo con el RGPD, tienes derecho de acceso, rectificación, supresión, limitación, oposición y
+				portabilidad. Para ejercerlos, o para que retiremos un nombre de una clasificación, escribe a
+				<a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>. Respondemos en el plazo de un
+				mes.
+			</p>
+			<p>
+				Si consideras que no se respetan tus derechos, puedes presentar una reclamación ante la CNIL, la
+				autoridad francesa de protección de datos
+				(<a href="https://www.cnil.fr" target="_blank" rel="noopener">www.cnil.fr</a>), 3 place de Fontenoy,
+				TSA 80715, 75334 Paris Cedex 07, Francia.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>14. Menores</h2>
+			<p>
+				El juego no está dirigido a menores de 13 años y se juega sin cuenta. Si tienes menos de 15 años,
+				pregunta a tus padres antes de responder «Sí, según mi perfil» a los vídeos, antes de una compra y
+				antes de iniciar sesión con una cuenta. Elige un nombre que no sea tu nombre real. Si eres padre o madre
+				y quieres que se elimine una cuenta o un nombre, escríbenos: lo eliminaremos.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>15. Seguridad</h2>
+			<p>
+				Todos los intercambios están cifrados (HTTPS). Las copias y el registro solo son accesibles a través de
+				nuestro servidor: no hay ningún acceso directo abierto a la base de datos. El identificador técnico de
+				las clasificaciones nunca se publica. Tu sesión se conserva en el almacenamiento de la aplicación en tu
+				teléfono.
+			</p>
+		</section>
+
+		<section class="stack gap-2">
+			<h2>16. Cambios</h2>
+			<p>
+				Actualizaremos esta página con cada cambio de la aplicación que afecte a tus datos, con su fecha al
+				principio de la página.
+			</p>
+			<p>Consulta también las <a href="/es/dragons-gems/cgu/">condiciones de uso del juego</a>.</p>
+		</section>
+	</div>
+</BaseLayout>
+
+<style>
+	.legal {
+		max-width: 68ch;
+		margin-inline: auto;
+		color: var(--sc-ink-2);
+		font-size: var(--text-md);
+		line-height: 1.6;
+	}
+	.legal h2 {
+		font-size: var(--text-xl);
+		color: var(--sc-ink);
+	}
+	.legal ul {
+		padding-left: 1.2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.legal a {
+		color: var(--sc-link);
+		text-decoration: 1px solid underline transparent;
+		text-underline-offset: 0.25em;
+		transition: text-decoration-color var(--theme-transition);
+	}
+	.legal a:hover,
+	.legal a:focus {
+		text-decoration-color: currentColor;
+	}
+	.updated {
+		font-size: var(--text-sm);
+		color: var(--sc-muted);
+	}
+	.summary {
+		border: 1px solid var(--sc-line);
+		border-left: 3px solid var(--sc-accent);
+		border-radius: 0.5rem;
+		padding: 1rem 1.25rem;
+		background: var(--sc-surface);
+	}
+	.summary p {
+		margin-bottom: 0.5rem;
+	}
+	code {
+		font-size: 0.9em;
+		background: var(--sc-surface);
+		padding: 0.1em 0.35em;
+		border-radius: 0.25em;
+	}
+	/* The 4-column table can't shrink below ~40em — scroll it instead of overflowing the page. */
+	.table-scroll {
+		overflow-x: auto;
+	}
+	table {
+		border-collapse: collapse;
+		width: 100%;
+		min-width: 36rem;
+		font-size: var(--text-sm);
+	}
+	th,
+	td {
+		border: 1px solid var(--sc-line);
+		padding: 0.5rem 0.65rem;
+		text-align: left;
+		vertical-align: top;
+	}
+	th {
+		color: var(--sc-ink);
+	}
+</style>
