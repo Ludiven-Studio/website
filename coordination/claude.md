@@ -4399,3 +4399,19 @@
   project-gamedays (poussée sur origin) ; poussée sur main et déploiement de stats-admin attendent le mot de Raphaël
 - 08:00 : commité et poussé à la demande de l'utilisateur, stats-admin déployé : mes 13 fichiers et cette section
   seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-07 — Admin : achats intégrés sur la page revenus (session website)
+- Statut : en cours (2026-12-07T21:51+01:00). Demande de l'utilisateur : Producer, demandes de Raphaël : les achats
+  intégrés sur /admin/revenus/ comme dans les statistiques, et la conversion TTC → net (TVA, HT, commission du store
+  réglable)
+- Réservations actives : `src/components/admin/AdminRevenue.tsx`, `src/lib/income*`, `src/lib/inAppChain*` (worktree
+  website-worktrees/revenue-iap).
+- Ressources : serveur de dev sur le port 4393 ; eslint, `astro check`. Build annoncé ici avant.
+- 22:00 : inAppChain (payé TTC → TVA → HT → commission → net), bloc Achats intégrés de /admin/revenus/ (par appli avec
+  pubs nettes et total, par article, par semaine, derniers achats), commission par store réglable (15 % par défaut) ;
+  eslint, astro check, captures OK ; lancement du build complet dans le worktree revenue-iap (écrit son dist/, .astro/,
+  public/vendor/)…
+- 22:02 : build complet OK (272 pages, précache et liens OK), 2268 tests OK ; commit 37e3ea6e sur la branche
+  revenue-iap (poussée sur origin) ; poussée sur main attend le mot de Raphaël, aucune fonction à déployer
+- 22:03 : commité et poussé à la demande de l'utilisateur : mes 9 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.
