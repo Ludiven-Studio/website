@@ -37,6 +37,7 @@ import {
 	DAY_BOARD,
 	endedPeriods,
 	LAST_READ_MS,
+	newerThan,
 	openPeriods,
 	paidPlaces,
 	type Period,
@@ -157,6 +158,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 
 /** Rebuilds the public file from the prizes still claimable: the number of players in it. */
 async function publish(): Promise<number> {
+	const readAt = Date.now();
 	const { data, count, error } = await db.from('shot_prizes')
 		.select('player_id, board, period, rank, score, coins', { count: 'exact' })
 		.gte('created_at', claimSince(Date.now()))
@@ -165,7 +167,9 @@ async function publish(): Promise<number> {
 	const rows = (data ?? []) as KeptPrize[];
 	// A cut answer would drop someone's prize from the file: refuse it rather than publish a part as the whole.
 	if (typeof count !== 'number' || rows.length !== count) throw new Error(`publish read: ${count} rows, ${rows.length} read`);
-	const file = await prizesFile(rows, Date.now());
+	const file = await prizesFile(rows, readAt);
+	const { data: online } = await db.storage.from(PRIZES_BUCKET).download(PRIZES_PATH);
+	if (newerThan(online ? await online.text() : null, readAt)) return Object.keys(file.prizes).length;
 	const { error: up } = await db.storage.from(PRIZES_BUCKET).upload(PRIZES_PATH, new Blob([JSON.stringify(file)], { type: 'application/json' }), {
 		upsert: true, contentType: 'application/json', cacheControl: String(PRIZES_CACHE_SECONDS),
 	});
