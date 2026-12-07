@@ -176,7 +176,8 @@ export interface PrizesFile {
 	prizes: Record<string, { board: string; period: string; rank: number; score: number; coins: number }[]>;
 }
 
-/** The file from the rows « mine » would give each player (kept since `claimSince`), oldest period first. */
+/** The file from the rows « mine » would give each player (kept since `claimSince`), oldest period first. `now` is
+ *  when the rows were read: it orders two publishes that overlap (see `newerThan`). */
 export async function prizesFile(rows: KeptPrize[], now: number): Promise<PrizesFile> {
 	const prizes: PrizesFile['prizes'] = {};
 	const sorted = [...rows].sort((a, b) => a.period.localeCompare(b.period) || a.board.localeCompare(b.board));
@@ -184,4 +185,16 @@ export async function prizesFile(rows: KeptPrize[], now: number): Promise<Prizes
 		(prizes[await prizeKey(player_id)] ??= []).push({ board, period, rank, score, coins });
 	}
 	return { v: 1, generatedAt: new Date(now).toISOString(), since: claimSince(now), prizes };
+}
+
+/** True when the file online was read from the table after `readAt`: a slower publish must not put back what a
+ *  later one removed (a forgotten player's rows) or hide what it added. An unreadable file counts as older. */
+export function newerThan(online: string | null, readAt: number): boolean {
+	if (!online) return false;
+	try {
+		const at = Date.parse(JSON.parse(online)?.generatedAt);
+		return Number.isFinite(at) && at > readAt;
+	} catch {
+		return false;
+	}
 }

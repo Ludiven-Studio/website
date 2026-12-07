@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/shotPrizes_test.ts
 import { assertEquals } from 'jsr:@std/assert@1';
-import { bounds, claimSince, prizeKey, prizesFile, closing, endedPeriods, LAST_READ_MS, openPeriods, paidPlaces, prize, readable, rowsFrom } from './shotPrizes.ts';
+import { bounds, claimSince, prizeKey, prizesFile, closing, endedPeriods, LAST_READ_MS, newerThan, openPeriods, paidPlaces, prize, readable, rowsFrom } from './shotPrizes.ts';
 
 Deno.test('the prizes are the game\'s table', () => {
 	assertEquals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((r) => prize(false, r)), [500, 300, 200, 150, 125, 100, 90, 80, 70, 60, 0]);
@@ -103,4 +103,36 @@ Deno.test('the public prizes file names no player id, and each player finds thei
 	assertEquals(file.prizes[key].map((p) => [p.board, p.period]), [['shots_week', '2026-12-01'], ['shots_day', '2026-12-07'], ['shots_day', '2026-12-08']]);
 	assertEquals(file.prizes[await prizeKey('xyz')], [{ board: 'shots_day', period: '2026-12-08', rank: 2, score: 100, coins: 300 }]);
 	assertEquals(Object.keys(file.prizes).length, 2);
+});
+
+Deno.test('a period with no prize gives a valid, empty file the game reads as « nothing to pay »', async () => {
+	const file = await prizesFile([], Date.parse('2026-12-08T23:59:30Z'));
+	assertEquals(file.v, 1);
+	assertEquals(file.prizes, {});
+	assertEquals(JSON.parse(JSON.stringify(file)).prizes, {});
+});
+
+Deno.test('extra columns never reach the file, and rows stay flat for the game\'s reader', async () => {
+	const rows = [
+		{ player_id: 'p"]}{[1', board: 'shots_day', period: '2026-12-08', rank: 1, score: 120, coins: 500, name: 'Alice', created_at: 'x' },
+	] as unknown as Parameters<typeof prizesFile>[0];
+	const file = await prizesFile(rows, Date.parse('2026-12-08T23:59:30Z'));
+	const text = JSON.stringify(file);
+	for (const bad of ['Alice', 'created_at', 'name', 'p\\"]}{[1', 'player_id']) assertEquals(text.includes(bad), false, bad);
+	const [key] = Object.keys(file.prizes);
+	assertEquals(/^[0-9a-f]{64}$/.test(key), true);
+	// The game takes the first [ … ] after the key: no bracket may sit inside a row.
+	const after = text.slice(text.indexOf(`"${key}":`) + key.length + 3);
+	assertEquals(after.slice(1, after.indexOf(']')).includes('['), false);
+	assertEquals(file.prizes[key], [{ board: 'shots_day', period: '2026-12-08', rank: 1, score: 120, coins: 500 }]);
+});
+
+Deno.test('two publishes that overlap: the one read later stands, whatever order they upload in', async () => {
+	const t1 = Date.parse('2026-12-08T23:59:01Z');
+	const t2 = t1 + 400;
+	const later = JSON.stringify(await prizesFile([], t2));
+	assertEquals(newerThan(later, t1), true); // the slower, older read must not overwrite
+	assertEquals(newerThan(JSON.stringify(await prizesFile([], t1)), t2), false);
+	assertEquals(newerThan(later, t2), false); // the same read may write again
+	for (const odd of [null, '', '{', 'null', '{"v":1}', '{"generatedAt":"never"}']) assertEquals(newerThan(odd, t1), false, String(odd));
 });
