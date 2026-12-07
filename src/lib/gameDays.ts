@@ -30,3 +30,8 @@ export function gameRows(apps: AppStats[] | null | undefined, db: DbFigures | nu
 	for (const g of db?.gameDays ?? []) if (g.app && g.days.length) out.push(row(`${g.app}-db`, nameOf(g.app), appColor(g.app), g));
 	return out;
 }
+
+/** One project's rows: its Umami row and its own table's, counted as on /admin/stats/. */
+export function projectGameRows(rows: GameRow[], key: string): GameRow[] {
+	return rows.filter((r) => r.key === key || r.key === `${key}-db`);
+}

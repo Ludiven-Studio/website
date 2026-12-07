@@ -276,7 +276,7 @@ function ByApp({ data, orders }: { data: Overview; orders: PlayOrders | null }) 
 }
 
 /** Games between players per day, one chart per app, each on its own scale. */
-function GameDaysCard({ rows }: { rows: GameRow[] }) {
+export function GameDaysCard({ rows }: { rows: GameRow[] }) {
 	const n = (x: number) => `${int.format(Math.round(x))} partie${Math.round(x) > 1 ? 's' : ''}`;
 	return (
 		<section className="pa-card ak-card gd-card">

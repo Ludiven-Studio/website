@@ -17,7 +17,8 @@ import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs
 import { useAdminSession } from './useAdminSession';
 import { Bars, Help, Pill, Tile } from './AdminParts';
 import { siteSections } from '../../lib/siteSections';
-import { AppCard as StatsCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
+import { AppCard as StatsCard, GameDaysCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
+import { gameRows, projectGameRows } from '../../lib/gameDays';
 import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
 import { AppCard as BoardCard } from './AdminVersions';
 import VersionsInUse from './AdminVersionsInUse';
@@ -152,6 +153,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 	const average = d.rating?.stores.filter((s) => s.live && s.average !== null) ?? [];
 	// The website: no store, no version, no table of its own.
 	const isSite = project.key === 'site';
+	const games = projectGameRows(gameRows(data.overview?.apps, data.db), project.key);
 	const unread = Object.entries(SOURCE_NAMES).filter(([k]) => problems[k]).map(([k, label]) => `${label} (${problems[k]})`);
 	return (
 		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
@@ -179,6 +181,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 				</div>
 			) : data.board && !isSite && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
 			{isSite ? d.stats && <SectionsCard paths={d.stats.paths ?? null} /> : <DbCard d={d} problem={problems.db} />}
+			{games.length > 0 && <GameDaysCard rows={games} />}
 			{d.stats ? <StatsCard app={d.stats} catalog={catalog} title="Statistiques Umami" /> : data.overview && <p className="pa-card as-muted">Aucun site Umami pour ce projet.</p>}
 			{d.stats?.levels && <Progression levels={d.stats.levels} color={appColor(project.name, project.key)} />}
 			{d.revenue && data.revenue && (
