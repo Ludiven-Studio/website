@@ -29,11 +29,12 @@ import {
 } from './engine';
 import { APP, DAILY, TIERS, TIER_ORDER, WORLDS, appNightConfig, eclatsLevels, worldOf, type EclatsLevelCfg, type TierKey } from './levels';
 import * as sfx from './sfx';
+import { shapesNow, shapesOnDay } from './ruleSwitch';
 import { encodePacked, fmtCentis, formatScore } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
+import { getDaily, dailyRunDay, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -127,6 +128,10 @@ const RAYS = Array.from({ length: 8 }, (_, k) => {
 }).join('');
 
 /* ---------- Daily save ---------- */
+
+const STRICT = { shapes: 'strict' } as const;
+// A daily plays its own day's rule, a resumed one included.
+const dailyRule = (game: string): { shapes?: 'strict' } => (shapesOnDay(dailyRunDay(game)) ? STRICT : {});
 
 const GEN_V = 4;
 const KINDS: Kind[] = ['gem', 'chest', 'rock'];
@@ -898,7 +903,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		setAlreadyPlayed(false);
 		setDailyLoading(false);
 		try { setRecord(Number(localStorage.getItem(recordKey(t)) || 0)); } catch { setRecord(0); }
-		deal({ ...TIERS[t].cfg, seed: (Math.random() * 2 ** 32) >>> 0 }, true);
+		deal({ ...TIERS[t].cfg, ...(shapesNow() ? STRICT : {}), seed: (Math.random() * 2 ** 32) >>> 0 }, true);
 	}, [deal]);
 
 	/* The test boards: the app's night levels or the shape rule's, nothing saved. */
@@ -955,7 +960,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			const t = tierOf(diffIndex);
 			setTierKey(t);
 			setDailyLoading(false);
-			const cfg = { ...DAILY[t].cfg, seed: run.seed };
+			const cfg = { ...DAILY[t].cfg, ...dailyRule(gameId), seed: run.seed };
 			deal(cfg, false);
 			const back = unpackRun(run.state, cfg);
 			const kept = run.state as SavedRun;
@@ -993,7 +998,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		dailySeedRef.current = { seed, diffIndex };
 		const t = tierOf(diffIndex);
 		setTierKey(t);
-		deal({ ...DAILY[t].cfg, seed }, false);
+		deal({ ...DAILY[t].cfg, ...dailyRule(gameId), seed }, false);
 		setDailyLoading(false);
 	}, [gameId, deal, bump, setPhase, resetShows]);
 

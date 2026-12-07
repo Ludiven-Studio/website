@@ -111,6 +111,9 @@ function runDay(game: string): string {
 	return openedDay.get(game) ?? todayKey();
 }
 
+/** The day of the daily board on screen (after loadDailyRun): today, or the pinned day of a run resumed past midnight. */
+export const dailyRunDay = (game: string): string => runDay(game);
+
 function dayToOpen(game: string): string {
 	const pinned = openedDay.get(game);
 	const today = todayKey();
