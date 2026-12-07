@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/shotPrizes_test.ts
 import { assertEquals } from 'jsr:@std/assert@1';
-import { bounds, claimSince, closing, endedPeriods, LAST_READ_MS, openPeriods, paidPlaces, prize, readable, rowsFrom } from './shotPrizes.ts';
+import { bounds, claimSince, prizeKey, prizesFile, closing, endedPeriods, LAST_READ_MS, openPeriods, paidPlaces, prize, readable, rowsFrom } from './shotPrizes.ts';
 
 Deno.test('the prizes are the game\'s table', () => {
 	assertEquals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((r) => prize(false, r)), [500, 300, 200, 150, 125, 100, 90, 80, 70, 60, 0]);
@@ -83,4 +83,24 @@ Deno.test('a prize stays claimable as long as it is kept: 30 days from when it w
 	assertEquals(claimSince(Date.parse('2026-12-20T09:00:00Z')), '2026-11-20T09:00:00.000Z');
 	// A week from 16/11, paid on 23/11 at midnight, is still claimed on 20/12 (the former 15 days by period start dropped it on 02/12).
 	assertEquals(claimSince(Date.parse('2026-12-20T09:00:00Z')) <= '2026-11-23T00:00:00.000Z', true);
+});
+
+Deno.test('the public prizes file names no player id, and each player finds their own rows', async () => {
+	const now = Date.parse('2026-12-08T23:59:30Z');
+	const rows = [
+		{ player_id: 'abc', board: 'shots_week', period: '2026-12-01', rank: 4, score: 90, coins: 400 },
+		{ player_id: 'abc', board: 'shots_day', period: '2026-12-08', rank: 1, score: 120, coins: 500 },
+		{ player_id: 'abc', board: 'shots_day', period: '2026-12-07', rank: 2, score: 110, coins: 300 },
+		{ player_id: 'xyz', board: 'shots_day', period: '2026-12-08', rank: 2, score: 100, coins: 300 },
+	];
+	const file = await prizesFile(rows, now);
+	const text = JSON.stringify(file);
+	assertEquals(text.includes('abc') || text.includes('xyz'), false);
+	assertEquals([file.v, file.generatedAt, file.since], [1, '2026-12-08T23:59:30.000Z', claimSince(now)]);
+	// The game's key: sha256("shot-prizes:abc"), checked against a value computed apart.
+	const key = await prizeKey('abc');
+	assertEquals(key, 'cf22226d47dd920de9409cd0decb85de6a4b44eeb8255cef7a0d8244296e16c8');
+	assertEquals(file.prizes[key].map((p) => [p.board, p.period]), [['shots_week', '2026-12-01'], ['shots_day', '2026-12-07'], ['shots_day', '2026-12-08']]);
+	assertEquals(file.prizes[await prizeKey('xyz')], [{ board: 'shots_day', period: '2026-12-08', rank: 2, score: 100, coins: 300 }]);
+	assertEquals(Object.keys(file.prizes).length, 2);
 });

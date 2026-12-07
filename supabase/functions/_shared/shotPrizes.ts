@@ -153,3 +153,35 @@ export function rowsFrom(results: UnityScore[], board: string, week: boolean, pe
 	}
 	return rows;
 }
+
+/** The public file the game reads instead of calling « mine » (no invocation): bucket game-data, made by migration
+ * 20261208120000. */
+export const PRIZES_BUCKET = 'game-data';
+export const PRIZES_PATH = 'petanquegame/shot-prizes.json';
+/** The CDN may serve a copy this old: a fresh close shows within about five minutes. */
+export const PRIZES_CACHE_SECONDS = 300;
+
+/** A player's key in the file: lowercase hex SHA-256 of « shot-prizes: » and the Unity player id. The file names
+ * no player id; the game computes its own key. */
+export async function prizeKey(playerId: string): Promise<string> {
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('shot-prizes:' + playerId));
+	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export interface KeptPrize { player_id: string; board: string; period: string; rank: number; score: number; coins: number }
+export interface PrizesFile {
+	v: 1;
+	generatedAt: string;
+	since: string;
+	prizes: Record<string, { board: string; period: string; rank: number; score: number; coins: number }[]>;
+}
+
+/** The file from the rows « mine » would give each player (kept since `claimSince`), oldest period first. */
+export async function prizesFile(rows: KeptPrize[], now: number): Promise<PrizesFile> {
+	const prizes: PrizesFile['prizes'] = {};
+	const sorted = [...rows].sort((a, b) => a.period.localeCompare(b.period) || a.board.localeCompare(b.board));
+	for (const { player_id, board, period, rank, score, coins } of sorted) {
+		(prizes[await prizeKey(player_id)] ??= []).push({ board, period, rank, score, coins });
+	}
+	return { v: 1, generatedAt: new Date(now).toISOString(), since: claimSince(now), prizes };
+}
