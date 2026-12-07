@@ -1,5 +1,5 @@
 // /admin/revenus/: the studio's income in euros first (ads, Google Play and App Store in-app sales, net and paid),
-// then the ad revenue per app from the LevelPlay Reporting API (every mediated network), through stats-admin: this
+// then the in-app sales from paid to net (AdminInApp), then the ad revenue per app from the LevelPlay Reporting API (every mediated network), through stats-admin: this
 // month, the last 30 days and each of those days, with Unity Ads' own share; then a card for each app that sells
 // without ads (Nino Rush): its in-app sales and the house videos it showed, which earn nothing.
 import { formatLabel, formatRows, startsLine } from '../../lib/adFormats';
@@ -11,7 +11,9 @@ import {
 	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
-import { PLAY_CUT, SOURCES, income, periodLine, since, type IncomeApp, type Source } from '../../lib/income';
+import { SOURCES, income, periodLine, since, type IncomeApp, type Source } from '../../lib/income';
+import { inAppLines, type Cuts } from '../../lib/inAppChain';
+import { InAppSales, useCuts } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Bars, DayStack, Help, Pill, Tile, appStyle } from './AdminParts';
 
@@ -65,8 +67,8 @@ function sourceProblem(e: unknown, notSet: string): string {
 }
 
 /** The studio's income in euros: each source this month and over 30 days, a bar per day, then per app. */
-function Income({ ads, orders, apple, seen, fx }: { ads: Revenue | null; orders: Loaded<PlayOrders>; apple: Loaded<AppStoreSales>; seen: Purchases | null; fx: Loaded<Rates> }) {
-	const r = income({ revenue: ads, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date() });
+function Income({ ads, orders, apple, seen, fx, cuts }: { ads: Revenue | null; orders: Loaded<PlayOrders>; apple: Loaded<AppStoreSales>; seen: Purchases | null; fx: Loaded<Rates>; cuts: Cuts }) {
+	const r = income({ revenue: ads, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date(), cuts });
 	const total = (period: 'month' | 'last30') => SOURCES.reduce((n, s) => n + r[period][s].net, 0);
 	const month = periodLine(r, 'month'), last30 = periodLine(r, 'last30');
 	// A store without its report counts the purchases its apps saw: said, not a fault. Nothing at all is one.
@@ -131,9 +133,9 @@ function Income({ ads, orders, apple, seen, fx }: { ads: Revenue | null; orders:
 					<p>
 						Net : ce qui revient au studio. Publicité : ce que LevelPlay nous verse, entre entreprises, sans TVA ; « payé » la
 						donne en dollars, avant conversion. App Store : les « Developer Proceeds » d'Apple, après sa part et la TVA. Google Play :
-						une estimation, le prix hors taxes moins les {Math.round(PLAY_CUT * 100)} % de Google. Payé : ce que les acheteurs ont
+						une estimation, le prix hors taxes moins les {Math.round(cuts.play * 100)} % de Google. Payé : ce que les acheteurs ont
 						payé. Sans le relevé d'un store, ses achats sont ceux que les applis ont vus, pas ceux du relevé de Google ou
-						d'Apple (réels seulement, au prix du catalogue en France ; net = payé − TVA (20 %) − commission du store (15 %),
+						d'Apple (réels seulement, au prix du catalogue en France ; net = payé − TVA (20 %) − commission du store, au taux choisi plus bas,
 						une estimation : la TVA dépend du pays de l'acheteur) ; c'est le même compte que l'accueil de l'admin.
 					</p>
 					<p>
@@ -297,6 +299,7 @@ export default function AdminRevenue() {
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
+	const [cuts, setCut] = useCuts();
 
 	async function load(refresh = false) {
 		setBusy(true);
@@ -329,7 +332,7 @@ export default function AdminRevenue() {
 		);
 
 	const fmt = money(data?.currency ?? 'USD');
-	const r = income({ revenue: data, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date() });
+	const r = income({ revenue: data, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date(), cuts });
 	// An app with ads but no LevelPlay revenue yet is not « sans publicité »: only the apps with no ad network get a card.
 	const withAds = new Set((data?.apps ?? []).map((a) => appKey(a.name) ?? a.name));
 	const noAds = NO_ADS.filter((k) => !withAds.has(k));
@@ -342,7 +345,10 @@ export default function AdminRevenue() {
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
-			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} fx={fx} />}
+			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} fx={fx} cuts={cuts} />}
+			{!busy && (orders.data || apple.data || seen) && (
+				<InAppSales sold={inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts })} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} cuts={cuts} setCut={setCut} />
+			)}
 			{data && <header className="ak-section"><h2>Publicité <small>LevelPlay, en dollars US</small></h2></header>}
 			{data && <Studio data={data} fmt={fmt} />}
 			{data && !data.apps.length && <p className="pa-card as-muted">LevelPlay ne donne aucun revenu sur ces 30 jours.</p>}

@@ -1,14 +1,14 @@
 // The studio's income in euros, the one count behind /admin/revenus/ and the admin home's tiles: ads (LevelPlay, in
 // US dollars), Google Play's and the App Store's in-app sales, each converted at the ECB's rate of the day.
 // Net is what reaches the studio: LevelPlay's figure as it is (paid business to business, no VAT), Apple's proceeds,
-// and for Google Play an estimate, the price before tax less Google's 15 %. Each store's own report is used when it
-// answers; without it, the purchases its apps saw, at the French catalogue price less 20 % VAT then the store's 15 %
-// (`inAppFrom` says which).
-import { APP_NAMES, appKey } from './appColors';
-import { COUNTED_KINDS, type AppStoreSales, type PlayOrders, type Purchases, type Rates, type Revenue } from './statsAdmin';
-import { NET_SHARE, cataloguePrice } from './inAppWeek';
+// and for Google Play an estimate, the price before tax less Google's commission. Each store's own report is used when
+// it answers; without it, the purchases its apps saw, at the French catalogue price less 20 % VAT then the store's
+// commission (`inAppFrom` says which). The in-app figures are inAppChain's lines, the ones /admin/revenus/ lists.
+import { DEFAULT_CUTS, appOf, inAppLines, toEur, type Cuts } from './inAppChain';
+import type { AppStoreSales, PlayOrders, Purchases, Rates, Revenue } from './statsAdmin';
 
-export const PLAY_CUT = 0.15;
+export { toEur };
+export const PLAY_CUT = DEFAULT_CUTS.play;
 export const SOURCES = ['ads', 'play', 'appstore'] as const;
 export type Source = (typeof SOURCES)[number];
 /** `gross`: what was paid, in euros. For the ads, what LevelPlay pays, so the same as net. */
@@ -36,31 +36,17 @@ export interface Income {
 	adsPaid: { currency: string; month: number; last30: number; last7: number } | null;
 	/** Where each store's figures come from: its own report, the purchases its apps saw, or nowhere. */
 	inAppFrom: { play: InAppFrom; appstore: InAppFrom };
+	/** The stores' commissions the in-app net was counted with. */
+	cuts: Cuts;
 }
 
 const DAY = 86_400_000;
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 const round = (n: number) => Math.round(n * 100) / 100;
 const NBSP = String.fromCharCode(0xa0);
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-function appOf(...names: (string | undefined)[]): { key: string; name: string } {
-	const key = appKey(...names);
-	if (key) return { key, name: APP_NAMES[key] };
-	const name = names.find(Boolean) ?? '?';
-	return { key: plain(name) || '?', name };
-}
-
-/** The euros an amount in a currency is worth at the ECB's rate; null without a rate. */
-export function toEur(amount: number, currency: string, rates: Pick<Rates, 'perEur'> | null): number | null {
-	if (currency === 'EUR') return amount;
-	// Only the table's own currencies: « constructor » or « toString » are not rates.
-	const rate = rates && Object.hasOwn(rates.perEur, currency) ? rates.perEur[currency] : undefined;
-	return typeof rate === 'number' && rate > 0 ? amount / rate : null;
-}
-
-export function income({ revenue, orders, apple, seen = null, rates, now }: {
-	revenue: Revenue | null; orders: PlayOrders | null; apple: AppStoreSales | null; seen?: Purchases | null; rates: Rates | null; now: Date;
+export function income({ revenue, orders, apple, seen = null, rates, now, cuts = DEFAULT_CUTS }: {
+	revenue: Revenue | null; orders: PlayOrders | null; apple: AppStoreSales | null; seen?: Purchases | null; rates: Rates | null; now: Date; cuts?: Cuts;
 }): Income {
 	const to = revenue?.to ?? isoDay(now.getTime());
 	const from = revenue?.from ?? isoDay(Date.parse(`${to}T00:00:00Z`) - 29 * DAY);
@@ -70,6 +56,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now }: {
 	const in30 = new Set(days);
 	const in7 = new Set(days.slice(-7));
 	const zero = (): Amount => ({ net: 0, gross: 0 });
+	const sold = inAppLines({ orders, apple, seen, rates, cuts });
 	const out: Income = {
 		days, monthStart,
 		byDay: { ads: new Map(), play: new Map(), appstore: new Map() },
@@ -79,7 +66,8 @@ export function income({ revenue, orders, apple, seen = null, rates, now }: {
 		apps: [],
 		unconverted: [],
 		adsPaid: null,
-		inAppFrom: { play: orders ? 'report' : seen ? 'apps' : null, appstore: apple ? 'report' : seen ? 'apps' : null },
+		inAppFrom: sold.from,
+		cuts,
 	};
 	const apps = new Map<string, IncomeApp>();
 	const missing = new Set<string>();
@@ -119,18 +107,8 @@ export function income({ revenue, orders, apple, seen = null, rates, now }: {
 		const app = appOf(a.name);
 		for (const d of a.days) if (d.revenue) add('ads', d.date, app, d.revenue, revenue!.currency, d.revenue, revenue!.currency);
 	}
-	// A store without its report: the purchases its apps saw, real ones, at the catalogue price in euros.
-	for (const b of seen?.purchases ?? []) {
-		const store = b.store === 'appstore' ? 'appstore' : 'play';
-		if (out.inAppFrom[store] !== 'apps' || !COUNTED_KINDS.includes(b.kind)) continue;
-		const price = cataloguePrice(b.item);
-		if (price !== null) add(store, b.at.slice(0, 10), appOf(b.app), round(price * NET_SHARE), 'EUR', price, 'EUR');
-	}
-	for (const o of orders?.orders ?? []) {
-		if (!/^charged/.test(o.status) || !o.currency) continue;
-		add('play', o.at.slice(0, 10), appOf(o.app, o.package), o.price * (1 - PLAY_CUT), o.currency, o.charged, o.currency);
-	}
-	for (const s of apple?.sales ?? []) add('appstore', s.date, appOf(s.app), s.proceeds, s.currency, s.gross, s.grossCurrency);
+	for (const l of sold.lines) add(l.store, l.date, l.app, l.net, 'EUR', l.ttc, 'EUR');
+	for (const c of sold.unconverted) missing.add(c);
 
 	for (const src of SOURCES) {
 		for (const period of [out.month, out.last30, out.last7]) period[src] = { net: round(period[src].net), gross: round(period[src].gross) };
@@ -196,9 +174,10 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 	].filter((l): l is string => !!l);
 
 	const fromApps = play === 'apps' || appstore === 'apps';
-	const pct = (n: number) => `(${n}${NBSP}%)`;
+	const pct = (n: number) => `(${Math.round(n * 100)}${NBSP}%)`;
+	const cut = r.cuts.play === r.cuts.appstore ? pct(r.cuts.play) : `(Google Play ${pct(r.cuts.play).slice(1, -1)}, App Store ${pct(r.cuts.appstore).slice(1, -1)})`;
 	const net = [
-		buys && (fromApps ? `net = payé − TVA ${pct(20)} − commission du store ${pct(15)}` : "net = payé − TVA du pays de l'acheteur − commission du store"),
+		buys && (fromApps ? `net = payé − TVA ${pct(0.2)} − commission du store ${cut}` : "net = payé − TVA du pays de l'acheteur − commission du store"),
 		ads && (buys ? 'les pubs sont nettes telles quelles (ni TVA ni commission)' : 'net = ce que LevelPlay verse (ni TVA ni commission)'),
 	].filter(Boolean).join(' ; ');
 	return { total, sum, paid, net };

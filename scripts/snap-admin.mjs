@@ -146,10 +146,12 @@ const ORDER_PLAN = [
 ];
 const APP_OF = { coins1: 'Pétanque Game', coins2: 'Pétanque Game', coins3: 'Pétanque Game', no_ads: 'Pétanque Game', hearts: "Dragon's Gems", coins_m: "Dragon's Gems", premium: 'Pétanque Scan', full: 'Nino Rush' };
 const CURRENCY = { CH: 'CHF', CA: 'CAD' };
+// Google's item price is before tax, the charged amount with the buyer's country's VAT.
+const VAT = { FR: 0.2, BE: 0.21, CH: 0.081, CA: 0.05 };
 const orders = ORDER_PLAN.map(([product, price, country], i) => ({
 	at: ago(6 + i * 41), app: APP_OF[product], package: '', product, country,
 	status: i === 4 ? 'refund' : i === 9 ? 'cancelled' : 'charged',
-	currency: CURRENCY[country] ?? 'EUR', price, charged: price,
+	currency: CURRENCY[country] ?? 'EUR', price: Math.round((price / (1 + VAT[country])) * 100) / 100, charged: price,
 }));
 const totals = Object.values(orders.filter((o) => o.status === 'charged').reduce((m, o) => {
 	const t = (m[o.currency] ??= { currency: o.currency, orders: 0, charged: 0 });

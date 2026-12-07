@@ -1,6 +1,6 @@
 // /admin/stats/: each app's figures from Umami through stats-admin, with each house ad's weights from the
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
@@ -10,14 +10,12 @@ import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Help, Meter, Pill, Tile, type Bar, type DaySeries, type Tone } from './AdminParts';
+import { AppName, Bars, DayStack, Help, Meter, Pill, Tile, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (x: number | null | undefined): string => (x == null ? '–' : `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`);
 const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const short = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const SHOWN_MAX = 50;
-const SHOWN_FIRST = 6;
 const RESULT_NAMES: Record<string, string> = { ok: 'réussis', success: 'réussis', fail: 'échoués', failed: 'échoués', error: 'échoués', cancel: 'annulés', cancelled: 'annulés', canceled: 'annulés', later: 'remis à plus tard' };
 const RESULT_TONE: Record<string, Tone> = { réussis: 'ok', annulés: 'warn', échoués: 'bad' };
 const PROVIDERS: Record<string, string> = { google: 'Google', apple: 'Apple' };
@@ -172,34 +170,6 @@ function Cancels({ what, o, label }: { what: string; o: Outcomes | null | undefi
 		</details>
 	);
 }
-
-/** A table showing its first rows, the rest one tap away. */
-function ShortTable({ head, rows, more }: { head: string[]; rows: { key: string; muted?: boolean; cells: ReactNode[] }[]; more: (n: number) => string }) {
-	const [open, setOpen] = useState(false);
-	const shown = rows.slice(0, open ? SHOWN_MAX : SHOWN_FIRST);
-	return (
-		<>
-			<div className="as-scroll">
-				<table className="ak-table ak-list">
-					<thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-					<tbody>
-						{shown.map((r) => (
-							<tr key={r.key} className={r.muted ? 'as-not-real' : undefined}>
-								{r.cells.map((c, i) => (i === 0 ? <th key={i} scope="row">{c}</th> : <td key={i}>{c}</td>))}
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-			{rows.length > SHOWN_FIRST && (
-				<button type="button" className="ak-more" onClick={() => setOpen(!open)}>
-					{open ? 'Moins' : more(Math.min(rows.length, SHOWN_MAX))}
-				</button>
-			)}
-		</>
-	);
-}
-
 
 function Unread({ errors }: { errors: string[] }) {
 	if (!errors.length) return null;

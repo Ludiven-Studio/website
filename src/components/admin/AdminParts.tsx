@@ -1,5 +1,5 @@
 // The admin pages' small visual pieces: key-figure tiles, labelled bars, a stacked bar per day, state pills.
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { appColor } from '../../lib/appColors';
 
 /** The style that gives an element its app's colour as --app. */
@@ -126,5 +126,35 @@ export function Meter({ label, rate, text }: { label: string; rate: number | nul
 			<span className="ak-bar-track"><span className="ak-bar" style={{ width: `${Math.min(100, (rate ?? 0) * 100 * 2)}%` }} /></span>
 			<strong>{text}</strong>
 		</div>
+	);
+}
+
+const SHOWN_MAX = 50;
+const SHOWN_FIRST = 6;
+
+/** A table showing its first rows, the rest one tap away. */
+export function ShortTable({ head, rows, more }: { head: string[]; rows: { key: string; muted?: boolean; cells: ReactNode[] }[]; more: (n: number) => string }) {
+	const [open, setOpen] = useState(false);
+	const shown = rows.slice(0, open ? SHOWN_MAX : SHOWN_FIRST);
+	return (
+		<>
+			<div className="as-scroll">
+				<table className="ak-table ak-list">
+					<thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+					<tbody>
+						{shown.map((r) => (
+							<tr key={r.key} className={r.muted ? 'as-not-real' : undefined}>
+								{r.cells.map((c, i) => (i === 0 ? <th key={i} scope="row">{c}</th> : <td key={i}>{c}</td>))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			{rows.length > SHOWN_FIRST && (
+				<button type="button" className="ak-more" onClick={() => setOpen(!open)}>
+					{open ? 'Moins' : more(Math.min(rows.length, SHOWN_MAX))}
+				</button>
+			)}
+		</>
 	);
 }
