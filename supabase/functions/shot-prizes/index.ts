@@ -12,11 +12,17 @@
 // POST { action: 'mine' }                         header x-unity-token -> { prizes: [{ board, period, rank, score, coins }] }
 // POST { action: 'forget' }                       header x-unity-token -> { ok }
 // POST { action: 'check' }                        header x-cron-key   -> lines read from Unity, nothing written
+// POST { action: 'publish' }                      header x-cron-key   -> { players } (the public file, rebuilt)
+//
+// The public file game-data/petanquegame/shot-prizes.json holds what « mine » gives each player, keyed by a hash
+// of the Unity player id (_shared/shotPrizes.ts, prizesFile): the game reads it from 1.0.26 with no function call.
+// It is rebuilt after each close and each « forget ». Older games keep calling « mine ».
 //
 // Deploy:  supabase functions deploy shot-prizes --no-verify-jwt   (the game holds no Supabase session)
 // Tables:  migrations/20261118120000_shot_prizes.sql (shot_prizes, shot_prizes_closed, the cron jobs),
 //          20261119100000_shot_prizes_settle.sql (the drafts, shot_prizes_draft_save, shot_prizes_settle),
-//          20261119100200_shot_prizes_catch_up.sql (shot_prizes_alerts, the draft cron job)
+//          20261119100200_shot_prizes_catch_up.sql (shot_prizes_alerts, the draft cron job),
+//          20261208120000_game_data_bucket.sql (the public file's bucket)
 // Alerts:  a period lost or closed late is a row of shot_prizes_alerts and an « ALERT shot-prizes » error line.
 // Secrets: UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (a Unity service account allowed to list leaderboard
 //          scores), UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (production), SHOT_PRIZES_CRON_KEY (also in the
@@ -34,6 +40,11 @@ import {
 	openPeriods,
 	paidPlaces,
 	type Period,
+	PRIZES_BUCKET,
+	PRIZES_CACHE_SECONDS,
+	PRIZES_PATH,
+	prizesFile,
+	type KeptPrize,
 	READ_MARGIN_MS,
 	readable,
 	rowsFrom,
@@ -143,6 +154,33 @@ async function alert(board: string, period: string, kind: string, detail: string
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** Rebuilds the public file from the prizes still claimable: the number of players in it. */
+async function publish(): Promise<number> {
+	const { data, count, error } = await db.from('shot_prizes')
+		.select('player_id, board, period, rank, score, coins', { count: 'exact' })
+		.gte('created_at', claimSince(Date.now()))
+		.range(0, 9999);
+	if (error) throw new Error('publish read: ' + error.message);
+	const rows = (data ?? []) as KeptPrize[];
+	// A cut answer would drop someone's prize from the file: refuse it rather than publish a part as the whole.
+	if (typeof count !== 'number' || rows.length !== count) throw new Error(`publish read: ${count} rows, ${rows.length} read`);
+	const file = await prizesFile(rows, Date.now());
+	const { error: up } = await db.storage.from(PRIZES_BUCKET).upload(PRIZES_PATH, new Blob([JSON.stringify(file)], { type: 'application/json' }), {
+		upsert: true, contentType: 'application/json', cacheControl: String(PRIZES_CACHE_SECONDS),
+	});
+	if (up) throw new Error('publish upload: ' + up.message);
+	return Object.keys(file.prizes).length;
+}
+
+/** After a change: a failed publish never fails the close; it is said loudly, and the next close retries. */
+async function republish(why: string): Promise<void> {
+	try {
+		await publish();
+	} catch (e) {
+		console.error(`ALERT shot-prizes publish after ${why}: ${message(e)}`);
+	}
+}
 const limit = (week: boolean): number => paidPlaces(week) + SPARE_LINES;
 
 /** Closes each period that ended unclosed (a cron call lost, late or failed) from its last reading before the
@@ -174,7 +212,9 @@ async function drafts(): Promise<Response> {
 			console.warn('shot-prizes draft', board, message(e));
 		}
 	}
-	return json({ kept, caughtUp: await catchUp(new Date()) });
+	const caughtUp = await catchUp(new Date());
+	if (caughtUp.length) await republish('catch-up');
+	return json({ kept, caughtUp });
 }
 
 /**
@@ -215,6 +255,7 @@ async function snapshot(day: string): Promise<Response> {
 			await alert(board, period, 'failed', 'snapshot: ' + message(e) + ' (the next run closes it from its reading)');
 		}
 	}
+	if (closed.length || caughtUp.length) await republish('snapshot');
 	return json({ kept, closed, late, caughtUp });
 }
 
@@ -231,10 +272,11 @@ Deno.serve(async (req) => {
 	const action = String(body.action ?? '');
 
 	try {
-		if (action === 'snapshot' || action === 'draft' || action === 'check') {
+		if (action === 'snapshot' || action === 'draft' || action === 'check' || action === 'publish') {
 			if (!sameSecret(req.headers.get('x-cron-key') ?? '', env('SHOT_PRIZES_CRON_KEY'))) return json({ error: 'forbidden' }, 403);
 			if (action === 'snapshot') return await snapshot(String(body.day ?? ''));
 			if (action === 'draft') return await drafts();
+			if (action === 'publish') return json({ players: await publish() });
 			// The snapshot's reading without writing or closing anything: a deploy checks Unity answers mid-day.
 			const day = (await topScores(DAY_BOARD, paidPlaces(false) + SPARE_LINES)).results;
 			const week = (await topScores(WEEK_BOARD, paidPlaces(true) + SPARE_LINES)).results;
@@ -248,6 +290,7 @@ Deno.serve(async (req) => {
 				const { error } = await db.from(table).delete().eq('player_id', player);
 				if (error) throw new Error('forget: ' + error.message);
 			}
+			await republish('forget');
 			return json({ ok: true });
 		}
 		const { data, error } = await db.from('shot_prizes')
