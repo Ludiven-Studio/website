@@ -1,6 +1,6 @@
-// The dashboard's call to stats-admin (supabase/functions/stats-admin), signed in like /admin/pubs/.
+// The dashboard's call to stats-admin (supabase/functions/stats-admin, run on the stats server), signed in like /admin/pubs/.
 // PUBLIC_STATS_ADMIN_URL, set in dev only, points at a local mock, with a fixed token and no sign-in.
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../data/site';
+import { SUPABASE_ANON_KEY, UMAMI_HOST } from '../data/site';
 import { accessToken } from './meetupAuth';
 import type { Board, DbFigures, Live, Overview, PurchaseKind, Purchases, Revenue } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import type { InstallsProbe, PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
@@ -17,7 +17,9 @@ export type { CountryRating, Review, ReviewApp, ReviewStore, Reviews, StoreRatin
 export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, FunnelLevel, FunnelWorld, GameDay, GameDays, LevelFunnel, ReachLand, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const LOCAL = import.meta.env.PUBLIC_STATS_ADMIN_URL as string | undefined;
-export const STATS_URL = LOCAL || `${SUPABASE_URL}/functions/v1/stats-admin`;
+// On the stats server since 2026-12 (ops/stats-admin): off Supabase, its calls don't count against the free plan's
+// invocations. The way back is `${SUPABASE_URL}/functions/v1/stats-admin`, still deployed.
+export const STATS_URL = LOCAL || `${UMAMI_HOST}/fn/stats-admin`;
 export const STATS_LOCAL = !!LOCAL;
 
 export class StatsError extends Error {
