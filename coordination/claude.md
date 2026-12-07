@@ -4381,3 +4381,21 @@
   eclats-shapes (poussée sur origin) ; poussée sur main attend le mot de Raphaël
 - 21:59 : commité et poussé à la demande de l'utilisateur : mes 3 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-07 — Admin : parties par jour sur la page projet (session website)
+- Statut : en cours (2026-12-07T07:35+01:00). Demande de l'utilisateur : Producer, demande de Raphaël : le graphique
+  Parties par jour de /admin/stats/ sur /admin/projet/, filtré à l'appli
+- Réservations actives : `src/components/admin/AdminProject.tsx`, `src/components/admin/AdminStats.tsx`,
+  `src/lib/gameDays*` (worktree website-worktrees/project-gamedays).
+- Ressources : serveur de dev sur le port 4420 ; eslint, `astro check`. Build annoncé ici avant.
+- 07:39 : test (3), eslint, captures Pétanque Game et Meet OK ; lancement du build complet dans le worktree
+  project-gamedays (écrit dist/, .astro/, public/vendor/ de ce worktree)…
+- 07:41 : build complet OK (272 pages, précache et liens OK) ; commit bfc8aa72 sur la branche project-gamedays (poussée
+  sur origin) ; poussée sur main attend le mot de Raphaël, rien à déployer
+- 07:52 : suite du Producer (choix de Raphaël, 4 ajouts) : action project de stats-admin (projectStats.mjs : parties
+  solo, visites, nouveaux joueurs, durée, écrans, vidéos récompensées), cartes de la page projet, snap-admin ; tests,
+  eslint, astro check, captures PG, DG, Meet OK ; lancement du build complet dans le worktree project-gamedays…
+- 07:55 : build complet OK (272 pages, précache et liens OK), 2263 tests OK ; commit 4d03b12a sur la branche
+  project-gamedays (poussée sur origin) ; poussée sur main et déploiement de stats-admin attendent le mot de Raphaël
+- 08:00 : commité et poussé à la demande de l'utilisateur, stats-admin déployé : mes 13 fichiers et cette section
+  seulement. Statut : terminé. Réservations libérées.
