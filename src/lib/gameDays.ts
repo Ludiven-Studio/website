@@ -2,9 +2,9 @@
 // duels (overview) or an app's own table (db action).
 import { PROJECTS, projectKey } from './adminProject';
 import { appColor } from './appColors';
-import type { AppStats, DbFigures, GameDays } from './statsAdmin';
+import type { AppStats, DbFigures, GameDays, ProjectStats } from './statsAdmin';
 
-export interface GameRow { key: string; name: string; color: string; g: GameDays; days: string[]; byDay: Map<string, number>; total: number; unread: number; note: string }
+export interface GameRow { key: string; name: string; label?: string; color: string; g: GameDays; days: string[]; byDay: Map<string, number>; total: number; unread: number; note: string }
 
 const nameOf = (key: string): string => PROJECTS.find((p) => p.key === key)?.name ?? key;
 
@@ -34,4 +34,19 @@ export function gameRows(apps: AppStats[] | null | undefined, db: DbFigures | nu
 /** One project's rows: its Umami row and its own table's, counted as on /admin/stats/. */
 export function projectGameRows(rows: GameRow[], key: string): GameRow[] {
 	return rows.filter((r) => r.key === key || r.key === `${key}-db`);
+}
+
+/** A project's games card: its online rows, then its solo games (projectStats), each with its own title. */
+export function projectGameCard(rows: GameRow[], key: string, name: string, color: string, solo: ProjectStats['soloGames'] | undefined): GameRow[] {
+	const out: GameRow[] = projectGameRows(rows, key).map((r) => ({ ...r, label: r.g.source === 'db' ? "Parties organisées dans l'appli" : 'Entre joueurs' }));
+	if (solo) {
+		const byDay = new Map<string, number>();
+		for (const d of solo.days) if (d.games) byDay.set(d.day, d.games);
+		const counted = solo.events.map((e) => `${e.label} (${e.total})`).join(' ; ');
+		out.push({
+			key: `${key}-solo`, name, label: 'Solo', color, g: { source: 'umami', days: solo.days }, days: solo.days.map((d) => d.day), byDay,
+			total: solo.days.reduce((s, d) => s + d.games, 0), unread: 0, note: `Solo : une partie par fin de partie envoyée, ${counted}.`,
+		});
+	}
+	return out;
 }

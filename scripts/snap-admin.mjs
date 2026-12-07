@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { startServer } from './preview-server.mjs';
 import { revenueSummary } from '../supabase/functions/_shared/statsAdmin.mjs';
 import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
+import { projectStats } from '../supabase/functions/_shared/projectStats.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -271,6 +272,44 @@ const CAMPAIGNS = {
 	}],
 	errors: ['store_click.tap 2026-12-06: Umami GET /websites/…/event-data/values: 500', 'app_open.first ios 2026-12-07: Umami GET /websites/…/event-data/values: 500'],
 };
+// Each app's extras (action « project »), made by the real projectStats over a fake Umami.
+const wave = (i, base, amp) => Math.max(0, Math.round(base + amp * Math.sin(i / 2.3) + (i % 5)));
+async function extrasOf(name, domain, o) {
+	const days = lastParisDays(new Date(NOW));
+	const series = (f) => days.map((d, i) => ({ t: `${d.day} 00:00:00`, y: f(i) })).filter((r) => r.y > 0);
+	const api = {
+		series: async (event, filters) => {
+			const f = o.series?.[filters.epf0 ? `${event}|${filters.epf0.split('.').pop()}` : event];
+			return f ? series(f).map((r) => ({ x: event, ...r })) : [];
+		},
+		sessions: async (startAt) => {
+			const i = days.findIndex((d) => d.start === startAt);
+			return { visits: wave(i, o.visits, o.visits / 3), visitors: wave(i, o.visits * 0.8, o.visits / 4) };
+		},
+		stats: async () => ({ visits: o.screens ? 900 : 0, pageviews: o.screens ? 5200 : 0, totaltime: 900 * (o.seconds ?? 0) }),
+		paths: async () => o.screens ?? [],
+		values: async (event, property) => o.values?.[`${event}.${property}`] ?? [],
+	};
+	return projectStats(api, { id: o.id, name, domain }, new Date(NOW));
+}
+const cnt = (key, count) => ({ key, count });
+const PROJECT = {
+	pg: await extrasOf('Pétanque Game', 'com.ludivenstudio.petanquegame', {
+		id: 'pg', visits: 60,
+		series: { 'match_end|free': (i) => wave(i, 14, 6), 'match_end|cup': (i) => wave(i, 4, 3), shots_end: (i) => wave(i, 6, 4), 'app_open|yes': (i) => wave(i, 9, 5) },
+		values: { 'ad_offer.placement': [cnt('match_end', 410), cnt('cup_final', 60)], 'ad_start.format': [cnt('rewarded', 260), cnt('interstitial', 120)], 'ad_rewarded.result': [cnt('watched', 221), cnt('skipped', 31), cnt('unavailable', 14)] },
+	}),
+	dg: await extrasOf("Dragon's Gems", 'com.ludivenstudio.dragonsgems', {
+		id: 'dg', visits: 25, seconds: 312,
+		series: { level_end: (i) => wave(i, 40, 15), run_end: (i) => wave(i, 8, 5), 'app_open|yes': (i) => wave(i, 5, 3) },
+		screens: [cnt('/home', 480), cnt('/game', 455), cnt('/result', 410), cnt('/map', 380), cnt('/cave', 120), cnt('/shop', 96), cnt('/settings', 40), cnt('/story', 31)],
+		values: { 'ad_offer.placement': [cnt('chest', 300), cnt('lives', 120)], 'ad_start.format': [cnt('rewarded', 190)], 'ad_rewarded.result': [cnt('watched', 168), cnt('skipped', 22), cnt('unavailable', 9)] },
+	}),
+	meet: await extrasOf('Pétanque Meet', 'com.ludivenstudio.petanquemeet', {
+		id: 'meet', visits: 12, seconds: 95,
+		screens: [cnt('/games', 210), cnt('/map', 160), cnt('/game', 120), cnt('/tournaments', 70), cnt('/profile', 41)],
+	}),
+};
 const ANSWERS = { db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
@@ -292,7 +331,7 @@ const EMPTY = {
 	reviews: { generatedAt: NOW_ISO, play: 'ok', apps: [], reviews: [], errors: [] }, db: { generatedAt: NOW_ISO, apps: [], errors: [] },
 	appstore: { ...APPSTORE, sales: [] },
 };
-const answerOf = (action) => (process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
+const answerOf = (action, site) => (action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');
@@ -301,8 +340,8 @@ const mock = createServer((req, res) => {
 	let body = '';
 	req.on('data', (c) => (body += c));
 	req.on('end', () => {
-		const { action } = JSON.parse(body || '{}');
-		const answer = answerOf(action);
+		const { action, site } = JSON.parse(body || '{}');
+		const answer = answerOf(action, site);
 		res.writeHead(answer ? 200 : 400, { 'Content-Type': 'application/json' });
 		res.end(JSON.stringify(answer ?? { error: 'unknown action' }));
 	});
@@ -328,8 +367,8 @@ async function answerFunctions(page) {
 	await page.addInitScript((s) => localStorage.setItem('ludiven-meetup-auth', s), JSON.stringify(FAKE_SESSION));
 	await page.route(/\/functions\/v1\/(stats-admin|promo-admin)/, (route) => {
 		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
-		const { action } = JSON.parse(route.request().postData() || '{}');
-		const answer = answerOf(action);
+		const { action, site } = JSON.parse(route.request().postData() || '{}');
+		const answer = answerOf(action, site);
 		return route.fulfill({ status: answer ? 200 : 400, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(answer ?? { error: 'unknown action' }) });
 	});
 }

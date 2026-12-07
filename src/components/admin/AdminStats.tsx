@@ -283,7 +283,7 @@ export function GameDaysCard({ rows }: { rows: GameRow[] }) {
 			<header><h2>Parties par jour <small>28 j, aujourd'hui jusqu'à maintenant</small></h2></header>
 			{rows.map((r) => (
 				<div key={r.key} className="gd-row">
-					<h3><AppName name={r.name} /> <small>{n(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
+					<h3>{r.label ?? <AppName name={r.name} />} <small>{n(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
 					<DayStack days={r.days} series={[{ key: r.key, label: r.name, color: r.color, byDay: r.byDay }]} unit={n} partial />
 				</div>
 			))}

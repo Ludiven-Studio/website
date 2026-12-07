@@ -7,6 +7,8 @@ import type { InstallsProbe, PlayOrders } from '../../supabase/functions/_shared
 import type { AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
+import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
+export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
 export type { CampaignDay, CampaignStats, Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 
 export type { InstallsProbe, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
@@ -95,6 +97,11 @@ export function campaigns(refresh = false): Promise<Campaigns> {
 
 export function reviews(refresh = false): Promise<Reviews> {
 	return call<Reviews>({ action: 'reviews', refresh });
+}
+
+/** One app's extra figures for /admin/projet/ (its Umami website id), cached 10 minutes unless refresh. */
+export function projectStats(site: string, refresh = false): Promise<ProjectStats> {
+	return call<ProjectStats>({ action: 'project', site, refresh });
 }
 
 /** Each project's figures from the database (counts only), cached 5 minutes unless refresh. */

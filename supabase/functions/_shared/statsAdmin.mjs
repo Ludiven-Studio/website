@@ -12,6 +12,7 @@ import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, a
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
 import { dbGameDays, umamiGameDays } from './gameDays.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
+import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
 
 export const CACHE_MINUTES = 10;
 export const CACHE_KEY = 'overview';
@@ -557,6 +558,30 @@ export async function umamiSites(env, fetchFn) {
 		if (site && site.id != null) sites.push(site);
 	}
 	return { u, sites };
+}
+
+/** The Umami reads of projectStats for one website. */
+export function projectApi(u, websiteId) {
+	const id = encodeURIComponent(websiteId);
+	const at = (startAt, endAt) => ({ startAt, endAt });
+	return {
+		series: async (event, filters, startAt, endAt) => u.get(`/websites/${id}/events/series?${query({ ...at(startAt, endAt), unit: 'day', timezone: TIMEZONE, event, ...filters })}`),
+		sessions: async (startAt, endAt) => readStats(await u.get(`/websites/${id}/sessions/stats?${query(at(startAt, endAt))}`)),
+		stats: async (startAt, endAt) => {
+			const r = await u.get(`/websites/${id}/stats?${query(at(startAt, endAt))}`);
+			return { ...readStats(r), totaltime: num(r?.totaltime) };
+		},
+		paths: async (startAt, endAt, limit) => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...at(startAt, endAt), type: 'path', limit })}`)),
+		values: async (event, property, startAt, endAt) =>
+			readCounts(await u.get(`/websites/${id}/event-data/values?${query({ ...at(startAt, endAt), event, eventName: event, propertyName: property })}`)),
+	};
+}
+
+/** One app's extra figures (projectStats.mjs), for a website the Umami user sees; null for any other id. */
+export async function projectFigures(env, fetchFn, now, siteId) {
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const site = sites.find((s) => String(s.id) === siteId);
+	return site ? projectStats(projectApi(u, site.id), site, now) : null;
 }
 
 /** The whole overview: every website the Umami user sees, then each one's figures. */
@@ -1152,6 +1177,24 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < DB_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
 			const data = await dbFigures(tables, at);
 			await Promise.resolve().then(() => cache.put(DB_KEY, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
+		if (body?.action === 'project') {
+			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
+			if (!site) return json({ error: 'bad site' }, 400);
+			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
+			const at = now();
+			const key = `${PROJECT_KEY}${site}`;
+			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(key)).catch(() => null);
+			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < PROJECT_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			let data;
+			try {
+				data = await projectFigures(env, fetchFn, at, site);
+			} catch (e) {
+				return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			}
+			if (!data) return json({ error: 'unknown site' }, 404);
+			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview, minutes: CACHE_MINUTES }

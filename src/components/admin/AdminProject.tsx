@@ -4,8 +4,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import {
-	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, live, overview, playOrders, purchases, rates, revenue, reviews, statsMessage,
-	type AppStoreSales, type Board, type DbFigures, type Live, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type Reviews,
+	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, live, overview, playOrders, projectStats, purchases, rates, revenue, reviews, statsMessage,
+	type AppStoreSales, type Board, type DbFigures, type Live, type Overview, type PlayOrders, type ProjectStats, type Purchases, type Rates, type Revenue, type Reviews,
 } from '../../lib/statsAdmin';
 import { PROJECTS, projectData, projectFrom, projectHref, projectLine, type Project, type ProjectData } from '../../lib/adminProject';
 import { LIVE_RELOAD_MS } from '../../lib/adminHome';
@@ -18,7 +18,8 @@ import { useAdminSession } from './useAdminSession';
 import { Bars, Help, Pill, Tile } from './AdminParts';
 import { siteSections } from '../../lib/siteSections';
 import { AppCard as StatsCard, GameDaysCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
-import { gameRows, projectGameRows } from '../../lib/gameDays';
+import { gameRows, projectGameCard } from '../../lib/gameDays';
+import { RewardedCard, ScreensCard, VisitsCard } from './AdminProjectExtras';
 import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
 import { AppCard as BoardCard } from './AdminVersions';
 import VersionsInUse from './AdminVersionsInUse';
@@ -39,17 +40,24 @@ const NO_ADS: readonly string[] = ['nino-rush'];
 // The sources whose failure would otherwise only hide a card.
 const SOURCE_NAMES: Record<string, string> = {
 	board: 'versions', revenue: 'publicité', orders: 'commandes Google Play', apple: 'ventes App Store', purchases: 'achats',
-	reviews: 'avis', rates: 'taux de change',
+	reviews: 'avis', rates: 'taux de change', extra: 'visites, parties solo, écrans et vidéos',
 };
 
 interface Loaded {
 	board: Board | null; live: Live | null; overview: Overview | null; revenue: Revenue | null; purchases: Purchases | null;
 	orders: PlayOrders | null; apple: AppStoreSales | null; rates: Rates | null; reviews: Reviews | null; db: DbFigures | null;
+	/** The project's own extras (projectStats), read once the overview names its Umami website. */
+	extra: ProjectStats | null;
 }
-const NOTHING: Loaded = { board: null, live: null, overview: null, revenue: null, purchases: null, orders: null, apple: null, rates: null, reviews: null, db: null };
+const NOTHING: Loaded = { board: null, live: null, overview: null, revenue: null, purchases: null, orders: null, apple: null, rates: null, reviews: null, db: null, extra: null };
 
 function dbMessage(e: unknown): string {
 	if (e instanceof StatsError && e.status === 400) return "attend le redéploiement de stats-admin (action « db »)";
+	return statsMessage(e);
+}
+
+function extraMessage(e: unknown): string {
+	if (e instanceof StatsError && e.status === 400) return "attend le redéploiement de stats-admin (action « project »)";
 	return statsMessage(e);
 }
 
@@ -153,7 +161,9 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 	const average = d.rating?.stores.filter((s) => s.live && s.average !== null) ?? [];
 	// The website: no store, no version, no table of its own.
 	const isSite = project.key === 'site';
-	const games = projectGameRows(gameRows(data.overview?.apps, data.db), project.key);
+	const color = appColor(project.name, project.key);
+	const extra = data.extra && data.extra.id === d.stats?.id ? data.extra : null;
+	const games = projectGameCard(gameRows(data.overview?.apps, data.db), project.key, project.name, color, extra?.soloGames);
 	const unread = Object.entries(SOURCE_NAMES).filter(([k]) => problems[k]).map(([k, label]) => `${label} (${problems[k]})`);
 	return (
 		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
@@ -181,9 +191,12 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 				</div>
 			) : data.board && !isSite && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
 			{isSite ? d.stats && <SectionsCard paths={d.stats.paths ?? null} /> : <DbCard d={d} problem={problems.db} />}
+			{extra && <VisitsCard p={extra} color={color} />}
 			{games.length > 0 && <GameDaysCard rows={games} />}
 			{d.stats ? <StatsCard app={d.stats} catalog={catalog} title="Statistiques Umami" /> : data.overview && <p className="pa-card as-muted">Aucun site Umami pour ce projet.</p>}
-			{d.stats?.levels && <Progression levels={d.stats.levels} color={appColor(project.name, project.key)} />}
+			{d.stats?.levels && <Progression levels={d.stats.levels} color={color} />}
+			{extra && <ScreensCard p={extra} color={color} />}
+			{extra && <RewardedCard p={extra} color={color} />}
 			{d.revenue && data.revenue && (
 				<RevenueCard app={d.revenue} fmt={usd(data.revenue.currency)} monthStart={data.revenue.monthStart} starts={startsLine(d.stats?.adStarts ?? null)} title="Publicité LevelPlay" />
 			)}
@@ -235,6 +248,7 @@ export default function AdminProject() {
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const liveAt = useRef(0);
+	const refreshExtra = useRef(false);
 	const signedIn = STATS_LOCAL || !!session;
 
 	useEffect(() => {
@@ -244,6 +258,7 @@ export default function AdminProject() {
 	async function load(refresh = false) {
 		setBusy(true);
 		setMessage(null);
+		refreshExtra.current = refresh;
 		// An answer replaces the figures and clears that source's earlier failure.
 		const put = <K extends keyof Loaded>(key: K) => (v: Loaded[K]) => {
 			setData((old) => ({ ...old, [key]: v }));
@@ -281,6 +296,18 @@ export default function AdminProject() {
 		}, 15_000);
 		return () => window.clearInterval(id);
 	}, [signedIn]);
+
+	// The project's extras need its Umami website id, which the overview gives.
+	const siteId = project && data.overview ? projectData(project.key, data).stats?.id ?? null : null;
+	useEffect(() => {
+		if (!siteId) return;
+		const refresh = refreshExtra.current;
+		refreshExtra.current = false;
+		projectStats(siteId, refresh).then((v) => {
+			setData((old) => ({ ...old, extra: v }));
+			setProblems((old) => ({ ...old, extra: null }));
+		}).catch((e: unknown) => setProblems((old) => ({ ...old, extra: extraMessage(e) })));
+	}, [siteId, data.overview]);
 
 	if (!ready) return <p className="as-muted">Chargement…</p>;
 	if (!signedIn)
