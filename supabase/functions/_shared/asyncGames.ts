@@ -102,6 +102,21 @@ export function mayMove(
 	return null;
 }
 
+/** A JSON value with its object keys sorted, so two copies compare equal whatever order jsonb gave them back in. */
+function canon(v: unknown): unknown {
+	if (Array.isArray(v)) return v.map(canon);
+	if (v && typeof v === 'object') {
+		return Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, canon((v as Record<string, unknown>)[k])]));
+	}
+	return v;
+}
+
+/** Whether a move sent again is the one already kept: its reply was lost, so the phone resends it; it gets OK, not
+ * « out of order ». The same number, side and throw. */
+export function isReplay(kept: { side: number; move: unknown } | null, side: 0 | 1, move: unknown): boolean {
+	return !!kept && kept.side === side && JSON.stringify(canon(kept.move)) === JSON.stringify(canon(move));
+}
+
 /** Whether a move's score and end hold together: no score goes down, a game ends when a side reaches its points, and a
  * side may declare itself the winner only with those points (the other side may win by this side's timeouts). */
 export function mayScore(points: number, before: [number, number], side: 0 | 1, call: MoveCall): string | null {

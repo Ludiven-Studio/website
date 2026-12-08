@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround } from './asyncGames.ts';
+import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround } from './asyncGames.ts';
 
 Deno.test("a friend's game keeps the ground chosen, anything else left to chance", () => {
 	assertEquals(parseGround({ surface: 3, pitch: 70 }), { surface: 3, pitch: 70 });
@@ -121,4 +121,14 @@ Deno.test('a body past its size is refused before it is parsed', async () => {
 Deno.test("a stranger has no side in another's game", () => {
 	assertEquals(sideOf({ host: 'a', guest: null }, 'b'), null);
 	assertEquals(sideOf({ host: 'a', guest: 'b' }, ''), null);
+});
+
+Deno.test('a move resent after a lost reply is the one kept: OK; any other move at that number is not', () => {
+	const move = { N: 4, Kind: 1, Vx: 0.1, Aim: [1.5, -2] };
+	const kept = { side: 0, move: { Aim: [1.5, -2], Kind: 1, N: 4, Vx: 0.1 } };
+	assert(isReplay(kept, 0, move), 'the same throw, keys in jsonb order');
+	assert(!isReplay(kept, 1, move), "the other side's");
+	assert(!isReplay(kept, 0, { ...move, Vx: 0.2 }), 'another throw');
+	assert(!isReplay(kept, 0, { ...move, Aim: [-2, 1.5] }), 'an array keeps its order');
+	assert(!isReplay(null, 0, move), 'nothing kept');
 });

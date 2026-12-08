@@ -29,6 +29,7 @@ import {
 	isMode,
 	isPoints,
 	isProto,
+	isReplay,
 	jsonOk,
 	MAX_ACTIVE,
 	mayMove,
@@ -172,6 +173,11 @@ async function move(player: string, b: Record<string, unknown>) {
 	const call = parseMove(b);
 	if (!call) throw new Refused('bad move');
 	const { g, side } = await game(String(b.id ?? ''), player);
+	if (call.n < Number(g.moves)) {
+		const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'replay') as
+			{ side: number; move: unknown } | null;
+		if (isReplay(kept, side, b.move)) return g;
+	}
 	const why = mayMove(g as { status: string; turn: number; moves: number; deadline: string | null }, side, call.n) ??
 		mayScore(Number(g.points), [Number(g.score0), Number(g.score1)], side, call);
 	if (why) throw new Refused(why, 409);
