@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, mayMove, newCode, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround } from './asyncGames.ts';
+import { CODE_RE, deadline, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround } from './asyncGames.ts';
 
 Deno.test("a friend's game keeps the ground chosen, anything else left to chance", () => {
 	assertEquals(parseGround({ surface: 3, pitch: 70 }), { surface: 3, pitch: 70 });
@@ -79,4 +79,46 @@ Deno.test('the list shows a game from the asking side, the code to its host only
 	assertEquals(view({ ...g, status: 'playing' }, 0).code, null);
 	assertEquals(view({ ...g, guest_kit: { Nick: 'B' } }, 1).them, { Nick: 'A' });
 	assertEquals(view(g, 1).seen, 1);
+});
+
+Deno.test('a move after its turn ended is refused, even before the expiry ran', () => {
+	const now = Date.parse('2026-12-08T10:00:00Z');
+	const g = { status: 'playing', turn: 1, moves: 7 };
+	assertEquals(mayMove({ ...g, deadline: '2026-12-08T10:00:01.000Z' }, 1, 7, now), null);
+	assertEquals(mayMove({ ...g, deadline: '2026-12-08T10:00:00.000Z' }, 1, 7, now), 'too late');
+	assertEquals(mayMove({ ...g, deadline: null }, 1, 7, now), null);
+});
+
+Deno.test('a replayed move, an old one, one ahead: out of order', () => {
+	const g = { status: 'playing', turn: 0, moves: 4 };
+	assertEquals(mayMove(g, 0, 3), 'out of order');
+	assertEquals(mayMove(g, 0, 5), 'out of order');
+	assertEquals(mayMove(g, 1, 4), 'not your turn');
+});
+
+Deno.test('a move cannot lower a score, nor declare its thrower the winner without the points', () => {
+	const call = (score: [number, number], over = false, winner: 0 | 1 | null = null) => ({ n: 9, next: 1 as const, score, over, winner });
+	assertEquals(mayScore(13, [4, 6], 0, call([7, 6])), null);
+	assertEquals(mayScore(13, [4, 6], 0, call([4, 5])), 'bad score', "the other's score went down");
+	assertEquals(mayScore(13, [4, 6], 0, call([4, 6], true, 0)), 'bad score', 'a win at 4');
+	assertEquals(mayScore(13, [10, 6], 0, call([13, 6], true, 0)), null);
+	assertEquals(mayScore(7, [5, 6], 0, call([5, 9], true, 1)), null, 'a point counted for the other side ends it');
+	assertEquals(mayScore(13, [4, 6], 0, call([4, 6], true, 1)), null, "the thrower's timeouts lose it");
+	assertEquals(mayScore(7, [5, 6], 0, call([8, 6])), 'bad score', 'the points reached, the game goes on');
+});
+
+Deno.test('a body past its size is refused before it is parsed', async () => {
+	const post = (body: string, headers: Record<string, string> = {}) => new Request('http://x/', { method: 'POST', body, headers });
+	assertEquals(await readBody(post('{"action":"list"}')), { action: 'list' });
+	assertEquals(await readBody(post('x'.repeat(MAX_BODY + 1))), 'too big');
+	assertEquals(await readBody(post('{}', { 'content-length': String(MAX_BODY + 1) })), 'too big', 'the declared size');
+	const stream = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(64_000)); } });
+	assertEquals(await readBody(new Request('http://x/', { method: 'POST', body: stream, duplex: 'half' } as RequestInit)), 'too big', 'an endless body');
+	assertEquals(await readBody(post('[1]')), null);
+	assertEquals(await readBody(post('not json')), null);
+});
+
+Deno.test("a stranger has no side in another's game", () => {
+	assertEquals(sideOf({ host: 'a', guest: null }, 'b'), null);
+	assertEquals(sideOf({ host: 'a', guest: 'b' }, ''), null);
 });

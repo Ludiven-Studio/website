@@ -32,11 +32,13 @@ import {
 	jsonOk,
 	MAX_ACTIVE,
 	mayMove,
+	mayScore,
 	newCode,
 	nextDeadline,
 	parseKit,
 	parseMove,
 	parseGround,
+	readBody,
 	sideOf,
 	firstTurn,
 	view,
@@ -170,7 +172,8 @@ async function move(player: string, b: Record<string, unknown>) {
 	const call = parseMove(b);
 	if (!call) throw new Refused('bad move');
 	const { g, side } = await game(String(b.id ?? ''), player);
-	const why = mayMove(g as { status: string; turn: number; moves: number }, side, call.n);
+	const why = mayMove(g as { status: string; turn: number; moves: number; deadline: string | null }, side, call.n) ??
+		mayScore(Number(g.points), [Number(g.score0), Number(g.score1)], side, call);
 	if (why) throw new Refused(why, 409);
 	const ins = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 	if (ins.error) throw new Refused('out of order', 409);
@@ -180,7 +183,8 @@ async function move(player: string, b: Record<string, unknown>) {
 		deadline: call.over ? null : nextDeadline(g.mode as 'daily1', g.deadline as string | null, side, call.next, now),
 		status: call.over ? 'over' : 'playing', winner: call.winner, reason: call.over ? 'score' : null,
 		[side === 0 ? 'seen0' : 'seen1']: call.n + 1, updated_at: new Date(now).toISOString(),
-	}).eq('id', g.id as string).eq('moves', call.n).eq('status', 'playing').select('*').maybeSingle();
+	}).eq('id', g.id as string).eq('moves', call.n).eq('status', 'playing').gt('deadline', new Date(now).toISOString())
+		.select('*').maybeSingle();
 	if (r.error || !r.data) {
 		await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n);
 		throw new Refused('out of order', 409);
@@ -224,9 +228,13 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 			return json({ game: view(g, sideOf(g as { host: string; guest: string | null }, player) ?? 0) });
 		}
 		case 'state': {
-			const { g } = await game(String(b.id ?? ''), player);
+			const { g, side } = await game(String(b.id ?? ''), player);
 			const k = b.k;
 			if (typeof k !== 'number' || !Number.isInteger(k) || k < 1 || k > (g.moves as number) || !jsonOk(b.state)) throw new Refused('bad state');
+			// The pitch after a move is its thrower's to give, never the other side's.
+			const last = must(await db.from('async_moves').select('side').eq('game', g.id as string).eq('n', k - 1).maybeSingle(), 'state') as
+				{ side: number } | null;
+			if (last?.side !== side) throw new Refused('not your move', 403);
 			must(await db.from('async_states').upsert({ game: g.id, k, state: b.state }), 'state');
 			return json({ ok: true });
 		}
@@ -268,12 +276,9 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 Deno.serve(async (req) => {
 	if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 	if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-	let body: Record<string, unknown>;
-	try {
-		body = await req.json();
-	} catch {
-		return json({ error: 'invalid JSON body' }, 400);
-	}
+	const body = await readBody(req);
+	if (body === 'too big') return json({ error: 'too big' }, 413);
+	if (!body) return json({ error: 'invalid JSON body' }, 400);
 	const player = await playerOf(req.headers.get('x-unity-token') ?? '');
 	if (!player) return json({ error: 'sign in first' }, 401);
 	try {

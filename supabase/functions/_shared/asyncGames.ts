@@ -10,6 +10,9 @@ export const MAX_ACTIVE = 10;
 /** A move, a ruling or a state bigger than this is refused: a real one is a few kilobytes. */
 export const MAX_JSON = 64_000;
 
+/** A request bigger than this is refused before it is parsed: a move and its ruling at their largest, and some room. */
+export const MAX_BODY = 160_000;
+
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
 
@@ -85,12 +88,57 @@ export function parseMove(b: Record<string, unknown>): MoveCall | null {
 	return { n, next, score: [score[0], score[1]], over, winner: over ? (winner as 0 | 1) : null };
 }
 
-/** Whether a move may be played: the game under way, its turn, the next number. */
-export function mayMove(game: { status: string; turn: number; moves: number }, side: 0 | 1, n: number): string | null {
+/** Whether a move may be played: the game under way, its turn not over, the side to play, the next number. */
+export function mayMove(
+	game: { status: string; turn: number; moves: number; deadline?: string | null },
+	side: 0 | 1,
+	n: number,
+	now = Date.now(),
+): string | null {
 	if (game.status !== 'playing') return 'not under way';
+	if (game.deadline && Date.parse(game.deadline) <= now) return 'too late';
 	if (game.turn !== side) return 'not your turn';
 	if (game.moves !== n) return 'out of order';
 	return null;
+}
+
+/** Whether a move's score and end hold together: no score goes down, a game ends when a side reaches its points, and a
+ * side may declare itself the winner only with those points (the other side may win by this side's timeouts). */
+export function mayScore(points: number, before: [number, number], side: 0 | 1, call: MoveCall): string | null {
+	if (call.score[0] < before[0] || call.score[1] < before[1]) return 'bad score';
+	const reached = call.score[0] >= points || call.score[1] >= points;
+	if (reached && !call.over) return 'bad score';
+	if (call.over && call.winner === side && call.score[side] < points) return 'bad score';
+	return null;
+}
+
+/** The body of a request as an object, null when it is not JSON, 'too big' past MAX_BODY bytes, read no further. */
+export async function readBody(req: Request, max = MAX_BODY): Promise<Record<string, unknown> | null | 'too big'> {
+	const declared = Number(req.headers.get('content-length') ?? NaN);
+	if (declared > max) return 'too big';
+	if (!req.body) return null;
+	const reader = req.body.getReader();
+	const parts: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.length;
+		if (size > max) {
+			await reader.cancel();
+			return 'too big';
+		}
+		parts.push(value);
+	}
+	const all = new Uint8Array(size);
+	let at = 0;
+	for (const p of parts) (all.set(p, at), at += p.length);
+	try {
+		const v = JSON.parse(new TextDecoder().decode(all));
+		return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+	} catch {
+		return null;
+	}
 }
 
 /** The turn's end after a move: kept while the same side plays on, a new one when the other side's turn comes. */
