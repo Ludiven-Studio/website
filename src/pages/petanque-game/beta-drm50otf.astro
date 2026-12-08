@@ -2,23 +2,23 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (c8092ec) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (0747f75c) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
-	version: '1.0.15',
-	date: '2026-11-20',
-	size: 90927213,
+	version: '1.0.26',
+	date: '2026-12-08',
+	size: 92009754,
 	android: '7.1',
-	sha256: '6ccdd92c919d3147dbb6394d1eaf952fe74fa01e56f61abe2119786362607700',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.15-beta13.apk',
+	sha256: '342e49ca8c14dad3807cf652d76e235c1adb00006825c4f2f7f98d4b2e2f618a',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.26-beta14.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 ---
 
 <BaseLayout
-	title="Pétanque Game β — version 1.0.15 | Ludiven Studio"
-	description="Version bêta Android de Pétanque Game 1.0.15, pour les testeurs."
+	title="Pétanque Game β — version 1.0.26 | Ludiven Studio"
+	description="Version bêta Android de Pétanque Game 1.0.26, pour les testeurs."
 	noindex
 >
 	<div class="wrapper beta-page stack gap-6">
@@ -39,13 +39,24 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
 			<ul>
-				<li>Parties en ligne en 7 ou en 13 points&nbsp;; les compteurs du multi sont à jour toutes les 5&nbsp;s.</li>
-				<li>Dans le menu de la partie&nbsp;: animations passées ou non, mode simple ou expert.</li>
-				<li>Une manche de coupe coupée par l'appli se reprend ou se rejoue&nbsp;: elle ne compte plus comme perdue.</li>
-				<li>Touche Retour d'Android&nbsp;: la pause en partie, «&nbsp;Quitter le jeu&nbsp;?&nbsp;» à l'accueil.</li>
-				<li>Classé&nbsp;: une coupure de connexion sans faute connue ne compte pour personne, et une seule partie classée à la fois par compte.</li>
-				<li>Une pub avant la finale des coupes&nbsp;; «&nbsp;Signaler&nbsp;» plus discret&nbsp;; les points de classement affichés en fin de partie.</li>
-				<li>Beaucoup de corrections&nbsp;: sauvegarde, achats, défis après minuit, rappels, connexion annulée.</li>
+				<li>
+					Jouer en groupe&nbsp;: crée un groupe d'amis jusqu'à 6 sur la page en ligne, invite-les, ils suivent le chef. À 4, 5 ou 6,
+					le groupe joue une partie privée, coupé en deux équipes.
+				</li>
+				<li>
+					Équipes en ligne avec de vrais joueurs (doublette, triplette)&nbsp;: une salle d'attente, l'ordinateur prend les places vides
+					ou celle d'un joueur coupé.
+				</li>
+				<li>Un joueur coupé a 30&nbsp;s pour revenir&nbsp;; un joueur sorti d'une partie de groupe y revient.</li>
+				<li>Jouer en ligne en invité, sans compte (parties non classées).</li>
+				<li>Carreau&nbsp;: un ralenti vu d'en haut&nbsp;; vibrations selon la force du choc.</li>
+				<li>Inviter un ami par message ou mail.</li>
+				<li>Nombreuses corrections de sauvegarde et de jeu en ligne.</li>
+			</ul>
+			<p><strong>À nous dire&nbsp;:</strong></p>
+			<ul>
+				<li>si un joueur est sorti d'une partie de groupe, dites-le avec l'heure&nbsp;;</li>
+				<li>tout blocage dans la salle d'attente, avec l'heure.</li>
 			</ul>
 		</section>
 

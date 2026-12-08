@@ -4415,3 +4415,19 @@
   revenue-iap (poussée sur origin) ; poussée sur main attend le mot de Raphaël, aucune fonction à déployer
 - 22:03 : commité et poussé à la demande de l'utilisateur : mes 9 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-08 — Pétanque Game : bêta 1.0.26 (beta14) (session release-publisher)
+- Statut : en cours (2026-12-08T17:36+01:00). Demande de l'utilisateur : (relayé par le Producer, Raphaël « ok publie »
+  le 08/12) publie la bêta 1.0.26 (beta14) de Pétanque Game pour les testeurs ; APK sur la prerelease
+  petanque-game-beta
+- Réservations actives : `src/pages/petanque-game/beta-drm50otf.astro`.
+- Ressources : serveur de dev sur le port 4398 ; eslint, `astro check`. Build annoncé ici avant.
+- 17:38 : APK envoyé sur la prerelease petanque-game-beta sous petanque-game-1.0.26-beta14.apk ; le lien sert sha256
+  342e49ca… (92 009 754 octets), com.ludivenstudio.petanquegame.beta 1.0.26 (100026), signature vérifiée.
+- 17:38 : Page (worktree D:/tmp/site-publish-game-beta14) : constante (1.0.26, 08/12, taille, sha, url GitHub), titre
+  et description en 1.0.26, main du jeu 0747f75c, les notes de la session Pétanque Game à la place de celles de la
+  1.0.15 (avec « À nous dire ») ; eslint et astro check OK, page vue en téléphone et bureau sombre, sans erreur
+  console. Lancement du build complet (écrit dist/, .astro/, public/vendor/ du worktree)…
+- 17:40 : build complet OK (278 pages, 0 erreur, précache 460 et liens 307 OK).
+- 17:40 : commité et poussé à la demande de l'utilisateur (« ok publie » de Raphaël relayé par le Producer) : ma page
+  et cette section seulement. Statut : terminé. Réservations libérées.
