@@ -5,11 +5,10 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, reviews, statsMessage, type Review, type Reviews, type StoreRating } from '../../lib/statsAdmin';
 import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Help, Pill, Tile } from './AdminParts';
+import { AppName, Fresh, Help, Pill, Tile } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const one = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 const COUNTRY = new Intl.DisplayNames(['fr'], { type: 'region' });
 const LANG = new Intl.DisplayNames(['fr'], { type: 'language' });
@@ -129,7 +128,7 @@ function Page({ data }: { data: Reviews }) {
 				<p>
 					Google Play : la note moyenne de Google, et chaque note avec son texte et notre réponse, d'après les exports
 					de la Play Console (mis à jour une fois par jour). Le nombre est celui des notes de ces exports. Les avis sont
-					relus toutes les 6 heures ; « Actualiser » les relit tout de suite.
+					relus toutes les heures ; « Actualiser » les relit tout de suite (au plus une fois par minute).
 				</p>
 			</Help>
 		</>
@@ -173,7 +172,7 @@ export default function AdminReviews() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{busy ? 'Lecture des stores…' : data ? `Relevé le ${when(data.generatedAt)}${data.cached ? ' (gardé 6 heures)' : ''}` : ''}
+					{busy ? 'Lecture des stores…' : data ? <Fresh at={data.generatedAt} source="reviews" /> : ''}
 				</span>
 				{data?.play === 'closed' && <Pill tone="warn">Google Play : accès pas encore ouvert</Pill>}
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>

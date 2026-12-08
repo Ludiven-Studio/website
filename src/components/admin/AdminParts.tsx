@@ -1,5 +1,6 @@
 // The admin pages' small visual pieces: key-figure tiles, labelled bars, a stacked bar per day, state pills.
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { freshLine, type CachedSource } from '../../lib/freshness';
 import { appColor } from '../../lib/appColors';
 
 /** The style that gives an element its app's colour as --app. */
@@ -157,4 +158,15 @@ export function ShortTable({ head, rows, more }: { head: string[]; rows: { key: 
 			)}
 		</>
 	);
+}
+
+/** When a cached figure was read and when the next reading comes, kept current every minute. */
+export function Fresh({ at, source, label, className = 'as-fresh' }: { at: string | null | undefined; source: CachedSource; label?: string; className?: string }) {
+	const [now, setNow] = useState(() => new Date());
+	useEffect(() => {
+		const id = window.setInterval(() => setNow(new Date()), 60_000);
+		return () => window.clearInterval(id);
+	}, []);
+	const line = freshLine(at, source, now, label);
+	return line ? <small className={className}>{line}</small> : null;
 }

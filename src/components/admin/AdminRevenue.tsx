@@ -15,14 +15,15 @@ import { SOURCES, income, periodLine, since, type IncomeApp, type Source } from 
 import { inAppLines, type Cuts } from '../../lib/inAppChain';
 import { InAppSales, useCuts } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Help, Pill, Tile, appStyle } from './AdminParts';
+import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, appStyle } from './AdminParts';
 
 const PLATFORMS: Record<string, string> = { android: 'Android', ios: 'iOS' };
 const int = new Intl.NumberFormat('fr-FR');
 const at = (d: string) => new Date(`${d}T12:00:00Z`);
 const dayLabel = (d: string): string => at(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const firstLabel = (d: string): string => (d.endsWith('-01') ? `1er ${at(d).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' })}` : dayLabel(d));
-const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+// LevelPlay takes AdMob's revenue a few times a day and settles it the next day; its report gives no time of its own.
+const PARTIAL_DAY = 'Le dernier jour reste partiel : AdMob arrive par paliers, définitif le lendemain';
 /** « Depuis le 1er novembre ». */
 const Since = (monthStart: string): string => since(monthStart).replace(/^d/, 'D');
 
@@ -87,7 +88,7 @@ function Income({ ads, orders, apple, seen, fx, cuts }: { ads: Revenue | null; o
 			<div className="ak-tiles">
 				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={eur(month.total)} sub={<>{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
 				<Tile label={`30 derniers jours · ${range(first, last)}`} value={eur(last30.total)} sub={<>{last30.sum}{last30.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
-				<Tile label={`Publicité · ${since(r.monthStart)}`} value={eur(r.month.ads.net)} sub="LevelPlay, toutes régies" />
+				<Tile label={`Publicité · ${since(r.monthStart)}`} value={eur(r.month.ads.net)} sub={<>LevelPlay, toutes régies<br />{PARTIAL_DAY}</>} />
 				<Tile label={`Achats intégrés · ${since(r.monthStart)}`} value={eur(r.month.play.net + r.month.appstore.net)} sub={`Google Play ${eur(r.month.play.net)} · App Store ${eur(r.month.appstore.net)}`} />
 			</div>
 			{month.net && <p className="ak-note">{month.net.replace(/^n/, 'N')}.</p>}
@@ -340,7 +341,9 @@ export default function AdminRevenue() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{data ? `Relevé le ${when(data.generatedAt)}${data.cached ? ' (gardé une heure)' : ''}` : busy ? 'Lecture de LevelPlay…' : ''}
+					{data ? <Fresh at={data.generatedAt} source="revenue" label="Pubs relevées" /> : busy ? 'Lecture de LevelPlay…' : ''}
+					{orders.data && <Fresh at={orders.data.generatedAt} source="orders" label="Google Play relevé" />}
+					{apple.data && <Fresh at={apple.data.generatedAt} source="appstore" label="App Store relevé" />}
 				</span>
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
 			</div>

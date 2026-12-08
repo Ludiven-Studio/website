@@ -16,7 +16,7 @@ import type { Live, Overview } from '../../lib/statsAdmin';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
-import { AppName, Help } from './AdminParts';
+import { AppName, Fresh, Help } from './AdminParts';
 import { projectHref, projectKey, topProjects, type TopBy } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -24,7 +24,7 @@ const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR',
 // The studio's apps in the order of their colours.
 const APPS = ['Pétanque Game', "Dragon's Gems", 'Pétanque Meet', 'Nino Rush', 'Pétanque Scan'];
 
-interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; top?: boolean }
+interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; fresh?: ReactNode; top?: boolean }
 type Build = { name: string; version: string; date: Date | null };
 type Money = HomeMoney & { why: string };
 const TICK_MS = 60_000;
@@ -49,6 +49,7 @@ export default function AdminHome() {
 	const [statsError, setStatsError] = useState<string | null>(null);
 	const [ads, setAds] = useState<number | null>(null);
 	const [ad, setAd] = useState<ReturnType<typeof campaignTile>>(null);
+	const [adAt, setAdAt] = useState<string | null>(null);
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
@@ -90,6 +91,7 @@ export default function AdminHome() {
 			campaigns().then((r) => {
 				const tile = campaignTile(r.campaigns);
 				setAd(tile);
+				setAdAt(r.generatedAt);
 				if (tile) note('taps', tile.taps);
 			}).catch(() => undefined);
 			board().then((b) => {
@@ -170,14 +172,17 @@ export default function AdminHome() {
 				...(ov ? statsLines(ov) : []),
 				counted && money ? weekLine(counted, money.why) : undefined,
 			],
+			fresh: ov && <Fresh at={ov.generatedAt} source="overview" />,
 		},
 		{
 			href: '/admin/revenus/', title: 'Revenus', text: 'La publicité et les achats intégrés, en euros.',
 			figure: month.figure, ...(counted ? badge(`revenue:${counted.monthStart}`, '€') : {}), lines: month.lines,
+			fresh: money?.money && <Fresh at={money.money.generatedAt} source="revenue" label="Pubs relevées" />,
 		},
 		{
 			href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.',
 			figure: ad?.figure, ...badge('taps'), lines: ad?.lines ?? [],
+			fresh: ad && <Fresh at={adAt} source="campaigns" />,
 		},
 		{
 			href: '/admin/versions/', title: 'Versions', text: 'Chaque appli sur les stores, chez les testeurs et sur main.',
@@ -187,6 +192,7 @@ export default function AdminHome() {
 		{
 			href: '/admin/avis/', title: 'Avis', text: 'Les notes et les avis des stores, appli par appli.',
 			figure: stars?.figure, ...badge('reviews'), lines: stars?.lines ?? [],
+			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" />,
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.',
@@ -253,6 +259,7 @@ export default function AdminHome() {
 								</span>
 							) : <em>{t.text}</em>}
 							{t.lines?.filter(Boolean).map((l) => <small key={l}>{l}</small>)}
+							{t.fresh}
 						</a>
 					</li>
 				))}

@@ -388,6 +388,8 @@ try {
 			const reload = !!process.env.SNAP_RELOAD && path === '/admin/';
 			bumped = false;
 			if (reload) await page.clock.install();
+			// The mocks are read at NOW: the page's clock a few minutes later gives the « Relevé à » lines a real age.
+			else await page.clock.setFixedTime(new Date(NOW + 4 * 60_000));
 			await page.goto(server.base + path, { waitUntil: 'networkidle' });
 			if (reload) {
 				await page.waitForSelector('.ah-tile strong');
