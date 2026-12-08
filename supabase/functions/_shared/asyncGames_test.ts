@@ -1,0 +1,124 @@
+import { assert, assertEquals } from 'jsr:@std/assert@1';
+import { CODE_RE, deadline, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround } from './asyncGames.ts';
+
+Deno.test("a friend's game keeps the ground chosen, anything else left to chance", () => {
+	assertEquals(parseGround({ surface: 3, pitch: 70 }), { surface: 3, pitch: 70 });
+	assertEquals(parseGround({ surface: -1, pitch: -1 }), { surface: null, pitch: null });
+	assertEquals(parseGround({ surface: 4, pitch: 0 }), { surface: null, pitch: null });
+	assertEquals(parseGround({}), { surface: null, pitch: null });
+	assertEquals(view({ surface: null, pitch: 30 }, 0).surface, -1);
+	assertEquals(view({ surface: 2, pitch: 30 }, 0).pitch, 30);
+});
+
+Deno.test('the toss reads the seed as the phones do: its ninth bit', () => {
+	assertEquals(tossOf(0), 0);
+	assertEquals(tossOf(0x100), 1);
+	assertEquals(tossOf(0x7fffffff), 1);
+	assertEquals(tossOf(0x7ffffeff), 0);
+});
+
+Deno.test('the first jack: the toss from protocol 16, the host before it', () => {
+	assertEquals(firstTurn(0x100, '16'), 1);
+	assertEquals(firstTurn(0x100, '15'), 0);
+	assertEquals(firstTurn(0x000, '16'), 0);
+	assertEquals(firstTurn(0x100, undefined), 0);
+});
+
+Deno.test('a friend code is six characters nobody misreads', () => {
+	for (let i = 0; i < 200; i++) assert(CODE_RE.test(newCode()));
+	assertEquals(newCode(() => 0), 'AAAAAA');
+	assert(!CODE_RE.test('ABCDE0') && !CODE_RE.test('ABCDEI'), 'no 0, no I');
+});
+
+Deno.test('a turn lasts its mode: 1 or 3 days', () => {
+	const now = Date.parse('2026-12-02T10:00:00Z');
+	assertEquals(deadline('daily1', now), '2026-12-03T10:00:00.000Z');
+	assertEquals(deadline('daily3', now), '2026-12-05T10:00:00.000Z');
+});
+
+Deno.test('the turn keeps its end while the same side plays on, a new one when it passes', () => {
+	const now = Date.parse('2026-12-02T10:00:00Z');
+	assertEquals(nextDeadline('daily1', '2026-12-02T20:00:00.000Z', 0, 0, now), '2026-12-02T20:00:00.000Z');
+	assertEquals(nextDeadline('daily1', '2026-12-02T20:00:00.000Z', 0, 1, now), '2026-12-03T10:00:00.000Z');
+});
+
+Deno.test('only the side to play moves, in order, in a game under way', () => {
+	const g = { status: 'playing', turn: 1, moves: 7 };
+	assertEquals(mayMove(g, 1, 7), null);
+	assertEquals(mayMove(g, 0, 7), 'not your turn');
+	assertEquals(mayMove(g, 1, 6), 'out of order');
+	assertEquals(mayMove({ ...g, status: 'over' }, 1, 7), 'not under way');
+});
+
+Deno.test('the host is side 0, the guest side 1, a stranger none', () => {
+	const g = { host: 'a', guest: 'b' };
+	assertEquals(sideOf(g, 'a'), 0);
+	assertEquals(sideOf(g, 'b'), 1);
+	assertEquals(sideOf(g, 'c'), null);
+});
+
+Deno.test('a move call is checked before anything is written', () => {
+	const ok = { n: 3, next: 1, score: [2, 5], move: { Vx: 1 }, ruling: { N: 3 } };
+	assertEquals(parseMove(ok)?.n, 3);
+	assertEquals(parseMove({ ...ok, next: 2 }), null);
+	assertEquals(parseMove({ ...ok, score: [14, 0] }), null);
+	assertEquals(parseMove({ ...ok, over: true }), null, 'an end names its winner');
+	assertEquals(parseMove({ ...ok, over: true, winner: 0 })?.winner, 0);
+	assertEquals(parseMove({ ...ok, move: 'x'.repeat(10) }), null);
+});
+
+Deno.test('a kit keeps only what the game shows', () => {
+	assertEquals(parseKit({ Nick: 'Bébert'.repeat(10), Rating: 1234.6, Extra: 'x' })?.Nick, 'BébertBébertBébertBébertBébert');
+	assertEquals(parseKit({ Rating: 1e9 })?.Rating, 5000);
+	assertEquals(parseKit(null), null);
+});
+
+Deno.test('the list shows a game from the asking side, the code to its host only while open', () => {
+	const g = { id: 'x', status: 'open', code: 'ABCDEF', host_kit: { Nick: 'A' }, guest_kit: null, seen0: 2, seen1: 1 };
+	assertEquals(view(g, 0).code, 'ABCDEF');
+	assertEquals(view({ ...g, status: 'playing' }, 0).code, null);
+	assertEquals(view({ ...g, guest_kit: { Nick: 'B' } }, 1).them, { Nick: 'A' });
+	assertEquals(view(g, 1).seen, 1);
+});
+
+Deno.test('a move after its turn ended is refused, even before the expiry ran', () => {
+	const now = Date.parse('2026-12-08T10:00:00Z');
+	const g = { status: 'playing', turn: 1, moves: 7 };
+	assertEquals(mayMove({ ...g, deadline: '2026-12-08T10:00:01.000Z' }, 1, 7, now), null);
+	assertEquals(mayMove({ ...g, deadline: '2026-12-08T10:00:00.000Z' }, 1, 7, now), 'too late');
+	assertEquals(mayMove({ ...g, deadline: null }, 1, 7, now), null);
+});
+
+Deno.test('a replayed move, an old one, one ahead: out of order', () => {
+	const g = { status: 'playing', turn: 0, moves: 4 };
+	assertEquals(mayMove(g, 0, 3), 'out of order');
+	assertEquals(mayMove(g, 0, 5), 'out of order');
+	assertEquals(mayMove(g, 1, 4), 'not your turn');
+});
+
+Deno.test('a move cannot lower a score, nor declare its thrower the winner without the points', () => {
+	const call = (score: [number, number], over = false, winner: 0 | 1 | null = null) => ({ n: 9, next: 1 as const, score, over, winner });
+	assertEquals(mayScore(13, [4, 6], 0, call([7, 6])), null);
+	assertEquals(mayScore(13, [4, 6], 0, call([4, 5])), 'bad score', "the other's score went down");
+	assertEquals(mayScore(13, [4, 6], 0, call([4, 6], true, 0)), 'bad score', 'a win at 4');
+	assertEquals(mayScore(13, [10, 6], 0, call([13, 6], true, 0)), null);
+	assertEquals(mayScore(7, [5, 6], 0, call([5, 9], true, 1)), null, 'a point counted for the other side ends it');
+	assertEquals(mayScore(13, [4, 6], 0, call([4, 6], true, 1)), null, "the thrower's timeouts lose it");
+	assertEquals(mayScore(7, [5, 6], 0, call([8, 6])), 'bad score', 'the points reached, the game goes on');
+});
+
+Deno.test('a body past its size is refused before it is parsed', async () => {
+	const post = (body: string, headers: Record<string, string> = {}) => new Request('http://x/', { method: 'POST', body, headers });
+	assertEquals(await readBody(post('{"action":"list"}')), { action: 'list' });
+	assertEquals(await readBody(post('x'.repeat(MAX_BODY + 1))), 'too big');
+	assertEquals(await readBody(post('{}', { 'content-length': String(MAX_BODY + 1) })), 'too big', 'the declared size');
+	const stream = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(64_000)); } });
+	assertEquals(await readBody(new Request('http://x/', { method: 'POST', body: stream, duplex: 'half' } as RequestInit)), 'too big', 'an endless body');
+	assertEquals(await readBody(post('[1]')), null);
+	assertEquals(await readBody(post('not json')), null);
+});
+
+Deno.test("a stranger has no side in another's game", () => {
+	assertEquals(sideOf({ host: 'a', guest: null }, 'b'), null);
+	assertEquals(sideOf({ host: 'a', guest: 'b' }, ''), null);
+});
