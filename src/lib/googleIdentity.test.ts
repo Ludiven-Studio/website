@@ -7,8 +7,18 @@ describe('the admin pages’ Google button', () => {
 		expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 		const a = await makeNonce(), b = await makeNonce();
 		expect(a.hashed).toBe(await sha256Hex(a.raw));
-		expect(a.raw).toMatch(/^[A-Za-z0-9]{40,}$/);
+		expect(a.raw).toMatch(/^[0-9a-f]{64}$/);
 		expect(a.raw).not.toBe(b.raw);
+	});
+
+	it('always makes a 64-character hex nonce', async () => {
+		const seen = new Set<string>();
+		for (let i = 0; i < 2000; i++) {
+			const { raw } = await makeNonce();
+			expect(raw).toMatch(/^[0-9a-f]{64}$/);
+			seen.add(raw);
+		}
+		expect(seen.size).toBe(2000);
 	});
 
 	it('is used on the admin pages only, so Meet’s map keeps its own brand on the redirect', () => {
