@@ -13,7 +13,7 @@
 import { googleToken, parseCsv, readBucket, readKey } from './playSales.mjs';
 
 export const REVIEWS_KEY = 'reviews';
-export const REVIEWS_CACHE_MINUTES = 360;
+export const REVIEWS_CACHE_MINUTES = 60;
 export const REVIEWS_MAX = 300;
 const DAY = 86_400_000;
 const STORAGE = 'https://storage.googleapis.com/storage/v1';

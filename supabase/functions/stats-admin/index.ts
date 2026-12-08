@@ -2,9 +2,9 @@
 // only: each app's visitors, purchases, sign-ins, house ads and retention, read from the self-hosted Umami with a
 // view-only user, cached 10 minutes in admin_stats_cache; and the studio board of /admin/versions/ (studio_board,
 // written by the studio's board.py); and the ad revenue of /admin/revenus/, read from the LevelPlay Reporting API
-// and cached an hour in admin_stats_cache; and the Google Play orders of /admin/stats/, read from the Play Console's
+// and cached 10 minutes in admin_stats_cache; and the Google Play orders of /admin/stats/, read from the Play Console's
 // sales reports in Cloud Storage and cached an hour; and the stores' ratings and reviews of /admin/avis/ (the
-// public iTunes lookup, and the Play Console's exports in the same bucket), cached 6 hours. The logic is in
+// public iTunes lookup, and the Play Console's exports in the same bucket), cached an hour. « Actualiser » skips a cache at least a minute old. The logic is in
 // _shared/statsAdmin.mjs, _shared/playSales.mjs and _shared/storeReviews.mjs.
 //
 // Secrets: UMAMI_URL (https://stats.ludiven-studio.fr), UMAMI_USER and UMAMI_PASSWORD (the view-only

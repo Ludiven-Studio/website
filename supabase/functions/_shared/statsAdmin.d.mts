@@ -132,6 +132,7 @@ export interface StatsEnv {
 }
 
 export const CACHE_MINUTES: number;
+export const REFRESH_MIN_MINUTES: number;
 export const CACHE_KEY: string;
 export const PERIODS: { d1: number; d7: number; d28: number };
 export const RETENTION_DAYS: number;

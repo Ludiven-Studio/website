@@ -79,7 +79,7 @@ export function board(): Promise<Board> {
 	return call<Board>({ action: 'board' });
 }
 
-/** The ad revenue of /admin/revenus/ (LevelPlay), cached an hour unless refresh. */
+/** The ad revenue of /admin/revenus/ (LevelPlay), cached 10 minutes unless refresh. */
 export function revenue(refresh = false): Promise<Revenue> {
 	return call<Revenue>({ action: 'revenue', refresh });
 }
@@ -89,7 +89,7 @@ export function appStore(refresh = false): Promise<AppStoreSales> {
 	return call<AppStoreSales>({ action: 'appstore', refresh });
 }
 
-/** The stores' ratings and reviews of the studio's apps (iTunes lookup and the Play Console's exports), cached 6 hours. */
+/** The stores' ratings and reviews of the studio's apps (iTunes lookup and the Play Console's exports), cached an hour. */
 /** The paid campaigns per day: visits from each ad, store taps, spend (/admin/campagnes/). */
 export function campaigns(refresh = false): Promise<Campaigns> {
 	return call<Campaigns>({ action: 'campaigns', refresh });
