@@ -13,6 +13,7 @@ import { LIVE_RELOAD_MS, NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import type { Live, Overview } from '../../lib/statsAdmin';
+import pgVersion from '../../../public/jeux/petanque/version.json';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
@@ -23,6 +24,8 @@ const int = new Intl.NumberFormat('fr-FR');
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 // The studio's apps in the order of their colours.
 const APPS = ['Pétanque Game', "Dragon's Gems", 'Pétanque Meet', 'Nino Rush', 'Pétanque Scan'];
+// With « presence »: « lobby », Pétanque Game 1.0.26 on counts in Unity's sessions and no longer beats app-presence.
+const LOBBY = (pgVersion as { presence?: string }).presence === 'lobby' ? ['Pétanque Game'] : [];
 
 interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; fresh?: ReactNode; top?: boolean }
 type Build = { name: string; version: string; date: Date | null };
@@ -155,7 +158,7 @@ export default function AdminHome() {
 		const d = moved.delta[key];
 		return d ? { delta: deltaLabel(d, unit), up: d > 0 } : {};
 	};
-	const present = now ? liveTile(now) : null;
+	const present = now ? liveTile(now, LOBBY) : null;
 	const top = topProjects(ov, counted?.apps ?? null, topBy);
 	const tiles: Tile[] = [
 		{

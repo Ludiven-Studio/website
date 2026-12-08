@@ -104,6 +104,12 @@ describe('admin home live card', () => {
 		]);
 	});
 
+	it('says when the beats come only from versions before Lobby', () => {
+		const apps = [{ name: 'Pétanque Game', live: 4, source: 'presence' as const, minutes: 6, umami: 9 }, { name: 'Nino Rush', live: 1, source: 'umami' as const, minutes: 5 }];
+		expect(liveTile({ generatedAt: '', errors: [], apps }, ['Pétanque Game']).lines.map(nbsp)).toEqual(['Pétanque Game : 4 en jeu · versions avant 1.0.26 · 9 actifs', 'Nino Rush : 1 visiteur (5 min)']);
+		expect(liveTile({ generatedAt: '', errors: [], apps: [{ ...apps[0], umami: undefined }] }, ['Pétanque Game']).lines.map(nbsp)).toEqual(['Pétanque Game : 4 téléphones en jeu (6 min) · versions avant 1.0.26']);
+	});
+
 	it('keeps the beating app on its line at 0', () => {
 		const t = liveTile({ generatedAt: '', errors: [], apps: [{ name: 'Pétanque Game', live: 0, source: 'presence', minutes: 6 }] });
 		expect(t).toEqual({ total: 0, lines: ['Pétanque Game : 0 téléphone en jeu (6 min)'] });
