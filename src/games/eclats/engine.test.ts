@@ -16,6 +16,7 @@ import {
 	endlessStep,
 	entryEdge,
 	fifthNow,
+	crossAt,
 	findGroups,
 	nextCentre,
 	play,
@@ -260,15 +261,59 @@ describe('the shape rule (test page only)', () => {
 		expect(s.cells.some((x) => x?.id === left.id)).toBe(true);
 	});
 
-	it('a T of 5 leaps to a jewel, a line of 4 charges', () => {
-		const t = blank(STRICT);
-		[0, 1, 2].forEach((c) => put(t, B, c, 'gem', 1));
-		put(t, B - 1, 1, 'gem', 1);
-		put(t, B - 2, 1, 'gem', 1);
-		expect(swipeDown(t).fused.map((f) => f.rank)).toEqual([3]);
+	it('a line of 4 charges', () => {
 		const line = blank(STRICT);
 		[0, 1, 2, 3].forEach((c) => put(line, B, c, 'gem', 1));
 		expect(swipeDown(line).fused.map((f) => f.rank)).toEqual([2]);
+	});
+
+	/** A T: the bottom row's first three cells, and a stem of two up from its middle. */
+	const tee = (s: State): void => {
+		[0, 1, 2].forEach((c) => put(s, B, c, 'gem', 1));
+		put(s, B - 1, 1, 'gem', 1);
+		put(s, B - 2, 1, 'gem', 1);
+	};
+
+	it('a T clears its whole row and column: other colours, a chest and a rock, and fuses nothing', () => {
+		const s = blank({ goal: 5, ...STRICT });
+		tee(s);
+		put(s, B, 4, 'gem', 2);
+		put(s, B, 5, 'chest');
+		put(s, 2, 1, 'rock');
+		const b = swipeDown(s);
+		expect(b.crosses).toEqual([{ cell: at(B, 1), color: 1 }]);
+		expect(b.fused).toEqual([]);
+		expect(b.opened).toEqual([at(B, 5)]);
+		const gone = new Set(b.popped.map((p) => p.cell));
+		for (let c = 0; c < N; c++) if (c !== 3) expect(gone.has(at(B, c)), `row cell ${c}`).toBe(true);
+		expect(gone.has(at(2, 1))).toBe(true);
+		expect(b.popped.find((p) => p.cell === at(2, 1))?.kind).toBe('rock');
+	});
+
+	it('a + has its centre as the cross', () => {
+		const s = blank(STRICT);
+		[[3, 2], [3, 3], [3, 4], [2, 3], [4, 3]].forEach(([r, c]) => put(s, r, c, 'gem', 1));
+		expect(crossAt(findGroups(s)[0])).toBe(at(3, 3));
+	});
+
+	it('an L of 5 and a line of 5 still leap to a jewel', () => {
+		const l = blank(STRICT);
+		[0, 1, 2].forEach((c) => put(l, B, c, 'gem', 1));
+		put(l, B - 1, 0, 'gem', 1);
+		put(l, B - 2, 0, 'gem', 1);
+		expect(crossAt(findGroups(l)[0])).toBe(-1);
+		const lb = swipeDown(l);
+		expect([lb.crosses, lb.fused.map((f) => f.rank)]).toEqual([[], [3]]);
+		const line = blank(STRICT);
+		[0, 1, 2, 3, 4].forEach((c) => put(line, B, c, 'gem', 1));
+		expect(swipeDown(line).fused.map((f) => f.rank)).toEqual([3]);
+	});
+
+	it('with the rule off, a T fuses into a jewel as before', () => {
+		const s = blank();
+		tee(s);
+		const b = swipeDown(s);
+		expect([b.crosses, b.fused.map((f) => f.rank)]).toEqual([[], [3]]);
 	});
 });
 

@@ -1,7 +1,8 @@
 // The stores' ratings and reviews of the studio's apps, for /admin/avis/ (stats-admin's « reviews » action).
 // - App Store: the public iTunes lookup (no key), one call per app and country: the average and the count of
-//   ratings in each country. The written reviews need an App Store Connect key with the Customer Support role:
-//   not read yet.
+//   ratings in each country. The written reviews come from the app's public page (?see-all=reviews), read in each
+//   country where it has ratings: Apple embeds about ten per country there, its own pick. Its review RSS feed
+//   answers with no entries since at least December 2026, and the API needs a Customer Support key.
 // - Google Play: the Play Console's exports in the developer's Cloud Storage bucket (the same service account as
 //   playSales.mjs), reviews/reviews_<package>_<YYYYMM>.csv (every rating, its text and our reply) and
 //   stats/ratings/ratings_<package>_<YYYYMM>_overview.csv (the average of the day and overall). The account needs
@@ -13,19 +14,23 @@
 import { googleToken, parseCsv, readBucket, readKey } from './playSales.mjs';
 
 export const REVIEWS_KEY = 'reviews';
-export const REVIEWS_CACHE_MINUTES = 360;
+export const REVIEWS_CACHE_MINUTES = 60;
 export const REVIEWS_MAX = 300;
 const DAY = 86_400_000;
 const STORAGE = 'https://storage.googleapis.com/storage/v1';
 const LOOKUP = 'https://itunes.apple.com/lookup';
+const APP_PAGE = 'https://apps.apple.com';
+/** App Store pages read in one pass: one per app and rated country. */
+export const APPLE_PAGES_MAX = 20;
 
-/** The studio's apps in the stores; `app` is the admin pages' key (src/lib/appColors.ts). */
+/** The studio's apps in the stores; `app` is the admin pages' key (src/lib/appColors.ts). game: Google Play shows
+ *  community posts (players' questions and answers) on a game's listing, which no API or export gives. */
 export const STORE_APPS = [
-	{ app: 'petanque-game', name: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', bundle: 'com.ludivenstudio.petanquegame' },
-	{ app: 'petanque-scan', name: 'Pétanque Scan', package: 'com.raphbenpro.petanquear', bundle: 'com.raphbenpro.petanquear' },
-	{ app: 'petanque-meet', name: 'Pétanque Meet', package: 'com.ludivenstudio.petanquemeet', bundle: 'com.ludivenstudio.petanquemeet' },
-	{ app: 'dragon-gems', name: "Dragon's Gems", package: 'com.ludivenstudio.dragonsgems', bundle: 'com.ludivenstudio.dragonsgems' },
-	{ app: 'nino-rush', name: 'Nino Rush', package: 'com.ludivenstudio.ninorush', bundle: 'com.ludivenstudio.ninorush' },
+	{ app: 'petanque-game', name: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', bundle: 'com.ludivenstudio.petanquegame', game: true },
+	{ app: 'petanque-scan', name: 'Pétanque Scan', package: 'com.raphbenpro.petanquear', bundle: 'com.raphbenpro.petanquear', game: false },
+	{ app: 'petanque-meet', name: 'Pétanque Meet', package: 'com.ludivenstudio.petanquemeet', bundle: 'com.ludivenstudio.petanquemeet', game: false },
+	{ app: 'dragon-gems', name: "Dragon's Gems", package: 'com.ludivenstudio.dragonsgems', bundle: 'com.ludivenstudio.dragonsgems', game: true },
+	{ app: 'nino-rush', name: 'Nino Rush', package: 'com.ludivenstudio.ninorush', bundle: 'com.ludivenstudio.ninorush', game: true },
 ];
 
 /** The App Store countries read: the store languages' main markets. */
@@ -47,6 +52,7 @@ export function readLookup(body, bundle, country) {
 	if (!r) return null;
 	return {
 		country,
+		id: num(r.trackId) ?? 0,
 		average: num(r.averageUserRating) ?? 0,
 		count: num(r.userRatingCount) ?? 0,
 		version: typeof r.version === 'string' ? r.version : '',
@@ -69,18 +75,95 @@ export async function appStoreRatings(fetchFn, apps = STORE_APPS, countries = CO
 			errors.push(`App Store (${c}) : ${String(e?.message ?? e).slice(0, 80)}`);
 		}
 	}
+	const pages = [];
 	const out = apps.map((a) => {
 		const live = answers.map(([c, body]) => readLookup(body, a.bundle, c)).filter(Boolean);
 		if (!live.length) return { app: a.app, store: 'appstore', live: false, average: null, count: 0, countries: [], version: '', url: '' };
 		const fr = live.find((c) => c.country === 'fr') ?? live[0];
 		const rated = live.filter((c) => c.count > 0).sort((x, y) => y.count - x.count || x.country.localeCompare(y.country));
+		for (const c of rated) if (c.id) pages.push({ app: a.app, name: a.name, id: c.id, country: c.country });
 		return {
 			app: a.app, store: 'appstore', live: true, ...combine(rated),
 			countries: rated.map((c) => ({ country: c.country, average: round2(c.average), count: c.count })),
 			version: fr.version, url: fr.url.replace(/\/[a-z]{2}\/app\//, '/app/'),
 		};
 	});
-	return { apps: out, errors };
+	return { apps: out, errors, pages };
+}
+
+/** Where a JSON value that starts at `from` ends (one past its closing brace), skipping strings; -1 if it never does. */
+function jsonEnd(text, from) {
+	let depth = 0;
+	for (let i = from; i < text.length; i++) {
+		const ch = text[i];
+		if (ch === '"') {
+			for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === '\\') i++;
+		} else if (ch === '{' || ch === '[') depth++;
+		else if (ch === '}' || ch === ']') {
+			depth--;
+			if (depth === 0) return i + 1;
+		}
+	}
+	return -1;
+}
+
+const REVIEW_MARK = '{"$kind":"Review",';
+
+/** The written reviews an App Store page embeds in its data, each once: stars, title, text, date, our reply. null
+ *  when the page does not hold the data this reads (Apple changed it). */
+export function readAppStorePage(html, app, country, id) {
+	if (!html.includes('"$kind":"Shelf"')) return null;
+	const out = [];
+	const seen = new Set();
+	for (let i = html.indexOf(REVIEW_MARK); i >= 0; i = html.indexOf(REVIEW_MARK, i + REVIEW_MARK.length)) {
+		const end = jsonEnd(html, i);
+		if (end < 0) break;
+		let r;
+		try {
+			r = JSON.parse(html.slice(i, end));
+		} catch {
+			continue;
+		}
+		const stars = num(r.rating);
+		const at = millis(null, r.date);
+		const key = String(r.id ?? `${r.date}-${r.title}`);
+		if (!stars || stars < 1 || stars > 5 || !at || seen.has(key)) continue;
+		seen.add(key);
+		const reply = cell(r.response?.contents, 2000);
+		out.push({
+			app, store: 'appstore', stars, at,
+			title: cell(r.title, 200),
+			text: cell(r.contents, 4000),
+			lang: '', version: '',
+			reply: reply || null,
+			replyAt: reply ? millis(null, r.response?.date) : null,
+			link: `https://appstoreconnect.apple.com/apps/${id}/distribution`,
+			country,
+			source: `${APP_PAGE}/${country}/app/id${id}?see-all=reviews`,
+		});
+	}
+	return out;
+}
+
+/** The written reviews of each rated app and country, one page after the other. read: the pages read, with how
+ *  many reviews each held. */
+export async function appStoreReviews(fetchFn, pages) {
+	const reviews = [];
+	const read = [];
+	const errors = [];
+	for (const p of pages.slice(0, APPLE_PAGES_MAX)) {
+		try {
+			const res = await fetchFn(`${APP_PAGE}/${p.country}/app/id${p.id}?see-all=reviews&platform=iphone`);
+			if (!res.ok) throw new Error(String(res.status));
+			const got = readAppStorePage(await res.text(), p.app, p.country, p.id);
+			if (!got) throw new Error('page illisible');
+			reviews.push(...got);
+			read.push({ app: p.app, country: p.country, count: got.length });
+		} catch (e) {
+			errors.push(`App Store ${p.name} (${p.country}), avis : ${String(e?.message ?? e).slice(0, 80)}`);
+		}
+	}
+	return { reviews, read, errors };
 }
 
 /** A report file's text: UTF-16 with its BOM (Google's exports), or UTF-8. */
@@ -218,21 +301,24 @@ export function recent(reviews, now, days = 30) {
 	return combine(reviews.filter((r) => Date.parse(r.at) >= from).map((r) => ({ average: r.stars, count: 1 })));
 }
 
-/** Both stores: each app's ratings per store, the reviews newest first, and what could not be read. */
+/** Both stores: each app's ratings per store, the reviews newest first, and what could not be read. last30 counts
+ *  Google's reviews only: its exports hold every rating, the App Store page only Apple's pick of written ones. */
 export async function storeReviews(env, fetchFn, now) {
-	const [apple, play] = await Promise.all([
-		appStoreRatings(fetchFn),
+	const [{ apple, texts }, play] = await Promise.all([
+		appStoreRatings(fetchFn).then(async (apple) => ({ apple, texts: await appStoreReviews(fetchFn, apple.pages) })),
 		!env.PLAY_REPORTS_KEY || !env.PLAY_REPORTS_BUCKET
 			? Promise.resolve({ status: 'unset', apps: [], reviews: [], errors: [] })
 			: playRatings(env, fetchFn, now).catch((e) => ({ status: 'error', apps: [], reviews: [], errors: [`Google Play : ${String(e?.message ?? e).slice(0, 160)}`] })),
 	]);
-	const reviews = play.reviews.sort((a, b) => b.at.localeCompare(a.at));
+	const reviews = [...play.reviews, ...texts.reviews].sort((a, b) => b.at.localeCompare(a.at));
 	const apps = STORE_APPS.map((a) => {
-		const mine = reviews.filter((r) => r.app === a.app);
+		const playListed = play.apps.find((x) => x.app === a.app)?.live;
 		return {
 			app: a.app, name: a.name,
 			stores: [apple.apps.find((x) => x.app === a.app), play.apps.find((x) => x.app === a.app)].filter(Boolean),
-			last30: recent(mine, now),
+			last30: recent(play.reviews.filter((r) => r.app === a.app), now),
+			// Unread when Google's exports were not read: the listing is linked all the same.
+			posts: a.game && playListed !== false ? `https://play.google.com/store/apps/details?id=${a.package}` : '',
 		};
 	});
 	return {
@@ -240,6 +326,7 @@ export async function storeReviews(env, fetchFn, now) {
 		play: play.status,
 		apps,
 		reviews: reviews.slice(0, REVIEWS_MAX),
-		errors: [...apple.errors, ...play.errors],
+		applePages: texts.read,
+		errors: [...apple.errors, ...texts.errors, ...play.errors],
 	};
 }

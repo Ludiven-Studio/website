@@ -8,6 +8,8 @@ import { startServer } from './preview-server.mjs';
 import { revenueSummary } from '../supabase/functions/_shared/statsAdmin.mjs';
 import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
 import { projectStats } from '../supabase/functions/_shared/projectStats.mjs';
+import { ordersByMonth } from '../supabase/functions/_shared/playSales.mjs';
+import { CHART_COUNTRIES, GENRE_NAMES, RANK_APPS, RANK_WORDS } from '../supabase/functions/_shared/storeRanks.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -146,10 +148,11 @@ const ORDER_PLAN = [
 ];
 const APP_OF = { coins1: 'Pétanque Game', coins2: 'Pétanque Game', coins3: 'Pétanque Game', no_ads: 'Pétanque Game', hearts: "Dragon's Gems", coins_m: "Dragon's Gems", premium: 'Pétanque Scan', full: 'Nino Rush' };
 const CURRENCY = { CH: 'CHF', CA: 'CAD' };
+const PACKAGE = { 'Pétanque Game': 'com.ludivenstudio.petanquegame', "Dragon's Gems": 'com.ludivenstudio.dragonsgems', 'Pétanque Scan': 'com.raphbenpro.petanquear', 'Nino Rush': 'com.ludivenstudio.ninorush' };
 // Google's item price is before tax, the charged amount with the buyer's country's VAT.
 const VAT = { FR: 0.2, BE: 0.21, CH: 0.081, CA: 0.05 };
 const orders = ORDER_PLAN.map(([product, price, country], i) => ({
-	at: ago(6 + i * 41), app: APP_OF[product], package: '', product, country,
+	at: ago(6 + i * 41), app: APP_OF[product], package: PACKAGE[APP_OF[product]], product, country,
 	status: i === 4 ? 'refund' : i === 9 ? 'cancelled' : 'charged',
 	currency: CURRENCY[country] ?? 'EUR', price: Math.round((price / (1 + VAT[country])) * 100) / 100, charged: price,
 }));
@@ -159,7 +162,19 @@ const totals = Object.values(orders.filter((o) => o.status === 'charged').reduce
 	t.charged = Math.round((t.charged + o.charged) * 100) / 100;
 	return m;
 }, {}));
-const ORDERS = { generatedAt: ago(3), from: ago(720), orders, totals, errors: [] };
+const playMonth = (month, app, orders, charged) => ({ month, app, package: PACKAGE[app], currency: 'EUR', orders, price: Math.round((charged / 1.2) * 100) / 100, charged });
+const PLAY_MONTHS = [
+	playMonth('2026-07', 'Pétanque Game', 3, 11.97), playMonth('2026-08', 'Pétanque Game', 5, 18.95), playMonth('2026-08', 'Pétanque Scan', 1, 9.99),
+	playMonth('2026-09', 'Pétanque Game', 9, 31.91), playMonth('2026-09', "Dragon's Gems", 2, 9.48), playMonth('2026-10', 'Pétanque Game', 7, 24.93),
+	playMonth('2026-10', 'Pétanque Scan', 1, 9.99), playMonth('2026-10', 'Nino Rush', 1, 3.99),
+];
+// Google's earnings of the closed months: what it pays, after VAT and its 15 %.
+const earned = (m) => ({ month: m.month, package: m.package, app: m.app, currency: 'EUR', charges: m.orders, charge: m.charged, tax: Math.round((m.price - m.charged) * 100) / 100, fee: -Math.round(m.price * 0.15 * 100) / 100, net: Math.round(m.price * 0.85 * 100) / 100 });
+const ORDERS = {
+	generatedAt: ago(3), from: ago(720), orders, totals, errors: [],
+	monthsFrom: '2026-06', months: [...PLAY_MONTHS, ...ordersByMonth(orders).filter((m) => m.month === '2026-11')],
+	earnings: PLAY_MONTHS.map(earned), earningsStatus: 'ok', cut: { rate: 0.15, samples: 29 },
+};
 
 const KIND_PLAN = ['real', 'real', 'real', 'tester', 'real', 'unchecked', 'real', 'beta', 'real', 'real', 'dev', 'real', 'promo', 'real'];
 const ITEM_PLAN = ['coins2', 'no_ads', 'coins1', 'coins2', 'hearts', 'coins3', 'premium', 'coins2', 'coins_m', 'no_ads', 'full', 'coins1', 'wardrobe', 'coins2'];
@@ -209,18 +224,35 @@ const PROMO = {
 	] },
 };
 
-const appleSale = (date, app, proceeds, currency = 'EUR', gross = proceeds / 0.7) => ({ date, app, units: 1, proceeds, currency, gross: Math.round(gross * 100) / 100, grossCurrency: currency });
+const TITLES = { 'Pétanque Game': ['Sans publicité', 'FR'], 'Pétanque Scan': ['Premium', 'FR'], "Dragon's Gems": ['Coffre de gemmes', 'BE'] };
+const appleSale = (date, app, proceeds, currency = 'EUR', gross = proceeds / 0.7) => ({ date, app, product: TITLES[app][0], country: currency === 'USD' ? 'US' : TITLES[app][1], units: 1, proceeds, currency, gross: Math.round(gross * 100) / 100, grossCurrency: currency });
+const appleMonth = (month, app, units, gross) => ({ month, app, units, proceeds: Math.round((gross / 1.2) * 0.85 * 100) / 100, currency: 'EUR', gross, grossCurrency: 'EUR' });
 const APPSTORE = {
 	generatedAt: ago(0.5), from: '2026-10-25', to: '2026-11-22', errors: [], cached: true,
 	sales: [
 		appleSale('2026-11-03', 'Pétanque Game', 3.49), appleSale('2026-11-09', 'Pétanque Scan', 6.99), appleSale('2026-11-14', "Dragon's Gems", 4.89),
 		appleSale('2026-11-18', 'Pétanque Game', 2.09, 'USD', 2.99), appleSale('2026-11-21', 'Pétanque Scan', 6.99), appleSale('2026-10-29', 'Pétanque Game', 1.39),
 	],
+	monthsFrom: '2026-06', cut: { rate: 0.15, samples: 11 },
+	months: [
+		appleMonth('2026-08', 'Pétanque Scan', 1, 9.99), appleMonth('2026-09', 'Pétanque Game', 2, 5.98), appleMonth('2026-09', 'Pétanque Scan', 1, 9.99),
+		appleMonth('2026-10', 'Pétanque Game', 3, 6.97), appleMonth('2026-10', "Dragon's Gems", 1, 6.99),
+		appleMonth('2026-11', 'Pétanque Game', 2, 7.92), appleMonth('2026-11', 'Pétanque Scan', 2, 19.98), appleMonth('2026-11', "Dragon's Gems", 1, 6.91),
+	],
 };
 const RATES = { generatedAt: ago(2), date: '2026-11-20', perEur: { EUR: 1, USD: 1.0512, CHF: 0.9381, CAD: 1.4702 }, cached: true };
 
 const rating = (app, store, average, count, countries = []) => ({ app, store, live: count >= 0, average: count ? average : null, count: Math.max(0, count), countries, version: '', url: store === 'play' ? `https://play.google.com/store/apps/details?id=x.${app}` : `https://apps.apple.com/app/${app}/id1` });
 const review = (app, h, stars, text, reply = null) => ({ app, store: 'play', stars, at: ago(h), title: '', text, lang: 'fr', version: '1.0.24', reply, replyAt: reply ? ago(h - 2) : null, link: 'https://play.google.com/apps/publish?account=1&reviewid=x' });
+const appleReview = (app, id, country, h, stars, title, text, reply = null) => ({
+	app, store: 'appstore', stars, at: ago(h), title, text, lang: '', version: '', reply, replyAt: reply ? ago(h - 20) : null,
+	link: `https://appstoreconnect.apple.com/apps/${id}/distribution`, country, source: `https://apps.apple.com/${country}/app/id${id}?see-all=reviews`,
+});
+const APPLE_LIST = [
+	appleReview('petanque-game', 6827514133, 'fr', 11, 5, 'Jeu excellent', 'Premier jeu de pétanque où je me régale vraiment ! Ce serait bien d’avoir le tir de précision à toutes les distances.'),
+	appleReview('petanque-game', 6827514133, 'es', 100, 5, 'Bueno', 'Para iPhone cuando actualizan ???', 'Gracias, la nueva versión ya está disponible.'),
+	appleReview('petanque-game', 6827514133, 'fr', 260, 1, 'Nul', 'On peut même pas tirer', 'Dans la nouvelle version, un tutoriel explique comment tirer.'),
+];
 const REVIEW_LIST = [
 	review('nino-rush', 5, 5, "Ma fille de 7 ans adore, les mondes sont superbes et Nino est trop mignon. On attend la suite !"),
 	review('petanque-game', 20, 2, "Le jeu se fige après la 3e mène sur mon Galaxy A14, dommage car le reste est bien fait.", 'Merci, la 1.0.20 corrige ce blocage : dites-nous si ça va mieux.'),
@@ -231,14 +263,15 @@ const REVIEW_LIST = [
 ];
 const REVIEWS = {
 	generatedAt: ago(1), play: process.env.SNAP_PLAY_CLOSED ? 'closed' : 'ok', cached: true, errors: [],
-	reviews: process.env.SNAP_PLAY_CLOSED ? [] : REVIEW_LIST,
+	reviews: [...(process.env.SNAP_PLAY_CLOSED ? [] : REVIEW_LIST), ...APPLE_LIST].sort((a, b) => b.at.localeCompare(a.at)),
+	applePages: [{ app: 'petanque-game', country: 'fr', count: 2 }, { app: 'petanque-game', country: 'es', count: 1 }, { app: 'nino-rush', country: 'fr', count: 0 }],
 	apps: [
 		{ app: 'petanque-game', name: 'Pétanque Game', stores: [rating('petanque-game', 'appstore', 1, 1, [{ country: 'fr', average: 1, count: 1 }]), rating('petanque-game', 'play', 4.21, 38)], last30: { average: 2, count: 1 } },
 		{ app: 'petanque-scan', name: 'Pétanque Scan', stores: [rating('petanque-scan', 'appstore', 5, 1, [{ country: 'fr', average: 5, count: 1 }]), rating('petanque-scan', 'play', 4.6, 12)], last30: { average: 5, count: 1 } },
 		{ app: 'petanque-meet', name: 'Pétanque Meet', stores: [rating('petanque-meet', 'appstore', 0, 0), rating('petanque-meet', 'play', 3.9, 9)], last30: { average: 1, count: 1 } },
 		{ app: 'dragon-gems', name: "Dragon's Gems", stores: [rating('dragon-gems', 'appstore', 5, 1, [{ country: 'fr', average: 5, count: 1 }]), rating('dragon-gems', 'play', 4.4, 7)], last30: { average: 4, count: 1 } },
 		{ app: 'nino-rush', name: 'Nino Rush', stores: [rating('nino-rush', 'appstore', 4.5, 6, [{ country: 'fr', average: 4.5, count: 4 }, { country: 'be', average: 4.5, count: 2 }]), rating('nino-rush', 'play', 4.25, 4)], last30: { average: 4, count: 2 } },
-	].map((a) => (process.env.SNAP_PLAY_CLOSED ? { ...a, stores: a.stores.filter((s) => s.store === 'appstore'), last30: { average: null, count: 0 } } : a)),
+	].map((a) => ({ ...a, posts: ['petanque-game', 'dragon-gems', 'nino-rush'].includes(a.app) ? `https://play.google.com/store/apps/details?id=x.${a.app}` : '' })).map((a) => (process.env.SNAP_PLAY_CLOSED ? { ...a, stores: a.stores.filter((s) => s.store === 'appstore'), last30: { average: null, count: 0 } } : a)),
 };
 
 // Who is in each app now: Pétanque Game from app-presence, the others from Umami's active visitors.
@@ -312,7 +345,32 @@ const PROJECT = {
 		screens: [cnt('/games', 210), cnt('/map', 160), cnt('/game', 120), cnt('/tournaments', 70), cnt('/profile', 41)],
 	}),
 };
-const ANSWERS = { db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
+// The ranks as read by hand on 2026-12-09 (PG 34th in sports games in France, 54th in Belgium, 67th grossing there),
+// with 40 days of made-up history for Pétanque Game's lines.
+const RANK_GENRES = { 'petanque-game': [6014, 7015, 7016], 'petanque-scan': [6004, 6002], 'petanque-meet': [6004, 6005], 'dragon-gems': [6014, 7012, 7003], 'nino-rush': [6014, 7001, 7002] };
+const RANKED = { 'petanque-game|fr|free|7016': 34, 'petanque-game|be|free|7016': 54, 'petanque-game|be|grossing|7016': 67 };
+const SEARCHED = {
+	'appstore|fr|pétanque': { 'petanque-game': 4, 'petanque-scan': 31, 'petanque-meet': 48 }, 'appstore|fr|jeu de boules': { 'petanque-game': 48 },
+	'appstore|us|petanque': { 'petanque-game': 2, 'petanque-meet': 13, 'petanque-scan': 14 }, 'appstore|us|bocce': { 'petanque-game': 12 },
+	'appstore|es|petanca': { 'petanque-game': 3 }, 'play|fr|pétanque': { 'petanque-game': 1, 'petanque-scan': 24 }, 'play|fr|boules': { 'petanque-game': 11 },
+};
+const rankCharts = RANK_APPS.flatMap((a) => CHART_COUNTRIES.flatMap((country) => ['free', 'grossing'].flatMap((list) => RANK_GENRES[a.app].map((genre) => ({
+	app: a.app, country, list, genre, genreName: GENRE_NAMES[genre], rank: RANKED[`${a.app}|${country}|${list}|${genre}`] ?? null, depth: 100,
+})))));
+const rankSearches = ['appstore', 'play'].flatMap((store) => RANK_WORDS.filter((w) => store === 'appstore' || w.country === 'fr').flatMap((w) => RANK_APPS
+	.filter((a) => w.apps.includes(a.app) || SEARCHED[`${store}|${w.country}|${w.word}`]?.[a.app])
+	.map((a) => ({ app: a.app, store, country: w.country, word: w.word, rank: SEARCHED[`${store}|${w.country}|${w.word}`]?.[a.app] ?? null, depth: store === 'play' ? 30 : 180 }))));
+const parisDayOf = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+const rankHistory = [...rankCharts.map((c) => ({ ...c, store: 'appstore', scope: String(c.genre) })), ...rankSearches.map((s) => ({ ...s, list: 'search', scope: s.word }))]
+	.filter((l) => l.rank != null && l.app === 'petanque-game')
+	.flatMap((l) => Array.from({ length: 40 }, (_, i) => {
+		const wobble = Math.round(Math.sin((i + l.rank) * 0.7) * Math.max(1, l.rank * 0.15) + (i - 40) * -0.25 * (l.rank > 20 ? 1 : 0.1));
+		const rank = l.rank + wobble;
+		// Out of the list some days, as a real chart line is.
+		return i % 9 === 4 && l.rank > 40 ? null : { day: parisDayOf(NOW - (40 - i) * 86_400_000), app: l.app, store: l.store, list: l.list, country: l.country, scope: l.scope, rank: Math.max(1, rank) };
+	}).filter(Boolean));
+const RANKS = { generatedAt: ago(1.5), apps: RANK_APPS.map(({ app, name }) => ({ app, name })), charts: rankCharts, searches: rankSearches, errors: [], history: rankHistory };
+const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
 // SNAP_RELOAD=1: the home read once, then again 10 minutes later with 15 more visitors, one wait done and $1 more
@@ -388,6 +446,8 @@ try {
 			const reload = !!process.env.SNAP_RELOAD && path === '/admin/';
 			bumped = false;
 			if (reload) await page.clock.install();
+			// The mocks are read at NOW: the page's clock a few minutes later gives the « Relevé à » lines a real age.
+			else await page.clock.setFixedTime(new Date(NOW + 4 * 60_000));
 			await page.goto(server.base + path, { waitUntil: 'networkidle' });
 			if (reload) {
 				await page.waitForSelector('.ah-tile strong');

@@ -70,17 +70,19 @@ export function houseAdLines(o: Overview): string[] {
 
 /** The « En ce moment » card: everyone there now, then one line per app with its source, the busiest first.
  *  A count that did not come is left out of the total and says so on its line. */
-export function liveTile(l: Live): { total: number; lines: string[] } {
+/** `lobby`: apps whose recent versions count in Unity's sessions, so their beats come only from older phones. */
+export function liveTile(l: Live, lobby: readonly string[] = []): { total: number; lines: string[] } {
 	const total = l.apps.reduce((n, a) => n + (a.live ?? 0), 0);
 	const lines = l.apps
 		.filter((a) => a.live !== 0 || a.source === 'presence')
 		.map((a) => {
 			const n = a.live;
 			if (n === null) return `${nameOf(a.name)} : non lu`;
+			const old = a.source === 'presence' && lobby.includes(a.name) ? ' · versions avant 1.0.26' : '';
 			// A beating app also shows Umami's figure: phones on screen (6 min) and players who did something (5 min).
-			if (a.source === 'presence' && a.umami != null) return `${nameOf(a.name)} : ${int.format(n)} en jeu · ${int.format(a.umami)} actif${a.umami > 1 ? 's' : ''}`;
+			if (a.source === 'presence' && a.umami != null) return `${nameOf(a.name)} : ${int.format(n)} en jeu${old} · ${int.format(a.umami)} actif${a.umami > 1 ? 's' : ''}`;
 			const what = a.source === 'presence' ? `téléphone${n > 1 ? 's' : ''} en jeu` : `visiteur${n > 1 ? 's' : ''}`;
-			return `${nameOf(a.name)} : ${int.format(n)} ${what} (${a.minutes} min)`;
+			return `${nameOf(a.name)} : ${int.format(n)} ${what} (${a.minutes} min)${old}`;
 		});
 	const quiet = l.apps.filter((a) => a.live === 0 && a.source !== 'presence').length;
 	if (quiet) lines.push(`${quiet} autre${quiet > 1 ? 's' : ''} site${quiet > 1 ? 's' : ''} sans personne`);

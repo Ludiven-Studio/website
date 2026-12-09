@@ -7,11 +7,19 @@ import LangSwitch from '../../components/LangSwitch.astro';
 <BaseLayout
 	title="Conditions d'utilisation de l'application Dragon Gems Swipe | Ludiven Studio"
 	description="Conditions générales d'utilisation et de vente du jeu mobile Dragon Gems Swipe : compte facultatif, pièces et cœurs, achats, vidéos publicitaires, classements et franc-jeu, responsabilité, droit applicable."
-	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/' }}
+	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/', es: '/es/dragons-gems/cgu/', de: '/de/dragons-gems/cgu/', it: '/it/dragons-gems/cgu/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="fr" href="/en/dragons-gems/cgu/" />
+			<LangSwitch
+				lang="fr"
+				links={[
+					{ lang: 'en', href: '/en/dragons-gems/cgu/' },
+					{ lang: 'es', href: '/es/dragons-gems/cgu/' },
+					{ lang: 'de', href: '/de/dragons-gems/cgu/' },
+					{ lang: 'it', href: '/it/dragons-gems/cgu/' },
+				]}
+			/>
 			<Hero
 				title="Conditions d'utilisation — Dragon Gems Swipe"
 				tagline="Des pièces pour le jeu, et du franc-jeu aux classements."
@@ -20,7 +28,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 
 		<p class="updated">
 			Application <strong>Dragon Gems Swipe</strong> (<code>com.ludivenstudio.dragonsgems</code>) — dernière
-			mise à jour&nbsp;: 5 novembre 2026.
+			mise à jour&nbsp;: 7 décembre 2026.
 		</p>
 
 		<div class="summary">
@@ -28,7 +36,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<ul>
 				<li>Le jeu est <strong>gratuit</strong> et se joue sans compte. Des packs de pièces et les «&nbsp;Cœurs illimités&nbsp;» s'achètent, mais tous les niveaux se jouent sans rien acheter.</li>
 				<li>Les pièces et les cœurs <strong>n'ont aucune valeur en argent</strong>&nbsp;: ils ne s'échangent pas, ne se revendent pas et ne se remboursent pas, sauf là où la loi l'impose.</li>
-				<li>Les achats passent par <strong>Google Play ou l'App Store</strong>. Sans compte, ta progression et tes pièces ne sont que sur ton téléphone&nbsp;: désinstaller l'application les efface.</li>
+				<li>Les achats passent par <strong>Google Play ou l'App Store</strong>. Sans compte, ta progression et tes pièces sont gardées sur ton téléphone, avec une copie dans sa sauvegarde Android ou iCloud si elle est activée&nbsp;; sans cette copie, désinstaller l'application les efface. Seul un compte les retrouve sur une autre plateforme.</li>
 				<li>Aux classements&nbsp;: <strong>pas de triche, pas de pseudo injurieux</strong>. Un pseudo ou un score qui ne respecte pas ces règles peut être retiré.</li>
 			</ul>
 		</div>
@@ -74,8 +82,9 @@ import LangSwitch from '../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>4. Compte (facultatif)</h2>
 			<p>
-				Le Jeu se joue <strong>sans compte</strong>&nbsp;: ta progression est alors gardée sur ton téléphone
-				seulement, et la désinstallation ou un changement de téléphone la fait perdre. Pour la sauvegarder en
+				Le Jeu se joue <strong>sans compte</strong>&nbsp;: ta progression est alors gardée sur ton téléphone,
+				avec une copie dans la sauvegarde Android ou iCloud de l'appareil si elle est activée (voir la politique de
+				confidentialité, §10)&nbsp;; sans cette copie, la désinstallation ou un changement de téléphone la fait perdre. Pour la sauvegarder en
 				ligne et la retrouver sur un autre appareil, tu peux te connecter avec ton compte <strong>Google</strong>
 				ou <strong>Apple</strong>, depuis les Réglages. Ce compte est le <strong>compte Ludiven Studio</strong>,
 				qui sert aussi à l'application Pétanque Meet et au site.
@@ -108,7 +117,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<ul>
 				<li>Les pièces et les cœurs sont une <strong>licence d'utilisation personnelle</strong> dans le Jeu. Tu n'en es pas propriétaire.</li>
 				<li>Ils <strong>n'ont aucune valeur en argent</strong>&nbsp;: ils ne se convertissent pas en argent, ne s'échangent pas entre joueurs, ne se revendent pas et ne se remboursent pas, sauf là où la loi l'impose.</li>
-				<li>Sans compte, ils ne sont que sur ton téléphone et <strong>disparaissent si tu désinstalles l'application</strong>. Connecté, ton trésor est aussi gardé en ligne, jusqu'à la suppression de ton compte&nbsp;; tes cœurs, eux, restent sur le téléphone.</li>
+				<li>Sans compte, ils sont gardés sur ton téléphone, avec une copie dans sa sauvegarde Android ou iCloud si elle est activée&nbsp;; sans cette copie, ils <strong>disparaissent si tu désinstalles l'application</strong>. Connecté, ton trésor est aussi gardé en ligne, jusqu'à la suppression de ton compte&nbsp;; tes cœurs, eux, restent sur le téléphone.</li>
 				<li>L'éditeur peut faire évoluer les prix en pièces, les gains et la difficulté des niveaux. Des pièces obtenues par une erreur du Jeu, par la triche ou par un achat remboursé peuvent être retirées.</li>
 			</ul>
 		</section>
@@ -162,7 +171,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				reste plus, continuer un niveau perdu, doubler ton cadeau du jour, des pièces dans la boutique. Jamais
 				pendant le défi du jour, le mode infini ou le défi du sommet. Les vidéos publicitaires de Unity (Unity
 				Ads et ironSource Ads, par Unity LevelPlay) ne te sont proposées que si tu les as acceptées
-				(«&nbsp;Accepter&nbsp;», ou plus tard dans Réglages › «&nbsp;Choix publicitaires&nbsp;»)&nbsp;; sinon, ce sont
+				(«&nbsp;Oui, selon mon profil&nbsp;», ou plus tard dans Réglages › «&nbsp;Choix publicitaires&nbsp;»)&nbsp;; sinon, ce sont
 				des vidéos de nos autres jeux. Le choix des annonces relève de Unity&nbsp;: l'éditeur n'en contrôle pas le
 				contenu et ne répond pas des produits ou services qu'elles présentent. Ton accord et les données
 				utilisées sont décrits dans la <a href="/dragons-gems/confidentialite/#publicite">politique de

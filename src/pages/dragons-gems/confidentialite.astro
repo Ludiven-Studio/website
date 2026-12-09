@@ -7,11 +7,19 @@ import LangSwitch from '../../components/LangSwitch.astro';
 <BaseLayout
 	title="Confidentialité de l'application Dragon Gems Swipe | Ludiven Studio"
 	description="Politique de confidentialité de l'application mobile Dragon Gems Swipe : jeu sans compte, compte Google ou Apple facultatif, classements publics, vidéos publicitaires facultatives, achats intégrés, suppression du compte, droits RGPD."
-	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/' }}
+	alternates={{ fr: '/dragons-gems/confidentialite/', en: '/en/dragons-gems/confidentialite/', es: '/es/dragons-gems/confidentialite/', de: '/de/dragons-gems/confidentialite/', it: '/it/dragons-gems/confidentialite/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="fr" href="/en/dragons-gems/confidentialite/" />
+			<LangSwitch
+				lang="fr"
+				links={[
+					{ lang: 'en', href: '/en/dragons-gems/confidentialite/' },
+					{ lang: 'es', href: '/es/dragons-gems/confidentialite/' },
+					{ lang: 'de', href: '/de/dragons-gems/confidentialite/' },
+					{ lang: 'it', href: '/it/dragons-gems/confidentialite/' },
+				]}
+			/>
 			<Hero
 				title="Confidentialité — Dragon Gems Swipe"
 				tagline="Seuls ton pseudo et ton score sont publics. Les vidéos publicitaires, c'est toi qui choisis."
@@ -22,7 +30,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			Cette politique concerne <strong>l'application mobile Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) et ses classements, partagés avec le jeu du site
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Le reste du site a sa
-			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 3 décembre 2026 (le registre des achats et récompenses, lié à ton compte).
+			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 8 décembre 2026 (la sauvegarde Android et iCloud de ta progression).
 		</p>
 
 		<div class="summary">
@@ -220,13 +228,13 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			</p>
 			<p>
 				<strong>Ton accord.</strong> Avant la première vidéo, le jeu te demande si tu acceptes les vidéos
-				publicitaires de Unity («&nbsp;Accepter&nbsp;» ou «&nbsp;Refuser&nbsp;»)&nbsp;; elle renvoie aussi à la
+				publicitaires de Unity («&nbsp;Oui, selon mon profil&nbsp;» ou «&nbsp;Non, juste nos jeux&nbsp;»)&nbsp;; elle renvoie aussi à la
 				<a href="/publicite/societes/">liste des sociétés concernées</a>. Le module de Unity ne démarre
-				qu'après «&nbsp;Accepter&nbsp;». Après «&nbsp;Refuser&nbsp;», Unity ne reçoit rien&nbsp;: les récompenses
+				qu'après «&nbsp;Oui, selon mon profil&nbsp;». Après «&nbsp;Non, juste nos jeux&nbsp;», Unity ne reçoit rien&nbsp;: les récompenses
 				passent par des vidéos de nos autres jeux et applis, téléchargées depuis notre site, et le jeu te
 				propose une fois par session d'activer les vidéos de Unity&nbsp;; «&nbsp;Activer les pubs&nbsp;» vaut
-				alors «&nbsp;Accepter&nbsp;». Ton choix vaut six mois, puis le jeu te le redemande. Tu peux changer d'avis
-				à tout moment&nbsp;: Réglages › «&nbsp;Choix publicitaires&nbsp;». Sur iPhone, après «&nbsp;Accepter&nbsp;»
+				alors «&nbsp;Oui, selon mon profil&nbsp;». Ton choix vaut six mois, puis le jeu te le redemande. Tu peux changer d'avis
+				à tout moment&nbsp;: Réglages › «&nbsp;Choix publicitaires&nbsp;». Sur iPhone, après «&nbsp;Oui, selon mon profil&nbsp;»
 				ou «&nbsp;Activer les pubs&nbsp;», Apple te demande l'autorisation de suivi&nbsp;; sans elle,
 				l'identifiant publicitaire de l'iPhone n'est pas utilisé et les vidéos ne sont pas adaptées à tes centres
 				d'intérêt, ce qui vaut aussi, pour Unity, refus de la vente de tes données au sens des lois des États
@@ -317,7 +325,10 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>une copie de la liste et des images des vidéos de nos autres jeux et applis, pour les montrer sans attendre le réseau&nbsp;; elle ne contient rien sur toi. Les vidéos, elles, sont lues en ligne, sauf une, livrée avec l'application.</li>
 			</ul>
 			<p>
-				Tout cela reste sur l'appareil et disparaît quand tu désinstalles l'application.
+				Tout cela reste sur l'appareil et disparaît quand tu désinstalles l'application, sauf la copie de ta progression dans la sauvegarde de ton téléphone (ci-dessous).
+			</p>
+			<p>
+				<strong>Sauvegarde du téléphone.</strong> Depuis la version 1.4.0, sur Android, une copie de ta progression (étoiles, pièces, trésor, cœurs, records, cadeau du jour, coffres, Cœurs illimités, ce que tu as déjà vu de l'histoire et des tutoriels, et numéros de tes derniers achats) va dans la sauvegarde Android de ton propre compte Google, si elle est activée. Android la rend après une réinstallation ou sur un nouveau téléphone. Elle n'a ni ton pseudo, ni ton compte, ni l'identifiant technique des classements, ni ton choix sur les pubs. Cette sauvegarde est à toi&nbsp;: Google la garde dans ton compte, nous ne la recevons pas, et tu la gères dans les réglages d'Android. Sur iPhone et iPad, quand tu n'es pas connecté à un compte, la même copie va dans le stockage iCloud du jeu, sur ton identifiant Apple&nbsp;: elle te rend ta progression après une réinstallation ou sur un autre iPhone ou iPad du même identifiant, tant que rien n'y a encore été joué. Les appareils ne mettent pas leurs progressions en commun&nbsp;: une nouvelle installation récupère la dernière copie envoyée, et pour jouer sur plusieurs appareils, c'est un compte qu'il te faut. Cette copie ne contient que ta progression&nbsp;: aucun identifiant de toi, de ton compte, de ton installation ni de ton appareil. Connecté, c'est la sauvegarde en ligne de ton compte qui compte&nbsp;: iCloud n'est alors ni lu ni écrit. Apple la garde, nous ne la recevons pas&nbsp;; tu l'effaces en désactivant iCloud pour le jeu, ou dans Réglages › ton nom › iCloud › Gérer le stockage › Dragon's Gems. Supprimer l'application ne l'efface pas. Comme pour toute application, la sauvegarde de l'appareil (iCloud ou ordinateur) contient aussi les données du jeu.
 			</p>
 			<p>
 				Si tu les acceptes, les <strong>rappels</strong> (le cadeau du jour, les cœurs pleins de Bijou) sont
@@ -364,7 +375,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>ce compte servant aussi à Pétanque Meet, ce qu'il y détient est effacé ou anonymisé de la même façon (voir la <a href="/petanque-meet/confidentialite/">politique de Pétanque Meet</a>).</li>
 			</ul>
 			<p>
-				La progression enregistrée sur ton téléphone reste&nbsp;; désinstaller l'application l'efface.
+				La progression enregistrée sur ton téléphone reste&nbsp;; désinstaller l'application l'efface. Sa copie dans la sauvegarde Android ou iCloud de ton appareil (voir §10) n'est pas chez nous&nbsp;: tu la gères toi-même.
 			</p>
 			<p>
 				Tes scores des classements ne sont pas rattachés à ton compte&nbsp;: ils restent sous ton pseudo. Pour
@@ -401,7 +412,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<h2>14. Mineurs</h2>
 			<p>
 				Le jeu ne s'adresse pas aux enfants de moins de 13 ans et se joue sans compte. Si tu as moins de
-				15 ans, demande à tes parents avant de répondre «&nbsp;Accepter&nbsp;» sur les vidéos, avant un
+				15 ans, demande à tes parents avant de répondre «&nbsp;Oui, selon mon profil&nbsp;» sur les vidéos, avant un
 				achat et avant de te connecter avec un compte. Choisis un pseudo qui n'est pas ton vrai nom. Si tu es
 				parent et souhaites faire supprimer un compte ou un pseudo, écris-nous&nbsp;: nous le supprimerons.
 			</p>

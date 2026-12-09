@@ -10,11 +10,10 @@ import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Help, Meter, Pill, Tile, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
+import { AppName, Bars, DayStack, Fresh, Help, Meter, Pill, Tile, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (x: number | null | undefined): string => (x == null ? '–' : `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`);
-const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const short = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const RESULT_NAMES: Record<string, string> = { ok: 'réussis', success: 'réussis', fail: 'échoués', failed: 'échoués', error: 'échoués', cancel: 'annulés', cancelled: 'annulés', canceled: 'annulés', later: 'remis à plus tard' };
 const RESULT_TONE: Record<string, Tone> = { réussis: 'ok', annulés: 'warn', échoués: 'bad' };
@@ -623,7 +622,7 @@ export default function AdminStats() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{data ? `Chiffres du ${when(data.generatedAt)}${data.cached ? ' (gardés 10 min)' : ''}` : busy ? 'Lecture d\'Umami…' : ''}
+					{data ? <Fresh at={data.generatedAt} source="overview" label="Chiffres relevés" /> : busy ? 'Lecture d\'Umami…' : ''}
 				</span>
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
 			</div>

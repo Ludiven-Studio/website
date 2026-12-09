@@ -8,11 +8,19 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 	title="Terms of use of the Dragon Gems Swipe app | Ludiven Studio"
 	description="Terms of use and sale of the Dragon Gems Swipe mobile game: optional account, coins and hearts, purchases, video ads, leaderboards and fair play, liability, governing law."
 	lang="en"
-	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/' }}
+	alternates={{ fr: '/dragons-gems/cgu/', en: '/en/dragons-gems/cgu/', es: '/es/dragons-gems/cgu/', de: '/de/dragons-gems/cgu/', it: '/it/dragons-gems/cgu/' }}
 >
 	<div class="wrapper stack gap-12 legal">
 		<div class="stack gap-8">
-			<LangSwitch lang="en" href="/dragons-gems/cgu/" />
+			<LangSwitch
+				lang="en"
+				links={[
+					{ lang: 'fr', href: '/dragons-gems/cgu/' },
+					{ lang: 'es', href: '/es/dragons-gems/cgu/' },
+					{ lang: 'de', href: '/de/dragons-gems/cgu/' },
+					{ lang: 'it', href: '/it/dragons-gems/cgu/' },
+				]}
+			/>
 			<Hero
 				title="Terms of use — Dragon Gems Swipe"
 				tagline="Coins for the game, and fair play on the leaderboards."
@@ -21,7 +29,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 
 		<p class="updated">
 			<strong>Dragon Gems Swipe</strong> app (<code>com.ludivenstudio.dragonsgems</code>) — last updated:
-			November 5, 2026.
+			December 7, 2026.
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -33,7 +41,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li>The game is <strong>free</strong> and is played without an account. Coin packs and "Unlimited hearts" can be bought, but every level can be played without buying anything.</li>
 				<li>Coins and hearts <strong>have no cash value</strong>: they cannot be traded, resold or refunded, except where the law requires it.</li>
-				<li>Purchases go through <strong>Google Play or the App Store</strong>. Without an account, your progress and your coins are only on your phone: uninstalling the app erases them.</li>
+				<li>Purchases go through <strong>Google Play or the App Store</strong>. Without an account, your progress and your coins are kept on your phone, with a copy in its Android or iCloud backup if it is turned on; without that copy, uninstalling the app erases them. Only an account gets them back on another platform.</li>
 				<li>On the leaderboards: <strong>no cheating, no offensive names</strong>. A name or a score that breaks these rules can be removed.</li>
 			</ul>
 		</div>
@@ -77,8 +85,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>4. Account (optional)</h2>
 			<p>
-				The Game is played <strong>without an account</strong>: your progress is then kept on your phone only,
-				and uninstalling the app or changing phones loses it. To save it online and get it back on another
+				The Game is played <strong>without an account</strong>: your progress is then kept on your phone,
+				with a copy in the device's Android or iCloud backup if it is turned on (see the privacy policy, §10);
+				without that copy, uninstalling the app or changing phones loses it. To save it online and get it back on another
 				device, you can sign in with your <strong>Google</strong> or <strong>Apple</strong> account, from
 				Settings. This account is the <strong>Ludiven Studio account</strong>, which is also used by the
 				Pétanque Meet app and the website.
@@ -108,7 +117,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li>Coins and hearts are a <strong>personal user license</strong> within the Game. You do not own them.</li>
 				<li>They <strong>have no cash value</strong>: they cannot be converted into money, traded between players, resold or refunded, except where the law requires it.</li>
-				<li>Without an account, they are only on your phone and <strong>disappear if you uninstall the app</strong>. Signed in, your treasure is also kept online until you delete your account; your hearts stay on the phone.</li>
+				<li>Without an account, they are kept on your phone, with a copy in its Android or iCloud backup if it is turned on; without that copy, they <strong>disappear if you uninstall the app</strong>. Signed in, your treasure is also kept online until you delete your account; your hearts stay on the phone.</li>
 				<li>The publisher may change the coin prices, the winnings and the difficulty of the levels. Coins obtained through an error in the Game, through cheating or through a refunded purchase may be taken away.</li>
 			</ul>
 		</section>
@@ -160,7 +169,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The Game offers videos, always by your choice and a few times a day: a heart when you have none left,
 				continuing a lost level, doubling your daily gift, coins in the shop. Never during the daily challenge,
 				endless mode or the summit challenge. Unity's video ads (Unity Ads and ironSource Ads, through Unity
-				LevelPlay) are offered only if you accepted them ("Accept", or later in Settings › "Ad choices");
+				LevelPlay) are offered only if you accepted them ("Yes, from my profile", or later in Settings › "Ad choices");
 				otherwise, they are videos of our other games. Unity chooses the ads: the publisher does not control
 				their content and is not liable for the products or services they present. Your consent and the data
 				used are described in the <a href="/en/dragons-gems/confidentialite/#publicite">privacy policy</a>

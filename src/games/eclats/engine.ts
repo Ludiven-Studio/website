@@ -97,6 +97,7 @@ export interface Burst {
 	fused: { id: number; cell: number; rank: number; color: number }[];
 	releases: { cell: number; rank: number; color: number; late: boolean }[]; // charged gems that went off
 	comets: { from: number; to: number }[];
+	crosses: { cell: number; color: number }[]; // the shape rule's + and T: each clears its centre's row and column
 	opened: number[]; // chest cells opened
 	thawed: number[];
 	unlocked: number[];
@@ -408,6 +409,26 @@ export function previewGroups(s: State, dir: Dir): number[][] {
 	return findGroups(t, dir);
 }
 
+/** The shape rule's cross: the first cell, in the group's order, where a row run of 3+ meets a column run of 3+
+ * and is not the end of both (a + or a T, not an L). -1 when the group holds none. */
+export function crossAt(group: number[]): number {
+	const set = new Set(group);
+	const run = (i: number, dr: number, dc: number): [number, boolean] => {
+		const [r, c] = rc(i);
+		let back = 0;
+		let fwd = 0;
+		while (inside(r - (back + 1) * dr, c - (back + 1) * dc) && set.has(at(r - (back + 1) * dr, c - (back + 1) * dc))) back++;
+		while (inside(r + (fwd + 1) * dr, c + (fwd + 1) * dc) && set.has(at(r + (fwd + 1) * dr, c + (fwd + 1) * dc))) fwd++;
+		return [back + fwd + 1, back === 0 || fwd === 0];
+	};
+	for (const i of group) {
+		const [h, rowEnd] = run(i, 0, 1);
+		const [v, colEnd] = run(i, 1, 0);
+		if (h >= 3 && v >= 3 && !(rowEnd && colEnd)) return i;
+	}
+	return -1;
+}
+
 /** True if the group holds a 2×2 square. */
 export function hasSquare(group: number[]): boolean {
 	const set = new Set(group);
@@ -432,14 +453,16 @@ export const gemPoints = (rank: number): number => 10 * 3 ** (rank - 1);
 function burst(s: State, dir: Dir, wave: number, strike?: number[]): Burst | null {
 	const groups = strike ? [] : findGroups(s, dir);
 	if (!groups.length && !strike) return null;
-	const step: Burst = { t: 'burst', wave, groups, popped: [], fused: [], releases: [], comets: [], opened: [], thawed: [], unlocked: [], points: 0, cells: [] };
+	const step: Burst = { t: 'burst', wave, groups, popped: [], fused: [], releases: [], comets: [], crosses: [], opened: [], thawed: [], unlocked: [], points: 0, cells: [] };
 
 	// A big group fuses into its leading cell: that gem stays, the others fly into it.
 	const born: { cell: number; rank: number }[] = [];
 	const into = new Map<number, number>();
 	const squares: number[] = [];
 	for (const g of groups) {
-		const rank = fusedRank(g, s.cells);
+		const centre = s.cfg.shapes === 'strict' ? crossAt(g) : -1;
+		if (centre >= 0) step.crosses.push({ cell: centre, color: s.cells[centre]!.color });
+		const rank = centre >= 0 ? 0 : fusedRank(g, s.cells);
 		if (rank) {
 			born.push({ cell: g[0], rank });
 			for (const i of g.slice(1)) into.set(i, g[0]);
@@ -486,6 +509,12 @@ function burst(s: State, dir: Dir, wave: number, strike?: number[]): Burst | nul
 	};
 	for (const g of groups) for (const i of g) add(i);
 	for (const i of strike ?? []) add(i);
+	// A cross clears its row, left to right, then its column, top to bottom.
+	for (const x of step.crosses) {
+		const [xr, xc] = rc(x.cell);
+		for (let c = 0; c < N; c++) add(at(xr, c));
+		for (let r = 0; r < N; r++) add(at(r, xc));
+	}
 	drain();
 	// A fusion explodes too: what sits beside the gem it leaves is touched as well.
 	for (const i of keep) {

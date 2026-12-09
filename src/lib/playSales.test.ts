@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { csvFromZip, parseCsv, readBucket, readKey, readOrders, ORDERS_KEY, type PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
+import { csvFromZip, ordersByMonth, parseCsv, playShares, readBucket, readEarnings, readKey, readOrders, ORDERS_KEY, type PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
 import { statsHandler } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const NOW = new Date('2026-11-20T12:00:00Z');
@@ -79,6 +79,10 @@ function fakeGoogle(reports: Record<string, Uint8Array>, opts: { refuseToken?: b
 		if (u.host === 'storage.googleapis.com') {
 			if ((init.headers as Record<string, string>)?.Authorization !== 'Bearer gtok') return new Response('', { status: 401 });
 			if (opts.storageFails) return new Response('', { status: 403 });
+			if (/\/b\/pubsite_prod_rev_0123\/o$/.test(u.pathname)) {
+				const prefix = u.searchParams.get('prefix') ?? '';
+				return Response.json({ items: Object.keys(reports).filter((n) => n.startsWith(prefix)).map((name) => ({ name })) });
+			}
 			const m = u.pathname.match(/^\/storage\/v1\/b\/([^/]+)\/o\/(.+)$/);
 			const file = m && m[1] === 'pubsite_prod_rev_0123' && u.searchParams.get('alt') === 'media' ? reports[decodeURIComponent(m[2])] : undefined;
 			return file ? new Response(file as Uint8Array<ArrayBuffer>) : new Response('', { status: 404 });
@@ -99,6 +103,7 @@ function fakeCache() {
 
 async function reports() {
 	return {
+		'earnings/earnings_202610_1234567890-0.zip': await zip([{ name: 'PlayApps_202610.csv', data: utf8(EARNINGS_10) }]),
 		'sales/salesreport_202610.zip': await zip([{ name: 'salesreport_202610.csv', data: utf8([HEAD,
 			line('2026-10-15T09:00:00Z', 'Charged', 'coins500', 'EUR', '0.83', '0.99', 'FR'),
 			line('2026-10-25T09:00:00Z', 'Charged', 'coins4000', 'EUR', '4.16', '4.99', 'FR'),
@@ -111,6 +116,15 @@ async function reports() {
 		].join('\n') + '\n') }]),
 	};
 }
+
+const EARN_HEAD = 'Description,Transaction Date,Transaction Time,Tax Type,Transaction Type,Refund Type,Product Title,Product id,Product Type,Sku Id,Hardware,Buyer Country,Buyer State,Buyer Postal Code,Buyer Currency,Amount (Buyer Currency),Currency Conversion Rate,Merchant Currency,Amount (Merchant Currency)';
+const earn = (order: string, type: string, amount: string, pkg = 'com.ludivenstudio.petanquegame') =>
+	`${order},"Oct 25, 2026",9:00:00 AM PDT,,${type},,Pétanque Game,${pkg},inapp,coins4000,a54x,FR,,69001,EUR,${amount},1,EUR,${amount}`;
+/** October's earnings: two charges in France, VAT out, Google's 15 % of the price before tax. */
+const EARNINGS_10 = [EARN_HEAD,
+	earn('GPA.1', 'Charge', '4.99'), earn('GPA.1', 'Tax', '-0.83'), earn('GPA.1', 'Google fee', '-0.62'),
+	earn('GPA.2', 'Charge', '0.99'), earn('GPA.2', 'Tax', '-0.16'), earn('GPA.2', 'Google fee', '-0.12'),
+].join('\n');
 
 describe('reading the Play sales report', () => {
 	it('parses quoted fields, doubled quotes, commas and line breaks inside quotes', () => {
@@ -148,6 +162,20 @@ describe('reading the Play sales report', () => {
 	});
 });
 
+describe('the earnings report', () => {
+	it("sums charges, tax and Google's fee per app, reads the fee's rate, keeps no buyer data", () => {
+		const e = readEarnings(parseCsv(EARNINGS_10 + '\n' + earn('GPA.3', 'Charge refund', '-0.99') + '\n' + earn('GPA.4', 'Charge', '9.99', 'com.raphbenpro.petanquear') + '\n' + earn('GPA.4', 'Google fee', '-2.50', 'com.raphbenpro.petanquear')), '2026-10');
+		expect(e.map((x) => [x.package, x.charges, x.charge, x.tax, x.fee, x.net])).toEqual([
+			['com.ludivenstudio.petanquegame', 2, 4.99, -0.99, -0.74, 3.26],
+			['com.raphbenpro.petanquear', 1, 9.99, 0, -2.5, 7.49],
+		]);
+		expect(JSON.stringify(e)).not.toMatch(/GPA|69001|a54x/);
+		// 0.74 of 4.99 − 0.99 is 18 %: still 15 %. 2.50 of 9.99 is 25 %: between, so the median of the three decides.
+		expect(playShares(e).map((x) => Math.round(x * 100))).toEqual([19, 19, 25]);
+		expect(ordersByMonth(readOrders(parseCsv([HEAD, line('2026-11-15T10:00:00Z', 'Refund', 'x', 'EUR', '1', '1', 'FR')].join('\n'))))).toEqual([]);
+	});
+});
+
 describe('the orders action', () => {
 	it('signs in as the service account, reads both months, keeps 30 days, totals per currency and caches an hour', async () => {
 		const { fetchFn, calls, claims } = fakeGoogle(await reports());
@@ -159,10 +187,18 @@ describe('the orders action', () => {
 		const body = await res.json() as PlayOrders;
 		expect(claims[0]).toMatchObject({ iss: 'play-reports@ludiven.iam.gserviceaccount.com', scope: 'https://www.googleapis.com/auth/devstorage.read_only', aud: 'https://oauth2.googleapis.com/token' });
 		expect(Number(claims[0].exp) - Number(claims[0].iat)).toBe(3600);
-		expect(calls.filter((c) => c.includes('storage.googleapis.com'))).toEqual([
-			'GET storage.googleapis.com/storage/v1/b/pubsite_prod_rev_0123/o/sales%2Fsalesreport_202610.zip',
-			'GET storage.googleapis.com/storage/v1/b/pubsite_prod_rev_0123/o/sales%2Fsalesreport_202611.zip',
+		// Six months of sales reports (a month with none answers 404), the earnings' list, then October's earnings.
+		expect(calls.filter((c) => c.includes('storage.googleapis.com')).map((c) => c.split('/o').pop())).toEqual([
+			...['06', '07', '08', '09', '10', '11'].map((m) => `/sales%2Fsalesreport_2026${m}.zip`),
+			'', '/earnings%2Fearnings_202610_1234567890-0.zip',
 		]);
+		expect(body.months).toEqual([
+			{ month: '2026-10', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'EUR', orders: 2, price: 4.99, charged: 5.98 },
+			{ month: '2026-11', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'EUR', orders: 2, price: 6.24, charged: 7.48 },
+			{ month: '2026-11', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'CHF', orders: 1, price: 2.8, charged: 3 },
+		]);
+		expect(body.earnings).toEqual([{ month: '2026-10', package: 'com.ludivenstudio.petanquegame', app: 'Pétanque Game', currency: 'EUR', charges: 2, charge: 5.98, tax: -0.99, fee: -0.74, net: 4.25 }]);
+		expect([body.earningsStatus, body.cut, body.monthsFrom]).toEqual(['ok', { rate: 0.15, samples: 2 }, '2026-06']);
 		expect(body.orders.map((o) => [o.at.slice(0, 10), o.product, o.status, o.charged])).toEqual([
 			['2026-11-17', 'coins1500', 'refund', 2.49],
 			['2026-11-16', 'noads', 'charged', 3],
@@ -203,7 +239,7 @@ describe('the orders action', () => {
 		expect(JSON.stringify(body)).not.toMatch(/PRIVATE KEY|invalid_grant/);
 		const denied = fakeGoogle(await reports(), { storageFails: true });
 		const d = await (await handle(ENV(), denied.fetchFn)(post({ action: 'orders' }))).json();
-		expect(d.detail).toBe('Cloud Storage salesreport_202610: 403');
+		expect(d.detail).toBe('Cloud Storage salesreport_202606: 403');
 		const bad = await (await handle({ ...ENV(), PLAY_REPORTS_KEY: 'nope' })(post({ action: 'orders' }))).json();
 		expect(bad.detail).toBe('PLAY_REPORTS_KEY is not a service account JSON key');
 	});

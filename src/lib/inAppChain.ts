@@ -1,16 +1,24 @@
 // The in-app sales from what the buyer paid to what reaches the studio: paid incl. VAT, less VAT, = before tax, less the
 // store's commission, = net. One line per Google Play order (its report: VAT from the buyer's country), per App Store
-// day and app (Apple's proceeds: VAT estimated at 20 %, its commission what is left), or per purchase an app saw when a
-// store's report is missing (French catalogue price, VAT estimated at 20 %). income.ts counts these same lines.
+// day, app, product and storefront (Apple's proceeds: VAT from the storefront, its commission what is left), or per
+// purchase an app saw when a store's report is missing (French catalogue price, VAT estimated at 20 %). income.ts
+// counts these same lines. The commission is what the stores' reports show (storeCuts), 15 % until they are read.
 import { APP_NAMES, appKey } from './appColors';
-import { COUNTED_KINDS, PRODUCTS, type AppStoreSales, type PlayOrders, type Purchases, type Rates } from './statsAdmin';
+import { COUNTED_KINDS, PRODUCTS, type AppStoreSales, type PlayOrders, type Purchases, type Rates, type StoreCut } from './statsAdmin';
 import { cataloguePrice } from './inAppWeek';
+import { VAT } from '../../supabase/functions/_shared/storeCut.mjs';
 
 export type Store = 'play' | 'appstore';
 /** The store's commission on the price before tax, per store: 15 % under the small-business programmes, else 30 %. */
 export type Cuts = Record<Store, number>;
 export const DEFAULT_CUTS: Cuts = { play: 0.15, appstore: 0.15 };
-export const CUT_CHOICES = [0.15, 0.3] as const;
+
+/** Each store's commission as its reports show it (Google's earnings report, Apple's proceeds), else 15 %. read: what
+ *  the reports said, null when they were not read. */
+export function storeCuts(orders: PlayOrders | null, apple: AppStoreSales | null): { cuts: Cuts; read: Record<Store, StoreCut | null> } {
+	const read = { play: orders?.cut ?? null, appstore: apple?.cut ?? null };
+	return { cuts: { play: read.play?.rate ?? DEFAULT_CUTS.play, appstore: read.appstore?.rate ?? DEFAULT_CUTS.appstore }, read };
+}
 /** French VAT, the estimate when the buyer's country is unknown. */
 export const FR_VAT = 0.2;
 
@@ -92,9 +100,10 @@ export function inAppLines({ orders, apple, seen, rates, cuts = DEFAULT_CUTS }: 
 	for (const s of apple?.sales ?? []) {
 		const ttc = eur(s.gross, s.grossCurrency), net = eur(s.proceeds, s.currency);
 		if (ttc === null || net === null) continue;
+		const vat = s.country && Object.hasOwn(VAT, s.country) ? VAT[s.country] : undefined;
 		lines.push({
-			...chain(s.units, ttc, ttc / (1 + FR_VAT), net), date: s.date, at: null, app: appOf(s.app), store: 'appstore',
-			product: 'Achats intégrés', from: 'report', vatFrom: 'estimate', commissionFrom: 'report', country: null,
+			...chain(s.units, ttc, ttc / (1 + (vat ?? FR_VAT)), net), date: s.date, at: null, app: appOf(s.app), store: 'appstore',
+			product: s.product || 'Achats intégrés', from: 'report', vatFrom: vat === undefined ? 'estimate' : 'country', commissionFrom: 'report', country: s.country || null,
 		});
 	}
 	for (const b of seen?.purchases ?? []) {

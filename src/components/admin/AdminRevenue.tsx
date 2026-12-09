@@ -12,17 +12,20 @@ import {
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
 import { SOURCES, income, periodLine, since, type IncomeApp, type Source } from '../../lib/income';
-import { inAppLines, type Cuts } from '../../lib/inAppChain';
-import { InAppSales, useCuts } from './AdminInApp';
+import { inAppLines, storeCuts, type Cuts } from '../../lib/inAppChain';
+import { inAppMonths } from '../../lib/inAppMonths';
+import { RecentBuys } from './AdminRecentBuys';
+import { InAppSales } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Help, Pill, Tile, appStyle } from './AdminParts';
+import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, appStyle } from './AdminParts';
 
 const PLATFORMS: Record<string, string> = { android: 'Android', ios: 'iOS' };
 const int = new Intl.NumberFormat('fr-FR');
 const at = (d: string) => new Date(`${d}T12:00:00Z`);
 const dayLabel = (d: string): string => at(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const firstLabel = (d: string): string => (d.endsWith('-01') ? `1er ${at(d).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' })}` : dayLabel(d));
-const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+// LevelPlay takes AdMob's revenue a few times a day and settles it the next day; its report gives no time of its own.
+const PARTIAL_DAY = 'Le dernier jour reste partiel : AdMob arrive par paliers, définitif le lendemain';
 /** « Depuis le 1er novembre ». */
 const Since = (monthStart: string): string => since(monthStart).replace(/^d/, 'D');
 
@@ -87,7 +90,7 @@ function Income({ ads, orders, apple, seen, fx, cuts }: { ads: Revenue | null; o
 			<div className="ak-tiles">
 				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={eur(month.total)} sub={<>{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
 				<Tile label={`30 derniers jours · ${range(first, last)}`} value={eur(last30.total)} sub={<>{last30.sum}{last30.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
-				<Tile label={`Publicité · ${since(r.monthStart)}`} value={eur(r.month.ads.net)} sub="LevelPlay, toutes régies" />
+				<Tile label={`Publicité · ${since(r.monthStart)}`} value={eur(r.month.ads.net)} sub={<>LevelPlay, toutes régies<br />{PARTIAL_DAY}</>} />
 				<Tile label={`Achats intégrés · ${since(r.monthStart)}`} value={eur(r.month.play.net + r.month.appstore.net)} sub={`Google Play ${eur(r.month.play.net)} · App Store ${eur(r.month.appstore.net)}`} />
 			</div>
 			{month.net && <p className="ak-note">{month.net.replace(/^n/, 'N')}.</p>}
@@ -299,7 +302,6 @@ export default function AdminRevenue() {
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
-	const [cuts, setCut] = useCuts();
 
 	async function load(refresh = false) {
 		setBusy(true);
@@ -332,7 +334,10 @@ export default function AdminRevenue() {
 		);
 
 	const fmt = money(data?.currency ?? 'USD');
-	const r = income({ revenue: data, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date(), cuts });
+	const { cuts, read } = storeCuts(orders.data, apple.data);
+	const now = new Date();
+	const r = income({ revenue: data, orders: orders.data, apple: apple.data, seen, rates: fx.data, now, cuts });
+	const sold = inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts });
 	// An app with ads but no LevelPlay revenue yet is not « sans publicité »: only the apps with no ad network get a card.
 	const withAds = new Set((data?.apps ?? []).map((a) => appKey(a.name) ?? a.name));
 	const noAds = NO_ADS.filter((k) => !withAds.has(k));
@@ -340,14 +345,19 @@ export default function AdminRevenue() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{data ? `Relevé le ${when(data.generatedAt)}${data.cached ? ' (gardé une heure)' : ''}` : busy ? 'Lecture de LevelPlay…' : ''}
+					{data ? <Fresh at={data.generatedAt} source="revenue" label="Pubs relevées" /> : busy ? 'Lecture de LevelPlay…' : ''}
+					{orders.data && <Fresh at={orders.data.generatedAt} source="orders" label="Google Play relevé" />}
+					{apple.data && <Fresh at={apple.data.generatedAt} source="appstore" label="App Store relevé" />}
 				</span>
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
+			{!busy && (orders.data || apple.data || seen) && (
+				<RecentBuys sold={sold} months={inAppMonths({ orders: orders.data, apple: apple.data, rates: fx.data, cuts, now })} cuts={cuts} read={read} />
+			)}
 			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} fx={fx} cuts={cuts} />}
 			{!busy && (orders.data || apple.data || seen) && (
-				<InAppSales sold={inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts })} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} cuts={cuts} setCut={setCut} />
+				<InAppSales sold={sold} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} />
 			)}
 			{data && <header className="ak-section"><h2>Publicité <small>LevelPlay, en dollars US</small></h2></header>}
 			{data && <Studio data={data} fmt={fmt} />}

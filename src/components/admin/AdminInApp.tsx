@@ -1,40 +1,18 @@
-// /admin/revenus/'s in-app block: per app, product and week, from what the buyer paid to what the studio gets (paid
-// incl. VAT, less VAT, = before tax, less the store's commission, = net), the ads beside them already net, and the
-// commission per store as a setting kept in this browser.
-import { useEffect, useState } from 'react';
-import { CUT_CHOICES, DEFAULT_CUTS, byApp, sumChain, weekOf, weeks, type Chain, type ChainLine, type Cuts, type Lines, type Store } from '../../lib/inAppChain';
+// /admin/revenus/'s in-app detail, folded: per app, product and week, from what the buyer paid to what the studio gets
+// (paid incl. VAT, less VAT, = before tax, less the store's commission, = net), the ads beside them already net.
+import { byApp, sumChain, weekOf, weeks, type Chain, type ChainLine, type Lines, type Store } from '../../lib/inAppChain';
 import type { IncomeApp } from '../../lib/income';
 import { STORES } from '../../lib/statsAdmin';
 import { AppName, Help, Pill, ShortTable } from './AdminParts';
 
-const CUTS_KEY = 'ludiven-admin-store-cuts';
 const int = new Intl.NumberFormat('fr-FR');
 const eurFmt = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const eur = (n: number) => eurFmt.format(n);
 const minus = (n: number) => (n ? `−${eur(n)}` : eur(0));
-const pct = (n: number) => `${Math.round(n * 100)} %`;
 const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const short = (l: ChainLine) => (l.at
 	? new Date(l.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 	: dayLabel(l.date));
-
-/** The commission per store this browser was told, else 15 % each. */
-export function useCuts(): [Cuts, (store: Store, cut: number) => void] {
-	const [cuts, setCuts] = useState<Cuts>(DEFAULT_CUTS);
-	useEffect(() => {
-		try {
-			const saved = JSON.parse(localStorage.getItem(CUTS_KEY) ?? 'null') as Partial<Cuts> | null;
-			const ok = (v: unknown): v is number => CUT_CHOICES.includes(v as (typeof CUT_CHOICES)[number]);
-			if (saved) setCuts({ play: ok(saved.play) ? saved.play : DEFAULT_CUTS.play, appstore: ok(saved.appstore) ? saved.appstore : DEFAULT_CUTS.appstore });
-		} catch { /* a broken value: the defaults */ }
-	}, []);
-	const set = (store: Store, cut: number) => setCuts((c) => {
-		const next = { ...c, [store]: cut };
-		try { localStorage.setItem(CUTS_KEY, JSON.stringify(next)); } catch { /* private mode: for this visit only */ }
-		return next;
-	});
-	return [cuts, set];
-}
 
 const CHAIN_HEAD = ['Payé TTC', 'TVA', 'HT', 'Commission', 'Net'];
 const chainCells = (c: Chain) => (c.units
@@ -43,9 +21,7 @@ const chainCells = (c: Chain) => (c.units
 
 /** `adsTotal`: the ads' net over the 30 days from LevelPlay's own total, as « Tout compris » shows it (the apps' days,
  *  rounded to the cent, drift a few cents from it). */
-export function InAppSales({ sold, days, apps, adsTotal, cuts, setCut }: {
-	sold: Lines; days: string[]; apps: IncomeApp[]; adsTotal: number; cuts: Cuts; setCut: (store: Store, cut: number) => void;
-}) {
+export function InAppSales({ sold, days, apps, adsTotal }: { sold: Lines; days: string[]; apps: IncomeApp[]; adsTotal: number }) {
 	const in30 = new Set(days);
 	const rows = byApp(sold.lines, in30);
 	const recent = sold.lines.filter((l) => in30.has(l.date));
@@ -65,27 +41,13 @@ export function InAppSales({ sold, days, apps, adsTotal, cuts, setCut }: {
 	const where = (s: Store) => (sold.from[s] === 'report' ? 'son relevé' : sold.from[s] === 'apps' ? 'les achats vus par les applis' : 'non lu');
 
 	return (
-		<section className="ak-inapp">
-			<header className="ak-section">
-				<h2>Achats intégrés <small>du payé au net, 30 derniers jours, en euros</small></h2>
-				{estimated && <Pill tone="warn" title="Tant que les relevés des stores ne sont pas branchés, la TVA et la commission sont estimées.">estimation</Pill>}
-			</header>
+		<details className="ak-inapp rb-detail">
+			<summary className="ak-section">
+				<h2>Détail des achats <small>du payé au net par appli, article et semaine, 30 derniers jours</small></h2>
+				{estimated && <Pill tone="warn" title="La TVA ou la commission d'une partie des lignes est estimée.">estimation</Pill>}
+			</summary>
 			<div className="pa-card ak-card">
-				<div className="ak-cuts">
-					{(['play', 'appstore'] as const).map((s) => (
-						<label key={s}>
-							Commission {STORES[s]}{' '}
-							<select value={cuts[s]} onChange={(e) => setCut(s, Number(e.target.value))}>
-								{CUT_CHOICES.map((c) => <option key={c} value={c}>{pct(c)}</option>)}
-							</select>
-							<small className="as-muted"> · {where(s)}</small>
-						</label>
-					))}
-				</div>
-				<p className="ak-note">
-					15 % sous les programmes des petits développeurs, 30 % sinon : Raphaël doit confirmer qu'il est inscrit au Small
-					Business Program d'Apple et que le taux de 15 % de Google s'applique au compte. Le choix est gardé dans ce navigateur.
-				</p>
+				<p className="as-muted">Lu dans : {(['play', 'appstore'] as const).map((s) => `${STORES[s]}, ${where(s)}`).join(' ; ')}.</p>
 				<div className="as-scroll">
 					<table className="ak-table ak-num ak-chain">
 						<thead>
@@ -178,10 +140,10 @@ export function InAppSales({ sold, days, apps, adsTotal, cuts, setCut }: {
 				)}
 				<Help>
 					<p>
-						Payé TTC : ce que l'acheteur a payé. TVA : celle du pays de l'acheteur dans le relevé de Google ; sinon estimée à
-						20 % (la TVA française), car ni les applis ni le relevé d'Apple ne disent le pays. HT = payé − TVA. Commission : la
-						part du store sur le prix HT, au taux choisi ci-dessus ; pour l'App Store avec son relevé, ce qu'il reste entre le
-						HT estimé et ce qu'Apple reverse. Net = HT − commission : ce qui revient au studio.
+						Payé TTC : ce que l'acheteur a payé. TVA : celle du pays de l'acheteur dans le relevé de Google, celle du pays de la
+						boutique pour l'App Store ; estimée à 20 % (la TVA française) quand le pays manque. HT = payé − TVA. Commission : la
+						part du store sur le prix HT, au taux que montrent ses relevés (15 % par défaut tant qu'ils ne sont pas lus) ; pour
+						l'App Store, ce qu'il reste entre le HT et ce qu'Apple reverse. Net = HT − commission : ce qui revient au studio.
 					</p>
 					<p>
 						Sans le relevé d'un store, ses achats sont ceux que les applis ont vus (iap_result, réels seulement, comme « Derniers
@@ -191,6 +153,6 @@ export function InAppSales({ sold, days, apps, adsTotal, cuts, setCut }: {
 					</p>
 				</Help>
 			</div>
-		</section>
+		</details>
 	);
 }

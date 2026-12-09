@@ -625,10 +625,11 @@ describe('the revenue action', () => {
 		expect(revenueSummary(rows, NOW).apps.map((a) => [a.name, a.month])).toEqual([['Studio: Jeu B', 2], ['Studio: Jeu A', 1]]);
 	});
 
-	it('gets a token, reads every page, then serves the cache for an hour', async () => {
+	it('gets a token, reads every page, then serves the cache for 10 minutes', async () => {
 		const { fetchFn, calls } = fakeLevelPlay(REV_ROWS, { pageSize: 2 });
 		const cache = fakeCache();
-		const handle = statsHandler({ env: LP_ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW });
+		let now = NOW;
+		const handle = statsHandler({ env: LP_ENV, isAdmin, cache, fetch: fetchFn, now: () => now });
 		const res = await handle(post({ action: 'revenue' }));
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as Revenue;
@@ -641,8 +642,17 @@ describe('the revenue action', () => {
 		const again = (await (await handle(post({ action: 'revenue' }))).json()) as Revenue;
 		expect(again.cached).toBe(true);
 		expect(calls).toHaveLength(4);
+		// « Actualiser » within a minute of the reading keeps the copy: a burst of clicks never reaches LevelPlay.
+		expect(((await (await handle(post({ action: 'revenue', refresh: true }))).json()) as Revenue).cached).toBe(true);
+		expect(calls).toHaveLength(4);
+		now = new Date(NOW.getTime() + 60_000);
 		await handle(post({ action: 'revenue', refresh: true }));
 		expect(calls).toHaveLength(8);
+		// The fake cache stamps every copy NOW.
+		now = new Date(NOW.getTime() + 9 * 60_000);
+		expect(((await (await handle(post({ action: 'revenue' }))).json()) as Revenue).cached).toBe(true);
+		now = new Date(NOW.getTime() + 10 * 60_000);
+		expect(((await (await handle(post({ action: 'revenue' }))).json()) as Revenue).cached).toBe(false);
 	});
 
 	it('takes an unquoted token too', async () => {

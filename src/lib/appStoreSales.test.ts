@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-	APPSTORE_KEY, appStoreDays, appStoreSummary, ascToken, gunzip, isInApp, readEcbRates, readSalesTsv,
+	APPSTORE_KEY, appStoreDays, appStoreMonths, appStoreSummary, appleShares, ascToken, gunzip, isInApp, lastMonths, readEcbRates, readSalesTsv,
 	type AppStoreSales, type Rates,
 } from '../../supabase/functions/_shared/appStoreSales.mjs';
+import { readCut } from '../../supabase/functions/_shared/storeCut.mjs';
 import { statsHandler } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const NOW = new Date('2026-11-23T15:00:00Z');
@@ -13,10 +14,10 @@ function report(date: string): string {
 	return [
 		HEAD.join('\t'),
 		line({ SKU: 'petanquegame', Title: 'Pétanque Game', 'Product Type Identifier': '1F', Units: '12', 'Developer Proceeds': '0', 'Begin Date': day(date), 'Currency of Proceeds': 'EUR', 'Customer Price': '0', 'Customer Currency': 'EUR' }),
-		line({ SKU: 'pg.coins2', Title: '6 000 pièces', 'Product Type Identifier': 'IA1', Units: '2', 'Developer Proceeds': '3.5', 'Begin Date': day(date), 'Currency of Proceeds': 'EUR', 'Customer Price': '4.99', 'Customer Currency': 'EUR', 'Parent Identifier': 'petanquegame' }),
-		line({ SKU: 'pg.noads', Title: 'Sans publicité', 'Product Type Identifier': 'IA1', Units: '1', 'Developer Proceeds': '2.1', 'Begin Date': day(date), 'Currency of Proceeds': 'USD', 'Customer Price': '2.99', 'Customer Currency': 'USD', 'Parent Identifier': 'petanquegame' }),
+		line({ SKU: 'pg.coins2', Title: '6 000 pièces', 'Product Type Identifier': 'IA1', Units: '2', 'Developer Proceeds': '3.5', 'Begin Date': day(date), 'Currency of Proceeds': 'EUR', 'Customer Price': '4.99', 'Customer Currency': 'EUR', 'Country Code': 'FR', 'Parent Identifier': 'petanquegame' }),
+		line({ SKU: 'pg.noads', Title: 'Sans publicité', 'Product Type Identifier': 'IA1', Units: '1', 'Developer Proceeds': '2.1', 'Begin Date': day(date), 'Currency of Proceeds': 'USD', 'Customer Price': '2.99', 'Customer Currency': 'USD', 'Country Code': 'US', 'Parent Identifier': 'petanquegame' }),
 		// A refund: negative units.
-		line({ SKU: 'pg.coins2', Title: '6 000 pièces', 'Product Type Identifier': 'IA1', Units: '-1', 'Developer Proceeds': '3.5', 'Begin Date': day(date), 'Currency of Proceeds': 'EUR', 'Customer Price': '4.99', 'Customer Currency': 'EUR', 'Parent Identifier': 'petanquegame' }),
+		line({ SKU: 'pg.coins2', Title: '6 000 pièces', 'Product Type Identifier': 'IA1', Units: '-1', 'Developer Proceeds': '3.5', 'Begin Date': day(date), 'Currency of Proceeds': 'EUR', 'Customer Price': '4.99', 'Customer Currency': 'EUR', 'Country Code': 'FR', 'Parent Identifier': 'petanquegame' }),
 	].join('\n');
 }
 
@@ -50,12 +51,27 @@ describe('the App Store in-app sales', () => {
 		expect(readSalesTsv('')).toEqual([]);
 	});
 
-	it('sums in-app sales per day, app and currency, named after the app\'s own download row', () => {
+	it('sums in-app sales per day, app, product, country and currency, named after the app\'s own download row', () => {
 		const { sales } = appStoreSummary(readSalesTsv(report('2026-11-20')), NOW);
 		expect(sales).toEqual([
-			{ date: '2026-11-20', app: 'Pétanque Game', units: 1, proceeds: 3.5, currency: 'EUR', gross: 4.99, grossCurrency: 'EUR' },
-			{ date: '2026-11-20', app: 'Pétanque Game', units: 1, proceeds: 2.1, currency: 'USD', gross: 2.99, grossCurrency: 'USD' },
+			{ date: '2026-11-20', app: 'Pétanque Game', product: '6 000 pièces', country: 'FR', units: 1, proceeds: 3.5, currency: 'EUR', gross: 4.99, grossCurrency: 'EUR' },
+			{ date: '2026-11-20', app: 'Pétanque Game', product: 'Sans publicité', country: 'US', units: 1, proceeds: 2.1, currency: 'USD', gross: 2.99, grossCurrency: 'USD' },
 		]);
+		expect(appStoreMonths(readSalesTsv(report('2026-11-20')), '2026-11')).toEqual([
+			{ month: '2026-11', app: 'Pétanque Game', units: 1, proceeds: 3.5, currency: 'EUR', gross: 4.99, grossCurrency: 'EUR' },
+			{ month: '2026-11', app: 'Pétanque Game', units: 1, proceeds: 2.1, currency: 'USD', gross: 2.99, grossCurrency: 'USD' },
+		]);
+	});
+
+	it('reads Apple\'s commission from its proceeds, VAT taken out per country: 15 % or 30 %, else unread', () => {
+		// 6 000 pièces in France: 3.50 of 4.99 incl. 20 % VAT is 15 %; Sans publicité in the US: 2.10 of 2.99 is 30 %.
+		const shares = appleShares(readSalesTsv(report('2026-11-20')));
+		expect(shares.map((x) => Math.round(x * 100))).toEqual([16, 16, 30]);
+		expect(readCut(shares)).toEqual({ rate: 0.15, samples: 3 });
+		expect(readCut([0.3, 0.29, 0.31])).toEqual({ rate: 0.3, samples: 3 });
+		expect(readCut([0.22])).toEqual({ rate: null, samples: 1 });
+		expect(readCut([])).toEqual({ rate: null, samples: 0 });
+		expect(lastMonths(NOW)).toEqual(['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
 	});
 
 	it('asks for every day from the earlier of the month start and 29 days ago, up to yesterday', () => {
@@ -77,7 +93,7 @@ describe('the App Store in-app sales', () => {
 		expect(await gunzip(await gzip('a\tb'))).toBe('a\tb');
 	});
 
-	it('serves the action: 503 without its key, then every day read once, a day without sale skipped, then the cache', async () => {
+	it('serves the action: 503 without its key, then every day read once, a day without sale skipped, the months, then the cache', async () => {
 		const cache = fakeCache();
 		expect((await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin, cache, now: () => NOW })(post({ action: 'appstore' }))).status).toBe(503);
 		const { pem } = await p8();
@@ -87,18 +103,26 @@ describe('the App Store in-app sales', () => {
 			expect((init.headers as Record<string, string>).Authorization).toMatch(/^Bearer .+\..+\..+$/);
 			expect(u.searchParams.get('filter[vendorNumber]')).toBe('8800');
 			const date = u.searchParams.get('filter[reportDate]')!;
-			asked.push(date);
-			if (date !== '2026-11-20') return new Response('no sales', { status: 404 });
+			asked.push(`${u.searchParams.get('filter[frequency]')} ${date}`);
+			// September's MONTHLY report; October's not published yet, so its days.
+			if (date === '2026-09') return new Response(await gzip(report('2026-09-01')), { status: 200 });
+			if (date !== '2026-11-20' && date !== '2026-10-03') return new Response('no sales', { status: 404 });
 			return new Response(await gzip(report(date)), { status: 200 });
 		}) as unknown as typeof fetch;
 		const env = { PROMO_ADMIN_USER_ID: 'raph', ASC_ISSUER_ID: 'i', ASC_KEY_ID: 'k', ASC_PRIVATE_KEY: pem, ASC_VENDOR_NUMBER: '8800' };
 		const handle = statsHandler({ env, isAdmin, cache, fetch: fetchFn, now: () => NOW });
 		const body = (await (await handle(post({ action: 'appstore' }))).json()) as AppStoreSales;
-		expect(asked).toHaveLength(29);
+		// 29 days, 5 closed months, then October's 24 days the 30 days lack.
+		expect(asked).toHaveLength(29 + 5 + 24);
+		expect(asked.filter((a) => a.startsWith('MONTHLY'))).toEqual(['MONTHLY 2026-06', 'MONTHLY 2026-07', 'MONTHLY 2026-08', 'MONTHLY 2026-09', 'MONTHLY 2026-10']);
 		expect([body.from, body.to, body.cached, body.sales.length, body.errors]).toEqual(['2026-10-25', '2026-11-22', false, 2, []]);
+		expect(body.months!.map((m) => [m.month, m.currency, m.units, m.proceeds])).toEqual([
+			['2026-09', 'EUR', 1, 3.5], ['2026-09', 'USD', 1, 2.1], ['2026-10', 'EUR', 1, 3.5], ['2026-10', 'USD', 1, 2.1], ['2026-11', 'EUR', 1, 3.5], ['2026-11', 'USD', 1, 2.1],
+		]);
+		expect(body.cut).toEqual({ rate: 0.15, samples: 9 });
 		expect(cache.rows.has(APPSTORE_KEY)).toBe(true);
 		expect(((await (await handle(post({ action: 'appstore' }))).json()) as AppStoreSales).cached).toBe(true);
-		expect(asked).toHaveLength(29);
+		expect(asked).toHaveLength(58);
 	});
 
 	it('says the key is refused rather than showing no sales', async () => {

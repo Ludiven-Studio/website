@@ -6,14 +6,17 @@ import type { Board, DbFigures, Live, Overview, PurchaseKind, Purchases, Revenue
 import type { InstallsProbe, PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
 import type { AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
+import type { Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
 export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
 export type { CampaignDay, CampaignStats, Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 
-export type { InstallsProbe, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
-export type { AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
-export type { CountryRating, Review, ReviewApp, ReviewStore, Reviews, StoreRating } from '../../supabase/functions/_shared/storeReviews.mjs';
+export type { InstallsProbe, PlayEarning, PlayMonth, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
+export type { AppStoreMonth, AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
+export type { StoreCut } from '../../supabase/functions/_shared/storeCut.mjs';
+export type { RankChart, RankRow, RankSearch, Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
+export type { ApplePage, CountryRating, Review, ReviewApp, ReviewStore, Reviews, StoreRating } from '../../supabase/functions/_shared/storeReviews.mjs';
 export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, FunnelLevel, FunnelWorld, GameDay, GameDays, LevelFunnel, ReachLand, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const LOCAL = import.meta.env.PUBLIC_STATS_ADMIN_URL as string | undefined;
@@ -81,7 +84,7 @@ export function board(): Promise<Board> {
 	return call<Board>({ action: 'board' });
 }
 
-/** The ad revenue of /admin/revenus/ (LevelPlay), cached an hour unless refresh. */
+/** The ad revenue of /admin/revenus/ (LevelPlay), cached 10 minutes unless refresh. */
 export function revenue(refresh = false): Promise<Revenue> {
 	return call<Revenue>({ action: 'revenue', refresh });
 }
@@ -91,7 +94,7 @@ export function appStore(refresh = false): Promise<AppStoreSales> {
 	return call<AppStoreSales>({ action: 'appstore', refresh });
 }
 
-/** The stores' ratings and reviews of the studio's apps (iTunes lookup and the Play Console's exports), cached 6 hours. */
+/** The stores' ratings and reviews of the studio's apps (iTunes lookup and the Play Console's exports), cached an hour. */
 /** The paid campaigns per day: visits from each ad, store taps, spend (/admin/campagnes/). */
 export function campaigns(refresh = false): Promise<Campaigns> {
 	return call<Campaigns>({ action: 'campaigns', refresh });
@@ -99,6 +102,16 @@ export function campaigns(refresh = false): Promise<Campaigns> {
 
 export function reviews(refresh = false): Promise<Reviews> {
 	return call<Reviews>({ action: 'reviews', refresh });
+}
+
+/** The apps in the App Store's charts and both stores' searches, read three times a day at most, with their history. */
+export function ranks(refresh = false): Promise<Ranks> {
+	return call<Ranks>({ action: 'ranks', refresh });
+}
+
+/** The last reading of the ranks, whatever its age, without reading the stores (404 before the first one). */
+export function ranksPeek(): Promise<Ranks> {
+	return call<Ranks>({ action: 'ranks', peek: true });
 }
 
 /** One app's extra figures for /admin/projet/ (its Umami website id), cached 10 minutes unless refresh. */

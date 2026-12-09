@@ -107,7 +107,7 @@ function ReviewsCard({ d, data }: { d: ProjectData; data: Reviews }) {
 			{d.reviews.length > 0 && (
 				<>
 					<h3>Derniers avis <small>Google Play</small></h3>
-					<ul className="av-list">{d.reviews.slice(0, REVIEWS_SHOWN).map((r) => <ReviewItem key={`${r.at}-${r.stars}-${r.text.slice(0, 20)}`} r={r} name={d.rating?.name ?? r.app} />)}</ul>
+					<ul className="av-list">{d.reviews.slice(0, REVIEWS_SHOWN).map((r) => <ReviewItem key={`${r.store}-${r.at}-${r.stars}-${r.text.slice(0, 20)}`} r={r} name={d.rating?.name ?? r.app} />)}</ul>
 				</>
 			)}
 		</section>

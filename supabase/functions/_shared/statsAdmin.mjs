@@ -13,8 +13,11 @@ import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSI
 import { dbGameDays, umamiGameDays } from './gameDays.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
 import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
+import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
 export const CACHE_MINUTES = 10;
+/** « Actualiser » reads a source again only when its copy is at least this old. */
+export const REFRESH_MIN_MINUTES = 1;
 export const CACHE_KEY = 'overview';
 export const PERIODS = { d1: 1, d7: 7, d28: 28 };
 // Cohorts need a week after them for J7: the retention report reads 5 weeks.
@@ -696,7 +699,7 @@ export function readBoard(rows, now) {
 // Ad revenue from the LevelPlay Reporting API (every mediated network, Unity Ads included), per app and day.
 export const LEVELPLAY = 'https://platform.ironsrc.com';
 export const REVENUE_KEY = 'revenue';
-export const REVENUE_CACHE_MINUTES = 60;
+export const REVENUE_CACHE_MINUTES = 10;
 export const REVENUE_DAYS = 30;
 const MAX_PAGES = 20;
 
@@ -1090,9 +1093,18 @@ export async function dbFigures(reader, now) {
  * - board: { list() → studio_board rows } for /admin/versions/;
  * - presence: { counts() → [{ app, online }] } for the live action;
  * - tables: { count(table, where), sum(table, column, where) } for the db action (read only);
+ * - ranks: { save(rows), since(day) → rows } on store_ranks, the ranks action's history;
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, presence, tables, fetch: fetchFn = fetch, now = () => new Date() }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions }) {
+	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
+	// reading, so a burst of clicks never reaches a source.
+	const kept = async (key, minutes, at, refresh) => {
+		const hit = await Promise.resolve().then(() => cache.get(key)).catch(() => null);
+		if (!hit) return null;
+		const age = at.getTime() - new Date(hit.fetchedAt).getTime();
+		return age < (refresh ? REFRESH_MIN_MINUTES : minutes) * 60_000 ? hit.body : null;
+	};
 	return async (req) => {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -1123,8 +1135,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 			if (apple && (!env.ASC_ISSUER_ID || !env.ASC_KEY_ID || !env.ASC_PRIVATE_KEY || !env.ASC_VENDOR_NUMBER)) return json({ error: 'appstore not configured' }, 503);
 			const [key, minutes] = apple ? [APPSTORE_KEY, APPSTORE_CACHE_MINUTES] : [RATES_KEY, RATES_CACHE_MINUTES];
 			const at = now();
-			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(key)).catch(() => null);
-			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < minutes * 60_000) return json({ ...hit.body, cached: true });
+			const hit = await kept(key, minutes, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
 			let data;
 			try {
 				data = apple ? await appStoreSales(env, fetchFn, at) : await ecbRates(fetchFn, at);
@@ -1134,11 +1146,37 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
+		if (body?.action === 'ranks') {
+			// The stores are read three times a day at most, and « Actualiser » reads again only after two hours: Play's
+			// search page is read the way a browser does, never in bursts.
+			const at = now();
+			const hit = await Promise.resolve().then(() => cache.get(RANKS_KEY)).catch(() => null);
+			const age = hit ? at.getTime() - new Date(hit.fetchedAt).getTime() : Infinity;
+			// The home tile only peeks: it never starts a reading of a minute.
+			if (body.peek === true) return hit ? json({ ...hit.body, cached: true }) : json({ error: 'no reading yet' }, 404);
+			if (age < (body.refresh === true ? RANKS_REFRESH_MIN_MINUTES : RANKS_CACHE_MINUTES) * 60_000) return json({ ...hit.body, cached: true });
+			let data;
+			try {
+				data = await storeRanks(fetchFn, at, ranksOptions);
+			} catch (e) {
+				return json({ error: 'the stores did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			}
+			if (ranks) {
+				try {
+					await ranks.save(historyRows(data));
+					data.history = await ranks.since(new Date(at.getTime() - RANKS_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10));
+				} catch (e) {
+					data.errors.push(`Historique : ${String(e?.message ?? e).slice(0, 80)}`);
+				}
+			}
+			await Promise.resolve().then(() => cache.put(RANKS_KEY, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
 		if (body?.action === 'reviews') {
 			// The App Store's part needs no key, so the action always answers; Google Play's says why it is missing.
 			const at = now();
-			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(REVIEWS_KEY)).catch(() => null);
-			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < REVIEWS_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			const hit = await kept(REVIEWS_KEY, REVIEWS_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
 			let data;
 			try {
 				data = await storeReviews(env, fetchFn, at);
@@ -1151,8 +1189,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		if (body?.action === 'orders') {
 			if (!env.PLAY_REPORTS_KEY || !env.PLAY_REPORTS_BUCKET) return json({ error: 'orders not configured' }, 503);
 			const at = now();
-			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(ORDERS_KEY)).catch(() => null);
-			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < ORDERS_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			const hit = await kept(ORDERS_KEY, ORDERS_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
 			let data;
 			try {
 				data = await playOrders(env, fetchFn, at);
@@ -1174,8 +1212,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		if (body?.action === 'revenue') {
 			if (!env.LEVELPLAY_SECRET_KEY || !env.LEVELPLAY_REFRESH_TOKEN) return json({ error: 'revenue not configured' }, 503);
 			const at = now();
-			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(REVENUE_KEY)).catch(() => null);
-			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < REVENUE_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			const hit = await kept(REVENUE_KEY, REVENUE_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
 			let data;
 			try {
 				data = revenueSummary(await levelPlayRows(env, fetchFn, at), at);
@@ -1188,8 +1226,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		if (body?.action === 'db') {
 			if (!tables) return json({ error: 'not configured' }, 503);
 			const at = now();
-			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(DB_KEY)).catch(() => null);
-			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < DB_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			const hit = await kept(DB_KEY, DB_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
 			const data = await dbFigures(tables, at);
 			await Promise.resolve().then(() => cache.put(DB_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
@@ -1200,8 +1238,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
 			const at = now();
 			const key = `${PROJECT_KEY}${site}`;
-			const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(key)).catch(() => null);
-			if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < PROJECT_CACHE_MINUTES * 60_000) return json({ ...hit.body, cached: true });
+			const hit = await kept(key, PROJECT_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
 			let data;
 			try {
 				data = await projectFigures(env, fetchFn, at, site);
@@ -1222,8 +1260,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 		const umamiSet = !!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD);
 		if (!umamiSet && !(body.action === 'live' && presence)) return json({ error: 'not configured' }, 503);
 		const at = now();
-		const hit = body.refresh === true ? null : await Promise.resolve().then(() => cache.get(read.key)).catch(() => null);
-		if (hit && at.getTime() - new Date(hit.fetchedAt).getTime() < read.minutes * 60_000) return json({ ...hit.body, cached: true });
+		const hit = await kept(read.key, read.minutes, at, body.refresh === true);
+		if (hit) return json({ ...hit, cached: true });
 		let data;
 		try {
 			data = await read.load(env, fetchFn, at);

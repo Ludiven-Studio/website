@@ -1,0 +1,14 @@
+---
+// The studio's apps in the stores' charts and searches (Raphaël's account only).
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdminRanks from '../../components/admin/AdminRanks';
+import '../../components/admin/admin.css';
+---
+
+<BaseLayout title="Classements — admin | Ludiven Studio" description="Les applis du studio dans les classements et les recherches des stores." noindex>
+	<div class="wrapper stack gap-6">
+		<p class="pa-note"><a href="/admin/">← Admin du studio</a></p>
+		<h1 class="pa-h1">Classements</h1>
+		<AdminRanks client:only="react" />
+	</div>
+</BaseLayout>

@@ -50,7 +50,7 @@ export function reviewTile(r: Reviews, now: Date): { figure?: string; lines: str
 		figure: all.average === null ? undefined : `★ ${one.format(all.average)}`,
 		lines: [
 			all.count ? `${int.format(all.count)} note${all.count > 1 ? 's' : ''}, tous stores et applis` : 'aucune note encore',
-			r.play === 'ok' ? `${week.length} avis Google sur 7 jours${low ? `, dont ${low} à 1 ou 2 étoiles sans réponse` : ''}` : `Google Play : ${problem?.split(' : ')[0]}`,
+			r.play === 'ok' ? `${week.length} avis sur 7 jours${low ? `, dont ${low} à 1 ou 2 étoiles sans réponse` : ''}` : `Google Play : ${problem?.split(' : ')[0]}`,
 		],
 	};
 }

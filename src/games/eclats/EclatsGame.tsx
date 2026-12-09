@@ -29,11 +29,12 @@ import {
 } from './engine';
 import { APP, DAILY, TIERS, TIER_ORDER, WORLDS, appNightConfig, eclatsLevels, worldOf, type EclatsLevelCfg, type TierKey } from './levels';
 import * as sfx from './sfx';
+import { shapesNow, shapesOnDay } from './ruleSwitch';
 import { encodePacked, fmtCentis, formatScore } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
+import { getDaily, dailyRunDay, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -127,6 +128,10 @@ const RAYS = Array.from({ length: 8 }, (_, k) => {
 }).join('');
 
 /* ---------- Daily save ---------- */
+
+const STRICT = { shapes: 'strict' } as const;
+// A daily plays its own day's rule, a resumed one included.
+const dailyRule = (game: string): { shapes?: 'strict' } => (shapesOnDay(dailyRunDay(game)) ? STRICT : {});
 
 const GEN_V = 4;
 const KINDS: Kind[] = ['gem', 'chest', 'rock'];
@@ -446,6 +451,10 @@ const cheb = (a: number, b: number): number => Math.max(Math.abs((a % N) - (b % 
 function timeFx(step: Burst, balls: number[] = []): Omit<Fx, 'id'> {
 	const order = new Map<number, number>();
 	step.groups.forEach((g) => g.forEach((cell, k) => order.set(cell, Math.min(6, k) * 28)));
+	// A cross sweeps its row and column outward from its centre.
+	step.crosses.forEach((x) => {
+		for (let i = 0; i < N * N; i++) if ((i % N === x.cell % N || Math.floor(i / N) === Math.floor(x.cell / N)) && !order.has(i)) order.set(i, 60 + cheb(i, x.cell) * 35);
+	});
 	balls.forEach((b, k) => {
 		for (let i = 0; i < N * N; i++) if (cheb(i, b) <= 1 && !order.has(i)) order.set(i, k * BALL_GAP + cheb(i, b) * 40);
 	});
@@ -894,7 +903,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		setAlreadyPlayed(false);
 		setDailyLoading(false);
 		try { setRecord(Number(localStorage.getItem(recordKey(t)) || 0)); } catch { setRecord(0); }
-		deal({ ...TIERS[t].cfg, seed: (Math.random() * 2 ** 32) >>> 0 }, true);
+		deal({ ...TIERS[t].cfg, ...(shapesNow() ? STRICT : {}), seed: (Math.random() * 2 ** 32) >>> 0 }, true);
 	}, [deal]);
 
 	/* The test boards: the app's night levels or the shape rule's, nothing saved. */
@@ -951,7 +960,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			const t = tierOf(diffIndex);
 			setTierKey(t);
 			setDailyLoading(false);
-			const cfg = { ...DAILY[t].cfg, seed: run.seed };
+			const cfg = { ...DAILY[t].cfg, ...dailyRule(gameId), seed: run.seed };
 			deal(cfg, false);
 			const back = unpackRun(run.state, cfg);
 			const kept = run.state as SavedRun;
@@ -989,7 +998,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		dailySeedRef.current = { seed, diffIndex };
 		const t = tierOf(diffIndex);
 		setTierKey(t);
-		deal({ ...DAILY[t].cfg, seed }, false);
+		deal({ ...DAILY[t].cfg, ...dailyRule(gameId), seed }, false);
 		setDailyLoading(false);
 	}, [gameId, deal, bump, setPhase, resetShows]);
 
@@ -1141,7 +1150,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				if (step.wave >= 5 || step.releases.some((z) => z.rank >= MAX_RANK) || step.fused.some((f) => f.rank >= MAX_RANK)) reactTo('fly');
 				else if (step.wave >= 3) reactTo('cheer');
 				else if (step.opened.length) reactTo('wow');
-				if (step.wave >= 3 || step.releases.length >= 2 || top >= 3 || step.comets.length) setShake((x) => x + 1);
+				if (step.wave >= 3 || step.releases.length >= 2 || top >= 3 || step.comets.length || step.crosses.length) setShake((x) => x + 1);
 				bump();
 				// Not sped up: the screen must show a comet or a fireball land before its catch goes.
 				let at = 0;
@@ -1499,7 +1508,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			{mode === 'night' ? (
 				<div className="ec-nightbar">
 					<p className="ec-tag">
-						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent</>}
+						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
 						{s && <span className="ec-goal">Ouvre {chestsWord(s.cfg.goal)}{s.limit > 0 ? ` en ${s.limit} coups maximum` : ''}</span>}
 					</p>
 					<div className="ec-pills">

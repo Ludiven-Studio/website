@@ -24,7 +24,8 @@ export async function sha256Hex(text: string): Promise<string> {
 /** A fresh nonce: Google gets its SHA-256 and puts it in the token, Supabase gets the raw one and checks the two. */
 export async function makeNonce(): Promise<{ raw: string; hashed: string }> {
 	const bytes = crypto.getRandomValues(new Uint8Array(32));
-	const raw = btoa(String.fromCharCode(...bytes)).replace(/[+/=]/g, '');
+	// Hex, so always 64 characters: base64 cut of its + and / varied in length (a 39-character nonce failed a test).
+	const raw = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 	return { raw, hashed: await sha256Hex(raw) };
 }
 

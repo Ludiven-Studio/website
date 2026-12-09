@@ -2,9 +2,11 @@
 // only: each app's visitors, purchases, sign-ins, house ads and retention, read from the self-hosted Umami with a
 // view-only user, cached 10 minutes in admin_stats_cache; and the studio board of /admin/versions/ (studio_board,
 // written by the studio's board.py); and the ad revenue of /admin/revenus/, read from the LevelPlay Reporting API
-// and cached an hour in admin_stats_cache; and the Google Play orders of /admin/stats/, read from the Play Console's
+// and cached 10 minutes in admin_stats_cache; and the Google Play orders of /admin/stats/, read from the Play Console's
 // sales reports in Cloud Storage and cached an hour; and the stores' ratings and reviews of /admin/avis/ (the
-// public iTunes lookup, and the Play Console's exports in the same bucket), cached 6 hours. The logic is in
+// public iTunes lookup, and the Play Console's exports in the same bucket), cached an hour; and the apps' ranks in
+// the App Store's charts and both stores' searches of /admin/classements/ (_shared/storeRanks.mjs), read three times a
+// day at most, each day kept in store_ranks. « Actualiser » skips a cache at least a minute old. The logic is in
 // _shared/statsAdmin.mjs, _shared/playSales.mjs and _shared/storeReviews.mjs.
 //
 // Secrets: UMAMI_URL (https://stats.ludiven-studio.fr), UMAMI_USER and UMAMI_PASSWORD (the view-only
@@ -23,6 +25,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
 import { PRESENCE_APPS, authStatus, adminJwtLook, statsHandler } from '../_shared/statsAdmin.mjs';
 import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
+import type { RankRow } from '../_shared/storeRanks.d.mts';
 
 const env = Deno.env.toObject();
 const db = createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -98,4 +101,26 @@ const tables = {
 	},
 };
 
-Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables }));
+// The ranks' history: a reading of the day replaces that day's rows (upsert), and rows older than 400 days go.
+const ranks = {
+	async save(rows: RankRow[]) {
+		if (!rows.length) return;
+		const { error } = await db.from('store_ranks').upsert(rows, { onConflict: 'day,app,store,list,country,scope' });
+		if (error) throw new Error(error.message);
+		await db.from('store_ranks').delete().lt('day', new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10));
+	},
+	async since(day: string): Promise<RankRow[]> {
+		const out: RankRow[] = [];
+		// Only the ranked rows go to the page (a gap in a curve is a day out of the list); PostgREST answers 1,000
+		// rows at most: read in pages.
+		for (let from = 0; ; from += 1000) {
+			const { data, error } = await db.from('store_ranks').select('day, app, store, list, country, scope, rank')
+				.gte('day', day).not('rank', 'is', null).order('day').order('app').order('store').order('list').order('country').order('scope').range(from, from + 999);
+			if (error) throw new Error(error.message);
+			out.push(...((data ?? []) as RankRow[]));
+			if (!data || data.length < 1000) return out;
+		}
+	},
+};
+
+Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables, ranks }));
