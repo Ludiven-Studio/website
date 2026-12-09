@@ -4431,3 +4431,18 @@
 - 17:40 : build complet OK (278 pages, 0 erreur, précache 460 et liens 307 OK).
 - 17:40 : commité et poussé à la demande de l'utilisateur (« ok publie » de Raphaël relayé par le Producer) : ma page
   et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-09 — Pages de téléchargement : icônes PG et diaporama au doigt (session website)
+- Statut : en cours (2026-12-09T12:36+01:00). Demande de l'utilisateur : Producer : icônes des 3 points de PG plus
+  lisibles ; diaporama « Le jeu en images » qui se fait défiler (swipe, flèches, tap, points) sur les pages qui l'ont
+- Réservations actives : `src/lib/showcase.ts`, `src/data/showcaseLabels.ts`,
+  `src/components/{GameDownload,ScannerDownload,MeetDownload}.astro`, `src/components/IconPaths.ts`,
+  `src/data/petanqueGame.ts`.
+- Ressources : serveur de dev sur le port 4395 ; eslint, `astro check`. Build annoncé ici avant.
+- 12:36 : Fait, testé (flèches, tap, swipe, points sur les 3 pages, téléphone et ordinateur), build complet OK. Commité
+  sur la branche pg-icons ; main non touché.
+- 12:58 : Page unique PG et DG (choix de Raphaël relayé par le Producer) : /<jeu>/ = la page, /telecharger/ la sert
+  avec canonique vers /<jeu>/, hors sitemap ; testé (reach, tester-links, store-campaign, build complet). Branche
+  pg-one-page, main non touché.
+- 13:54 : commité et poussé à la demande de l'utilisateur : icônes, diaporama, pages uniques PG et DG, et cette section
+  seulement ; stats-admin déployé. Statut : terminé. Réservations libérées.
