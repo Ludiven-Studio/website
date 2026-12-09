@@ -73,7 +73,9 @@ export default defineConfig({
                 !page.includes('/beta-') &&
                 !page.includes('/prefab-fusion') &&
                 !page.includes('/work/dominoland') &&
-                !page.includes('/admin/'),
+                !page.includes('/admin/') &&
+                // Pétanque Game and Dragon's Gems are one page each; their download URLs are copies.
+                !/\/(petanque-game|dragons-gems)\/(telecharger|download|descargar|herunterladen|scarica)\//.test(page),
         }),
         AstroPWA({
             registerType: 'autoUpdate',

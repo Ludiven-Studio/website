@@ -91,9 +91,47 @@ export function withCampaign(href: string, utm: Utm, provider = APPLE_PROVIDER_I
 	return u.toString();
 }
 
+export type DeviceOs = 'android' | 'ios' | 'other';
+
+/** The phone's system from its user agent: iPadOS passes for a Mac, told apart by its touch points. Facebook's and
+ *  Instagram's in-app browsers keep the system's own words. */
+export function deviceOs(ua: string, touchPoints = 0): DeviceOs {
+	if (/Android/i.test(ua)) return 'android';
+	if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) return 'ios';
+	return 'other';
+}
+
+/** Where a visit came from, for the download pages' `dl_visit` and `store_click`: « utm:source|campaign » when its
+ *  address (or an earlier page of the visit) carried utm_*, else what its referrer says. Meta's in-app browser often
+ *  sends no referrer: a post opened in the Facebook app then counts as « direct ». stats-admin tells the paid ad
+ *  from the other tagged links by its source and campaign (campaigns.mjs). */
+export function visitSource(utm: Utm, referrer: string, host: string): string {
+	if (utm.utm_source) return `utm:${utm.utm_source}|${utm.utm_campaign ?? ''}`.slice(0, 40);
+	// Android apps name themselves: « android-app://com.facebook.katana/ ».
+	if (/^android-app:\/\/com\.facebook\./.test(referrer)) return 'facebook';
+	if (/^android-app:\/\/com\.instagram\./.test(referrer)) return 'instagram';
+	if (/^android-app:\/\/com\.google\.android\.(googlequicksearchbox|gm)/.test(referrer)) return 'search';
+	let h = '';
+	try {
+		h = new URL(referrer).hostname.toLowerCase().replace(/^www\./, '');
+	} catch {
+		return 'direct';
+	}
+	if (!h) return 'direct';
+	if (h === host.toLowerCase().replace(/^www\./, '')) return 'site';
+	if (/(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$/.test(h)) return 'facebook';
+	if (/(^|\.)instagram\.com$/.test(h)) return 'instagram';
+	if (/(^|\.)(tiktok\.com|t\.co|x\.com|twitter\.com|linkedin\.com|lnkd\.in|youtube\.com|youtu\.be|reddit\.com|pinterest\.[a-z.]+|whatsapp\.com|threads\.net|bsky\.app|discord\.com|snapchat\.com)$/.test(h)) return 'social';
+	if (/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|qwant\.com|ecosia\.org|search\.yahoo\.com|yandex\.[a-z]+|baidu\.com|search\.brave\.com|startpage\.com)$/.test(h)) return 'search';
+	return 'other';
+}
+
+/** One property for stats-admin to count a download page's visits and taps by app, source and system at once. */
+export const dlKey = (app: string, src: string, os: DeviceOs): string => `${app}#${src}#${os}`;
+
 /** The `store_click` event's data: no personal data, the campaign only when the visit came with one. */
-export function clickData(s: { store: string; app: string }, utm: Utm, lang: string, page: string): Record<string, string> {
-	const d: Record<string, string> = { store: s.store, app: s.app, lang: lang.slice(0, 2) || 'fr', page };
+export function clickData(s: { store: string; app: string }, utm: Utm, lang: string, page: string, os?: DeviceOs): Record<string, string> {
+	const d: Record<string, string> = { store: s.store, app: s.app, lang: lang.slice(0, 2) || 'fr', page, ...(os ? { os } : {}) };
 	if (utm.utm_source) d.utm_source = utm.utm_source;
 	if (utm.utm_campaign) d.utm_campaign = utm.utm_campaign;
 	if (utm.utm_content) d.utm_content = utm.utm_content;
@@ -107,9 +145,9 @@ export function clickData(s: { store: string; app: string }, utm: Utm, lang: str
 
 /** The `campaign_visit` event's data, sent when a page opens with utm_* in its address: Umami never sees the
  *  address's query (data-exclude-search), so the campaign's visits are counted by this event. */
-export function visitData(utm: Utm, lang: string, page: string): Record<string, string> {
+export function visitData(utm: Utm, lang: string, page: string, os?: DeviceOs): Record<string, string> {
 	const ad = adKey(utm);
-	return { ...cleanUtm(utm), lang: lang.slice(0, 2) || 'fr', page, ...(ad ? { ad } : {}) };
+	return { ...cleanUtm(utm), lang: lang.slice(0, 2) || 'fr', page, ...(ad ? { ad } : {}), ...(os ? { os } : {}) };
 }
 
 /** One value per campaign and ad, « meta|1024|ios », so stats-admin counts them per day with one property (the

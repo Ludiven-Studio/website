@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { platformOf, gameStore, gameHref, type GameAd } from './promo';
-import { DOWNLOAD_PATHS, ICON, STORES } from '../../data/petanqueGame';
+import { LANDING_PATHS, ICON, STORES } from '../../data/petanqueGame';
 
 const PLAY = 'https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame';
 const APPLE = 'https://apps.apple.com/app/id123';
@@ -73,8 +73,8 @@ describe('gameHref', () => {
 	});
 
 	it('works on what the page passes, the data of the download pages', () => {
-		const real: GameAd = { ...STORES, download: DOWNLOAD_PATHS, icon: ICON };
-		expect(gameHref('desktop', 'fr', 'band', real)).toBe('/petanque-game/telecharger/');
+		const real: GameAd = { ...STORES, download: LANDING_PATHS, icon: ICON };
+		expect(gameHref('desktop', 'fr', 'band', real)).toBe('/petanque-game/');
 		expect(gameHref('android', 'fr', 'band', real)).toMatch(/^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.ludivenstudio\.petanquegame&hl=fr&referrer=/);
 	});
 });

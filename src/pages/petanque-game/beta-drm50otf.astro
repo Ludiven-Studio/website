@@ -2,15 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (0747f75c) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (53d0a34d) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
 	version: '1.0.26',
-	date: '2026-12-08',
-	size: 92009754,
+	date: '2026-12-09',
+	size: 95429943,
 	android: '7.1',
-	sha256: '342e49ca8c14dad3807cf652d76e235c1adb00006825c4f2f7f98d4b2e2f618a',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.26-beta14.apk',
+	sha256: '0466bd8f21f1e2d86ac840380c2554c74bbe2cd49a455ff6dee7749b03bfe722',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.26-beta15.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
@@ -38,6 +38,52 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
+			<h3>Pétanque Game β 1.0.26 (beta15)</h3>
+			<p><strong>Nouveautés</strong></p>
+			<ul>
+				<li>
+					Bloquer ou signaler un joueur&nbsp;: partout où son nom s'affiche (liste des parties, classement, salon, fin de partie).
+					Ses parties, ses recherches et ses invitations ne s'affichent plus&nbsp;; s'il rejoint ta partie, il en est sorti&nbsp;; la
+					partie rapide évite ses parties.
+				</li>
+				<li>Options › «&nbsp;Joueurs bloqués&nbsp;»&nbsp;: la liste des joueurs bloqués, et «&nbsp;Débloquer&nbsp;».</li>
+				<li>Musique des parties&nbsp;: six morceaux qui tournent, jamais deux fois le même de suite.</li>
+				<li>
+					Le texte après un lancer (verdict, qui a le point, à qui de jouer) ne se pose plus sur le cochonnet et les boules&nbsp;: il
+					se met au-dessus de «&nbsp;Passer&nbsp;» ou sous le score. Il s'efface dès qu'un lancer commence.
+				</li>
+				<li>
+					Groupe d'amis&nbsp;: «&nbsp;Jouer en groupe avec …&nbsp;» crée le groupe&nbsp;; le «&nbsp;Non&nbsp;» d'un ami s'affiche aussitôt.
+				</li>
+				<li>
+					Page Multi&nbsp;: «&nbsp;Chacun sur son téléphone&nbsp;» au-dessus du jeu en ligne, «&nbsp;Tous sur ce téléphone&nbsp;»
+					au-dessus du jeu à deux.
+				</li>
+				<li>«&nbsp;Sans publicité&nbsp;» est proposé à tous, même après un refus des publicités.</li>
+				<li>
+					Publicités (en bêta, une fenêtre en tient lieu)&nbsp;: en quittant Multi après une partie en ligne&nbsp;; après un refus
+					des publicités, une vidéo de nos jeux à la sortie d'une partie.
+				</li>
+			</ul>
+			<p><strong>Corrections</strong></p>
+			<ul>
+				<li>En ligne&nbsp;: si le relais de l'hôte tombe alors que son internet répond, la partie ne compte pour personne.</li>
+				<li>
+					En équipe&nbsp;: un joueur coupé dont l'équipe garde un joueur voit que l'ordinateur prend sa place, et non une partie
+					annulée.
+				</li>
+				<li>
+					Salons d'équipe et groupes&nbsp;: places, invitations et retours après coupure plus fiables&nbsp;; un invité dont l'hôte
+					part est prévenu tout de suite.
+				</li>
+				<li>Sauvegarde&nbsp;: les pièces gagnées pendant le choix de la copie à garder suivent la copie gardée.</li>
+				<li>Défi de tir&nbsp;: les places payées ne sont payées qu'une fois.</li>
+			</ul>
+			<p>
+				<strong>À tester en priorité&nbsp;:</strong> bloquer puis débloquer un joueur en ligne, la liste «&nbsp;Joueurs
+				bloqués&nbsp;», et le texte après un lancer qui ne cache plus le point.
+			</p>
+			<h3>Pétanque Game β 1.0.26 (beta14)</h3>
 			<ul>
 				<li>
 					Jouer en groupe&nbsp;: crée un groupe d'amis jusqu'à 6 sur la page en ligne, invite-les, ils suivent le chef. À 4, 5 ou 6,
@@ -120,6 +166,10 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 	}
 	.beta-page h2 {
 		font-size: var(--text-xl);
+	}
+	.beta-page h3 {
+		margin-top: 0.5rem;
+		font-size: var(--text-lg);
 	}
 	.lead,
 	.muted {

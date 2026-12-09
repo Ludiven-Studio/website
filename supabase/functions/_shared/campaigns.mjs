@@ -29,6 +29,81 @@ export const CAMPAIGNS = [
 	},
 ];
 
+/** The apps' pages read by source (each visit's `dl_visit` and `store_click` carry `dl` = « app#src#os »,
+ *  src/lib/storeCampaign.ts); since the product page and the download URLs became one page, dl_visit counts both.
+ *  `start`: the first day shown. `newPage`: the day a new version of the page went live, the marker between before
+ *  and after. `paths`: the download page in each language, for the page views of the days before dl_visit existed. */
+export const LANDINGS = [
+	{
+		app: 'petanque-game',
+		name: 'Pétanque Game',
+		paths: [
+			'/petanque-game/telecharger/',
+			'/en/petanque-game/download/',
+			'/es/petanque-game/descargar/',
+			'/de/petanque-game/herunterladen/',
+			'/it/petanque-game/scarica/',
+		],
+		start: '2026-12-04',
+		newPage: '2026-12-09',
+	},
+	{
+		app: 'dragon-gems',
+		name: "Dragon's Gems",
+		paths: [
+			'/dragons-gems/telecharger/',
+			'/en/dragons-gems/download/',
+			'/es/dragons-gems/descargar/',
+			'/de/dragons-gems/herunterladen/',
+			'/it/dragons-gems/scarica/',
+		],
+		start: '2026-12-09',
+	},
+];
+
+/** The sources a download page tells apart, in the order shown. A tagged link that is not a campaign of CAMPAIGNS
+ *  counts as its own source, « tag:source|campaign ». */
+export const SOURCES = ['ad', 'facebook', 'instagram', 'social', 'search', 'site', 'other', 'direct'];
+export const DEVICE_OS = ['android', 'ios', 'other'];
+
+/** The source group of a visit's `src`: the paid ad when its utm match a campaign, else the tagged link, else the
+ *  referrer's kind. */
+export function sourceGroup(src, campaigns = CAMPAIGNS) {
+	if (src.startsWith('utm:')) {
+		const [source = '', campaign = ''] = src.slice(4).split('|');
+		return campaigns.some((c) => c.source === source && c.campaign === campaign) ? 'ad' : `tag:${source}|${campaign}`;
+	}
+	return SOURCES.includes(src) ? src : 'other';
+}
+
+const emptyCell = () => ({ visits: 0, taps: 0, os: Object.fromEntries(DEVICE_OS.map((o) => [o, { visits: 0, taps: 0 }])) });
+
+/** One day of a download page. With dl_visit counts: every source with its visits and taps, per system. Without
+ *  (the days before the site sent it): the ad from the campaign's own events, and the rest as « rest », the page's
+ *  views and store taps minus the ad's. */
+export function landingDay(l, day, { dl, dlTaps, views, pageTaps, ad }, campaigns = CAMPAIGNS) {
+	const prefix = `${l.app}#`;
+	const mine = (list) => (list ?? []).filter((x) => x.key.startsWith(prefix));
+	const sources = {};
+	const add = (list, field) => {
+		for (const { key, count } of mine(list)) {
+			const [, src = '', os = 'other'] = key.split('#');
+			const cell = (sources[sourceGroup(src, campaigns)] ??= emptyCell());
+			cell[field] += count;
+			cell.os[DEVICE_OS.includes(os) ? os : 'other'][field] += count;
+		}
+	};
+	const detailed = mine(dl).length > 0;
+	if (detailed) {
+		add(dl, 'visits');
+		add(dlTaps, 'taps');
+	} else if (ad) {
+		sources.ad = { ...emptyCell(), visits: ad.visits, taps: ad.taps };
+		if (views !== null && pageTaps !== null) sources.rest = { ...emptyCell(), visits: Math.max(0, views - ad.visits), taps: Math.max(0, pageTaps - ad.taps) };
+	}
+	return { day, detailed, views, sources, read: dl !== null && dlTaps !== null && (detailed || (views !== null && pageTaps !== null && !!ad)) };
+}
+
 /** The days before a campaign whose new players give the usual level (a daily average). */
 export const PLAYERS_BEFORE_DAYS = 7;
 export const PLATFORMS = ['android', 'ios'];
@@ -102,10 +177,40 @@ async function playersBetween(app, startAt, endAt, fail) {
 	return out;
 }
 
+/** The page views of the given paths in one count list (Umami's path or url metric). */
+const sumPaths = (list, paths) => (list ?? []).filter((x) => paths.includes(x.key)).reduce((n, x) => n + x.count, 0);
+
+/** Each download page's days, from LANDINGS' start to today. The ad's visits and taps of the days before dl_visit
+ *  come from the campaign rows already read. `pageViews(startAt, endAt)` → [{ key: path, count }]. */
+export async function readLandings(values, pageViews, now, campaignRows, fail, landings = LANDINGS, campaigns = CAMPAIGNS) {
+	const out = [];
+	for (const l of landings) {
+		const days = campaignDays({ start: l.start, end: '9999-12-31' }, now);
+		const rows = await Promise.all(days.map(async (day) => {
+			const startAt = parisMidnight(day);
+			const endAt = Math.min(nextMidnight(startAt), now) - 1;
+			const read = (event, property) => values(event, property, startAt, endAt).catch((e) => fail(`${event}.${property} ${day}`, e));
+			const [dl, dlTaps, pages, views] = await Promise.all([
+				read('dl_visit', 'dl'),
+				read('store_click', 'dl'),
+				read('store_click', 'page'),
+				pageViews(startAt, endAt).catch((e) => fail(`page views ${day}`, e)),
+			]);
+			const adRows = campaignRows.filter((c) => c.app === l.app).map((c) => c.days.find((d) => d.day === day)).filter(Boolean);
+			const ad = adRows.length && adRows.every((d) => d.read)
+				? { visits: adRows.reduce((n, d) => n + Object.values(d.visits).reduce((a, b) => a + b, 0), 0), taps: adRows.reduce((n, d) => n + d.taps.play + d.taps.appstore, 0) }
+				: campaignRows.some((c) => c.app === l.app) ? null : { visits: 0, taps: 0 };
+			return landingDay(l, day, { dl, dlTaps, views: views && sumPaths(views, l.paths), pageTaps: pages && sumPaths(pages, l.paths), ad }, campaigns);
+		}));
+		out.push({ app: l.app, name: l.name, paths: l.paths, start: l.start, newPage: l.newPage, days: rows });
+	}
+	return out;
+}
+
 /** Every campaign's days. `values(event, property, startAt, endAt)` → [{ key, count }] or null (refused).
  *  `appReader(campaign)` → null (no players read) or { values(event, property, startAt, endAt, filters), platforms:
  *  { android: [os names], ios: [os names] } } on the campaign app's Umami website. */
-export async function readCampaigns(values, now, campaigns = CAMPAIGNS, appReader = null) {
+export async function readCampaigns(values, now, campaigns = CAMPAIGNS, appReader = null, pageViews = null, landings = LANDINGS) {
 	const errors = [];
 	const fail = (what, e) => {
 		errors.push(`${what}: ${String(e?.message ?? e).slice(0, 160)}`);
@@ -154,7 +259,8 @@ export async function readCampaigns(values, now, campaigns = CAMPAIGNS, appReade
 		const { id, name, app: appKey, source, campaign, ads, start, end, dailySpend, currency } = c;
 		out.push({ id, name, app: appKey, source, campaign, ads, start, end, dailySpend, currency, budget: dailySpend * campaignDays(c, Date.parse(`${end}T12:00:00Z`)).length, playersBefore, days: rows });
 	}
-	return { generatedAt: new Date(now).toISOString(), campaigns: out, errors };
+	const pages = pageViews ? await readLandings(values, pageViews, now, out, fail, landings, campaigns) : [];
+	return { generatedAt: new Date(now).toISOString(), campaigns: out, landings: pages, errors };
 }
 
 /** The campaigns read through an Umami client (statsAdmin.mjs's umami() and readCounts). */

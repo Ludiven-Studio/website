@@ -1,0 +1,808 @@
+---
+// Pétanque Game's one page, at /petanque-game/ and at the download URLs the ads and the app's invites use (those
+// copies point search engines to /petanque-game/): the ad's promise, one big button for the visitor's phone (both
+// stores without JavaScript, on a computer or an unknown device), a real throw, the stores' ratings and a carousel
+// of 5-star reviews in the page's language, the game in pictures, then everything else about it.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { STEP_LABELS } from '../data/showcaseLabels';
+import ContactCTA from './ContactCTA.astro';
+import Icon from './Icon.astro';
+import MoreApps from './MoreApps.astro';
+import PetanqueGameMore from './PetanqueGameMore.astro';
+import ShareButton from './ShareButton.astro';
+import TesterLinks from './TesterLinks.astro';
+import { HOME_GAMES } from '../data/homeGames';
+import { GAME, ICON } from '../data/petanqueGame';
+import { GAME_DOWNLOAD, REVIEWS_MIN } from '../data/petanqueGameDownload';
+import snapshot from '../data/petanqueGameReviews.json';
+import type { LandingLang } from '../data/petanqueApps';
+
+interface Props {
+	lang: LandingLang;
+	/** Served at the download URL: the same page, indexed at /petanque-game/. */
+	copy?: boolean;
+}
+
+const { lang, copy = false } = Astro.props;
+const app = GAME;
+const c = app.copy[lang];
+const t = app.download[lang];
+const w = GAME_DOWNLOAD[lang];
+const NBSP = String.fromCharCode(160);
+// French wants a no-break space before : ? ! ; the shared copy has plain ones.
+const typo = (s: string) => (lang === 'fr' ? s.replace(/ ([:?!;])/g, `${NBSP}$1`) : s);
+const free = `${c.priceBody.split('. ')[0]}.`;
+const playHref = c.badges.play!;
+const appleHref = c.badges.apple!;
+const playBadge = `/assets/badges/google-play-${lang}.png`;
+// No localized App Store badge on file for de/it: Apple allows the English one everywhere.
+const appleBadge = `/assets/badges/app-store-${lang === 'de' || lang === 'it' ? 'en' : lang}.svg`;
+const points = app.points.features.map((n, i) => ({ ...c.features[n], icon: app.points.icons[i] }));
+const shots = app.screens[lang];
+const appIcon = HOME_GAMES.find((g) => g.id === 'petanque-game')?.icon ?? ICON;
+
+const locale = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', de: 'de-DE', it: 'it-IT' }[lang];
+const num = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 });
+const fill = (s: string, avg: number, count: number) => s.replace('{avg}', num(avg)).replace('{count}', num(count));
+const { ratings } = snapshot;
+const ratingPlay = ratings.play.average ? fill(w.ratingPlay, ratings.play.average, ratings.play.count) : '';
+const ratingApple = ratings.appstore.average ? fill(w.ratingApple, ratings.appstore.average, ratings.appstore.count) : '';
+const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+const reviews = snapshot.reviews.filter((r) => r.lang === lang);
+const showReviews = reviews.length >= REVIEWS_MIN;
+const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
+---
+
+<BaseLayout
+	title={c.title}
+	description={c.description}
+	image={app.ogImages[lang]}
+	lang={lang}
+	alternates={app.landingPaths}
+	canonical={copy ? app.landingPaths[lang] : undefined}
+>
+	<main class="wrapper">
+		<div class="pg-dl stack gap-12" data-dl-app="petanque-game">
+			<section class="hero">
+				<div class="hero-copy">
+					<div class="brand">
+						<img class="app-icon" src={appIcon} alt="" width="56" height="56" />
+						<p class="name">{app.name}</p>
+					</div>
+					<h1>{w.headline}</h1>
+					<p class="line">{w.line}</p>
+					<div class="ctas" data-ctas>
+						<a class="cta cta-play" href={playHref} target="_blank" rel="noopener">
+							<span class="big"><strong>{w.cta}</strong><span>{w.onPlay}</span></span>
+							<span class="small">{typo(w.alsoPlay)}</span>
+						</a>
+						<a class="cta cta-apple" href={appleHref} target="_blank" rel="noopener">
+							<span class="big"><strong>{w.cta}</strong><span>{w.onApple}</span></span>
+							<span class="small">{typo(w.alsoApple)}</span>
+						</a>
+					</div>
+					{/* Before the first paint, so the right button is the big one from the start. */}
+					<script is:inline>
+						(function () {
+							const ua = navigator.userAgent;
+							const os = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : '';
+							if (os) document.currentScript.closest('.pg-dl').dataset.os = os;
+						})();
+					</script>
+					{(ratingPlay || ratingApple) && (
+						<p class="rating">
+							{ratingPlay && <span class="r-play"><span class="star" aria-hidden="true">★</span> {ratingPlay}</span>}
+							{ratingApple && <span class="r-apple"><span class="star" aria-hidden="true">★</span> {ratingApple}</span>}
+						</p>
+					)}
+					<TesterLinks app="petanque-game" lang={lang} icon=".pg-dl .hero .app-icon" />
+				</div>
+				<figure class="throw">
+					<img
+						src="/assets/petanque-game/throw-640.webp"
+						srcset="/assets/petanque-game/throw-640.webp 640w, /assets/petanque-game/throw-1080.webp 1080w"
+						sizes="(min-width: 56em) 30rem, 92vw"
+						alt={typo(w.shotAlt)}
+						width="640"
+						height="512"
+						fetchpriority="high"
+						decoding="async"
+					/>
+				</figure>
+			</section>
+
+			{showReviews && (
+				<section class="reviews" aria-labelledby="pg-reviews-title">
+					<div class="reviews-head">
+						<h2 id="pg-reviews-title">{w.reviewsTitle}</h2>
+						<div class="arrows" hidden>
+							<button type="button" class="arrow" data-dir="-1" aria-label={w.prev}><Icon icon="arrow-left" size="1.1rem" /></button>
+							<button type="button" class="arrow" data-dir="1" aria-label={w.next}><Icon icon="arrow-right" size="1.1rem" /></button>
+						</div>
+					</div>
+					<ul class="track" data-track tabindex="0">
+						{reviews.map((r) => (
+							<li class="review">
+								<p class="stars" role="img" aria-label={w.starsLabel}>★★★★★</p>
+								{r.title && <p class="r-title">{r.title}</p>}
+								<blockquote>{r.text}</blockquote>
+								<p class="who">
+									{r.name} · {STORE[r.store as keyof typeof STORE]} · {day(r.date)}
+								</p>
+							</li>
+						))}
+					</ul>
+					<p class="note">{typo(w.reviewsNote.replace('{date}', day(snapshot.readAt)))}</p>
+					<p class="totals">
+						{ratingPlay && <a href={playHref} target="_blank" rel="noopener">{ratingPlay}</a>}
+						{ratingApple && <a href={`${appleHref}?see-all=reviews`} target="_blank" rel="noopener">{ratingApple}</a>}
+					</p>
+				</section>
+			)}
+
+			<section class="points">
+				{points.map((p) => (
+					<div class="point">
+						<Icon icon={p.icon} size="2.25rem" color="var(--amber-ink)" />
+						<h2>{typo(p.title)}</h2>
+						<p>{typo(p.body)}</p>
+					</div>
+				))}
+			</section>
+
+			<section class="gallery">
+				<h2>{w.galleryTitle}</h2>
+				<figure class="showcase" data-showcase aria-label={c.galleryTitle}>
+					<div class="slides">
+						{shots.map((src, i) => (
+							<img
+								class:list={['shot', { 'is-active': i === 0 }]}
+								src={src}
+								alt={t.shots[i]}
+								width={app.shot.width}
+								height={app.shot.height}
+								aria-hidden={i === 0 ? undefined : 'true'}
+								loading="lazy"
+								decoding="async"
+							/>
+						))}
+					</div>
+					{/* Shown by the script: without it the first visual simply stays. */}
+					<div class="controls" hidden>
+						<button type="button" class="shot-step prev" aria-label={STEP_LABELS[lang].prev}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+						{shots.map((_, i) => (
+							<button type="button" class="dot" aria-label={t.shots[i]} aria-pressed={i === 0 ? 'true' : 'false'}></button>
+						))}
+						<button type="button" class="shot-step next" aria-label={STEP_LABELS[lang].next}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+						<button type="button" class="pause" aria-label={t.pause} aria-pressed="false">
+							<svg class="i-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+								<rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+							</svg>
+							<svg class="i-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+								<path d="M4 2.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 4 2.5Z" />
+							</svg>
+						</button>
+					</div>
+				</figure>
+			</section>
+
+			<PetanqueGameMore lang={lang} />
+
+			<section class="closing">
+				<p class="kicker">{app.name}</p>
+				<h2>{c.closing}</h2>
+				<p>{typo(free)}</p>
+				<div class="store-badges">
+					<a href={playHref} target="_blank" rel="noopener"><img class="badge-play" src={playBadge} alt={c.badges.playAlt} /></a>
+					<a href={appleHref} target="_blank" rel="noopener"><img class="badge-appstore" src={appleBadge} alt={c.badges.appleAlt} /></a>
+				</div>
+				<ShareButton id={app.id} title={app.name} kind="game" lang={lang} />
+			</section>
+
+			<div class="after">
+				{t.links?.map((l) => (
+					<p>
+						<a class="more" href={l.href}>{l.label} <Icon icon="arrow-right" size="1em" /></a>
+					</p>
+				))}
+				<p id="support">
+					{typo(c.support)} <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>
+				</p>
+				<p>
+					{typo(c.legalIntro)} <a href={c.privacy.href}>{c.privacy.label}</a> · <a href={c.terms.href}>{c.terms.label}</a>
+				</p>
+			</div>
+
+			<MoreApps lang={lang} current="petanque-game" />
+		</div>
+	</main>
+	<ContactCTA lang={lang} />
+</BaseLayout>
+
+<script>
+	import { startShowcase } from '../lib/showcase';
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	// The reviews: swiped on a phone, the arrows on a computer. Nothing moves on its own.
+	const track = document.querySelector<HTMLElement>('[data-track]');
+	const arrows = document.querySelector<HTMLElement>('.reviews .arrows');
+	if (track && arrows) {
+		arrows.hidden = false;
+		arrows.querySelectorAll<HTMLButtonElement>('.arrow').forEach((b) =>
+			b.addEventListener('click', () => {
+				const card = track.querySelector<HTMLElement>('.review');
+				const step = (card?.offsetWidth ?? 280) + 16;
+				track.scrollBy({ left: Number(b.dataset.dir) * step, behavior: reduced ? 'auto' : 'smooth' });
+			}),
+		);
+	}
+
+	// The store visuals: swiped, tapped, the arrows or a dot; one every 3.8 s until the visitor takes over.
+	const box = document.querySelector<HTMLElement>('[data-showcase]');
+	if (box) startShowcase(box);
+</script>
+
+<style>
+	/* The game's night blue and amber. The hero and the closing stay dark in both themes. */
+	.pg-dl {
+		--navy: #0b1224;
+		--navy-2: #1b2540;
+		--amber: #f6c45d;
+		--amber-rgb: 246 196 93;
+		--amber-ink: #a3640c;
+		--mist: #d5dce8;
+		max-width: 68rem;
+		margin-inline: auto;
+		padding-bottom: 1rem;
+	}
+
+	:global(.theme-dark) .pg-dl {
+		--amber-ink: var(--amber);
+	}
+
+	.hero {
+		display: grid;
+		gap: 1.5rem;
+		padding: 1.5rem 1.25rem 1.25rem;
+		border-radius: 1.75rem;
+		color: #fff;
+		background:
+			radial-gradient(90% 60% at 100% 100%, rgb(var(--amber-rgb) / 0.16), transparent 70%),
+			linear-gradient(180deg, var(--navy), var(--navy-2));
+		box-shadow: 0 30px 60px -32px rgb(9 14 30 / 0.65);
+	}
+
+	.hero-copy {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	.app-icon {
+		width: 3.5rem;
+		height: 3.5rem;
+		border-radius: 22%;
+		box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+	}
+
+	.name {
+		font-family: var(--font-brand);
+		font-size: var(--text-lg);
+		font-weight: 700;
+		color: var(--amber);
+	}
+
+	.hero h1 {
+		margin-top: 1rem;
+		font-size: clamp(2rem, 8.5vw, 3.25rem);
+		font-weight: 700;
+		line-height: 1.08;
+		color: #fff;
+		text-wrap: balance;
+	}
+
+	.line {
+		margin-top: 0.75rem;
+		font-size: var(--text-lg);
+		line-height: 1.4;
+		color: var(--mist);
+		text-wrap: balance;
+	}
+
+	/* Without a known phone: both stores, as big buttons. With one: its store big, the other a small link. */
+	.ctas {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin-top: 1.5rem;
+	}
+
+	.cta {
+		display: block;
+		color: var(--navy);
+		text-decoration: none;
+	}
+
+	.cta .big {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		min-height: 3.75rem;
+		padding: 0.6rem 1.25rem;
+		border-radius: 1rem;
+		background: var(--amber);
+		box-shadow: 0 10px 24px -10px rgb(var(--amber-rgb) / 0.75);
+		text-align: center;
+		line-height: 1.2;
+		transition: transform 0.15s ease, background-color 0.15s ease;
+	}
+
+	.cta .big strong {
+		font-family: var(--font-brand);
+		font-size: clamp(1.1rem, 5vw, 1.35rem);
+		white-space: nowrap;
+		font-weight: 700;
+	}
+
+	.cta .big span {
+		font-size: 0.9375rem;
+		font-weight: 600;
+	}
+
+	.cta:hover .big,
+	.cta:focus-visible .big {
+		background: #ffd37a;
+	}
+
+	.cta:active .big {
+		transform: scale(0.98);
+	}
+
+	.cta:focus-visible {
+		outline: none;
+	}
+
+	.cta:focus-visible .big,
+	.cta:focus-visible .small {
+		outline: 3px solid #fff;
+		outline-offset: 3px;
+	}
+
+	.cta .small {
+		display: none;
+	}
+
+	[data-os='android'] .cta-apple .big,
+	[data-os='ios'] .cta-play .big {
+		display: none;
+	}
+
+	[data-os='android'] .cta-apple .small,
+	[data-os='ios'] .cta-play .small {
+		display: inline-block;
+		padding: 0.6rem 0.25rem;
+		font-weight: 600;
+		color: var(--mist);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+	}
+
+	[data-os='ios'] .cta-apple {
+		order: -1;
+	}
+
+	[data-os] .ctas {
+		gap: 0.25rem;
+	}
+
+	[data-os] .cta {
+		text-align: center;
+	}
+
+	.rating {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.25rem 1rem;
+		margin-top: 0.75rem;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		color: var(--mist);
+	}
+
+	.star {
+		color: var(--amber);
+	}
+
+	[data-os='android'] .rating .r-apple,
+	[data-os='ios'] .rating .r-play {
+		display: none;
+	}
+
+	.throw {
+		margin: 0;
+		border-radius: 1.25rem;
+		overflow: hidden;
+		box-shadow:
+			0 0 0 1px rgb(var(--amber-rgb) / 0.25),
+			0 24px 40px -24px rgb(0 0 0 / 0.7);
+	}
+
+	.throw img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+
+	.reviews {
+		display: grid;
+		gap: 1rem;
+	}
+
+	.reviews-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.reviews h2,
+	.gallery h2,
+	.closing h2 {
+		font-size: var(--text-2xl);
+		color: var(--sc-ink);
+		text-wrap: balance;
+	}
+
+	/* A phone swipes; the arrows are for a computer. */
+	.arrows {
+		display: none;
+		gap: 0.5rem;
+	}
+
+	.arrow {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 1px solid var(--sc-line);
+		border-radius: 50%;
+		background: var(--sc-surface);
+		color: var(--sc-ink);
+		cursor: pointer;
+	}
+
+	.track {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: min(82%, 20rem);
+		gap: 1rem;
+		margin: 0;
+		padding: 0.25rem 0.25rem 1rem;
+		list-style: none;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: thin;
+	}
+
+	.track:focus-visible {
+		outline: 2px solid var(--amber-ink);
+		outline-offset: 2px;
+		border-radius: 1rem;
+	}
+
+	.review {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 1.25rem;
+		border: 1px solid var(--sc-line);
+		border-radius: 1.25rem;
+		background: var(--sc-surface);
+		box-shadow: var(--sc-shadow);
+		scroll-snap-align: start;
+	}
+
+	.stars {
+		color: #e0a019;
+		font-size: 1.15rem;
+		letter-spacing: 0.1em;
+	}
+
+	.r-title {
+		font-weight: 700;
+		color: var(--sc-ink);
+	}
+
+	.review blockquote {
+		margin: 0;
+		flex: 1;
+		color: var(--sc-ink-2, var(--sc-ink));
+		line-height: 1.5;
+	}
+
+	.who {
+		font-size: 0.875rem;
+		color: var(--sc-muted);
+	}
+
+	.note {
+		font-size: 0.875rem;
+		color: var(--sc-muted);
+		max-width: 48rem;
+	}
+
+	.totals {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1.25rem;
+		font-size: 0.9375rem;
+		font-weight: 600;
+	}
+
+	.points {
+		display: grid;
+		gap: 1rem;
+	}
+
+	.point {
+		display: grid;
+		gap: 0.6rem;
+		align-content: start;
+		padding: 1.5rem;
+		border: 1px solid var(--sc-line);
+		border-radius: 1.25rem;
+		background: var(--sc-surface);
+		box-shadow: var(--sc-shadow);
+	}
+
+	.point h2 {
+		font-size: var(--text-lg);
+		color: var(--sc-ink);
+		text-wrap: balance;
+	}
+
+	.point p {
+		color: var(--sc-muted);
+	}
+
+	.gallery {
+		display: grid;
+		justify-items: center;
+		gap: 1.25rem;
+		text-align: center;
+	}
+
+	.showcase {
+		display: grid;
+		justify-items: center;
+		gap: 1rem;
+		margin: 0;
+	}
+
+	.slides {
+		cursor: pointer;
+		position: relative;
+		width: min(17rem, 72vw);
+		aspect-ratio: 9 / 16;
+		border-radius: 1.5rem;
+		overflow: hidden;
+		isolation: isolate;
+		background: var(--navy);
+		box-shadow:
+			0 0 0 1px rgb(var(--amber-rgb) / 0.25),
+			0 30px 50px -24px rgb(0 0 0 / 0.5);
+	}
+
+	.shot {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		transition: opacity 0.7s ease;
+	}
+
+	.shot.is-active {
+		opacity: 1;
+	}
+
+	.controls {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.controls[hidden] {
+		display: none;
+	}
+
+	.dot {
+		position: relative;
+		width: 0.65rem;
+		height: 0.65rem;
+		padding: 0;
+		border: 0;
+		border-radius: 999px;
+		background-color: var(--sc-line);
+		cursor: pointer;
+		transition:
+			width 0.3s ease,
+			background-color 0.3s ease;
+	}
+
+	.dot[aria-pressed='true'] {
+		width: 1.75rem;
+		background-color: var(--amber-ink);
+	}
+
+	/* The dot stays small; a transparent ring makes its tap area 44 px tall. */
+	.dot::after {
+		content: '';
+		position: absolute;
+		inset: -1.05rem -0.25rem;
+	}
+
+	.pause,
+	.shot-step {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		margin-left: 0.35rem;
+		padding: 0;
+		border: 1px solid var(--sc-line);
+		border-radius: 50%;
+		background: var(--sc-surface);
+		color: var(--sc-ink);
+		cursor: pointer;
+	}
+
+	.pause svg {
+		fill: currentColor;
+	}
+
+	/* The arrows on either side of the dots: the same round button as pause. */
+	.controls .shot-step {
+		margin-left: 0;
+	}
+
+	.shot-step svg {
+		fill: none;
+	}
+
+	.shot-step:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 3px;
+	}
+
+	.pause .i-play,
+	.pause[aria-pressed='true'] .i-pause {
+		display: none;
+	}
+
+	.pause[aria-pressed='true'] .i-play {
+		display: block;
+	}
+
+	.dot:focus-visible,
+	.pause:focus-visible,
+	.arrow:focus-visible {
+		outline: 2px solid var(--amber-ink);
+		outline-offset: 3px;
+	}
+
+	.closing {
+		display: grid;
+		justify-items: center;
+		gap: 0.5rem;
+		padding: 2.5rem 1.5rem;
+		border-radius: 1.75rem;
+		text-align: center;
+		color: #fff;
+		background:
+			radial-gradient(60% 90% at 50% 0%, rgb(var(--amber-rgb) / 0.22), transparent 70%),
+			linear-gradient(180deg, var(--navy), var(--navy-2));
+		box-shadow: 0 30px 60px -32px rgb(9 14 30 / 0.65);
+	}
+
+	.closing h2 {
+		color: #fff;
+	}
+
+	.closing .kicker {
+		font-size: 0.9375rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--amber);
+	}
+
+	.closing p:not(.kicker) {
+		color: var(--mist);
+		font-weight: 600;
+	}
+
+	.closing .store-badges {
+		justify-content: center;
+		gap: 0.5rem;
+		margin-top: 1rem;
+		--badge-h: 2.6rem;
+	}
+
+	/* The closing is dark in both themes, so the button takes its colours, not the site's. */
+	.closing :global(.share-btn) {
+		margin-top: 1rem;
+		color: var(--mist);
+		border-color: rgb(255 255 255 / 0.3);
+	}
+
+	.closing :global(.share-btn:hover),
+	.closing :global(.share-btn:focus-visible),
+	.closing :global(.share-btn.done) {
+		color: var(--amber);
+		border-color: var(--amber);
+	}
+
+	.after {
+		display: grid;
+		gap: 0.35rem;
+		text-align: center;
+		font-size: 0.9375rem;
+		color: var(--sc-muted);
+	}
+
+	.more {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-family: var(--font-brand);
+		font-size: var(--text-md);
+		font-weight: 600;
+	}
+
+	@media (min-width: 30em) {
+		.closing .store-badges {
+			gap: 0.75rem;
+			--badge-h: 3.25rem;
+		}
+	}
+
+	@media (min-width: 40em) {
+		.arrows:not([hidden]) {
+			display: flex;
+		}
+
+		.points {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+
+	@media (min-width: 56em) {
+		.hero {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: center;
+			gap: 2.5rem;
+			padding: 2.5rem;
+		}
+
+		.ctas {
+			max-width: 24rem;
+		}
+
+		.rating {
+			justify-content: flex-start;
+			max-width: 24rem;
+		}
+
+		.track {
+			grid-auto-columns: calc((100% - 2rem) / 3);
+		}
+	}
+</style>

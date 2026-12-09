@@ -21,13 +21,15 @@ interface Props {
 	lang?: 'fr' | 'en' | 'es' | 'de' | 'it' | undefined;
 	altLang?: string | undefined; // path of the same page in the other language
 	alternates?: Partial<Record<'fr' | 'en' | 'es' | 'de' | 'it', string>> | undefined;
+	/** Path of the page this one copies (a download URL serving the app's page): search engines index that one. */
+	canonical?: string | undefined;
 	/** A game page outside /jeux/<id>/ (an event page): still gets the fullscreen chrome. */
 	gameChrome?: boolean | undefined;
 	/** A night stage opens the page: it starts right under the menu. */
 	scene?: boolean | undefined;
 }
 
-const { title, description, image, type, noindex, lang = 'fr', altLang, alternates, gameChrome, scene } = Astro.props;
+const { title, description, image, type, noindex, lang = 'fr', altLang, alternates, canonical, gameChrome, scene } = Astro.props;
 
 // Route-based structured data (JSON-LD): Organization + WebSite on the home page,
 // VideoGame + BreadcrumbList on a game page — no per-page wiring needed.
@@ -79,7 +81,7 @@ if (path === '/' || path === '') {
 
 <html lang={lang}>
 	<head>
-		<MainHead title={title} description={description} image={ogImage} type={type} noindex={noindex || unlisted} lang={lang} altLang={altLang} alternates={alternates} />
+		<MainHead title={title} description={description} image={ogImage} type={type} noindex={noindex || unlisted} lang={lang} altLang={altLang} alternates={alternates} canonical={canonical} />
 		{jsonLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />}
 	</head>
 	<body class:list={{ 'has-tabbar': tabBar }}>

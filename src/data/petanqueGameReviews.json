@@ -1,0 +1,71 @@
+{
+	"readAt": "2026-12-09",
+	"ratings": {
+		"play": {
+			"average": 4.6,
+			"count": 80
+		},
+		"appstore": {
+			"average": 4.4,
+			"count": 16
+		}
+	},
+	"reviews": [
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-08",
+			"name": "P.",
+			"title": "",
+			"text": "très sympa comme jeux"
+		},
+		{
+			"store": "appstore",
+			"lang": "fr",
+			"date": "2026-12-04",
+			"name": "G.",
+			"title": "BOULES",
+			"text": "Bonjour super jeu !!! Est ce qu’il serait possible d’ajouter les marques des boules ? Comme OBUT BOULENCIEL MS PÉTANQUE TORO etc ? Merci d’avance"
+		},
+		{
+			"store": "appstore",
+			"lang": "fr",
+			"date": "2026-12-03",
+			"name": "S.",
+			"title": "Jeu excellent",
+			"text": "Premier jeu de pétanque où je me régale vraiment !!! …"
+		},
+		{
+			"store": "appstore",
+			"lang": "fr",
+			"date": "2026-12-02",
+			"name": "M.",
+			"title": "Pétanque",
+			"text": "Super jeux on s’y croirait ✌️"
+		},
+		{
+			"store": "play",
+			"lang": "en",
+			"date": "2026-11-26",
+			"name": "S.",
+			"title": "",
+			"text": "Great game enjoyable and fun experience"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-11-19",
+			"name": "D.",
+			"title": "",
+			"text": "Génial ! Je recommande ce jeu pour les pro"
+		},
+		{
+			"store": "appstore",
+			"lang": "es",
+			"date": "2026-11-19",
+			"name": "L.",
+			"title": "Bueno",
+			"text": "Para iPhone cuando actualizan ???"
+		}
+	]
+}

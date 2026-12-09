@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGNS, SITE_WEBSITE_ID, campaignDay, campaignDays, parisDay, parisMidnight, readCampaigns, umamiValues } from '../../supabase/functions/_shared/campaigns.mjs';
+import { CAMPAIGNS, LANDINGS, SITE_WEBSITE_ID, campaignDay, campaignDays, landingDay, parisDay, parisMidnight, readCampaigns, sourceGroup, umamiValues } from '../../supabase/functions/_shared/campaigns.mjs';
 import { readCounts, statsHandler } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { UMAMI_WEBSITE_ID } from '../data/site';
-import { adKey, clickData, visitData } from './storeCampaign';
+import { adKey, clickData, dlKey, visitData, visitSource } from './storeCampaign';
 
 const META = CAMPAIGNS[0];
 const at = (iso: string) => Date.parse(iso);
@@ -127,5 +127,71 @@ describe('campaigns', () => {
 		// The app's website found by its domain, read per OS name; an OS of no platform (Windows) is left out.
 		expect(body.errors).toEqual([]);
 		expect([body.campaigns[0].days[0].players, body.campaigns[0].playersBefore]).toEqual([{ android: 4, ios: 0 }, { android: 4 / 7, ios: 0 }]);
+	});
+
+	it('tells the paid ad from a tagged group post and from the referrers', () => {
+		const ad = visitSource({ utm_source: 'meta', utm_medium: 'paid_social', utm_campaign: '1024', utm_content: 'android' }, '', 'ludiven-studio.fr');
+		const groups = visitSource({ utm_source: 'facebook', utm_medium: 'groupes', utm_campaign: 'pg-groupes-petanque' }, '', 'ludiven-studio.fr');
+		expect(sourceGroup(ad)).toBe('ad');
+		expect(sourceGroup(groups)).toBe('tag:facebook|pg-groupes-petanque');
+		expect(sourceGroup('utm:meta|other-campaign')).toBe('tag:meta|other-campaign');
+		expect(['facebook', 'search', 'direct', 'weird'].map((s) => sourceGroup(s))).toEqual(['facebook', 'search', 'direct', 'other']);
+	});
+
+	it("splits a download page's day by source and system, the other apps' keys left out", () => {
+		const pg = LANDINGS[0];
+		const k = (src: string, os: 'android' | 'ios' | 'other') => dlKey('petanque-game', src, os);
+		const day = landingDay(pg, '2026-12-10', {
+			dl: [
+				{ key: k('utm:meta|1024', 'android'), count: 40 },
+				{ key: k('utm:meta|1024', 'ios'), count: 6 },
+				{ key: k('utm:facebook|pg-groupes-petanque', 'android'), count: 10 },
+				{ key: k('facebook', 'android'), count: 5 },
+				{ key: k('direct', 'other'), count: 3 },
+				{ key: 'petanque-scan#direct#android', count: 99 },
+			],
+			dlTaps: [
+				{ key: k('utm:meta|1024', 'android'), count: 20 },
+				{ key: k('utm:facebook|pg-groupes-petanque', 'android'), count: 4 },
+			],
+			views: 64,
+			pageTaps: 24,
+			ad: { visits: 46, taps: 20 },
+		});
+		expect(day.detailed).toBe(true);
+		expect(day.read).toBe(true);
+		expect(day.sources.ad).toMatchObject({ visits: 46, taps: 20 });
+		expect(day.sources.ad.os.android).toEqual({ visits: 40, taps: 20 });
+		expect(day.sources.ad.os.ios).toEqual({ visits: 6, taps: 0 });
+		expect(day.sources['tag:facebook|pg-groupes-petanque']).toMatchObject({ visits: 10, taps: 4 });
+		expect(day.sources.facebook.visits).toBe(5);
+		expect(day.sources.direct.os.other.visits).toBe(3);
+		expect(Object.values(day.sources).reduce((n, c) => n + c.visits, 0)).toBe(64);
+	});
+
+	it('before dl_visit: the ad from its own events, the rest from the page views and taps', () => {
+		const day = landingDay(LANDINGS[0], '2026-12-05', { dl: [], dlTaps: [], views: 180, pageTaps: 75, ad: { visits: 150, taps: 60 } });
+		expect(day.detailed).toBe(false);
+		expect(day.read).toBe(true);
+		expect([day.sources.ad.visits, day.sources.ad.taps, day.sources.rest.visits, day.sources.rest.taps]).toEqual([150, 60, 30, 15]);
+		expect(landingDay(LANDINGS[0], '2026-12-05', { dl: [], dlTaps: [], views: null, pageTaps: 75, ad: { visits: 150, taps: 60 } }).read).toBe(false);
+	});
+
+	it('reads the download pages with the campaigns, one set of counts per day', async () => {
+		const seen: string[] = [];
+		const values = async (event: string, property: string) => {
+			seen.push(`${event}.${property}`);
+			if (event === 'dl_visit') return [{ key: dlKey('petanque-game', 'search', 'android'), count: 2 }];
+			if (event === 'store_click' && property === 'dl') return [{ key: dlKey('petanque-game', 'search', 'android'), count: 1 }];
+			return [];
+		};
+		const views = async () => [{ key: '/petanque-game/telecharger/', count: 2 }, { key: '/', count: 50 }];
+		const r = await readCampaigns(values, at('2026-12-05T12:00:00Z'), undefined, null, views);
+		const pg = r.landings!.find((l) => l.app === 'petanque-game')!;
+		expect(pg.days.map((d) => d.day)).toEqual(['2026-12-04', '2026-12-05']);
+		expect(pg.days[1]).toMatchObject({ detailed: true, views: 2, read: true });
+		expect(pg.days[1].sources.search).toMatchObject({ visits: 2, taps: 1 });
+		expect(seen).toContain('store_click.page');
+		expect(r.errors).toEqual([]);
 	});
 });

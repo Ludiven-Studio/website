@@ -1,5 +1,6 @@
 // shot-prizes — Pétanque Game's shooting challenge pays the best places of its day and week rankings
-// (Unity Leaderboards « shots_day », « shots_week »). A minute before each reset, pg_cron calls
+// (Unity Leaderboards « shots_day », « shots_week », and the classic challenge's « shots20_day », « shots20_week »
+// from 2026-12-02: shotPrizes.ts' PAIRS). A minute before each reset, pg_cron calls
 // « snapshot » with the day closing: the paid places are read with Unity's Admin API at once and again 10 s
 // before the reset (Unity cannot read a reset ranking that was not archived), and kept here by Unity
 // player id, no name; each reading is kept as the period's draft, and the first snapshot closes the period from it
@@ -23,6 +24,7 @@
 //          20261119100000_shot_prizes_settle.sql (the drafts, shot_prizes_draft_save, shot_prizes_settle),
 //          20261119100200_shot_prizes_catch_up.sql (shot_prizes_alerts, the draft cron job),
 //          20261208120000_game_data_bucket.sql (the public file's bucket)
+//          20261209190000_shot_prizes_classic.sql (the classic rankings' names), applied before this deploy
 // Alerts:  a period lost or closed late is a row of shot_prizes_alerts and an « ALERT shot-prizes » error line.
 // Secrets: UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (a Unity service account allowed to list leaderboard
 //          scores), UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (production), SHOT_PRIZES_CRON_KEY (also in the

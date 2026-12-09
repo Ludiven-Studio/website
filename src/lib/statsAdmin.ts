@@ -10,7 +10,7 @@ import type { Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
 export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
-export type { CampaignDay, CampaignStats, Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
+export type { CampaignDay, CampaignStats, Campaigns, LandingDay, LandingStats, SourceCell } from '../../supabase/functions/_shared/campaigns.mjs';
 
 export type { InstallsProbe, PlayEarning, PlayMonth, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
 export type { AppStoreMonth, AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';

@@ -306,7 +306,32 @@ const CAMPAIGNS = {
 		start: '2026-12-04', end: '2026-12-18', dailySpend: 5, currency: 'EUR', budget: 75, playersBefore: { android: 5.4, ios: 2.1 }, days: CAMPAIGN_DAYS,
 	}],
 	errors: ['store_click.tap 2026-12-06: Umami GET /websites/…/event-data/values: 500', 'app_open.first ios 2026-12-07: Umami GET /websites/…/event-data/values: 500'],
+	landings: [{
+		app: 'petanque-game', name: 'Pétanque Game', paths: ['/petanque-game/telecharger/'], start: '2026-12-04', newPage: '2026-12-09',
+		days: [],
+	}],
 };
+// The download page by source (made-up counts): five days on the old page (ad and the rest only), three on the new one.
+{
+	const cell = (visits, taps, os = {}) => ({ visits, taps, os });
+	const split = (a, ai, at, ait) => ({ android: { visits: a, taps: at }, ios: { visits: ai, taps: ait } });
+	const old = [[150, 58, 40, 9], [160, 63, 35, 8], [140, 52, 30, 7], [170, 66, 42, 11], [165, 64, 38, 9]];
+	const fresh = [
+		{ ad: [180, 25, 82, 9], 'tag:facebook|pg-groupes-petanque': [30, 6, 12, 2], facebook: [8, 1, 3, 0], search: [6, 2, 2, 1], direct: [14, 3, 4, 1], site: [5, 1, 1, 0] },
+		{ ad: [175, 27, 80, 10], 'tag:facebook|pg-groupes-indie': [12, 4, 3, 1], facebook: [6, 2, 2, 0], search: [7, 1, 3, 0], direct: [10, 2, 3, 0] },
+		{ ad: [60, 9, 27, 3], 'tag:facebook|pg-groupes-petanque': [9, 1, 4, 0], direct: [4, 1, 1, 0] },
+	];
+	CAMPAIGNS.landings[0].days = [
+		...old.map(([adV, adT, restV, restT], i) => ({
+			day: `2026-12-0${4 + i}`, detailed: false, views: adV + restV, read: true,
+			sources: { ad: cell(adV, adT), rest: cell(restV, restT) },
+		})),
+		...fresh.map((src, i) => ({
+			day: `2026-12-${String(9 + i).padStart(2, '0')}`, detailed: true, views: Object.values(src).reduce((n, [a, b]) => n + a + b, 0), read: true,
+			sources: Object.fromEntries(Object.entries(src).map(([k, [a, ai, at, ait]]) => [k, cell(a + ai, at + ait, split(a, ai, at, ait))])),
+		})),
+	];
+}
 // Each app's extras (action « project »), made by the real projectStats over a fake Umami.
 const wave = (i, base, amp) => Math.max(0, Math.round(base + amp * Math.sin(i / 2.3) + (i % 5)));
 async function extrasOf(name, domain, o) {

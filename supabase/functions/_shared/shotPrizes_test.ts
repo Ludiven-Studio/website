@@ -1,6 +1,6 @@
 // deno test supabase/functions/_shared/shotPrizes_test.ts
 import { assertEquals } from 'jsr:@std/assert@1';
-import { bounds, claimSince, prizeKey, prizesFile, closing, endedPeriods, LAST_READ_MS, newerThan, openPeriods, paidPlaces, prize, readable, rowsFrom } from './shotPrizes.ts';
+import { bounds, claimSince, prizeKey, prizesFile, closing, endedPeriods, LAST_READ_MS, newerThan, openPeriods, paidPlaces, prize, readable, rowsFrom, seriesTenths, tooFast } from './shotPrizes.ts';
 
 Deno.test('the prizes are the game\'s table', () => {
 	assertEquals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((r) => prize(false, r)), [500, 300, 200, 150, 125, 100, 90, 80, 70, 60, 0]);
@@ -135,4 +135,51 @@ Deno.test('two publishes that overlap: the one read later stands, whatever order
 	assertEquals(newerThan(JSON.stringify(await prizesFile([], t1)), t2), false);
 	assertEquals(newerThan(later, t2), false); // the same read may write again
 	for (const odd of [null, '', '{', 'null', '{"v":1}', '{"generatedAt":"never"}']) assertEquals(newerThan(odd, t1), false, String(odd));
+});
+
+/** A value as Pétanque Game 1.0.26 sends it: the score, the fives, the threes, then 99 999 − the series' tenths. */
+const timed = (score: number, fives: number, threes: number, tenths: number): number =>
+	score + fives / 100 + threes / 10_000 + (99_999 - tenths) / 1e9;
+
+Deno.test('the series time is read under the fives and the threes, none on an older value', () => {
+	assertEquals(seriesTenths(timed(46, 3, 2, 412)), 412);
+	assertEquals(seriesTenths(timed(100, 20, 0, 60)), 60, 'a perfect classic series');
+	assertEquals(seriesTenths(timed(0, 0, 0, 0)), 0);
+	assertEquals(seriesTenths(timed(46, 3, 2, 99_998)), 99_998);
+	assertEquals(seriesTenths(46.0302), null, '1.0.24 and the first 1.0.26 send no time');
+	assertEquals(seriesTenths(46), null);
+	assertEquals(seriesTenths(48.090100000000007), null, 'a live value, read back as Unity stores it');
+	assertEquals(seriesTenths(Number.NaN), null);
+});
+
+Deno.test('a series under 0.3 s a boule wins nothing: 3 s quick, 6 s classic, edges included', () => {
+	assertEquals([tooFast('shots_day', timed(30, 2, 1, 29)), tooFast('shots_day', timed(30, 2, 1, 30))], [true, false]);
+	assertEquals([tooFast('shots_week', timed(30, 2, 1, 29)), tooFast('shots_week', timed(30, 2, 1, 30))], [true, false]);
+	assertEquals([tooFast('shots20_day', timed(60, 4, 1, 59)), tooFast('shots20_day', timed(60, 4, 1, 60))], [true, false]);
+	assertEquals([tooFast('shots20_week', timed(60, 4, 1, 59)), tooFast('shots20_week', timed(60, 4, 1, 60))], [true, false]);
+	assertEquals(tooFast('shots_day', timed(30, 0, 0, 0)), true, 'no time at all');
+	assertEquals(tooFast('shots_day', 46.0302), false, 'an older value is never refused');
+	assertEquals(tooFast('other', timed(30, 0, 0, 0)), false, 'a board with no rule');
+});
+
+Deno.test('a too fast line is skipped and the places below move up', () => {
+	const rows = rowsFrom([
+		{ playerId: 'cheat', rank: 0, score: timed(50, 10, 0, 12) },
+		{ playerId: 'old', rank: 1, score: 48.0201 },
+		{ playerId: 'fast', rank: 2, score: timed(47, 9, 0, 30) },
+	], 'shots_day', false, '2026-12-20');
+	assertEquals(rows.map((r) => [r.player_id, r.rank, r.score, r.coins]), [['old', 1, 48, 500], ['fast', 2, 47, 300]]);
+});
+
+Deno.test('the classic rankings (20 shots) are closed, drafted and caught up as the quick ones, from their first reset', () => {
+	const names = (ps: { board: string; period: string }[] | null) => (ps ?? []).map((p) => `${p.board}:${p.period}`);
+	assertEquals(names(closing('2026-12-09', new Date('2026-12-09T23:59:10Z'))), ['shots_day:2026-12-09', 'shots20_day:2026-12-09']);
+	assertEquals(names(closing('2026-12-08', new Date('2026-12-08T23:59:10Z'))), ['shots_day:2026-12-08'], 'nothing before its first reset');
+	assertEquals(names(closing('2026-12-13', new Date('2026-12-13T23:59:40Z'))), [
+		'shots_day:2026-12-13', 'shots_week:2026-12-07', 'shots20_day:2026-12-13', 'shots20_week:2026-12-07']);
+	assertEquals(names(openPeriods(new Date('2026-12-09T10:00:00Z'))), [
+		'shots_day:2026-12-09', 'shots_week:2026-12-07', 'shots20_day:2026-12-09', 'shots20_week:2026-12-07']);
+	const ended = names(endedPeriods(new Date('2026-12-11T00:07:00Z')));
+	assertEquals(ended.filter((p) => p.startsWith('shots20')), ['shots20_day:2026-12-09', 'shots20_day:2026-12-10'], 'none missed before its first reset');
+	assertEquals(prize(false, 1), 500, 'the same prizes');
 });

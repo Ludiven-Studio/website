@@ -1,6 +1,6 @@
 // The browser side of storeCampaign.ts: keep the visit's utm_* for the visit, put them in the studio apps' store
 // links, count each click on one. Links added later (React islands) are fixed when clicked.
-import { cleanUtm, clickData, readUtm, storeOf, visitData, withCampaign, type Utm } from './storeCampaign';
+import { cleanUtm, clickData, deviceOs, dlKey, readUtm, storeOf, visitData, visitSource, withCampaign, type Utm } from './storeCampaign';
 import { trackEvent } from './analytics';
 
 const KEY = 'ludiven-utm';
@@ -28,19 +28,31 @@ function trackSoon(name: string, data: Record<string, string>, tries = 20): void
 export function startStoreCampaign(): void {
 	const utm = visitUtm();
 	const fresh = readUtm(location.search);
-	if (Object.keys(fresh).length) trackSoon('campaign_visit', visitData(fresh, document.documentElement.lang, location.pathname));
+	const os = deviceOs(navigator.userAgent, navigator.maxTouchPoints);
+	const lang = document.documentElement.lang.slice(0, 2) || 'fr';
+	if (Object.keys(fresh).length) trackSoon('campaign_visit', visitData(fresh, lang, location.pathname, os));
+	// An app's download page counts each of its visits with where it came from (an ad, a tagged post, Facebook…).
+	const dlApp = document.querySelector<HTMLElement>('[data-dl-app]')?.dataset.dlApp;
+	const src = visitSource(utm, document.referrer, location.hostname);
+	if (dlApp) trackSoon('dl_visit', { app: dlApp, page: location.pathname, lang, os, src, dl: dlKey(dlApp, src, os) });
 	const fix = (a: HTMLAnchorElement) => {
 		const next = withCampaign(a.href, utm);
 		if (next !== a.href) a.href = next;
 	};
 	document.querySelectorAll<HTMLAnchorElement>('a[href*="play.google.com"], a[href*="apps.apple.com"]').forEach(fix);
+	// One tap counted per page load, so taps over visits is a share of visits.
+	let counted = false;
 	const onClick = (e: MouseEvent) => {
 		const a = (e.target as Element | null)?.closest?.('a');
 		if (!a) return;
 		const s = storeOf(a.href);
 		if (!s) return;
 		fix(a);
-		trackEvent('store_click', clickData(s, utm, document.documentElement.lang, location.pathname));
+		if (counted) return;
+		counted = true;
+		const data = clickData(s, utm, lang, location.pathname, os);
+		if (dlApp === s.app) Object.assign(data, { src, dl: dlKey(dlApp, src, os) });
+		trackEvent('store_click', data);
 	};
 	document.addEventListener('click', onClick, true);
 	document.addEventListener('auxclick', onClick, true);

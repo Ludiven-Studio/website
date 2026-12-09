@@ -2,6 +2,8 @@
      · From the home page: a link to the download page itself, or to the app's page that links to it.
      · From the app's page: a link to the download page in the first screen of a phone.
      · The download page answers.
+   A one-page app (onePage) is its own download page: the home page links it, its first phone screen shows a store
+   link, and its download URLs answer.
    MODE=preview after a build (default: dev). */
 import { chromium } from 'playwright';
 import { startServer } from './preview-server.mjs';
@@ -22,10 +24,12 @@ const APPS = {
 		download: { fr: '/petanque-scanner/telecharger/', en: '/en/petanque-scanner/download/', es: '/es/petanque-scanner/descargar/', de: '/de/petanque-scanner/herunterladen/', it: '/it/petanque-scanner/scarica/' },
 	},
 	'Pétanque Game': {
+		onePage: true,
 		landing: Object.fromEntries(LANGS.map((l) => [l, at(l, '/petanque-game/')])),
 		download: { fr: '/petanque-game/telecharger/', en: '/en/petanque-game/download/', es: '/es/petanque-game/descargar/', de: '/de/petanque-game/herunterladen/', it: '/it/petanque-game/scarica/' },
 	},
 	"Dragon's Gems": {
+		onePage: true,
 		landing: Object.fromEntries(LANGS.map((l) => [l, at(l, '/dragons-gems/')])),
 		download: { fr: '/dragons-gems/telecharger/', en: '/en/dragons-gems/download/', es: '/es/dragons-gems/descargar/', de: '/de/dragons-gems/herunterladen/', it: '/it/dragons-gems/scarica/' },
 	},
@@ -63,6 +67,18 @@ async function firstShown(page, path) {
 	return box ? Math.round(box.y) : null;
 }
 
+/** How far down the first shown store link (Google Play or the App Store) starts. */
+async function firstStore(page) {
+	const link = page.locator('a[href*="play.google.com"]:visible, a[href*="apps.apple.com"]:visible').first();
+	try {
+		await link.waitFor({ state: 'visible', timeout: 15000 });
+	} catch {
+		return null;
+	}
+	const box = await link.boundingBox();
+	return box ? Math.round(box.y) : null;
+}
+
 try {
 	const ctx = await browser.newContext({ ...PHONE });
 	await ctx.route(/stats\.ludiven-studio\.fr/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
@@ -72,10 +88,23 @@ try {
 		const fromHome = await hrefs(home);
 		await home.close();
 
-		for (const [app, { landing, download }] of Object.entries(APPS)) {
+		for (const [app, { landing, download, onePage }] of Object.entries(APPS)) {
 			const dl = download[lang];
 			const res = await fetch(server.base + dl);
 			line(res.ok, `${lang} ${app}: ${dl} answers`, String(res.status));
+
+			if (onePage) {
+				const page = landing[lang];
+				if (!fromHome.includes(page)) {
+					line(false, `${lang} ${app}: the home page links ${page}`);
+					continue;
+				}
+				const p = await open(ctx, page);
+				const y = await firstStore(p);
+				await p.close();
+				line(y !== null && y < PHONE.viewport.height, `${lang} ${app}: a store 1 tap from the home page, on ${page}`, y === null ? 'no shown store link' : `store link at ${y} px`);
+				continue;
+			}
 
 			if (fromHome.includes(dl)) {
 				line(true, `${lang} ${app}: 1 tap from the home page`);
@@ -93,9 +122,9 @@ try {
 		}
 
 		// The app's pages that the home page does not lead to still link their download page.
-		for (const [app, { landing, download }] of Object.entries(APPS)) {
+		for (const [app, { landing, download, onePage }] of Object.entries(APPS)) {
 			const page = landing[lang];
-			if (!page || fromHome.includes(page)) continue;
+			if (onePage || !page || fromHome.includes(page)) continue;
 			const p = await open(ctx, page);
 			const y = await firstShown(p, download[lang]);
 			await p.close();
