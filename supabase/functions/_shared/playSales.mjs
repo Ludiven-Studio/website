@@ -5,10 +5,17 @@
 //
 // The report also holds the order number, the buyer's city, postal code and device model: none of them leaves
 // this module.
+// Per month, MONTHS back: the orders summed per app, and once a month is closed, Google's earnings report
+// (earnings/earnings_YYYYMM_*.zip, same right): the charge, the tax and Google's fee per app, so the exact net and
+// the fee's rate (15 % or 30 %).
+
+import { readCut } from './storeCut.mjs';
 
 export const ORDERS_KEY = 'orders';
 export const ORDERS_CACHE_MINUTES = 60;
 export const ORDERS_DAYS = 30;
+/** The months summed, the current one included. */
+export const MONTHS = 6;
 const DAY = 86_400_000;
 const SCOPE = 'https://www.googleapis.com/auth/devstorage.read_only';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -147,18 +154,74 @@ export function readOrders(csvRows) {
 
 const month = (t) => new Date(t).toISOString().slice(0, 7).replace('-', '');
 
-/** The last 30 days of orders, newest first, with the charged total per currency. */
+/** The MONTHS months up to `now`'s, oldest first, as YYYYMM. */
+export function lastMonths(now, n = MONTHS) {
+	const y = now.getUTCFullYear(), m = now.getUTCMonth();
+	return Array.from({ length: n }, (_, i) => month(Date.UTC(y, m - (n - 1 - i), 1)));
+}
+const dashed = (m) => `${m.slice(0, 4)}-${m.slice(4)}`;
+const cents = (n) => Math.round(n * 100) / 100;
+
+/** Charged orders summed per month, app and currency: the price before tax and what the buyers paid. */
+export function ordersByMonth(orders) {
+	const out = new Map();
+	for (const o of orders) {
+		if (!/^charged/.test(o.status) || !o.currency) continue;
+		const key = `${o.at.slice(0, 7)}|${o.package}|${o.currency}`;
+		const t = out.get(key) ?? { month: o.at.slice(0, 7), app: o.app, package: o.package, currency: o.currency, orders: 0, price: 0, charged: 0 };
+		t.orders += 1;
+		t.price = cents(t.price + o.price);
+		t.charged = cents(t.charged + o.charged);
+		out.set(key, t);
+	}
+	return [...out.values()].sort((a, b) => a.month.localeCompare(b.month) || a.package.localeCompare(b.package));
+}
+
+/** An earnings report's rows summed per app: charges, tax and Google's fee in the merchant currency (refunds signed
+ *  in their own lines), net their sum. charges: how many charge lines. No buyer data leaves. */
+export function readEarnings(csvRows, monthKey) {
+	const [head, ...body] = csvRows;
+	if (!head) return [];
+	const col = new Map(head.map((h, i) => [h.trim().toLowerCase(), i]));
+	const get = (r, name) => (col.has(name) ? r[col.get(name)] : undefined);
+	const out = new Map();
+	for (const r of body) {
+		const pkg = cell(get(r, 'product id'));
+		const type = cell(get(r, 'transaction type'), 40).toLowerCase();
+		const currency = cell(get(r, 'merchant currency'), 3).toUpperCase();
+		if (!pkg || !type || !currency) continue;
+		const n = amount(get(r, 'amount (merchant currency)'));
+		const key = `${pkg}|${currency}`;
+		const e = out.get(key) ?? { month: monthKey, package: pkg, app: cell(get(r, 'product title')) || pkg, currency, charges: 0, charge: 0, tax: 0, fee: 0, net: 0 };
+		if (/fee/.test(type)) e.fee = cents(e.fee + n);
+		else if (/tax/.test(type)) e.tax = cents(e.tax + n);
+		else {
+			e.charge = cents(e.charge + n);
+			if (type === 'charge') e.charges += 1;
+		}
+		e.net = cents(e.net + n);
+		out.set(key, e);
+	}
+	return [...out.values()];
+}
+
+/** Google's fee as a share of the price before tax, one sample per charge. */
+export const playShares = (earnings) => earnings.flatMap((e) => (e.charge + e.tax > 0 ? Array(e.charges).fill(-e.fee / (e.charge + e.tax)) : []));
+
+/** The last 30 days of orders, newest first, with the charged total per currency; per month, MONTHS back, the
+ *  orders summed per app, Google's earnings of the closed months, and its fee's rate. */
 export async function playOrders(env, fetchFn, now) {
 	const key = readKey(env.PLAY_REPORTS_KEY);
 	const bucket = readBucket(env.PLAY_REPORTS_BUCKET);
 	const token = await googleToken(key, fetchFn, now);
+	const auth = { headers: { Authorization: `Bearer ${token}` } };
 	const from = now.getTime() - ORDERS_DAYS * DAY;
-	const months = [...new Set([month(from), month(now.getTime())])];
+	const months = lastMonths(now);
 	const errors = [];
 	const all = [];
 	for (const m of months) {
 		const object = encodeURIComponent(`sales/salesreport_${m}.zip`);
-		const res = await fetchFn(`${STORAGE}/b/${encodeURIComponent(bucket)}/o/${object}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
+		const res = await fetchFn(`${STORAGE}/b/${encodeURIComponent(bucket)}/o/${object}?alt=media`, auth);
 		// A month with no sale yet has no report.
 		if (res.status === 404) continue;
 		if (!res.ok) throw new Error(`Cloud Storage salesreport_${m}: ${res.status}`);
@@ -166,6 +229,29 @@ export async function playOrders(env, fetchFn, now) {
 			all.push(...readOrders(parseCsv(await csvFromZip(await res.arrayBuffer()))));
 		} catch (e) {
 			errors.push(`salesreport_${m} : ${String(e?.message ?? e).slice(0, 160)}`);
+		}
+	}
+	// The earnings of the closed months: Google writes a month's file early in the next one.
+	const earnings = [];
+	let earningsStatus = 'ok';
+	const list = await fetchFn(`${STORAGE}/b/${encodeURIComponent(bucket)}/o?prefix=${encodeURIComponent('earnings/earnings_')}&fields=items(name)`, auth);
+	if (list.status === 401 || list.status === 403) earningsStatus = 'closed';
+	else if (list.status === 404) earningsStatus = 'ok';
+	else if (!list.ok) {
+		earningsStatus = 'error';
+		errors.push(`earnings : ${list.status}`);
+	} else {
+		const names = ((await list.json().catch(() => null))?.items ?? []).map((o) => String(o?.name ?? ''));
+		for (const m of months) {
+			for (const name of names.filter((n) => n.startsWith(`earnings/earnings_${m}_`) && /\.zip$/i.test(n))) {
+				try {
+					const res = await fetchFn(`${STORAGE}/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}?alt=media`, auth);
+					if (!res.ok) throw new Error(String(res.status));
+					earnings.push(...readEarnings(parseCsv(await csvFromZip(await res.arrayBuffer())), dashed(m)));
+				} catch (e) {
+					errors.push(`${name.slice(9)} : ${String(e?.message ?? e).slice(0, 120)}`);
+				}
+			}
 		}
 	}
 	const orders = all.filter((o) => Date.parse(o.at) >= from).sort((a, b) => b.at.localeCompare(a.at));
@@ -182,6 +268,11 @@ export async function playOrders(env, fetchFn, now) {
 		from: new Date(from).toISOString(),
 		orders,
 		totals: [...totals.values()].sort((a, b) => b.charged - a.charged),
+		monthsFrom: dashed(months[0]),
+		months: ordersByMonth(all.filter((o) => o.at.slice(0, 7) >= dashed(months[0]))),
+		earnings,
+		earningsStatus,
+		cut: readCut(playShares(earnings)),
 		errors,
 	};
 }

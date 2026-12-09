@@ -8,6 +8,7 @@ import { startServer } from './preview-server.mjs';
 import { revenueSummary } from '../supabase/functions/_shared/statsAdmin.mjs';
 import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
 import { projectStats } from '../supabase/functions/_shared/projectStats.mjs';
+import { ordersByMonth } from '../supabase/functions/_shared/playSales.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -146,10 +147,11 @@ const ORDER_PLAN = [
 ];
 const APP_OF = { coins1: 'Pétanque Game', coins2: 'Pétanque Game', coins3: 'Pétanque Game', no_ads: 'Pétanque Game', hearts: "Dragon's Gems", coins_m: "Dragon's Gems", premium: 'Pétanque Scan', full: 'Nino Rush' };
 const CURRENCY = { CH: 'CHF', CA: 'CAD' };
+const PACKAGE = { 'Pétanque Game': 'com.ludivenstudio.petanquegame', "Dragon's Gems": 'com.ludivenstudio.dragonsgems', 'Pétanque Scan': 'com.raphbenpro.petanquear', 'Nino Rush': 'com.ludivenstudio.ninorush' };
 // Google's item price is before tax, the charged amount with the buyer's country's VAT.
 const VAT = { FR: 0.2, BE: 0.21, CH: 0.081, CA: 0.05 };
 const orders = ORDER_PLAN.map(([product, price, country], i) => ({
-	at: ago(6 + i * 41), app: APP_OF[product], package: '', product, country,
+	at: ago(6 + i * 41), app: APP_OF[product], package: PACKAGE[APP_OF[product]], product, country,
 	status: i === 4 ? 'refund' : i === 9 ? 'cancelled' : 'charged',
 	currency: CURRENCY[country] ?? 'EUR', price: Math.round((price / (1 + VAT[country])) * 100) / 100, charged: price,
 }));
@@ -159,7 +161,19 @@ const totals = Object.values(orders.filter((o) => o.status === 'charged').reduce
 	t.charged = Math.round((t.charged + o.charged) * 100) / 100;
 	return m;
 }, {}));
-const ORDERS = { generatedAt: ago(3), from: ago(720), orders, totals, errors: [] };
+const playMonth = (month, app, orders, charged) => ({ month, app, package: PACKAGE[app], currency: 'EUR', orders, price: Math.round((charged / 1.2) * 100) / 100, charged });
+const PLAY_MONTHS = [
+	playMonth('2026-07', 'Pétanque Game', 3, 11.97), playMonth('2026-08', 'Pétanque Game', 5, 18.95), playMonth('2026-08', 'Pétanque Scan', 1, 9.99),
+	playMonth('2026-09', 'Pétanque Game', 9, 31.91), playMonth('2026-09', "Dragon's Gems", 2, 9.48), playMonth('2026-10', 'Pétanque Game', 7, 24.93),
+	playMonth('2026-10', 'Pétanque Scan', 1, 9.99), playMonth('2026-10', 'Nino Rush', 1, 3.99),
+];
+// Google's earnings of the closed months: what it pays, after VAT and its 15 %.
+const earned = (m) => ({ month: m.month, package: m.package, app: m.app, currency: 'EUR', charges: m.orders, charge: m.charged, tax: Math.round((m.price - m.charged) * 100) / 100, fee: -Math.round(m.price * 0.15 * 100) / 100, net: Math.round(m.price * 0.85 * 100) / 100 });
+const ORDERS = {
+	generatedAt: ago(3), from: ago(720), orders, totals, errors: [],
+	monthsFrom: '2026-06', months: [...PLAY_MONTHS, ...ordersByMonth(orders).filter((m) => m.month === '2026-11')],
+	earnings: PLAY_MONTHS.map(earned), earningsStatus: 'ok', cut: { rate: 0.15, samples: 29 },
+};
 
 const KIND_PLAN = ['real', 'real', 'real', 'tester', 'real', 'unchecked', 'real', 'beta', 'real', 'real', 'dev', 'real', 'promo', 'real'];
 const ITEM_PLAN = ['coins2', 'no_ads', 'coins1', 'coins2', 'hearts', 'coins3', 'premium', 'coins2', 'coins_m', 'no_ads', 'full', 'coins1', 'wardrobe', 'coins2'];
@@ -210,12 +224,19 @@ const PROMO = {
 };
 
 const TITLES = { 'Pétanque Game': ['Sans publicité', 'FR'], 'Pétanque Scan': ['Premium', 'FR'], "Dragon's Gems": ['Coffre de gemmes', 'BE'] };
-const appleSale = (date, app, proceeds, currency = 'EUR', gross = proceeds / 0.7) => ({ date, app, units: 1, proceeds, currency, gross: Math.round(gross * 100) / 100, grossCurrency: currency, title: TITLES[app][0], country: currency === 'USD' ? 'US' : TITLES[app][1] });
+const appleSale = (date, app, proceeds, currency = 'EUR', gross = proceeds / 0.7) => ({ date, app, product: TITLES[app][0], country: currency === 'USD' ? 'US' : TITLES[app][1], units: 1, proceeds, currency, gross: Math.round(gross * 100) / 100, grossCurrency: currency });
+const appleMonth = (month, app, units, gross) => ({ month, app, units, proceeds: Math.round((gross / 1.2) * 0.85 * 100) / 100, currency: 'EUR', gross, grossCurrency: 'EUR' });
 const APPSTORE = {
 	generatedAt: ago(0.5), from: '2026-10-25', to: '2026-11-22', errors: [], cached: true,
 	sales: [
 		appleSale('2026-11-03', 'Pétanque Game', 3.49), appleSale('2026-11-09', 'Pétanque Scan', 6.99), appleSale('2026-11-14', "Dragon's Gems", 4.89),
 		appleSale('2026-11-18', 'Pétanque Game', 2.09, 'USD', 2.99), appleSale('2026-11-21', 'Pétanque Scan', 6.99), appleSale('2026-10-29', 'Pétanque Game', 1.39),
+	],
+	monthsFrom: '2026-06', cut: { rate: 0.15, samples: 11 },
+	months: [
+		appleMonth('2026-08', 'Pétanque Scan', 1, 9.99), appleMonth('2026-09', 'Pétanque Game', 2, 5.98), appleMonth('2026-09', 'Pétanque Scan', 1, 9.99),
+		appleMonth('2026-10', 'Pétanque Game', 3, 6.97), appleMonth('2026-10', "Dragon's Gems", 1, 6.99),
+		appleMonth('2026-11', 'Pétanque Game', 2, 7.92), appleMonth('2026-11', 'Pétanque Scan', 2, 19.98), appleMonth('2026-11', "Dragon's Gems", 1, 6.91),
 	],
 };
 const RATES = { generatedAt: ago(2), date: '2026-11-20', perEur: { EUR: 1, USD: 1.0512, CHF: 0.9381, CAD: 1.4702 }, cached: true };

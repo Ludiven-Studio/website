@@ -12,17 +12,10 @@ import {
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
 import { SOURCES, income, periodLine, since, type IncomeApp, type Source } from '../../lib/income';
-import { inAppLines, sumChain, type Cuts } from '../../lib/inAppChain';
-import { RecentBuys, type MonthRow } from './AdminRecentBuys';
-
-// MOCKUP: the months before the 30 days, until the stores' monthly reports are read.
-const MOCK_MONTHS = ['2026-08', '2026-09'];
-const MOCK_PAST: Record<string, MonthRow['months']> = {
-	'petanque-game': { '2026-08': { ttc: 18.94, net: 13.42 }, '2026-09': { ttc: 41.86, net: 29.65 } },
-	'petanque-scan': { '2026-08': { ttc: 29.97, net: 21.24 }, '2026-09': { ttc: 19.98, net: 14.16 } },
-	'dragon-gems': { '2026-09': { ttc: 4.99, net: 3.54 } },
-};
-import { InAppSales, useCuts } from './AdminInApp';
+import { inAppLines, storeCuts, type Cuts } from '../../lib/inAppChain';
+import { inAppMonths } from '../../lib/inAppMonths';
+import { RecentBuys } from './AdminRecentBuys';
+import { InAppSales } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, appStyle } from './AdminParts';
 
@@ -309,7 +302,6 @@ export default function AdminRevenue() {
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
-	const [cuts, setCut] = useCuts();
 
 	async function load(refresh = false) {
 		setBusy(true);
@@ -342,7 +334,10 @@ export default function AdminRevenue() {
 		);
 
 	const fmt = money(data?.currency ?? 'USD');
-	const r = income({ revenue: data, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date(), cuts });
+	const { cuts, read } = storeCuts(orders.data, apple.data);
+	const now = new Date();
+	const r = income({ revenue: data, orders: orders.data, apple: apple.data, seen, rates: fx.data, now, cuts });
+	const sold = inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts });
 	// An app with ads but no LevelPlay revenue yet is not « sans publicité »: only the apps with no ad network get a card.
 	const withAds = new Set((data?.apps ?? []).map((a) => appKey(a.name) ?? a.name));
 	const noAds = NO_ADS.filter((k) => !withAds.has(k));
@@ -357,23 +352,12 @@ export default function AdminRevenue() {
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
-			{!busy && (orders.data || apple.data || seen) && (() => {
-				const sold = inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts });
-				const keys = [...MOCK_MONTHS, ...new Set(sold.lines.map((l) => l.date.slice(0, 7)))].filter((m, i, a) => a.indexOf(m) === i).sort();
-				const rows = [...new Set(sold.lines.map((l) => l.app.key))].map((k) => {
-					const mine = sold.lines.filter((l) => l.app.key === k);
-					const months: MonthRow['months'] = { ...MOCK_PAST[k] };
-					for (const m of keys) {
-						const c = sumChain(mine.filter((l) => l.date.startsWith(m)));
-						if (c.units) months[m] = { ttc: c.ttc, net: c.net };
-					}
-					return { key: k, name: mine[0].app.name, months };
-				});
-				return <RecentBuys sold={sold} months={rows} monthKeys={keys} />;
-			})()}
+			{!busy && (orders.data || apple.data || seen) && (
+				<RecentBuys sold={sold} months={inAppMonths({ orders: orders.data, apple: apple.data, rates: fx.data, cuts, now })} cuts={cuts} read={read} />
+			)}
 			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} fx={fx} cuts={cuts} />}
 			{!busy && (orders.data || apple.data || seen) && (
-				<InAppSales sold={inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts })} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} cuts={cuts} setCut={setCut} />
+				<InAppSales sold={sold} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} />
 			)}
 			{data && <header className="ak-section"><h2>Publicité <small>LevelPlay, en dollars US</small></h2></header>}
 			{data && <Studio data={data} fmt={fmt} />}
