@@ -4462,3 +4462,18 @@
 - 18:34 : build complet OK (279 pages, 0 erreur, précache 467 et liens 308 OK).
 - 18:34 : commité et poussé à la demande de l'utilisateur (« ok publie » de Raphaël relayé par le Producer) : ma page
   et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-09 — Pétanque Game : parties en différé ouvertes sur le serveur Hetzner (version.json) (session PetanqueGame)
+- Statut : en cours (2026-12-09T22:16+01:00). Demande de l'utilisateur : Ouvre les parties en différé sur le site de
+  Pétanque Game avec le serveur Hetzner
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:16 : version.json : "async": "on" et "async_url" vers stats.ludiven-studio.fr/fn/async-game, lus par la 1.0.26
+  (bêtas 14 et 15 comprises ; la 1.0.24 n'a pas les parties en différé) ; vitest versionJson 29/29 ; partie à deux
+  éditeurs contre ce serveur réussie (main du jeu 4b46f684). Lancement du build complet (écrit dist/, .astro/,
+  public/vendor/)…
+- 22:18 : build complet OK (279 pages, 0 erreur, précache 467 et liens 308 OK) ; serveur : OPTIONS 204, POST sans jeton
+  401.
+- 22:18 : commité et poussé à la demande de l'utilisateur (« Ouvre les parties en différé sur le site de Pétanque Game
+  avec le serveur Hetzner », tapé par Raphaël) : mon fichier et cette section seulement. Statut : terminé. Réservations
+  libérées.

@@ -5,6 +5,8 @@
   "online_min_android": "1.0.24",
   "online_min_ios": "1.0.24",
   "presence": "lobby",
+  "async": "on",
+  "async_url": "https://stats.ludiven-studio.fr/fn/async-game",
   "store_android": "https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame",
   "store_ios": "https://apps.apple.com/app/id6827514133"
 }
