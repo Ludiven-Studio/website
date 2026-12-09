@@ -1,11 +1,14 @@
 ---
-// Pétanque Game's download page, where its ads land: the ad's promise, one big button for the visitor's phone
-// (both stores without JavaScript, on a computer or an unknown device), a real throw, the stores' ratings and a
-// carousel of 5-star reviews in the page's language, then the game in pictures and the rest.
+// Pétanque Game's one page, at /petanque-game/ and at the download URLs the ads and the app's invites use (those
+// copies point search engines to /petanque-game/): the ad's promise, one big button for the visitor's phone (both
+// stores without JavaScript, on a computer or an unknown device), a real throw, the stores' ratings and a carousel
+// of 5-star reviews in the page's language, the game in pictures, then everything else about it.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { STEP_LABELS } from '../data/showcaseLabels';
+import ContactCTA from './ContactCTA.astro';
 import Icon from './Icon.astro';
 import MoreApps from './MoreApps.astro';
+import PetanqueGameMore from './PetanqueGameMore.astro';
 import ShareButton from './ShareButton.astro';
 import TesterLinks from './TesterLinks.astro';
 import { HOME_GAMES } from '../data/homeGames';
@@ -16,9 +19,11 @@ import type { LandingLang } from '../data/petanqueApps';
 
 interface Props {
 	lang: LandingLang;
+	/** Served at the download URL: the same page, indexed at /petanque-game/. */
+	copy?: boolean;
 }
 
-const { lang } = Astro.props;
+const { lang, copy = false } = Astro.props;
 const app = GAME;
 const c = app.copy[lang];
 const t = app.download[lang];
@@ -48,7 +53,14 @@ const showReviews = reviews.length >= REVIEWS_MIN;
 const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 ---
 
-<BaseLayout title={t.title} description={c.description} image={app.ogImages[lang]} lang={lang} alternates={app.downloadPaths}>
+<BaseLayout
+	title={c.title}
+	description={c.description}
+	image={app.ogImages[lang]}
+	lang={lang}
+	alternates={app.landingPaths}
+	canonical={copy ? app.landingPaths[lang] : undefined}
+>
 	<main class="wrapper">
 		<div class="pg-dl stack gap-12" data-dl-app="petanque-game">
 			<section class="hero">
@@ -174,6 +186,8 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 				</figure>
 			</section>
 
+			<PetanqueGameMore lang={lang} />
+
 			<section class="closing">
 				<p class="kicker">{app.name}</p>
 				<h2>{c.closing}</h2>
@@ -186,15 +200,12 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 			</section>
 
 			<div class="after">
-				<p>
-					<a class="more" href={app.landingPaths[lang]}>{t.more} <Icon icon="arrow-right" size="1em" /></a>
-				</p>
 				{t.links?.map((l) => (
 					<p>
 						<a class="more" href={l.href}>{l.label} <Icon icon="arrow-right" size="1em" /></a>
 					</p>
 				))}
-				<p>
+				<p id="support">
 					{typo(c.support)} <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>
 				</p>
 				<p>
@@ -205,6 +216,7 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 			<MoreApps lang={lang} current="petanque-game" />
 		</div>
 	</main>
+	<ContactCTA lang={lang} />
 </BaseLayout>
 
 <script>

@@ -1,17 +1,17 @@
 ---
-// The Dragon Gems Swipe product page, in five languages. The portfolio entry at /work/dragons-gems/ tells
-// the making-of; the download page is /dragons-gems/telecharger/.
+// The Dragon Gems Swipe page, in five languages, also served at the download URLs (pointing search engines here).
+// The portfolio entry at /work/dragons-gems/ tells the making-of. Testers reach their builds by tapping the icon.
 import Icon from './Icon.astro';
 import AppStage from './AppStage.astro';
 import MoreApps from './MoreApps.astro';
 import ContactCTA from './ContactCTA.astro';
 import DragonsGemsBadges from './DragonsGemsBadges.astro';
 import ShareButton from './ShareButton.astro';
+import TesterLinks from './TesterLinks.astro';
 import { HOME_GAMES } from '../data/homeGames';
 import {
 	APP_NAME,
 	CONTACT,
-	DOWNLOAD_PATHS,
 	ICON,
 	MAKING_OF,
 	PRIVACY,
@@ -58,15 +58,15 @@ const jsonLd = [
 ];
 ---
 
-<div class="stack gap-20">
+<div class="stack gap-20" data-dl-app="dragon-gems">
 	<div>
 		<AppStage lang={lang} name={APP_NAME} icon={ICON} kicker={t.kicker} tagline={ty(t.tagline)} lead={ty(t.intro)} art={{ ...stage, src: stage.src[lang] }}>
 			<DragonsGemsBadges lang={lang} />
 			<div class="as-actions">
-				<a class="sc-btn" href={DOWNLOAD_PATHS[lang]}>{t.download} <Icon icon="arrow-right" size="1.1em" /></a>
 				<a class="sc-link" href={WEB_GAME}>{t.playWeb} <Icon icon="arrow-right" size="1em" /></a>
 				<ShareButton id="dragons-gems" title={APP_NAME} lang={lang} />
 			</div>
+			<TesterLinks app="dragons-gems" lang={lang} icon=".as-icon" />
 		</AppStage>
 	</div>
 

@@ -29,17 +29,35 @@ export const CAMPAIGNS = [
 	},
 ];
 
-/** The apps' download pages read by source (each visit's `dl_visit` and `store_click` carry `dl` = « app#src#os »,
- *  src/lib/storeCampaign.ts). `start`: the first day shown. `newPage`: the day a new version of the page went live, the
- *  marker between before and after. `paths`: the page in each language, for the page views of the days before
- *  dl_visit existed. */
+/** The apps' pages read by source (each visit's `dl_visit` and `store_click` carry `dl` = « app#src#os »,
+ *  src/lib/storeCampaign.ts); since the product page and the download URLs became one page, dl_visit counts both.
+ *  `start`: the first day shown. `newPage`: the day a new version of the page went live, the marker between before
+ *  and after. `paths`: the download page in each language, for the page views of the days before dl_visit existed. */
 export const LANDINGS = [
 	{
 		app: 'petanque-game',
 		name: 'Pétanque Game',
-		paths: ['/petanque-game/telecharger/', '/en/petanque-game/download/', '/es/petanque-game/descargar/', '/de/petanque-game/herunterladen/', '/it/petanque-game/scarica/'],
+		paths: [
+			'/petanque-game/telecharger/',
+			'/en/petanque-game/download/',
+			'/es/petanque-game/descargar/',
+			'/de/petanque-game/herunterladen/',
+			'/it/petanque-game/scarica/',
+		],
 		start: '2026-12-04',
 		newPage: '2026-12-09',
+	},
+	{
+		app: 'dragon-gems',
+		name: "Dragon's Gems",
+		paths: [
+			'/dragons-gems/telecharger/',
+			'/en/dragons-gems/download/',
+			'/es/dragons-gems/descargar/',
+			'/de/dragons-gems/herunterladen/',
+			'/it/dragons-gems/scarica/',
+		],
+		start: '2026-12-09',
 	},
 ];
 

@@ -1,11 +1,5 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import PetanqueLanding from '../../components/PetanqueLanding.astro';
-import { GAME } from '../../data/petanqueGame';
-
-const t = GAME.copy.de;
+import GameDownload from '../../components/GameDownload.astro';
 ---
 
-<BaseLayout title={t.title} description={t.description} image={GAME.ogImages.de} lang="de" alternates={GAME.landingPaths}>
-	<PetanqueLanding lang="de" app={GAME} />
-</BaseLayout>
+<GameDownload lang="de" />

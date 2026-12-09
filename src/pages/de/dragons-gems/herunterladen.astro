@@ -1,5 +1,12 @@
 ---
-import DragonsGemsDownload from '../../../components/DragonsGemsDownload.astro';
+// The same page as /de/dragons-gems/, at the URL older links use; search engines index that one.
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import DragonsGemsLanding from '../../../components/DragonsGemsLanding.astro';
+import { copy, ogImage, LANDING_PATHS } from '../../../data/dragonsGems';
+
+const t = copy.de;
 ---
 
-<DragonsGemsDownload lang="de" />
+<BaseLayout title={t.title} description={t.description} image={ogImage('de')} lang="de" alternates={LANDING_PATHS} canonical={LANDING_PATHS.de}>
+	<DragonsGemsLanding lang="de" />
+</BaseLayout>

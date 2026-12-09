@@ -31,8 +31,8 @@ const ALL_PATHS = Object.values(LINKS).flatMap((l) => [l.beta, l.dev]);
 const DOWNLOADS = {
 	'petanque-meet': ['/petanque-meet/telecharger/', '/en/petanque-meet/download/', '/es/petanque-meet/descargar/', '/de/petanque-meet/herunterladen/', '/it/petanque-meet/scarica/'],
 	'petanque-scan': ['/petanque-scanner/telecharger/', '/en/petanque-scanner/download/', '/es/petanque-scanner/descargar/', '/de/petanque-scanner/herunterladen/', '/it/petanque-scanner/scarica/'],
-	'petanque-game': ['/petanque-game/telecharger/', '/en/petanque-game/download/', '/es/petanque-game/descargar/', '/de/petanque-game/herunterladen/', '/it/petanque-game/scarica/'],
-	'dragons-gems': ['/dragons-gems/telecharger/', '/en/dragons-gems/download/', '/es/dragons-gems/descargar/', '/de/dragons-gems/herunterladen/', '/it/dragons-gems/scarica/'],
+	'petanque-game': ['/petanque-game/', '/en/petanque-game/', '/petanque-game/telecharger/', '/en/petanque-game/download/', '/es/petanque-game/descargar/', '/de/petanque-game/herunterladen/', '/it/petanque-game/scarica/'],
+	'dragons-gems': ['/dragons-gems/', '/it/dragons-gems/', '/dragons-gems/telecharger/', '/en/dragons-gems/download/', '/es/dragons-gems/descargar/', '/de/dragons-gems/herunterladen/', '/it/dragons-gems/scarica/'],
 };
 
 const server = await startServer(PORT, { mode: MODE });
@@ -96,7 +96,7 @@ try {
 	}
 
 	// 2. The taps, on a phone, per app (French and another language).
-	const others = { 'petanque-meet': 1, 'petanque-scan': 3, 'petanque-game': 4, 'dragons-gems': 2 };
+	const others = { 'petanque-meet': 1, 'petanque-scan': 3, 'petanque-game': 4, 'dragons-gems': 1 };
 	for (const [app, paths] of Object.entries(DOWNLOADS)) {
 		for (const path of [paths[0], paths[others[app]]]) {
 			const fr = path === paths[0];

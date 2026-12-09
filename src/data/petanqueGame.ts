@@ -175,7 +175,7 @@ const copy: Record<LandingLang, AppCopy> = {
 				body: 'Remonte le doigt pour doser, glisse à gauche ou à droite pour viser. Le chemin de la boule se dessine avant que tu lâches.',
 			},
 			{
-				icon: 'petanque',
+				icon: 'boule',
 				title: 'Lâche',
 				body: "Ton joueur lance. La boule roule, rebondit et choque comme pour de vrai, sur un terrain qui a ses pentes et ses cailloux. En mode expert, donne de l'effet.",
 			},
@@ -343,7 +343,7 @@ const copy: Record<LandingLang, AppCopy> = {
 				body: "Slide up to set the power, left or right to aim. The boule's path is drawn before you let go.",
 			},
 			{
-				icon: 'petanque',
+				icon: 'boule',
 				title: 'Let go',
 				body: 'Your player throws. The boule rolls, bounces and knocks as it does for real, on ground with its slopes and its stones. In expert mode, add spin.',
 			},
@@ -511,7 +511,7 @@ const copy: Record<LandingLang, AppCopy> = {
 				body: 'Desliza el dedo hacia arriba para dosificar, a izquierda o derecha para apuntar. El camino de la bola se dibuja antes de soltar.',
 			},
 			{
-				icon: 'petanque',
+				icon: 'boule',
 				title: 'Suelta',
 				body: 'Tu jugador lanza. La bola rueda, rebota y golpea como de verdad, en un terreno con sus pendientes y sus piedras. En modo experto, dale efecto.',
 			},
@@ -679,7 +679,7 @@ const copy: Record<LandingLang, AppCopy> = {
 				body: 'Zieh nach oben für die Kraft, schieb nach links oder rechts zum Zielen. Der Weg der Kugel wird gezeichnet, bevor du loslässt.',
 			},
 			{
-				icon: 'petanque',
+				icon: 'boule',
 				title: 'Lass los',
 				body: 'Deine Figur wirft. Die Kugel rollt, springt und trifft wie in echt, auf einem Boden mit seinen Neigungen und Steinen. Im Expertenmodus gibst du Effet.',
 			},
@@ -847,7 +847,7 @@ const copy: Record<LandingLang, AppCopy> = {
 				body: 'Scorri in su per dosare la forza, a sinistra o a destra per mirare. Il percorso della boccia si disegna prima che tu la lasci.',
 			},
 			{
-				icon: 'petanque',
+				icon: 'boule',
 				title: 'Lascia',
 				body: "Il tuo giocatore lancia. La boccia rotola, rimbalza e colpisce come dal vero, su un terreno con le sue pendenze e i suoi sassi. In modalità esperto, dai l'effetto.",
 			},
