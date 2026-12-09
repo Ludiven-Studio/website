@@ -1,6 +1,6 @@
 // The browser side of storeCampaign.ts: keep the visit's utm_* for the visit, put them in the studio apps' store
 // links, count each click on one. Links added later (React islands) are fixed when clicked.
-import { cleanUtm, clickData, deviceOs, readUtm, storeOf, visitData, withCampaign, type Utm } from './storeCampaign';
+import { cleanUtm, clickData, deviceOs, dlKey, readUtm, storeOf, visitData, visitSource, withCampaign, type Utm } from './storeCampaign';
 import { trackEvent } from './analytics';
 
 const KEY = 'ludiven-utm';
@@ -29,7 +29,12 @@ export function startStoreCampaign(): void {
 	const utm = visitUtm();
 	const fresh = readUtm(location.search);
 	const os = deviceOs(navigator.userAgent, navigator.maxTouchPoints);
-	if (Object.keys(fresh).length) trackSoon('campaign_visit', visitData(fresh, document.documentElement.lang, location.pathname, os));
+	const lang = document.documentElement.lang.slice(0, 2) || 'fr';
+	if (Object.keys(fresh).length) trackSoon('campaign_visit', visitData(fresh, lang, location.pathname, os));
+	// An app's download page counts each of its visits with where it came from (an ad, a tagged post, Facebook…).
+	const dlApp = document.querySelector<HTMLElement>('[data-dl-app]')?.dataset.dlApp;
+	const src = visitSource(utm, document.referrer, location.hostname);
+	if (dlApp) trackSoon('dl_visit', { app: dlApp, page: location.pathname, lang, os, src, dl: dlKey(dlApp, src, os) });
 	const fix = (a: HTMLAnchorElement) => {
 		const next = withCampaign(a.href, utm);
 		if (next !== a.href) a.href = next;
@@ -45,7 +50,9 @@ export function startStoreCampaign(): void {
 		fix(a);
 		if (counted) return;
 		counted = true;
-		trackEvent('store_click', clickData(s, utm, document.documentElement.lang, location.pathname, os));
+		const data = clickData(s, utm, lang, location.pathname, os);
+		if (dlApp === s.app) Object.assign(data, { src, dl: dlKey(dlApp, src, os) });
+		trackEvent('store_click', data);
 	};
 	document.addEventListener('click', onClick, true);
 	document.addEventListener('auxclick', onClick, true);

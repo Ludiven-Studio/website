@@ -49,7 +49,7 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 
 <BaseLayout title={t.title} description={c.description} image={app.ogImages[lang]} lang={lang} alternates={app.downloadPaths}>
 	<main class="wrapper">
-		<div class="pg-dl stack gap-12">
+		<div class="pg-dl stack gap-12" data-dl-app="petanque-game">
 			<section class="hero">
 				<div class="hero-copy">
 					<div class="brand">

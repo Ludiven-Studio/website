@@ -538,7 +538,12 @@ export async function campaignStats(env, fetchFn, now) {
 		}
 		return { values: umamiValues(u, readCounts, site.id), platforms };
 	};
-	return readCampaigns(umamiValues(u, readCounts), now.getTime(), undefined, appReader);
+	// The site's page views per path: Umami 3 calls the metric « path », Umami 2 « url ».
+	const site = encodeURIComponent(SITE_WEBSITE_ID);
+	const pageViews = async (startAt, endAt) =>
+		(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'path', limit: 500 })}`).then(readCounts).catch(() => null))
+		?? readCounts(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'url', limit: 500 })}`));
+	return readCampaigns(umamiValues(u, readCounts), now.getTime(), undefined, appReader, pageViews);
 }
 
 /** A logged-in Umami client and every website its user sees. */

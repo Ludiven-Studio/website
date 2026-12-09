@@ -6,6 +6,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, campaigns, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
 import { useAdminSession } from './useAdminSession';
 import { Help, Tile } from './AdminParts';
+import AdminLanding from './AdminLanding';
 
 const int = new Intl.NumberFormat('fr-FR');
 const euro = (n: number, currency = 'EUR') => new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n);
@@ -188,6 +189,7 @@ export default function AdminCampaigns() {
 				comme un nouveau joueur, comme un téléphone qui passe d'une version d'avant la 1.0.14.
 			</Help>
 			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
+			{data?.landings?.map((l) => <AdminLanding key={l.app} l={l} />)}
 			{data && data.campaigns.length === 0 && <p className="pa-card as-muted">Aucune campagne.</p>}
 			{data && data.errors.length > 0 && (
 				<p className="ak-note"><strong>Non lus</strong> : {data.errors.slice(0, 5).join(' · ')}{data.errors.length > 5 ? ` · et ${data.errors.length - 5} autres` : ''}</p>
