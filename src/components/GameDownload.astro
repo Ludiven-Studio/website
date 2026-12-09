@@ -3,6 +3,7 @@
 // (both stores without JavaScript, on a computer or an unknown device), a real throw, the stores' ratings and a
 // carousel of 5-star reviews in the page's language, then the game in pictures and the rest.
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { STEP_LABELS } from '../data/showcaseLabels';
 import Icon from './Icon.astro';
 import MoreApps from './MoreApps.astro';
 import ShareButton from './ShareButton.astro';
@@ -156,9 +157,11 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 					</div>
 					{/* Shown by the script: without it the first visual simply stays. */}
 					<div class="controls" hidden>
+						<button type="button" class="shot-step prev" aria-label={STEP_LABELS[lang].prev}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
 						{shots.map((_, i) => (
 							<button type="button" class="dot" aria-label={t.shots[i]} aria-pressed={i === 0 ? 'true' : 'false'}></button>
 						))}
+						<button type="button" class="shot-step next" aria-label={STEP_LABELS[lang].next}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
 						<button type="button" class="pause" aria-label={t.pause} aria-pressed="false">
 							<svg class="i-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
 								<rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" />
@@ -205,6 +208,7 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 </BaseLayout>
 
 <script>
+	import { startShowcase } from '../lib/showcase';
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	// The reviews: swiped on a phone, the arrows on a computer. Nothing moves on its own.
@@ -221,65 +225,9 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 		);
 	}
 
-	// The store visuals: one every 3.8 s while in view, held under the mouse, stopped by a choice.
+	// The store visuals: swiped, tapped, the arrows or a dot; one every 3.8 s until the visitor takes over.
 	const box = document.querySelector<HTMLElement>('[data-showcase]');
-	if (box) {
-		const shots = [...box.querySelectorAll<HTMLImageElement>('.shot')];
-		const dots = [...box.querySelectorAll<HTMLButtonElement>('.dot')];
-		const toggle = box.querySelector<HTMLButtonElement>('.pause')!;
-		let current = 0;
-		let paused = reduced;
-		let hovered = false;
-		let inView = false;
-		let timer = 0;
-
-		const show = (n: number) => {
-			shots[current].classList.remove('is-active');
-			shots[current].setAttribute('aria-hidden', 'true');
-			dots[current].setAttribute('aria-pressed', 'false');
-			current = (n + shots.length) % shots.length;
-			shots[current].classList.add('is-active');
-			shots[current].removeAttribute('aria-hidden');
-			dots[current].setAttribute('aria-pressed', 'true');
-		};
-		const schedule = () => {
-			clearTimeout(timer);
-			if (paused || hovered || !inView || document.hidden) return;
-			timer = window.setTimeout(() => {
-				show(current + 1);
-				schedule();
-			}, 3800);
-		};
-		const setPaused = (value: boolean) => {
-			paused = value;
-			toggle.setAttribute('aria-pressed', String(value));
-			schedule();
-		};
-
-		dots.forEach((dot, n) =>
-			dot.addEventListener('click', () => {
-				show(n);
-				setPaused(true);
-			}),
-		);
-		toggle.addEventListener('click', () => setPaused(!paused));
-		box.addEventListener('pointerenter', (e) => {
-			if (e.pointerType !== 'mouse') return;
-			hovered = true;
-			schedule();
-		});
-		box.addEventListener('pointerleave', () => {
-			hovered = false;
-			schedule();
-		});
-		document.addEventListener('visibilitychange', schedule);
-		new IntersectionObserver(([e]) => {
-			inView = e.isIntersecting;
-			schedule();
-		}, { threshold: 0.3 }).observe(box);
-		box.querySelector<HTMLElement>('.controls')!.hidden = false;
-		setPaused(paused);
-	}
+	if (box) startShowcase(box);
 </script>
 
 <style>
@@ -627,6 +575,7 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 	}
 
 	.slides {
+		cursor: pointer;
 		position: relative;
 		width: min(17rem, 72vw);
 		aspect-ratio: 9 / 16;
@@ -688,7 +637,8 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 		inset: -1.05rem -0.25rem;
 	}
 
-	.pause {
+	.pause,
+	.shot-step {
 		display: grid;
 		place-items: center;
 		width: 2.75rem;
@@ -704,6 +654,20 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 
 	.pause svg {
 		fill: currentColor;
+	}
+
+	/* The arrows on either side of the dots: the same round button as pause. */
+	.controls .shot-step {
+		margin-left: 0;
+	}
+
+	.shot-step svg {
+		fill: none;
+	}
+
+	.shot-step:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 3px;
 	}
 
 	.pause .i-play,

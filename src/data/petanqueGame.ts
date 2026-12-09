@@ -1012,5 +1012,5 @@ export const GAME: PetanqueApp = {
 	ogImages: OG_IMAGES,
 	screens: SCREENS,
 	shot: { width: 540, height: 960 },
-	points: { features: [0, 1, 2], icons: ['petanque', 'paper-plane-tilt', 'trophy'] },
+	points: { features: [0, 1, 2], icons: ['robot', 'globe', 'trophy'] },
 };

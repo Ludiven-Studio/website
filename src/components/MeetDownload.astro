@@ -1,6 +1,7 @@
 ---
 // The Pétanque Meet download page, in the app's five languages: the store badges first, then the app at work.
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { STEP_LABELS } from '../data/showcaseLabels';
 import Icon from './Icon.astro';
 import MoreApps from './MoreApps.astro';
 import StoreBadges from './StoreBadges.astro';
@@ -66,9 +67,11 @@ const first = t.screens[0];
 					</figcaption>
 					{/* Shown by the script: without it the first screen simply stays. */}
 					<div class="controls" hidden>
+						<button type="button" class="shot-step prev" aria-label={STEP_LABELS[lang].prev}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
 						{t.screens.map((s, i) => (
 							<button type="button" class="dot" aria-label={s.title} aria-pressed={i === 0 ? 'true' : 'false'}></button>
 						))}
+						<button type="button" class="shot-step next" aria-label={STEP_LABELS[lang].next}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
 						<button type="button" class="pause" aria-label={t.pause} aria-pressed="false">
 							<svg class="i-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
 								<rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" />
@@ -166,75 +169,26 @@ const first = t.screens[0];
 </BaseLayout>
 
 <script>
+	import { startShowcase } from '../lib/showcase';
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-	// The phone's slides: one every 3.8 s while in view, held under the mouse, stopped by a choice.
+	// The phone's slides: swiped, tapped, the arrows or a dot; one every 3.8 s until the visitor takes over. The
+	// caption follows the screen shown.
 	const box = document.querySelector<HTMLElement>('[data-showcase]');
-	if (box) {
-		const shots = [...box.querySelectorAll<HTMLImageElement>('.shot')];
-		const dots = [...box.querySelectorAll<HTMLButtonElement>('.dot')];
-		const toggle = box.querySelector<HTMLButtonElement>('.pause')!;
-		const caption = box.querySelector<HTMLElement>('.caption')!;
+	const caption = box?.querySelector<HTMLElement>('.caption');
+	if (box && caption) {
 		const title = caption.querySelector('strong')!;
 		const sub = caption.querySelector('span')!;
-		let current = 0;
-		let paused = reduced;
-		let hovered = false;
-		let inView = false;
-		let timer = 0;
-
-		const show = (n: number) => {
-			shots[current].classList.remove('is-active');
-			shots[current].setAttribute('aria-hidden', 'true');
-			dots[current].setAttribute('aria-pressed', 'false');
-			current = (n + shots.length) % shots.length;
-			const shot = shots[current];
-			shot.classList.add('is-active');
-			shot.removeAttribute('aria-hidden');
-			dots[current].setAttribute('aria-pressed', 'true');
-			title.textContent = shot.dataset.title ?? '';
-			sub.textContent = shot.dataset.sub ?? '';
-			caption.classList.remove('is-new');
-			void caption.offsetWidth; // restarts the caption's fade
-			caption.classList.add('is-new');
-		};
-		const schedule = () => {
-			clearTimeout(timer);
-			if (paused || hovered || !inView || document.hidden) return;
-			timer = window.setTimeout(() => {
-				show(current + 1);
-				schedule();
-			}, 3800);
-		};
-		const setPaused = (value: boolean) => {
-			paused = value;
-			toggle.setAttribute('aria-pressed', String(value));
-			schedule();
-		};
-
-		dots.forEach((dot, n) =>
-			dot.addEventListener('click', () => {
-				show(n);
-				setPaused(true);
-			}),
-		);
-		toggle.addEventListener('click', () => setPaused(!paused));
-		box.addEventListener('pointerenter', (e) => {
-			if (e.pointerType !== 'mouse') return;
-			hovered = true;
-			schedule();
+		startShowcase(box, {
+			area: '.screen',
+			onShow: (shot) => {
+				title.textContent = shot.dataset.title ?? '';
+				sub.textContent = shot.dataset.sub ?? '';
+				caption.classList.remove('is-new');
+				void caption.offsetWidth; // restarts the caption's fade
+				caption.classList.add('is-new');
+			},
 		});
-		box.addEventListener('pointerleave', () => {
-			hovered = false;
-			schedule();
-		});
-		document.addEventListener('visibilitychange', schedule);
-		new IntersectionObserver(([e]) => {
-			inView = e.isIntersecting;
-			schedule();
-		}, { threshold: 0.3 }).observe(box);
-		box.querySelector<HTMLElement>('.controls')!.hidden = false;
-		setPaused(paused);
 	}
 
 	// Sections rise into view once. Without the observer, or with reduced motion, they are just there.
@@ -385,6 +339,7 @@ const first = t.screens[0];
 	}
 
 	.screen {
+		cursor: pointer;
 		position: relative;
 		aspect-ratio: 600 / 1304;
 		border-radius: 2rem;
@@ -466,7 +421,8 @@ const first = t.screens[0];
 		inset: -1.05rem -0.25rem;
 	}
 
-	.pause {
+	.pause,
+	.shot-step {
 		display: grid;
 		place-items: center;
 		width: 2.75rem;
@@ -482,6 +438,20 @@ const first = t.screens[0];
 
 	.pause svg {
 		fill: currentColor;
+	}
+
+	/* The arrows on either side of the dots: the same round button as pause. */
+	.controls .shot-step {
+		margin-left: 0;
+	}
+
+	.shot-step svg {
+		fill: none;
+	}
+
+	.shot-step:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 3px;
 	}
 
 	.pause .i-play,
