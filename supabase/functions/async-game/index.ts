@@ -17,7 +17,7 @@
 //   forget {}                                    -> { ok }             the account is deleted: its games under way are lost
 //
 // Deploy:  supabase functions deploy async-game --no-verify-jwt   (the game holds no Supabase session)
-// Table:   migrations/20261208130000_async_games.sql and 20261208130100_async_games_ground.sql, applied first
+// Table:   migrations/20261209200000_async_games.sql and 20261209200100_async_games_ground.sql, applied first
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (as shot-prizes)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
