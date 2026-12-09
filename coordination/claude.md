@@ -4477,3 +4477,28 @@
 - 22:18 : commité et poussé à la demande de l'utilisateur (« Ouvre les parties en différé sur le site de Pétanque Game
   avec le serveur Hetzner », tapé par Raphaël) : mon fichier et cette section seulement. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-09 — Pétanque Game : politique de confidentialité 1.0.26 (session PetanqueGame)
+- Statut : en cours (2026-12-09T23:00+01:00). Demande de l'utilisateur : Prépare la nouvelle politique de
+  confidentialité (relais du Producer : « tout comme recommandé »), sur une branche ; poussée seulement sur la phrase
+  de Raphaël tapée dans la session
+- Réservations actives : `src/pages/petanque-game/confidentialite.astro`,
+  `src/pages/en/petanque-game/confidentialite.astro`, `src/pages/de/petanque-game/confidentialite.astro` (branche
+  pg-privacy-1.0.26, worktree website-worktrees/pg-privacy-1.0.26).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 23:29 : Branche pg-privacy-1.0.26 (worktree website-worktrees/pg-privacy-1.0.26), 2 commits non poussés : 6f973cdc la
+  politique et les CGU de Pétanque Game en 1.0.26
+  (src/pages/{,en/,de/,es/,it/}petanque-game/{confidentialite,cgu}.astro) ; 298f820c, pour website-02 et les autres
+  apps : les sauvegardes d'Umami sont chiffrées et gardées 30 jours, pas 14 (décision de Raphaël du 09/12, relayée par
+  le Producer), corrigé dans les pages confidentialité de Dominoland, Dragon's Gems, Nino Rush, Pétanque Meet et
+  Pétanque Scan en 5 langues (25 fichiers, réservés avec cette section jusqu'au push). eslint propre, astro check 0
+  erreur. Le push attend la phrase de Raphaël dans la session Pétanque Game.
+- 23:40 : Raphaël a tapé dans la session Pétanque Game : « Pousse sur le site la politique de confidentialité et les
+  CGU 1.0.26 de Pétanque Game, et les 30 jours d'Umami des autres apps ». Lancement du build complet dans le worktree
+  pg-privacy-1.0.26 (écrit son dist/, .astro/, public/vendor/, pas ceux du dossier partagé).
+- 23:43 : Build complet OK (279 pages, 0 erreur, précache 467 et liens 308 OK). Pour qui reprendra backup-privacy
+  (03/12, non poussée) : sa phrase « Copies de secours » des pages Nino Rush (5 langues) touche la ligne voisine de ma
+  correction des 30 jours d'Umami ; au rebase, garder les deux.
+- 23:43 : commité et poussé à la demande de l'utilisateur (Raphaël, tapé dans la session Pétanque Game) : mes 35
+  fichiers (6f973cdc, 298f820c) et cette section seulement. Statut : terminé. Réservations libérées.. Statut : terminé.
+  Réservations libérées.
