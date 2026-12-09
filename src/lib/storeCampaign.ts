@@ -91,9 +91,19 @@ export function withCampaign(href: string, utm: Utm, provider = APPLE_PROVIDER_I
 	return u.toString();
 }
 
+export type DeviceOs = 'android' | 'ios' | 'other';
+
+/** The phone's system from its user agent: iPadOS passes for a Mac, told apart by its touch points. Facebook's and
+ *  Instagram's in-app browsers keep the system's own words. */
+export function deviceOs(ua: string, touchPoints = 0): DeviceOs {
+	if (/Android/i.test(ua)) return 'android';
+	if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) return 'ios';
+	return 'other';
+}
+
 /** The `store_click` event's data: no personal data, the campaign only when the visit came with one. */
-export function clickData(s: { store: string; app: string }, utm: Utm, lang: string, page: string): Record<string, string> {
-	const d: Record<string, string> = { store: s.store, app: s.app, lang: lang.slice(0, 2) || 'fr', page };
+export function clickData(s: { store: string; app: string }, utm: Utm, lang: string, page: string, os?: DeviceOs): Record<string, string> {
+	const d: Record<string, string> = { store: s.store, app: s.app, lang: lang.slice(0, 2) || 'fr', page, ...(os ? { os } : {}) };
 	if (utm.utm_source) d.utm_source = utm.utm_source;
 	if (utm.utm_campaign) d.utm_campaign = utm.utm_campaign;
 	if (utm.utm_content) d.utm_content = utm.utm_content;
@@ -107,9 +117,9 @@ export function clickData(s: { store: string; app: string }, utm: Utm, lang: str
 
 /** The `campaign_visit` event's data, sent when a page opens with utm_* in its address: Umami never sees the
  *  address's query (data-exclude-search), so the campaign's visits are counted by this event. */
-export function visitData(utm: Utm, lang: string, page: string): Record<string, string> {
+export function visitData(utm: Utm, lang: string, page: string, os?: DeviceOs): Record<string, string> {
 	const ad = adKey(utm);
-	return { ...cleanUtm(utm), lang: lang.slice(0, 2) || 'fr', page, ...(ad ? { ad } : {}) };
+	return { ...cleanUtm(utm), lang: lang.slice(0, 2) || 'fr', page, ...(ad ? { ad } : {}), ...(os ? { os } : {}) };
 }
 
 /** One value per campaign and ad, « meta|1024|ios », so stats-admin counts them per day with one property (the

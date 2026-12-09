@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APPLE_PROVIDER_ID, cleanUtm, clickData, readUtm, storeOf, visitData, withCampaign } from './storeCampaign';
+import { APPLE_PROVIDER_ID, cleanUtm, clickData, deviceOs, readUtm, storeOf, visitData, withCampaign } from './storeCampaign';
 
 const PLAY = 'https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame';
 const APPLE = 'https://apps.apple.com/fr/app/petanque-game/id6827514133';
@@ -65,5 +65,16 @@ describe('storeCampaign', () => {
 		expect(APPLE_PROVIDER_ID).toBe('127296298');
 		expect(clickData({ store: 'appstore', app: 'petanque-game' }, ad, 'fr', '/petanque-game/telecharger/')).toMatchObject({ utm_campaign: '1024', utm_content: 'ios', ad: 'meta|1024|ios', tap: 'appstore|meta|1024|ios' });
 		expect(visitData(ad, 'fr-FR', '/petanque-game/telecharger/')).toEqual({ ...ad, lang: 'fr', page: '/petanque-game/telecharger/', ad: 'meta|1024|ios' });
+	});
+
+	it('tells the phone system, in-app browsers and iPads included, and puts it in both events', () => {
+		expect(deviceOs('Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 [FB_IAB/FB4A;FBAV/490.0.0.50.82;]')).toBe('android');
+		expect(deviceOs('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/490.0]')).toBe('ios');
+		expect(deviceOs('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15', 5)).toBe('ios');
+		expect(deviceOs('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.1 Safari/605.1.15', 0)).toBe('other');
+		expect(deviceOs('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0')).toBe('other');
+		expect(clickData({ store: 'play', app: 'petanque-game' }, {}, 'fr', '/', 'android').os).toBe('android');
+		expect(visitData({ utm_source: 'meta' }, 'fr', '/', 'ios').os).toBe('ios');
+		expect(visitData({ utm_source: 'meta' }, 'fr', '/')).not.toHaveProperty('os');
 	});
 });
