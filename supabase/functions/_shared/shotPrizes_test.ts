@@ -183,3 +183,28 @@ Deno.test('the classic rankings (20 shots) are closed, drafted and caught up as 
 	assertEquals(ended.filter((p) => p.startsWith('shots20')), ['shots20_day:2026-12-09', 'shots20_day:2026-12-10'], 'none missed before its first reset');
 	assertEquals(prize(false, 1), 500, 'the same prizes');
 });
+
+Deno.test('Pétanque Game\'s own values (ShotChallenge.Ranked, bd289d7a) read back to its series times', () => {
+	const cases: [number, string, number | null, boolean][] = [
+		[46.080299274999994, 'shots_day', 724, false],
+		[46.080299419, 'shots_day', 580, false],
+		[46.0802, 'shots_day', null, false],
+		[5.01009997, 'shots_day', 29, true],
+		[5.010099969, 'shots_day', 30, false],
+		[100.200099939, 'shots20_day', 60, false],
+		[100.20009994, 'shots20_day', 59, true],
+		[9.9586e-05, 'shots_day', 413, false],
+		[30.040300001, 'shots_day', 99_998, false],
+	];
+	for (const [value, board, tenths, fast] of cases) {
+		assertEquals(seriesTenths(value), tenths, String(value));
+		assertEquals(tooFast(board, value), fast, String(value));
+	}
+	const day = rowsFrom([
+		{ playerId: 'slow', rank: 0, score: 46.080299274999994 },
+		{ playerId: 'fast', rank: 1, score: 46.080299419 },
+		{ playerId: 'old', rank: 2, score: 46.0802 },
+		{ playerId: 'zero', rank: 3, score: 9.9586e-05 },
+	], 'shots_day', false, '2026-12-20');
+	assertEquals(day.map((r) => [r.player_id, r.rank, r.score]), [['slow', 1, 46], ['fast', 2, 46], ['old', 3, 46]], 'Unity\'s order kept, a score of 0 never paid');
+});
