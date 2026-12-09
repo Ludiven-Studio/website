@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Pétanque Game mobile app</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). The pétanque game on the website
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) and the rest of the website have their
-			<a href="/confidentialite/">own policy</a>. Last updated: 28 November 2026 (version 1.0.20: Google AdMob among the ad networks; on Android, Google's consent form; on iPhone, Apple's tracking question as the only question about ads; the paid shooting challenge after the day's first series; when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics; version 1.0.15: presence during online play, an ad before a cup final, the rated match under way, the game's own time, sign-in cancels and failures in the statistics; the screens opened and your choice about ads, counted in the statistics; version 1.0.14: the opponent search shown to the other players, coins to win in the shooting challenge rankings, the number of players online right now, the shooting challenge and its rankings, coins and purchases without an account; version 1.0.8: our own ads, new "Personalised advertising" window, no more Google backup on Android).
+			<a href="/confidentialite/">own policy</a>. Last updated: 9 December 2026 (version 1.0.26: friends and friends' parties, games over days, online play without an account, blocking and reporting a player, the count of players online through Unity, one rating per mode, the classic shooting challenge and the series' time, our videos between games after a refusal, where the install came from on Android; version 1.0.20: Google AdMob among the ad networks; on Android, Google's consent form; on iPhone, Apple's tracking question as the only question about ads; the paid shooting challenge after the day's first series; when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics; version 1.0.15: presence during online play, an ad before a cup final, the rated match under way, the game's own time, sign-in cancels and failures in the statistics; the screens opened and your choice about ads, counted in the statistics; version 1.0.14: the opponent search shown to the other players, coins to win in the shooting challenge rankings, the number of players online right now, the shooting challenge and its rankings, coins and purchases without an account; version 1.0.8: our own ads, new "Personalised advertising" window, no more Google backup on Android).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -41,10 +41,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<div class="summary">
 			<p><strong>The essentials:</strong></p>
 			<ul>
-				<li>Against the computer or with two players on one phone, you play <strong>without an account</strong>, even offline. When the phone is online, only these leave it: advertising if you accepted it, anonymous usage statistics, a few requests to our website (the game's latest version, our own ads) and, every 5 minutes while you play, a signal with no identifier used to count the players right now (see §2).</li>
-				<li>Online play and the rankings need a <strong>Google account</strong> (Android or iPhone) <strong>or Apple account</strong> (iPhone). Coins, the shop and the leagues also work without one: your progress then stays on your phone. With an account, it is saved with <strong>Unity</strong>, our provider, so you find it on all your phones.</li>
-				<li><strong>Your name is public</strong>: in the list of public games, on your opponent's phone and in the ranking, with your rating, and, while you look for an opponent, in a banner on the phones of players who have the game open. There is no chat.</li>
-				<li>Ads from ad networks are shown <strong>only with your consent</strong>: on Android, in Google's form or our window, at first launch; on iPhone, by allowing tracking when Apple asks you (up to version 1.0.19, in our window first). Without it, you play as usual, with no ads between games; only videos of our other games and apps may play, when you ask for a reward. No data is resold.</li>
+				<li>Against the computer or with two players on one phone, you play <strong>without an account</strong>, even offline. When the phone is online, only these leave it: advertising if you accepted it, anonymous usage statistics, a few requests to our website (the game's latest version, our own ads) and, every 5 minutes while you play, a connection to Unity under an anonymous player ID, used to count the players online right now (see §2).</li>
+				<li>You can play online with or without an account: without one, you play as a guest and your games do not count for the ranking. The rankings, friends and games over days need a <strong>Google account</strong> (Android or iPhone) <strong>or Apple account</strong> (iPhone). Coins, the shop and the leagues also work without one: your progress then stays on your phone. With an account, it is saved with <strong>Unity</strong>, our provider, so you find it on all your phones.</li>
+				<li><strong>Your name is public</strong>: in the list of public games, on your opponent's phone and in the ranking, with your rating, and, while you look for an opponent, in a banner on the phones of players who have the game open. There is no chat: between friends, only the game's invitations travel, with no free text. You can block or report a player.</li>
+				<li>Ads from ad networks are shown <strong>only with your consent</strong>: on Android, in Google's form or our window, at first launch; on iPhone, by allowing tracking when Apple asks you (up to version 1.0.19, in our window first). Without it, you play as usual, with no ads from our partners between games; only videos of our other games and apps may play, when you ask for a reward and, since version 1.0.26, sometimes between games. No data is resold.</li>
 				<li>You can <strong>delete your account</strong> at any time: Options › "Delete my account" (<a href="#suppression">see §11</a>).</li>
 			</ul>
 		</div>
@@ -74,20 +74,20 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>on Android, at each launch, a request to <strong>Google's consent service</strong>, to find out whether you must be asked the question about ads (see §6);</li>
 				<li><strong>usage statistics</strong> with no identifier (see §7);</li>
 				<li>reading the <strong>number of the latest version</strong> of the game on our website (see §9);</li>
-				<li>a <strong>presence signal</strong>, every 5 minutes while the game is open, every 5 seconds while an online play screen is on show: a number drawn at random at each launch, with no account or player identifier, with, since version 1.0.20, the version number of online play, to show how many are playing right now (see §5 and §12);</li>
+				<li>the <strong>count of players online</strong>: since version 1.0.26, the game signs in to <strong>Unity</strong> under an <strong>anonymous player ID</strong>, drawn at random by Unity for this phone, with no name or email. Every 5 minutes while the game is open, and every 5 seconds while an online screen shows, it reads from Unity how many players are there and which games wait for an opponent. While you are on an online screen, searching for an opponent or playing online, your phone also joins a counting group of up to 25 phones, renewed every 10 minutes: Unity and the other phones of that group can see its anonymous ID, which the game does not show. If we go back to our former system, it is our function that receives a number drawn at random at each launch (see §5 and §12);</li>
 				<li>reading the list of <strong>our own ads</strong> on our website, at each launch, then the picture and the video of the one that plays (see §6).</li>
 			</ul>
 			<p>
-				If you open the ranking without being signed in, the game connects to Unity with an
-				<strong>anonymous player ID</strong>, drawn at random, to read the list. It carries no name and no
-				email address.
+				This anonymous ID is also used if you play online without an account (see §4) or open a ranking. It
+				stays at Unity, which links it to no account as long as you do not sign in; its session is kept on
+				your phone.
 			</p>
 		</section>
 
 		<section class="stack gap-2">
 			<h2>3. Your account</h2>
 			<p>
-				Online play and the rankings need an account. Without one, coins, the shop, challenges, leagues and purchases work too, kept on your phone; the game offers an account to save your progress, after your 3rd and 15th game against the computer, or when you need one: you sign in with <strong>Google</strong> on Android; on iPhone, with <strong>Apple</strong> ("Sign in with Apple") or <strong>Google</strong>, as you choose. We never receive your password.
+				The rankings, friends and games over days need an account. Online play also works without one, as a guest (see §4). Without one, coins, the shop, challenges, leagues and purchases work too, kept on your phone; the game offers an account to save your progress, after your 3rd and 15th game against the computer, or when you need one: you sign in with <strong>Google</strong> on Android; on iPhone, with <strong>Apple</strong> ("Sign in with Apple") or <strong>Google</strong>, as you choose. We never receive your password.
 			</p>
 			<p>
 				The phone gives a sign-in token to <strong>Unity Authentication</strong>, which creates your Unity
@@ -100,8 +100,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Your progress is saved in <strong>Unity Cloud Save</strong>, tied to your player ID: your coins, the
 				items you bought and the ones you use (boules, jacks, throwing circles, scenery, outfits), your daily
 				bonus and your streak, your challenges and your achievements, your wins and your losses, your leagues,
-				your current cup and your trophies, your online rating, your game settings, your name, the player you
-				chose, your shooting challenge bests, while a rated match is under way, a number drawn at random for this phone and its start time (so another of your phones neither starts a second one nor counts it lost), the "No ads" option if you bought it, and the numbers of the purchases already credited (so the
+				your current cup and your trophies, your online ratings (one per mode: 7 points, 13 points, games over days with 1 or 3 days a turn) and the games over days already counted, your game settings, your name, the player you
+				chose, your bests in both shooting challenges (quick and classic), the players you blocked (their Unity player ID and their name), while a rated match is under way, a number drawn at random for this phone and its start time (so another of your phones neither starts a second one nor counts it lost), the "No ads" option if you bought it, and the numbers of the purchases already credited (so the
 				same payment is never credited twice).
 			</p>
 			<p>
@@ -119,19 +119,58 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				A filter refuses offensive names, in the game's five languages, and hides them if they still make it to
 				the screen.
 			</p>
+			<p>
+				<strong>Without an account.</strong> You can play online without an account, as a guest: the game
+				carries your name, its format, points and surface, as with an account, under your anonymous player ID
+				(see §2). Nothing is then kept in the cloud, and you have no ranking, no friends and no games over days:
+				your progress stays on your phone. Ranked games bring together accounts only, and the list says whether
+				a game counts.
+			</p>
 			<p><strong>What other players see:</strong></p>
 			<ul>
-				<li><strong>Public game</strong>: your name, your rating, the game's format and its number of points appear in the list of public games, until an opponent joins it. A private game, with a friend through its code, is not in that list.</li>
-				<li><strong>Looking for an opponent</strong>: while you wait for an opponent in a public game, your phone sends your nickname, the game's format and its Unity id to our function every 15 seconds (see §12); the players who have the game open see "Bébert is looking for an opponent" and can join you. A private game, with a friend by its code, is never announced.</li>
-				<li><strong>During the game</strong>, your opponent receives your name, your rating, your player, your outfit and your boule, then your throws (their speed and where your hand lets go of the boule). After each throw, the phone that opened the game sends the ruling (where the boules lie, the score). These messages go through <strong>Unity Relay</strong>, which passes them on without keeping them.</li>
-				<li><strong>Ranking</strong>: each public singles game played to the end changes your rating (an Elo rating). Your rating and your name are then sent to the <strong>Unity Leaderboards</strong> ranking, which every player of the game can view: the top 50, and each player their own line. Games with a friend by code and team games do not count.</li>
-				<li><strong>Shooting challenge</strong>: the first series of each day (UTC) is free; another one costs 200 coins or a rewarded video (which follows the advertising rules, §6). If you have an account, the score of each series (out of 50) and your name go to the day's and the week's rankings (<strong>Unity Leaderboards</strong>), which all the game's players can see. Without an account, your series stay on your phone.</li>
-				<li><strong>Shooting challenge coins</strong>: the top 10 of the day's ranking and the top 50 of the week's win coins. A minute before each reset, our server reads these places from Unity, with each player's Unity id but without their name, and your phone fetches yours there with your Unity sign-in token (see §13).</li>
+				<li><strong>Public game</strong>: your name, your rating, the game's format, its number of points, its surface and its pitch, and whether it counts for the ranking, appear in the list of public games, until an opponent joins it. A private game, with a friend through its code, is not in that list.</li>
+				<li><strong>Looking for an opponent</strong>: while you wait for an opponent in a public game, the players who have the game open see "Bébert is looking for an opponent" and can join you; the game reads it from the list of public games at Unity. If we go back to our former system, your phone sends your nickname, the game's format and its id to our function every 30 seconds (see §12). A private game, with a friend by its code, is never announced.</li>
+				<li><strong>During the game</strong>, your opponent (and, in a team game, each player of the game) receives your name, your rating, your player, your outfit, your boule and your Unity player ID, which only lets them block you, then your throws (their speed and where your hand lets go of the boule). After each throw, the phone that opened the game sends the ruling (where the boules lie, the score). These messages go through <strong>Unity Relay</strong>, which passes them on without keeping them.</li>
+				<li><strong>Ranking</strong>: each public singles game played to the end, live or over days, changes your rating (an Elo rating). Your rating for the mode played (7 points, 13 points, over days with 1 or 3 days a turn) and your name then go to that mode's ranking, at <strong>Unity Leaderboards</strong>, which every player of the game can view: the top 50, and each player their own line. Unity adds your Unity player ID and your Unity player name, which is your friend code (see Friends): someone reading the rankings outside the game can see them. Games with a friend by code, team games and games without an account do not count.</li>
+				<li><strong>Shooting challenge</strong>: the first series of each day (UTC) is free; another one costs 200 coins or a rewarded video (which follows the advertising rules, §6). If you have an account, the score of each series (out of 50 in the quick challenge, out of 100 in the classic one), the time you took and your name go to that challenge's day and week rankings (<strong>Unity Leaderboards</strong>), which all the game's players can see. Without an account, your series stay on your phone.</li>
+				<li><strong>Shooting challenge coins</strong>: the top 10 of the day's ranking and the top 50 of the week's win coins. A minute before each reset, our server reads these places from Unity, with each player's Unity id but without their name, and your phone fetches yours there with your Unity sign-in token (see §13). Since version 1.0.26 your phone reads your places in a public file on our site, which lists the paid places of the last 30 days (ranking, place, score, coins). Each player appears under a hash of their Unity ID, with no name: anyone who knows that ID can find its places there. The file is rebuilt at the end of each ranking and when an account is deleted.</li>
 			</ul>
 			<p>
-				There is <strong>no chat, no messages and no voice</strong>. To have a name removed, yours or another
-				player's, write to <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a> and give
-				the name.
+				<strong>Games over days.</strong> With an account you can play a game over several days, each in turn
+				(1 or 3 days to play), against a random player or a friend with a code. Our server keeps the game: your
+				Unity player ID, your name, your rating for the mode, your player, outfit and boule, every throw, the
+				ruling, the state of the pitch, the score and whose turn it is, with its deadline. Your phone reaches it
+				with your Unity sign-in token. Your opponent sees your name, rating, player, outfit, boule and throws. A
+				game that found no opponent is deleted after 7 days, a finished game 30 days after its last throw. The
+				reminder before your turn ends is a local notification (see §9).
+			</p>
+			<p>
+				<strong>Friends.</strong> With an account you can add friends. Your friend code (your name without
+				accents, then <code>#</code> and digits) becomes your player name at Unity; you give it to whoever you
+				choose, for example with your phone's share button. It also appears in the rankings' data (see above).
+				<strong>Unity Friends</strong> (Unity Technologies, our provider) keeps your friends list, your requests
+				and the players you block. It shows your friends only whether you are in the game and what you are doing
+				there (in the menus, in a match, waiting for a friend, with that game's code). An invitation carries your
+				name and a game's code (a private game, a party or a game over days), never free text; a "no" sends back
+				an answer of the same kind. You can remove, block or report a friend at any time.
+			</p>
+			<p>
+				<strong>Friends' party.</strong> From a friend's card you can form a party of up to 6 players to play
+				games together in a row. The party is a private session at Unity: each member sees the others' names and
+				follows the games the leader picks. Every 10 seconds each phone says it is still there. The party stops
+				when you leave it, and nothing of it is kept on your phone.
+			</p>
+			<p>
+				<strong>Block, report.</strong> Tap a player's name (the list of games, the rankings, the end of an
+				online game, a friend's card). <strong>Block</strong> hides their games and searches, refuses their
+				invitations, and keeps their Unity player ID and name in your progress (and at Unity Friends).
+				<strong>Report</strong> also blocks them, hides their name on your phone and opens your mail app with an
+				email to us holding only that name: you send it. Options › "Blocked players" unblocks them.
+			</p>
+			<p>
+				There is <strong>no chat, no voice and no message you write</strong>: between friends only the game's
+				invitations travel. To have a name removed, yours or another player's, report it from the game or write
+				to <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a> and give the name.
 			</p>
 		</section>
 
@@ -161,28 +200,52 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Unity (Cloud Save)</td>
 						</tr>
 						<tr>
-							<td>Name, rating and format of a public game</td>
+							<td>Name, rating, format, points, surface and pitch of a public game, and whether it is ranked</td>
 							<td>The list of public games</td>
 							<td>Performance of the contract</td>
 							<td>Unity (Multiplayer); the game's players</td>
 						</tr>
 						<tr>
-							<td>Name, rating, player, outfit, boule, throws, ruling</td>
+							<td>Name, rating, player, outfit, boule, Unity player ID, throws, ruling</td>
 							<td>Playing the same game on two phones</td>
 							<td>Performance of the contract</td>
-							<td>Unity (Relay); your opponent</td>
+							<td>Unity (Relay); your opponent and the players of the game</td>
 						</tr>
 						<tr>
-							<td>Rating, shooting challenge score and name</td>
+							<td>Ratings per mode, score and time of the shooting challenge series, name; your Unity player name (friend code)</td>
 							<td>The online ranking and the shooting challenge's rankings</td>
 							<td>Performance of the contract</td>
 							<td>Unity (Leaderboards); the game's players</td>
 						</tr>
 						<tr>
-							<td>Unity id, ranking, place, score and coins won, without your name; your Unity sign-in token when your phone asks for your coins</td>
+							<td>Unity id, ranking, place, score and coins won, without your name; your Unity sign-in token when your phone asks for your coins; a hash of your Unity ID, your place, your score and your coins in a public file</td>
 							<td>Paying you, once, the coins won in the shooting challenge rankings</td>
 							<td>Performance of the contract</td>
-							<td>Our function at Supabase (see §12)</td>
+							<td>Our function and our storage at Supabase (see §12); the file can be read by anyone</td>
+						</tr>
+						<tr>
+							<td>Games over days: Unity ID, name, rating, player, outfit, boule, throws, ruling, state of the pitch, score, turns</td>
+							<td>Playing a game over days</td>
+							<td>Performance of the contract</td>
+							<td>Our function (Hetzner server, Germany) and our database at Supabase (Ireland); your opponent</td>
+						</tr>
+						<tr>
+							<td>Friends list, requests, blocks, presence (online, what you are doing, a game's code), invitations; friend code</td>
+							<td>Playing with your friends</td>
+							<td>Performance of the contract</td>
+							<td>Unity (Friends); your friends</td>
+						</tr>
+						<tr>
+							<td>Friends' party: name, presence signal every 10&nbsp;s, state of the party</td>
+							<td>Playing as a party</td>
+							<td>Performance of the contract</td>
+							<td>Unity (Multiplayer); the members of the party</td>
+						</tr>
+						<tr>
+							<td>Blocked players (Unity ID, name); reported names</td>
+							<td>No longer meeting a player; having a name removed</td>
+							<td>Performance of the contract; legitimate interest</td>
+							<td>Unity (Cloud Save, Friends); the report email reaches us through your mail app</td>
 						</tr>
 						<tr>
 							<td>Product bought, store receipt, transaction number</td>
@@ -209,7 +272,13 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>GitHub, our website's host</td>
 						</tr>
 						<tr>
-							<td>A random number drawn at each launch of the game, sent every 5 minutes while the game is open, every 5 seconds while an online play screen is on show, with no account or player identifier, with the version number of online play (since version 1.0.20)</td>
+							<td>Anonymous Unity player ID, IP address, reading the number of players and the games that wait, membership of a counting group</td>
+							<td>Show how many players are playing right now</td>
+							<td>Legitimate interest</td>
+							<td>Unity (Authentication, Multiplayer)</td>
+						</tr>
+						<tr>
+							<td>If we go back to our former system: a random number drawn at each launch, every 5 minutes (every 30 seconds on an online screen), with the version number of online play</td>
 							<td>Show how many players are playing right now</td>
 							<td>Legitimate interest</td>
 							<td>Our function at Supabase (see §12)</td>
@@ -218,7 +287,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>While you look for an opponent: your nickname, the game's format and its Unity id</td>
 							<td>Tell the other players you are waiting for an opponent, so they can join you</td>
 							<td>Performance of the contract</td>
-							<td>Our function at Supabase (see §12); the game's players</td>
+							<td>Unity (Multiplayer); if we go back to our former system, our function at Supabase (see §12); the game's players</td>
 						</tr>
 						<tr>
 							<td>Usage statistics, with no account or identifier (see §7)</td>
@@ -236,8 +305,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				</table>
 			</div>
 			<p>
-				The game does <strong>not</strong> ask for your GPS location, your contacts, your photos, the microphone
-				or the camera. We do not pass your account, your name or your progress on to advertising.
+				The game does <strong>not</strong> read your GPS location, your phone's address book, your photos, the
+				microphone or the camera; your friends list is the game's own. We do not pass your account, your name or your progress on to advertising.
 			</p>
 		</section>
 
@@ -247,17 +316,17 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The game is free and funded by advertising, served by <strong>Unity LevelPlay</strong> with the ad networks
 				<strong>ironSource Ads</strong>, <strong>Unity Ads</strong> (Unity Technologies and its subsidiary ironSource) and, since version 1.0.20, <strong>Google AdMob</strong> (Google):
 				optional videos that you choose to watch (to double your coins from a game or your daily bonus, or for
-				free coins), and an ad between two free-play games against the computer, at most once every two games, and one before a cup final, once you have won the semi-final.
+				free coins), and an ad between two free-play games against the computer, at most once every two games, one before a cup final, once you have won the semi-final, and, since version 1.0.26, one when you leave Multi after an online game.
 				On iPhone, Google AdMob serves no ads in the European Economic Area, the United Kingdom and Switzerland.
 			</p>
 			<p>
 				<strong>Your consent on Android.</strong> At each launch, before any ad, the game asks Google's consent service (Google User Messaging Platform) whether it must ask you the question. For this, Google receives your phone's IP address (which gives it your country or region), the app's identifier and technical information about the phone, but not its advertising ID. If needed, Google's form is shown: it presents the ad companies, Google, ironSource and Unity Ads among them, and their purposes, and lets you consent, refuse or set each choice. Your answer is kept on your phone, in the industry's standard format (IAB TCF), where the ad modules read it; Google also counts the answers to its form. The ad networks only start if you accept at least the storage of information on your phone. Where Google asks no question, a "Personalised advertising" window ("Ads and privacy" before version 1.0.8) asks whether you accept that Unity Ads, ironSource (Unity group), Google AdMob and their partners choose ads based on your profile, limit how often they repeat, measure how well they work and fight fraud. To do so, their modules store and read information on your phone, including its advertising ID. The window's "See the companies" link leads to the list of the companies involved (<a href="/en/publicite/societes/">Advertising companies in our apps</a>), another one to this policy. "Accept" and "Refuse" carry the same weight.
 			</p>
 			<p>
-				<strong>Your consent on iPhone.</strong> Up to version 1.0.19, our "Personalised advertising" window comes first, as on Android, and Apple's tracking permission is only asked after a yes; Google AdMob is not in those versions. Since version 1.0.20, the only question is Apple's, which asks whether you allow the game to track your activity; its text names Unity Ads, ironSource, Google AdMob and their partners. If you allow it, a note tells you once, with a single OK button, what these companies do with your iPhone's advertising ID, with a link to the list of companies and to this policy, and where to change your mind; ads start after OK. If you refuse, or if tracking is restricted on your iPhone, the game shows no window about ads, no ad module starts and nothing is passed on to them: you play as usual, with no ads between games, and rewards come through videos of our other games and apps.
+				<strong>Your consent on iPhone.</strong> Up to version 1.0.19, our "Personalised advertising" window comes first, as on Android, and Apple's tracking permission is only asked after a yes; Google AdMob is not in those versions. Since version 1.0.20, the only question is Apple's, which asks whether you allow the game to track your activity; its text names Unity Ads, ironSource, Google AdMob and their partners. If you allow it, a note tells you once, with a single OK button, what these companies do with your iPhone's advertising ID, with a link to the list of companies and to this policy, and where to change your mind; ads start after OK. If you refuse, or if tracking is restricted on your iPhone, the game shows no window about ads, no ad module starts and nothing is passed on to them: you play as usual, with no ads from our partners between games, and rewards come through videos of our other games and apps (since version 1.0.26, these videos also play now and then between games, see below).
 			</p>
 			<ul>
-				<li><strong>If you refuse</strong> (on Android), no ad module starts and nothing is passed on to them, not even your refusal: you play as usual, with no ads between games. The video offers stay: the first time you tap one in a session, the game asks whether you want to turn ads on. A yes counts as an "Accept"; otherwise, and from then on until the end of the session, it shows you a video of one of our other games or apps, which gives the same reward (see below).</li>
+				<li><strong>If you refuse</strong> (on Android), no ad module starts and nothing is passed on to them, not even your refusal: you play as usual, with no ads from our partners between games. The video offers stay: the first time you tap one in a session, the game asks whether you want to turn ads on. A yes counts as an "Accept"; otherwise, and from then on until the end of the session, it shows you a video of one of our other games or apps, which gives the same reward (see below).</li>
 				<li><strong>Your answer</strong> to our window, the day you gave it and the version of the text stay on your phone. The game asks again after 182 days (6 months), whether you accepted or refused, or sooner if our ad partners change (as version 1.0.20 does, adding Google AdMob). Your answer to Google's form stays on your phone until Google asks again. Your choice in our window (yes or no) and, on iPhone, your permission are also counted, with no identifier, in our usage statistics (see §7).</li>
 				<li><strong>You can change your mind at any time</strong>: on Android, Options › "Ad choices" (Google's form, or our window where Google asks nothing); on iPhone, Settings › Privacy &amp; Security › Tracking, and Options › "Ad choices" shows the note again as long as tracking is allowed. If you withdraw your consent during a session, the game stops loading ads at once; the ad module stays loaded until you close the game, then no longer starts.</li>
 			</ul>
@@ -273,7 +342,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				still offered to anyone who wants coins: if you accepted ads, the ad module therefore keeps running.
 			</p>
 			<p>
-				<strong>Our own ads.</strong> The game also shows videos of our other games and apps (Pétanque Meet, Pétanque Scan, Dragon Gems…): when you refused ads and choose our video for a reward, or when no video from our partners is ready. No ad network is involved and no data is passed on to any partner. At each launch, even before you answer the window, the game reads the list of these ads on our website; when one plays, it also loads its picture and its video. As for any web page, the website's host (GitHub) sees your phone's IP address; nothing else is sent. The list and the pictures stay on your phone for next time, and a copy shipped with the game is used when you have no internet. On Android, the game checks whether the app shown is already on your phone, to show you another one instead: it only checks our own apps, and the answer does not leave your phone. The reward comes after 10 seconds of video. "Discover" opens the app's page on Google Play or the App Store (on Google Play, with a tag saying it comes from Pétanque Game); the reward does not depend on it. The game counts, with no identifier, the videos shown and the pages opened (see §7).
+				<strong>Our own ads.</strong> The game also shows videos of our other games and apps (Pétanque Meet, Pétanque Scan, Dragon Gems…): when you refused ads and choose our video for a reward, or when no video from our partners is ready; since version 1.0.26, after a refusal, our videos also play in place of an ad between two games (every other exit from a free game, before a cup final, when you leave Multi after an online game), never if you bought "No ads". No ad network is involved and no data is passed on to any partner. At each launch, even before you answer the window, the game reads the list of these ads on our website; when one plays, it also loads its picture and its video. As for any web page, the website's host (GitHub) sees your phone's IP address; nothing else is sent. The list and the pictures stay on your phone for next time, and a copy shipped with the game is used when you have no internet. On Android, the game checks whether the app shown is already on your phone, to show you another one instead: it only checks our own apps, and the answer does not leave your phone. The reward comes after 10 seconds of video. "Discover" opens the app's page on Google Play or the App Store (on Google Play, with a tag saying it comes from Pétanque Game); the reward does not depend on it. The game counts, with no identifier, the videos shown and the pages opened (see §7).
 			</p>
 			<p>
 				You can also reset or delete the advertising ID in your phone's settings. To learn more, and for the
@@ -304,7 +373,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>account_gate</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — the account is asked for, a sign-in, a sign-out or a deletion takes place (Google or Apple, success or cancel; on a failure, the step and an error code, never the message);</li>
 				<li><code>ambience</code> — the "Look" chosen in Options (place, dark mode setting);</li>
 				<li><code>onboarding</code> — a new player's first steps, once each (throwing lesson, player chosen, hand, "How to play", first throw, first game and its result), with the time since the app first opened, in bands;</li>
-				<li><code>shots_start</code>, <code>shots_end</code> — a shooting challenge series starts or ends (score, carreaux, day's best or not, account or not, number of series, in bands);</li>
+				<li><code>shots_start</code>, <code>shots_end</code> — a shooting challenge series starts or ends (the challenge, quick or classic, score, carreaux, day's best or not, account or not, number of series, in bands);</li>
 				<li><code>shots_prize</code> — you receive coins won in a shooting challenge ranking (day or week, place in bands, coins);</li>
 				<li><code>result_leave</code> — how you leave the result screen (play again, menu, app left);</li>
 				<li><code>coins_spend</code>, <code>shop_buy</code> — also count a shooting challenge series paid in coins (item <code>shots_retry</code>, price); <code>ad_offer</code>, <code>ad_rewarded</code>, the video that pays for one; no new data;</li>
@@ -312,8 +381,13 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>resume</code> — you resume an interrupted game or not;</li>
 				<li><code>save_offer</code>, <code>reconnect_offer</code> — the game offers an account to save your progress, or to sign in again (number of games in bands, online or not);</li>
 				<li><code>online_invite</code> — your answer to the invitation to play online;</li>
+				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — a friend request, an action on a friend (remove, block, report), an invitation sent, received, accepted or declined, a share of your code (where, code ready or not); never the name or the code;</li>
+				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — a friends' party, an online team game (number of players), an invitation to a game over days (result);</li>
+				<li><code>player_block</code>, <code>player_unblock</code> — a block or a report, an unblock;</li>
+				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — online play without an account, the account offer after your games as a guest (in bands), a search with no open game;</li>
+				<li><code>install_source</code> — on Android, once per install: where the install came from, according to Google Play (source, campaign, content, in lower case, 40 characters at most); no identifier, no link to you, nothing is sent back to an ad network;</li>
 				<li><code>reminders</code>, <code>review_ask</code>, <code>howto</code>, <code>update_prompt</code>, <code>update_tapped</code> — your answer about reminders, the store's review request, a "How to play" page, the update offer.</li>
-				<li>Since version 1.0.14, the same events also carry names shared by our apps (<code>shop_open</code>, <code>coins_spend</code>, <code>shop_gate</code>, <code>iap_restore</code>, <code>sign_in_offer</code>, <code>daily_claim</code>, <code>house_ad_show</code>, <code>house_ad_tap</code>, <code>reminders_answer</code>, <code>update_shown</code>, <code>update_tap</code>, <code>tutorial_start</code>, <code>tutorial_end</code>), with the same information, plus the shop being opened, purchases being restored (done or not, how many) and the item you wanted when coins are short. The former names go a few weeks later. <code>app_open</code> also says whether it is the first launch and your coin balance, in bands;</li>
+				<li>Since version 1.0.14, the same events also carry names shared by our apps (<code>shop_open</code>, <code>coins_spend</code>, <code>shop_gate</code>, <code>iap_restore</code>, <code>sign_in_offer</code>, <code>daily_claim</code>, <code>house_ad_show</code>, <code>house_ad_tap</code>, <code>reminders_answer</code>, <code>update_shown</code>, <code>update_tap</code>, <code>tutorial_start</code>, <code>tutorial_end</code>), with the same information, plus the shop being opened, purchases being restored (done or not, how many) and the item you wanted when coins are short. The former names go a few weeks later. <code>app_open</code> also says whether it is the first launch and your coin balance, in bands; <code>sign_in_offer</code>, where the account offer came from;</li>
 			</ul>
 			<p>
 				Each send also carries the platform, the version of the game and of the system, the phone model, the
@@ -352,7 +426,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<strong>Reminders.</strong> After your first game, the game asks whether you want a reminder, then the
 				phone asks for your permission. These are <strong>local notifications</strong>: the game schedules them
 				on your phone when you leave the game (the next evening for your daily bonus and your challenges, then
-				after three and seven days away) and clears them when you come back. No server sends you any message
+				after three and seven days away, and, for a game over days, 3 hours before your turn runs out, with your
+				opponent's name) and clears them when you come back. No server sends you any message
 				and nothing leaves the phone. Options › "Reminders" turns them off, and so do the phone's settings.
 			</p>
 			<p>
@@ -376,13 +451,15 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li>the copy of your progress (one per account, and the one for playing without an account);</li>
 				<li>the settings that stay with the phone: throwing hand, side of the pad, simple or expert throwing, game view, language, theme, sound, reminders;</li>
-				<li>your Unity session, if you are signed in;</li>
+				<li>your Unity session, with or without an account (see §2);</li>
+				<li>the names you reported and the unblocks still waiting;</li>
 				<li>your answer about ads (to our window, the day you gave it and the version of the text; to Google's form, in IAB TCF or GPP format; on iPhone, the version of the note's text already seen) and, if you accepted, the ad modules' data (see §6);</li>
 				<li>your real-money payments of the last 24 hours (time, amount, currency), for the question asked to an adult before a new purchase; they never leave your phone;</li>
 				<li>a game against the computer that was cut off (a call, the game closed), to pick it up where it stopped;</li>
 				<li>the game's own time, so that changing the phone's clock does not give the daily bonus or challenges early; the game sets it from the time in our statistics server's answers, without sending anything more;</li>
 				<li>a number drawn at random on this phone, which leaves it only in your progress, during a rated match (see §3);</li>
-				<li>the list of our own ads and their pictures, kept for next time (see §6).</li>
+				<li>the list of our own ads and their pictures, kept for next time (see §6);</li>
+				<li>how the game counts the players online, and the address of our server for games over days, read from our website.</li>
 			</ul>
 			<p>All of this disappears when you uninstall the app. From version 1.0.8 on, none of it is copied to your Android phone's Google backup or moved to a new phone; an older version could copy it there, and that backup could restore it when you installed the app again.</p>
 		</section>
@@ -397,6 +474,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your progress is erased from Unity Cloud Save;</li>
 				<li>your Unity account is erased, with its link to your Google or Apple account;</li>
 				<li>the copy of your progress on the phone is erased;</li>
+				<li>your friends list, your requests (sent and received) and your blocks at Unity Friends are erased;</li>
+				<li>your games over days: those under way are lost, those waiting for an opponent are erased, and in the others your ID and your name are erased (they then go 30 days after their last throw);</li>
 				<li>if you signed in with Apple, an Apple window asks for your Apple ID again; the code it gives goes, with the app's identifier, to our server function, which hands it to Apple to remove the game's "Sign in with Apple" access. Nothing is kept. If you close that window, the account is deleted anyway: then remove the access yourself (see below).</li>
 			</ul>
 			<p>
@@ -405,18 +484,22 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			{/* TODO legal: the in-app deletion does not erase the « elo » leaderboard entry yet (docs/store.md, contradiction 6). Once it does, say it is erased with the account. */}
 			<p>
-				<strong>Your line in the ranking</strong> (your name and your rating) is not erased by this button yet.
-				Write to us to have it removed: we erase it within one month.
+				<strong>Your lines in the rankings</strong> (one per mode: your name and your rating) are not erased by
+				this button yet. Write to us to have them removed: we erase them within one month.
 			</p>
 			<p>
 				<strong>Your lines in the shooting challenge rankings</strong>: when you delete your account, the game sends them a zero score, without your name, marked as deleted; as these rankings keep the best score, your line may stay visible, with your name, until they reset (midnight UTC for the day's, Monday for the week's). Write to us to have it removed sooner.
 			</p>
-			<p><strong>Your winning places kept by our server</strong> (see §13) are deleted with your account; if that fails at the time, they go by themselves after 30 days. If you delete your account before a ranking ends while you hold a winning place, that place may still be recorded, without your name, and is kept 30 days at most. They do not carry your name.</p>
+			<p><strong>Your winning places kept by our server</strong> (see §13) are deleted with your account; if that fails at the time, they go by themselves after 30 days. If you delete your account before a ranking ends while you hold a winning place, that place may still be recorded, without your name, and is kept 30 days at most. They do not carry your name. Your place in the public file of the shooting challenge prizes goes at the file's next update.</p>
+			<p>
+				If another player blocked you, your Unity ID and your name stay in their list of blocked players; your ID
+				no longer points to any account there.
+			</p>
 			<p>
 				<strong>Without the app</strong>: write to
 				<a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a> giving your name, the type of
 				account (Google or Apple) and, if you remember it, the date of your last game. We erase your progress,
-				your account and your line in the ranking within one month, and confirm it to you by email. We may ask
+				your account, your games over days, your friends and your lines in the rankings within one month, and confirm it to you by email. We may ask
 				you for something to check that the account is really yours. You can also reinstall the game, sign in
 				with the same account and delete it yourself.
 			</p>
@@ -431,16 +514,16 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>12. Recipients and transfers outside the European Union</h2>
 			<p>
-				Our only servers are the usage statistics server (see §7), a function that counts the players online right now (see §5), a function that keeps the winning places of the shooting challenge rankings (see §13) and a function that removes the "Sign in with Apple" access when you delete your account (see §11). Your data is neither sold nor passed on. It is processed only by these
+				Our only servers are the usage statistics server (see §7), which also runs our function for games over days (see §4), a function that counts the players online for versions 1.0.24 and earlier and can take that role back for later ones, a function that keeps the winning places of the shooting challenge and publishes the file of their prizes (see §13), and a function that removes the "Sign in with Apple" access when you delete your account (see §11). Your data is neither sold nor passed on. It is processed only by these
 				providers:
 			</p>
 			<ul>
-				<li><strong>Unity Technologies</strong> — accounts (Authentication), saves (Cloud Save), online games (Multiplayer and Relay), ranking (Leaderboards), purchase module (In-App Purchasing) and, if you accepted them, ads (Unity LevelPlay, Unity Ads).</li>
+				<li><strong>Unity Technologies</strong> — accounts (Authentication), saves (Cloud Save), online games, the count of players online and friends' parties (Multiplayer and Relay), ranking (Leaderboards), friends (Friends), purchase module (In-App Purchasing) and, if you accepted them, ads (Unity LevelPlay, Unity Ads). Unity Friends keeps the IP address in its logs for 30 days, according to Unity.</li>
 				<li><strong>ironSource</strong>, a subsidiary of Unity Technologies — ads (ironSource Ads), if you accepted them. The auctions of ironSource and Unity Ads may pass the ad request on to other ad buyers (see §6).</li>
 				<li><strong>Google</strong> (Google Ireland Limited, Google LLC) — sign-in on Android and iPhone, Google Play (distribution, payment, rating form), and since version 1.0.20: on Android, the ad consent form (Google User Messaging Platform), at each launch; if you accepted it, advertising (Google AdMob, through Unity LevelPlay's auctions; on iPhone, outside the European Economic Area, the United Kingdom and Switzerland).</li>
 				<li><strong>Apple Inc.</strong> — "Sign in with Apple", the tracking question (the only question about ads on iPhone), App Store (distribution, payment, rating form).</li>
-				<li><strong>Hetzner Online GmbH</strong> (Germany) — hosting of our usage statistics server (see §7).</li>
-				<li><strong>Supabase, Inc.</strong> — hosting of our function that removes the "Sign in with Apple" access (see §11): it receives Apple's code, the app's identifier and the phone's IP address, and keeps nothing; and of the one that counts the players online: it receives the number drawn at random at launch and the phone's IP address, and, while you look for an opponent, your nickname, the game's format and its id, kept while you search. It does not record that address, which it may keep in memory for a few minutes to block abuse; Supabase's technical logs keep it for a limited time, under its terms. The shooting challenge coins function receives from Unity the ids of the players in the winning places and from your phone your Unity sign-in token and its IP address, which it does not record (Supabase's technical logs keep it for a limited time); it does not keep the token; it keeps the id, place, score and coins for 30 days, without a name (see §13).</li>
+				<li><strong>Hetzner Online GmbH</strong> (Germany) — hosting of our usage statistics server (see §7), of our function for games over days (see §4) and of the encrypted backups of our Supabase database, kept 30 days.</li>
+				<li><strong>Supabase, Inc.</strong> — hosting of our function that removes the "Sign in with Apple" access (see §11): it receives Apple's code, the app's identifier and the phone's IP address, and keeps nothing; and of the one that counts the players online for versions 1.0.24 and earlier (and for later ones, if we go back to our former system): it receives the number drawn at random at launch and the phone's IP address, and, while you look for an opponent, your nickname, the game's format and its id, kept while you search. It does not record that address, which it may keep in memory for a few minutes to block abuse; Supabase's technical logs keep it for a limited time, under its terms. The shooting challenge coins function receives from Unity the ids of the players in the winning places and from your phone your Unity sign-in token and its IP address, which it does not record (Supabase's technical logs keep it for a limited time); it does not keep the token; it keeps the id, place, score and coins for 30 days, without a name (see §13). Our database, in Ireland, also keeps the games over days; our public storage serves the file of the shooting challenge prizes.</li>
 				<li><strong>GitHub, Inc.</strong> — hosting of our website, read for the update check (see §9) and for our own ads (see §6); GitHub logs the IP address of each visit for the security of its service.</li>
 			</ul>
 			<p>
@@ -454,13 +537,19 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>13. Retention periods</h2>
 			<ul>
 				<li><strong>Account and progress</strong> (Unity Authentication and Cloud Save): until you delete your account.</li>
-				<li><strong>Ranking</strong>: your rating and your name, until you have them removed (see §11).</li>
+				<li><strong>Ranking</strong>: your ratings and your name, in each mode's ranking, until you have them removed (see §11).</li>
 				<li><strong>Shooting challenge rankings</strong>: your best score and your name, until they reset, every day at midnight (UTC) and every Monday.</li>
 				<li><strong>Shooting challenge coins</strong>: for each winning place, your Unity id, the ranking, the place, the score and the coins, without your name, 30 days on our server, then deleted; sooner if you delete your account (a place recorded after the deletion is kept 30 days at most). Unity keeps no archive of finished rankings.</li>
+				<li><strong>File of the shooting challenge prizes</strong>: each place, 30 days.</li>
 				<li><strong>Online games</strong>: a public game leaves the list as soon as it starts or you close it; throws are not kept after the game.</li>
+				<li><strong>Games over days</strong>: a game waiting for an opponent, 7 days; a finished game, 30 days after its last throw; when you delete your account, see §11.</li>
+				<li><strong>Friends</strong>: until you remove the friend or delete your account (see §11); Unity keeps the IP address in its logs for 30 days.</li>
+				<li><strong>Blocked players</strong>: in your progress, until you unblock them or delete your account.</li>
+				<li><strong>Backups</strong> of our Supabase database (shooting challenge prizes, games over days): encrypted, 30 days.</li>
+				<li><strong>Count of players online</strong>: your anonymous ID stays at Unity, with no account linked; your place in a counting group, 10 minutes at most.</li>
 				<li><strong>Players online right now</strong>: the random number is erased within minutes after the game stops.</li>
 				<li><strong>Looking for an opponent</strong>: your nickname, the format and the game's id are erased as soon as you stop searching, a few minutes later at most.</li>
-				<li><strong>Usage statistics</strong>: kept <strong>24 months</strong> on our server, then erased; its backups, 14 days.</li>
+				<li><strong>Usage statistics</strong>: kept <strong>24 months</strong> on our server, then erased; its encrypted backups, 30 days.</li>
 				<li><strong>Advertising data</strong>: according to the rules of Unity, ironSource and Google.</li>
 				<li><strong>Your answer about ads</strong>: in our window, 182 days (6 months) on your phone, then the game asks again; in Google's form (Android), on your phone until Google asks again or you uninstall the game; on iPhone, your answer to Apple is kept by iOS.</li>
 				<li><strong>Our own ads</strong>: their list and their pictures stay on your phone until our website replaces them or you uninstall the game.</li>
@@ -503,16 +592,15 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>16. Security</h2>
 			<p>
 				All exchanges are encrypted (HTTPS). Your progress can only be read with your account's session, or by
-				us from Unity's console. Online games go through Unity's servers: your opponent does not see your IP
-				address. Your session is kept in the app's storage, on your phone.
+				us from Unity's console. Online games go through Unity's servers, and games over days through our server,
+				over HTTPS: your opponent does not see your IP address. Your session is kept in the app's storage, on your phone.
 			</p>
 		</section>
 
 		<section class="stack gap-2">
 			<h2>17. Changes</h2>
 			<p>
-				This policy may change with the game. The date of the last update appears at the top of the page. In
-				the event of a significant change, the game will let you know.
+				This policy may change with the game. The date of the last update appears at the top of the page.
 			</p>
 			<p>See also the <a href="/en/petanque-game/cgu/">game's terms of use</a>.</p>
 		</section>
