@@ -209,7 +209,8 @@ const PROMO = {
 	] },
 };
 
-const appleSale = (date, app, proceeds, currency = 'EUR', gross = proceeds / 0.7) => ({ date, app, units: 1, proceeds, currency, gross: Math.round(gross * 100) / 100, grossCurrency: currency });
+const TITLES = { 'Pétanque Game': ['Sans publicité', 'FR'], 'Pétanque Scan': ['Premium', 'FR'], "Dragon's Gems": ['Coffre de gemmes', 'BE'] };
+const appleSale = (date, app, proceeds, currency = 'EUR', gross = proceeds / 0.7) => ({ date, app, units: 1, proceeds, currency, gross: Math.round(gross * 100) / 100, grossCurrency: currency, title: TITLES[app][0], country: currency === 'USD' ? 'US' : TITLES[app][1] });
 const APPSTORE = {
 	generatedAt: ago(0.5), from: '2026-10-25', to: '2026-11-22', errors: [], cached: true,
 	sales: [

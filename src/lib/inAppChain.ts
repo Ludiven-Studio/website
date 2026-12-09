@@ -94,7 +94,8 @@ export function inAppLines({ orders, apple, seen, rates, cuts = DEFAULT_CUTS }: 
 		if (ttc === null || net === null) continue;
 		lines.push({
 			...chain(s.units, ttc, ttc / (1 + FR_VAT), net), date: s.date, at: null, app: appOf(s.app), store: 'appstore',
-			product: 'Achats intégrés', from: 'report', vatFrom: 'estimate', commissionFrom: 'report', country: null,
+			// MOCKUP: the report's Title and Country Code, once appStoreSales keeps them per row.
+			product: (s as { title?: string }).title ?? 'Achats intégrés', from: 'report', vatFrom: 'estimate', commissionFrom: 'report', country: (s as { country?: string }).country ?? null,
 		});
 	}
 	for (const b of seen?.purchases ?? []) {
