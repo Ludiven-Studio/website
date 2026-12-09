@@ -136,16 +136,37 @@ function gone(metadata: string | undefined): boolean {
 	}
 }
 
+/** The value's time part, in 1e-9 units below the fives (/100) and threes (/1e4): 99 999 − the series' tenths of a
+ *  second, so the fastest series ranks first on a tie (Pétanque Game 1.0.26, Raphaël's call, 2026-12-09). */
+const TIME_UNITS = 100_000;
+
+/** The shortest series a board pays, in tenths of a second: 0.3 s a boule, 10 boules quick, 20 classic. */
+export const MIN_SERIES_TENTHS: Readonly<Record<string, number>> = { shots_day: 30, shots_week: 30, shots20_day: 60, shots20_week: 60 };
+
+/** The series' time in tenths of a second, or null for a value with no time part (1.0.24, the first 1.0.26). */
+export function seriesTenths(value: number): number | null {
+	if (!Number.isFinite(value)) return null;
+	const part = Math.round((value - Math.floor(value)) * 1e9) % TIME_UNITS;
+	return part === 0 ? null : TIME_UNITS - 1 - part;
+}
+
+/** A series faster than a human can throw: paid nothing, skipped like a deleted account's line. */
+export function tooFast(board: string, value: number): boolean {
+	const t = seriesTenths(value);
+	return t !== null && t < (MIN_SERIES_TENTHS[board] ?? 0);
+}
+
 /**
- * The rows to keep from a ranking's best lines, in Unity's order: deleted accounts' lines skipped and the
- * places counted again without them, as the game's screen shows them; the paid places with a score over 0,
- * no name. The score is the value's whole part (its fractions only break ties in the game).
+ * The rows to keep from a ranking's best lines, in Unity's order: deleted accounts' lines (as the game's screen shows
+ * them) and series too fast to be thrown skipped, the places counted again without them; the paid places with a
+ * score over 0, no name. The score is the value's whole part (its fractions only break ties in the game).
  */
 export function rowsFrom(results: UnityScore[], board: string, week: boolean, period: string): PrizeRow[] {
 	const rows: PrizeRow[] = [];
 	let rank = 0;
 	for (const r of [...results].sort((a, b) => a.rank - b.rank)) {
 		if (gone(r.metadata) || typeof r.playerId !== 'string' || r.playerId.length === 0) continue;
+		if (tooFast(board, r.score)) continue;
 		rank++;
 		const score = Math.floor(r.score + 1e-6);
 		const coins = score > 0 ? prize(week, rank) : 0;
