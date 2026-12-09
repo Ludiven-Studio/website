@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { appStoreRatings, combine, decodeReport, readPlayOverview, readPlayReviews, storeReviews, REVIEWS_KEY, type Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
+import { appStoreRatings, combine, decodeReport, readAppStorePage, readPlayOverview, readPlayReviews, storeReviews, REVIEWS_KEY, type Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
 import { parseCsv } from '../../supabase/functions/_shared/playSales.mjs';
 import { statsHandler } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
@@ -26,7 +26,7 @@ beforeAll(async () => {
 const env = () => ({ PLAY_REPORTS_KEY: keyJson, PLAY_REPORTS_BUCKET: 'gs://pubsite_prod_rev_0123/' });
 
 /** Apple's lookup: each country answers for the apps sold there. */
-const APPLE: Record<string, { bundleId: string; averageUserRating: number; userRatingCount: number; version: string; trackViewUrl: string }[]> = {
+const APPLE: Record<string, { bundleId: string; trackId?: number; averageUserRating: number; userRatingCount: number; version: string; trackViewUrl: string }[]> = {
 	fr: [
 		{ bundleId: 'com.ludivenstudio.ninorush', averageUserRating: 4.5, userRatingCount: 4, version: '1.0.24', trackViewUrl: 'https://apps.apple.com/fr/app/nino-rush/id1?uo=4' },
 		{ bundleId: 'com.raphbenpro.petanquear', averageUserRating: 5, userRatingCount: 1, version: '1.2.19', trackViewUrl: 'https://apps.apple.com/fr/app/scan/id2?uo=4' },
@@ -34,7 +34,17 @@ const APPLE: Record<string, { bundleId: string; averageUserRating: number; userR
 	be: [{ bundleId: 'com.ludivenstudio.ninorush', averageUserRating: 3, userRatingCount: 2, version: '1.0.24', trackViewUrl: 'https://apps.apple.com/be/app/nino-rush/id1?uo=4' }],
 };
 
-function fakeStores(files: Record<string, Uint8Array>, opts: { closed?: boolean; appleDown?: boolean } = {}) {
+/** An App Store page's data as Apple embeds it: each review twice (the shelf, then the « see all » page data). */
+const appReview = (id: string, date: string, rating: number, title: string, contents: string, reply?: string) =>
+	`{"$kind":"Review","id":"${id}","title":${JSON.stringify(title)},"contents":${JSON.stringify(contents)},"rating":${rating},"reviewerName":"bouliste","date":"${date}","dateText":"* null *"${reply ? `,"response":{"$kind":"Response","id":"9","contents":${JSON.stringify(reply)},"date":"2026-12-05T08:17:00.000Z"}` : ''}}`;
+const applePage = (...reviews: string[]) =>
+	`<html><script type="application/json">{"shelves":{"allProductReviews":{"$kind":"Shelf","items":[${reviews.map((r) => `{"$kind":"ProductReview","review":${r}}`).join(',')}]},"more":{"pageData":{"items":[${reviews.join(',')}]}}}}</script></html>`;
+const PG_PAGE = applePage(
+	appReview('1', '2026-12-03T16:21:01.000Z', 5, 'Jeu excellent', 'Premier jeu où je me régale {vraiment} !\nBravo'),
+	appReview('2', '2026-11-12T10:16:29.000Z', 2, 'Tir', 'Impossible de tirer "au fer"', 'Un tutoriel arrive.'),
+);
+
+function fakeStores(files: Record<string, Uint8Array>, opts: { closed?: boolean; appleDown?: boolean; pages?: Record<string, string> } = {}) {
 	const calls: string[] = [];
 	const fetchFn = (async (input: RequestInfo | URL) => {
 		const u = new URL(String(input));
@@ -44,6 +54,10 @@ function fakeStores(files: Record<string, Uint8Array>, opts: { closed?: boolean;
 			const bundles = (u.searchParams.get('bundleId') ?? '').split(',');
 			const results = (APPLE[u.searchParams.get('country') ?? ''] ?? []).filter((r) => bundles.includes(r.bundleId));
 			return Response.json({ resultCount: results.length, results });
+		}
+		if (u.host === 'apps.apple.com') {
+			const page = opts.pages?.[`${u.pathname}${u.search}`];
+			return page === undefined ? new Response('none', { status: 404 }) : new Response(page);
 		}
 		if (u.host === 'oauth2.googleapis.com') return Response.json({ access_token: 'gtok' });
 		if (u.host === 'storage.googleapis.com') {
@@ -125,6 +139,50 @@ describe('the stores ratings and reviews', () => {
 		const r = await storeReviews({}, fetchFn, NOW);
 		expect(r.errors[0]).toBe('App Store (fr) : 503');
 		expect(r.apps.every((a) => a.stores.every((s) => !s.live))).toBe(true);
+	});
+
+	it('reads the written reviews an App Store page embeds, each once, with our reply', () => {
+		const rows = readAppStorePage(PG_PAGE, 'petanque-game', 'fr', 6827514133)!;
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toEqual({
+			app: 'petanque-game', store: 'appstore', stars: 5, at: '2026-12-03T16:21:01.000Z', title: 'Jeu excellent', text: 'Premier jeu où je me régale {vraiment} !\nBravo',
+			lang: '', version: '', reply: null, replyAt: null, link: 'https://appstoreconnect.apple.com/apps/6827514133/distribution',
+			country: 'fr', source: 'https://apps.apple.com/fr/app/id6827514133?see-all=reviews',
+		});
+		expect(rows[1]).toMatchObject({ stars: 2, text: 'Impossible de tirer "au fer"', reply: 'Un tutoriel arrive.', replyAt: '2026-12-05T08:17:00.000Z' });
+		expect(JSON.stringify(rows)).not.toContain('bouliste');
+		expect(readAppStorePage(applePage(), 'petanque-game', 'fr', 1)).toEqual([]);
+		// Apple changed the page: say so rather than « no review ».
+		expect(readAppStorePage('<html>nothing here</html>', 'petanque-game', 'fr', 1)).toBeNull();
+	});
+
+	it('adds the App Store reviews of each rated country, keeps the 30 days on Google, links the games posts', async () => {
+		const save = APPLE.fr;
+		APPLE.fr = [...save, { bundleId: 'com.ludivenstudio.petanquegame', trackId: 6827514133, averageUserRating: 4.2, userRatingCount: 13, version: '1.0.24', trackViewUrl: 'https://apps.apple.com/fr/app/pg/id6827514133' }];
+		APPLE.us = [{ bundleId: 'com.ludivenstudio.petanquegame', trackId: 6827514133, averageUserRating: 0, userRatingCount: 0, version: '1.0.24', trackViewUrl: '' }];
+		try {
+			const { fetchFn, calls } = fakeStores(FILES(), { pages: { '/fr/app/id6827514133?see-all=reviews&platform=iphone': PG_PAGE } });
+			const r = await storeReviews(env(), fetchFn, new Date('2026-12-09T08:00:00Z'));
+			// Only the rated country's page: none for the US (no rating), none for apps without a trackId.
+			expect(calls.filter((c) => c.startsWith('apps.apple.com'))).toEqual(['apps.apple.com/fr/app/id6827514133?see-all=reviews&platform=iphone']);
+			expect(r.reviews.map((x) => [x.store, x.app, x.at.slice(0, 10)])).toEqual([
+				['appstore', 'petanque-game', '2026-12-03'], ['play', 'nino-rush', '2026-11-26'], ['play', 'nino-rush', '2026-11-25'],
+				['appstore', 'petanque-game', '2026-11-12'], ['play', 'nino-rush', '2026-10-02'],
+			]);
+			expect(r.applePages).toEqual([{ app: 'petanque-game', country: 'fr', count: 2 }]);
+			expect(r.apps.find((a) => a.app === 'petanque-game')!.last30).toEqual({ average: null, count: 0 });
+			expect(r.apps.map((a) => [a.app, a.posts])).toEqual([
+				// Google's exports hold nothing for Pétanque Game: not listed there, so no link.
+				['petanque-game', ''], ['petanque-scan', ''], ['petanque-meet', ''], ['dragon-gems', ''],
+				['nino-rush', `https://play.google.com/store/apps/details?id=${NINO}`],
+			]);
+			const unread = await storeReviews({}, fakeStores({}, { pages: { '/fr/app/id6827514133?see-all=reviews&platform=iphone': '<html></html>' } }).fetchFn, NOW);
+			expect(unread.errors).toContain('App Store Pétanque Game (fr), avis : page illisible');
+			expect(unread.apps.filter((a) => a.posts).map((a) => a.app)).toEqual(['petanque-game', 'dragon-gems', 'nino-rush']);
+		} finally {
+			APPLE.fr = save;
+			delete APPLE.us;
+		}
 	});
 
 	it('answers the reviews action for the admin only, then from its cache', async () => {

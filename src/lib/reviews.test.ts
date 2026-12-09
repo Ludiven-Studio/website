@@ -31,7 +31,7 @@ describe('the stores ratings on the admin pages', () => {
 	});
 
 	it('gives the home tile the figure, the count and the low reviews left without a reply', () => {
-		expect(reviewTile(DATA, NOW)).toEqual({ figure: '★ 4,3', lines: ['10 notes, tous stores et applis', '2 avis Google sur 7 jours, dont 1 à 1 ou 2 étoiles sans réponse'] });
+		expect(reviewTile(DATA, NOW)).toEqual({ figure: '★ 4,3', lines: ['10 notes, tous stores et applis', '2 avis sur 7 jours, dont 1 à 1 ou 2 étoiles sans réponse'] });
 		const closed = reviewTile({ ...DATA, play: 'closed', reviews: [] }, NOW);
 		expect(closed.lines[1]).toBe('Google Play : accès pas encore ouvert');
 		expect(playProblem('ok')).toBeNull();

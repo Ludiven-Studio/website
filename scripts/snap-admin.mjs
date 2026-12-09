@@ -221,6 +221,15 @@ const RATES = { generatedAt: ago(2), date: '2026-11-20', perEur: { EUR: 1, USD: 
 
 const rating = (app, store, average, count, countries = []) => ({ app, store, live: count >= 0, average: count ? average : null, count: Math.max(0, count), countries, version: '', url: store === 'play' ? `https://play.google.com/store/apps/details?id=x.${app}` : `https://apps.apple.com/app/${app}/id1` });
 const review = (app, h, stars, text, reply = null) => ({ app, store: 'play', stars, at: ago(h), title: '', text, lang: 'fr', version: '1.0.24', reply, replyAt: reply ? ago(h - 2) : null, link: 'https://play.google.com/apps/publish?account=1&reviewid=x' });
+const appleReview = (app, id, country, h, stars, title, text, reply = null) => ({
+	app, store: 'appstore', stars, at: ago(h), title, text, lang: '', version: '', reply, replyAt: reply ? ago(h - 20) : null,
+	link: `https://appstoreconnect.apple.com/apps/${id}/distribution`, country, source: `https://apps.apple.com/${country}/app/id${id}?see-all=reviews`,
+});
+const APPLE_LIST = [
+	appleReview('petanque-game', 6827514133, 'fr', 11, 5, 'Jeu excellent', 'Premier jeu de pétanque où je me régale vraiment ! Ce serait bien d’avoir le tir de précision à toutes les distances.'),
+	appleReview('petanque-game', 6827514133, 'es', 100, 5, 'Bueno', 'Para iPhone cuando actualizan ???', 'Gracias, la nueva versión ya está disponible.'),
+	appleReview('petanque-game', 6827514133, 'fr', 260, 1, 'Nul', 'On peut même pas tirer', 'Dans la nouvelle version, un tutoriel explique comment tirer.'),
+];
 const REVIEW_LIST = [
 	review('nino-rush', 5, 5, "Ma fille de 7 ans adore, les mondes sont superbes et Nino est trop mignon. On attend la suite !"),
 	review('petanque-game', 20, 2, "Le jeu se fige après la 3e mène sur mon Galaxy A14, dommage car le reste est bien fait.", 'Merci, la 1.0.20 corrige ce blocage : dites-nous si ça va mieux.'),
@@ -231,14 +240,15 @@ const REVIEW_LIST = [
 ];
 const REVIEWS = {
 	generatedAt: ago(1), play: process.env.SNAP_PLAY_CLOSED ? 'closed' : 'ok', cached: true, errors: [],
-	reviews: process.env.SNAP_PLAY_CLOSED ? [] : REVIEW_LIST,
+	reviews: [...(process.env.SNAP_PLAY_CLOSED ? [] : REVIEW_LIST), ...APPLE_LIST].sort((a, b) => b.at.localeCompare(a.at)),
+	applePages: [{ app: 'petanque-game', country: 'fr', count: 2 }, { app: 'petanque-game', country: 'es', count: 1 }, { app: 'nino-rush', country: 'fr', count: 0 }],
 	apps: [
 		{ app: 'petanque-game', name: 'Pétanque Game', stores: [rating('petanque-game', 'appstore', 1, 1, [{ country: 'fr', average: 1, count: 1 }]), rating('petanque-game', 'play', 4.21, 38)], last30: { average: 2, count: 1 } },
 		{ app: 'petanque-scan', name: 'Pétanque Scan', stores: [rating('petanque-scan', 'appstore', 5, 1, [{ country: 'fr', average: 5, count: 1 }]), rating('petanque-scan', 'play', 4.6, 12)], last30: { average: 5, count: 1 } },
 		{ app: 'petanque-meet', name: 'Pétanque Meet', stores: [rating('petanque-meet', 'appstore', 0, 0), rating('petanque-meet', 'play', 3.9, 9)], last30: { average: 1, count: 1 } },
 		{ app: 'dragon-gems', name: "Dragon's Gems", stores: [rating('dragon-gems', 'appstore', 5, 1, [{ country: 'fr', average: 5, count: 1 }]), rating('dragon-gems', 'play', 4.4, 7)], last30: { average: 4, count: 1 } },
 		{ app: 'nino-rush', name: 'Nino Rush', stores: [rating('nino-rush', 'appstore', 4.5, 6, [{ country: 'fr', average: 4.5, count: 4 }, { country: 'be', average: 4.5, count: 2 }]), rating('nino-rush', 'play', 4.25, 4)], last30: { average: 4, count: 2 } },
-	].map((a) => (process.env.SNAP_PLAY_CLOSED ? { ...a, stores: a.stores.filter((s) => s.store === 'appstore'), last30: { average: null, count: 0 } } : a)),
+	].map((a) => ({ ...a, posts: ['petanque-game', 'dragon-gems', 'nino-rush'].includes(a.app) ? `https://play.google.com/store/apps/details?id=x.${a.app}` : '' })).map((a) => (process.env.SNAP_PLAY_CLOSED ? { ...a, stores: a.stores.filter((s) => s.store === 'appstore'), last30: { average: null, count: 0 } } : a)),
 };
 
 // Who is in each app now: Pétanque Game from app-presence, the others from Umami's active visitors.
