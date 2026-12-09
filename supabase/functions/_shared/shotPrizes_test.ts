@@ -173,13 +173,13 @@ Deno.test('a too fast line is skipped and the places below move up', () => {
 
 Deno.test('the classic rankings (20 shots) are closed, drafted and caught up as the quick ones, from their first reset', () => {
 	const names = (ps: { board: string; period: string }[] | null) => (ps ?? []).map((p) => `${p.board}:${p.period}`);
-	assertEquals(names(closing('2026-12-03', new Date('2026-12-03T23:59:10Z'))), ['shots_day:2026-12-03', 'shots20_day:2026-12-03']);
-	assertEquals(names(closing('2026-12-02', new Date('2026-12-02T23:59:10Z'))), ['shots_day:2026-12-02'], 'nothing before its first reset');
-	assertEquals(names(closing('2026-12-06', new Date('2026-12-06T23:59:40Z'))), [
-		'shots_day:2026-12-06', 'shots_week:2026-11-30', 'shots20_day:2026-12-06', 'shots20_week:2026-11-30']);
-	assertEquals(names(openPeriods(new Date('2026-12-03T10:00:00Z'))), [
-		'shots_day:2026-12-03', 'shots_week:2026-11-30', 'shots20_day:2026-12-03', 'shots20_week:2026-11-30']);
-	const ended = names(endedPeriods(new Date('2026-12-05T00:07:00Z')));
-	assertEquals(ended.filter((p) => p.startsWith('shots20')), ['shots20_day:2026-12-03', 'shots20_day:2026-12-04'], 'none missed before its first reset');
+	assertEquals(names(closing('2026-12-09', new Date('2026-12-09T23:59:10Z'))), ['shots_day:2026-12-09', 'shots20_day:2026-12-09']);
+	assertEquals(names(closing('2026-12-08', new Date('2026-12-08T23:59:10Z'))), ['shots_day:2026-12-08'], 'nothing before its first reset');
+	assertEquals(names(closing('2026-12-13', new Date('2026-12-13T23:59:40Z'))), [
+		'shots_day:2026-12-13', 'shots_week:2026-12-07', 'shots20_day:2026-12-13', 'shots20_week:2026-12-07']);
+	assertEquals(names(openPeriods(new Date('2026-12-09T10:00:00Z'))), [
+		'shots_day:2026-12-09', 'shots_week:2026-12-07', 'shots20_day:2026-12-09', 'shots20_week:2026-12-07']);
+	const ended = names(endedPeriods(new Date('2026-12-11T00:07:00Z')));
+	assertEquals(ended.filter((p) => p.startsWith('shots20')), ['shots20_day:2026-12-09', 'shots20_day:2026-12-10'], 'none missed before its first reset');
 	assertEquals(prize(false, 1), 500, 'the same prizes');
 });

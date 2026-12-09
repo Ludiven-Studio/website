@@ -24,7 +24,7 @@
 //          20261119100000_shot_prizes_settle.sql (the drafts, shot_prizes_draft_save, shot_prizes_settle),
 //          20261119100200_shot_prizes_catch_up.sql (shot_prizes_alerts, the draft cron job),
 //          20261208120000_game_data_bucket.sql (the public file's bucket)
-//          20261209120000_shot_prizes_classic.sql (the classic rankings' names), applied before this deploy
+//          20261209190000_shot_prizes_classic.sql (the classic rankings' names), applied before this deploy
 // Alerts:  a period lost or closed late is a row of shot_prizes_alerts and an « ALERT shot-prizes » error line.
 // Secrets: UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (a Unity service account allowed to list leaderboard
 //          scores), UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (production), SHOT_PRIZES_CRON_KEY (also in the

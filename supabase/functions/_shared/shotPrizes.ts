@@ -107,7 +107,7 @@ export const FIRST_END = Date.parse('2026-11-18T00:00:00Z');
 
 /** The classic rankings' first reset kept: the first midnight after this function's deploy (set it at deploy time),
  * so the days before it are not caught up as missed. */
-export const CLASSIC_FIRST_END = Date.parse('2026-12-04T00:00:00Z');
+export const CLASSIC_FIRST_END = Date.parse('2026-12-10T00:00:00Z');
 
 /** Each pair of rankings, day and week, and its first reset kept. */
 export const PAIRS: readonly { day: string; week: string; firstEnd: number }[] = [
