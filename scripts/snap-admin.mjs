@@ -9,6 +9,7 @@ import { revenueSummary } from '../supabase/functions/_shared/statsAdmin.mjs';
 import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
 import { projectStats } from '../supabase/functions/_shared/projectStats.mjs';
 import { ordersByMonth } from '../supabase/functions/_shared/playSales.mjs';
+import { CHART_COUNTRIES, GENRE_NAMES, RANK_APPS, RANK_WORDS } from '../supabase/functions/_shared/storeRanks.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -344,7 +345,32 @@ const PROJECT = {
 		screens: [cnt('/games', 210), cnt('/map', 160), cnt('/game', 120), cnt('/tournaments', 70), cnt('/profile', 41)],
 	}),
 };
-const ANSWERS = { db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
+// The ranks as read by hand on 2026-12-09 (PG 34th in sports games in France, 54th in Belgium, 67th grossing there),
+// with 40 days of made-up history for Pétanque Game's lines.
+const RANK_GENRES = { 'petanque-game': [6014, 7015, 7016], 'petanque-scan': [6004, 6002], 'petanque-meet': [6004, 6005], 'dragon-gems': [6014, 7012, 7003], 'nino-rush': [6014, 7001, 7002] };
+const RANKED = { 'petanque-game|fr|free|7016': 34, 'petanque-game|be|free|7016': 54, 'petanque-game|be|grossing|7016': 67 };
+const SEARCHED = {
+	'appstore|fr|pétanque': { 'petanque-game': 4, 'petanque-scan': 31, 'petanque-meet': 48 }, 'appstore|fr|jeu de boules': { 'petanque-game': 48 },
+	'appstore|us|petanque': { 'petanque-game': 2, 'petanque-meet': 13, 'petanque-scan': 14 }, 'appstore|us|bocce': { 'petanque-game': 12 },
+	'appstore|es|petanca': { 'petanque-game': 3 }, 'play|fr|pétanque': { 'petanque-game': 1, 'petanque-scan': 24 }, 'play|fr|boules': { 'petanque-game': 11 },
+};
+const rankCharts = RANK_APPS.flatMap((a) => CHART_COUNTRIES.flatMap((country) => ['free', 'grossing'].flatMap((list) => RANK_GENRES[a.app].map((genre) => ({
+	app: a.app, country, list, genre, genreName: GENRE_NAMES[genre], rank: RANKED[`${a.app}|${country}|${list}|${genre}`] ?? null, depth: 100,
+})))));
+const rankSearches = ['appstore', 'play'].flatMap((store) => RANK_WORDS.filter((w) => store === 'appstore' || w.country === 'fr').flatMap((w) => RANK_APPS
+	.filter((a) => w.apps.includes(a.app) || SEARCHED[`${store}|${w.country}|${w.word}`]?.[a.app])
+	.map((a) => ({ app: a.app, store, country: w.country, word: w.word, rank: SEARCHED[`${store}|${w.country}|${w.word}`]?.[a.app] ?? null, depth: store === 'play' ? 30 : 180 }))));
+const parisDayOf = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+const rankHistory = [...rankCharts.map((c) => ({ ...c, store: 'appstore', scope: String(c.genre) })), ...rankSearches.map((s) => ({ ...s, list: 'search', scope: s.word }))]
+	.filter((l) => l.rank != null && l.app === 'petanque-game')
+	.flatMap((l) => Array.from({ length: 40 }, (_, i) => {
+		const wobble = Math.round(Math.sin((i + l.rank) * 0.7) * Math.max(1, l.rank * 0.15) + (i - 40) * -0.25 * (l.rank > 20 ? 1 : 0.1));
+		const rank = l.rank + wobble;
+		// Out of the list some days, as a real chart line is.
+		return i % 9 === 4 && l.rank > 40 ? null : { day: parisDayOf(NOW - (40 - i) * 86_400_000), app: l.app, store: l.store, list: l.list, country: l.country, scope: l.scope, rank: Math.max(1, rank) };
+	}).filter(Boolean));
+const RANKS = { generatedAt: ago(1.5), apps: RANK_APPS.map(({ app, name }) => ({ app, name })), charts: rankCharts, searches: rankSearches, errors: [], history: rankHistory };
+const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
 // SNAP_RELOAD=1: the home read once, then again 10 minutes later with 15 more visitors, one wait done and $1 more

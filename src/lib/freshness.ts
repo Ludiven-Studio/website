@@ -12,6 +12,7 @@ export const CACHE_MINUTES = {
 	appstore: 60,
 	reviews: 60,
 	rates: 12 * 60,
+	ranks: 8 * 60,
 } as const;
 
 export type CachedSource = keyof typeof CACHE_MINUTES;

@@ -13,6 +13,7 @@ import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSI
 import { dbGameDays, umamiGameDays } from './gameDays.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
 import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
+import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
 export const CACHE_MINUTES = 10;
 /** « Actualiser » reads a source again only when its copy is at least this old. */
@@ -1077,9 +1078,10 @@ export async function dbFigures(reader, now) {
  * - board: { list() → studio_board rows } for /admin/versions/;
  * - presence: { counts() → [{ app, online }] } for the live action;
  * - tables: { count(table, where), sum(table, column, where) } for the db action (read only);
+ * - ranks: { save(rows), since(day) → rows } on store_ranks, the ranks action's history;
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, presence, tables, fetch: fetchFn = fetch, now = () => new Date() }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions }) {
 	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
 	// reading, so a burst of clicks never reaches a source.
 	const kept = async (key, minutes, at, refresh) => {
@@ -1127,6 +1129,32 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, fet
 				return json({ error: apple ? 'App Store Connect did not answer' : 'ECB did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
 			}
 			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
+		if (body?.action === 'ranks') {
+			// The stores are read three times a day at most, and « Actualiser » reads again only after two hours: Play's
+			// search page is read the way a browser does, never in bursts.
+			const at = now();
+			const hit = await Promise.resolve().then(() => cache.get(RANKS_KEY)).catch(() => null);
+			const age = hit ? at.getTime() - new Date(hit.fetchedAt).getTime() : Infinity;
+			// The home tile only peeks: it never starts a reading of a minute.
+			if (body.peek === true) return hit ? json({ ...hit.body, cached: true }) : json({ error: 'no reading yet' }, 404);
+			if (age < (body.refresh === true ? RANKS_REFRESH_MIN_MINUTES : RANKS_CACHE_MINUTES) * 60_000) return json({ ...hit.body, cached: true });
+			let data;
+			try {
+				data = await storeRanks(fetchFn, at, ranksOptions);
+			} catch (e) {
+				return json({ error: 'the stores did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			}
+			if (ranks) {
+				try {
+					await ranks.save(historyRows(data));
+					data.history = await ranks.since(new Date(at.getTime() - RANKS_HISTORY_DAYS * 86_400_000).toISOString().slice(0, 10));
+				} catch (e) {
+					data.errors.push(`Historique : ${String(e?.message ?? e).slice(0, 80)}`);
+				}
+			}
+			await Promise.resolve().then(() => cache.put(RANKS_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
 		if (body?.action === 'reviews') {

@@ -6,13 +6,14 @@ import { APPSTORE_CACHE_MINUTES, RATES_CACHE_MINUTES } from '../../supabase/func
 import { REVIEWS_CACHE_MINUTES } from '../../supabase/functions/_shared/storeReviews.mjs';
 import { CAMPAIGNS_CACHE_MINUTES } from '../../supabase/functions/_shared/campaigns.mjs';
 import { PROJECT_CACHE_MINUTES } from '../../supabase/functions/_shared/projectStats.mjs';
+import { RANKS_CACHE_MINUTES } from '../../supabase/functions/_shared/storeRanks.mjs';
 
 describe('freshness', () => {
 	it('keeps the same cache times as stats-admin', () => {
 		expect(CACHE_MINUTES).toEqual({
 			overview: UMAMI, purchases: UMAMI, campaigns: CAMPAIGNS_CACHE_MINUTES, project: PROJECT_CACHE_MINUTES,
 			revenue: REVENUE_CACHE_MINUTES, orders: ORDERS_CACHE_MINUTES, appstore: APPSTORE_CACHE_MINUTES,
-			reviews: REVIEWS_CACHE_MINUTES, rates: RATES_CACHE_MINUTES,
+			reviews: REVIEWS_CACHE_MINUTES, rates: RATES_CACHE_MINUTES, ranks: RANKS_CACHE_MINUTES,
 		});
 	});
 

@@ -1,4 +1,5 @@
 // Types of statsAdmin.mjs, for the site's TypeScript and the function's Deno check.
+import type { RankRow } from './storeRanks.d.mts';
 import type { ProjectApi, ProjectStats } from './projectStats.d.mts';
 
 export interface Count { key: string; count: number }
@@ -248,6 +249,8 @@ export function statsHandler(deps: {
 	board?: { list(): Promise<BoardRow[]> };
 	presence?: { counts(): Promise<{ app: string; online: number }[]> };
 	tables?: DbReader;
+	ranks?: { save(rows: RankRow[]): Promise<void>; since(day: string): Promise<RankRow[]> };
 	fetch?: typeof fetch;
 	now?: () => Date;
+	ranksOptions?: { gapMs?: number; playGapMs?: number };
 }): (req: Request) => Promise<Response>;

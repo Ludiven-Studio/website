@@ -6,8 +6,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, rates, revenue, reviews, statsMessage, totals, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, rates, ranksPeek, revenue, reviews, statsMessage, totals, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
+import { ranksTile } from '../../lib/ranks';
 import { homeIncome, revenueTile, weekLine, type HomeMoney } from '../../lib/homeRevenue';
 import { LIVE_RELOAD_MS, NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
@@ -55,6 +56,7 @@ export default function AdminHome() {
 	const [adAt, setAdAt] = useState<string | null>(null);
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
+	const [ranked, setRanked] = useState<Ranks | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
 	// Every money source at once, so a figure never switches source as the answers come in.
 	const [money, setMoney] = useState<Money | null>(null);
@@ -91,6 +93,7 @@ export default function AdminHome() {
 				setRated(r);
 				note('reviews', r.reviews.length);
 			}).catch(() => undefined);
+			ranksPeek().then(setRanked).catch(() => undefined);
 			campaigns().then((r) => {
 				const tile = campaignTile(r.campaigns);
 				setAd(tile);
@@ -154,6 +157,7 @@ export default function AdminHome() {
 	const stats = ov ? totals(ov) : null;
 	const tests = testLines(builds);
 	const stars = rated ? reviewTile(rated, new Date()) : null;
+	const charts = ranked ? ranksTile(ranked) : null;
 	const badge = (key: string, unit?: string): Pick<Tile, 'delta' | 'up'> => {
 		const d = moved.delta[key];
 		return d ? { delta: deltaLabel(d, unit), up: d > 0 } : {};
@@ -196,6 +200,11 @@ export default function AdminHome() {
 			href: '/admin/avis/', title: 'Avis', text: 'Les notes et les avis des stores, appli par appli.',
 			figure: stars?.figure, ...badge('reviews'), lines: stars?.lines ?? [],
 			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" />,
+		},
+		{
+			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores.",
+			figure: charts?.figure, lines: charts?.lines ?? [],
+			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" />,
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.',
