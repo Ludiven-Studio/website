@@ -106,7 +106,12 @@ describe('admin home live card', () => {
 
 	it('says when the beats come only from versions before Lobby', () => {
 		const apps = [{ name: 'Pétanque Game', live: 4, source: 'presence' as const, minutes: 6, umami: 9 }, { name: 'Nino Rush', live: 1, source: 'umami' as const, minutes: 5 }];
-		expect(liveTile({ generatedAt: '', errors: [], apps }, ['Pétanque Game']).lines.map(nbsp)).toEqual(['Pétanque Game : 4 en jeu · versions avant 1.0.26 · 9 actifs', 'Nino Rush : 1 visiteur (5 min)']);
+		const t = liveTile({ generatedAt: '', errors: [], apps }, ['Pétanque Game']);
+		expect(t.lines.map(nbsp)).toEqual(['Pétanque Game : 9 joueurs actifs (Umami, 5 min) · 4 téléphones avant 1.0.26 vus en jeu (6 min)', 'Nino Rush : 1 visiteur (5 min)']);
+		expect(t.total).toBe(10);
+		// More beats than Umami's actives: the beats count.
+		expect(liveTile({ generatedAt: '', errors: [], apps: [{ ...apps[0], live: 12 }] }, ['Pétanque Game']).total).toBe(12);
+		expect(liveTile({ generatedAt: '', errors: [], apps: [{ ...apps[0], live: 1, umami: 1 }] }, ['Pétanque Game']).lines.map(nbsp)).toEqual(['Pétanque Game : 1 joueur actif (Umami, 5 min) · 1 téléphone avant 1.0.26 vu en jeu (6 min)']);
 		expect(liveTile({ generatedAt: '', errors: [], apps: [{ ...apps[0], umami: undefined }] }, ['Pétanque Game']).lines.map(nbsp)).toEqual(['Pétanque Game : 4 téléphones en jeu (6 min) · versions avant 1.0.26']);
 	});
 

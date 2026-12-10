@@ -4510,3 +4510,21 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 08:24 : commité et poussé à la demande de l'utilisateur : mon fichier et cette section seulement. Statut : terminé.
   Réservations libérées.
+
+## 2026-12-10 — Pétanque Game : latest_android 1.0.26 dans version.json (session website)
+- Statut : en cours (2026-12-10T01:51+01:00). Demande de l'utilisateur : Mets latest_android à 1.0.26 dans le
+  version.json de Pétanque Game et pousse le site
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 01:51 : commité et poussé à la demande de l'utilisateur (9ef92da7, poussé à 01:44, en ligne après le déploiement de 6
+  min, vérifié sur le fichier servi), depuis le worktree pg-latest-1026, supprimé ensuite ; section ajoutée après coup.
+  Statut : terminé. Réservations libérées.
+
+## 2026-12-10 — Admin : carte En ce moment, total et ligne Pétanque Game (session website)
+- Statut : en cours (2026-12-10T13:21+01:00). Demande de l'utilisateur : Corrige la carte « En ce moment » : total avec
+  le plus grand de actifs et en jeu, nouvelle ligne Pétanque Game et texte d'aide, puis pousse le site
+- Réservations actives : `src/lib/adminHome.ts`, `src/lib/adminHome.test.ts`, `src/components/admin/AdminHome.tsx`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:21 : fait dans le worktree live-card : le total prend le plus grand des actifs Umami et des téléphones en jeu pour
+  Pétanque Game, nouvelle ligne et aide ; vitest adminHome 12/12, eslint, astro check 0 erreur ; commité et poussé à la
+  demande de l'utilisateur, mes 3 fichiers et cette section seulement. Statut : terminé. Réservations libérées.

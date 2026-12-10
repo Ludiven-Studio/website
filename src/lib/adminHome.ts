@@ -72,13 +72,18 @@ export function houseAdLines(o: Overview): string[] {
  *  A count that did not come is left out of the total and says so on its line. */
 /** `lobby`: apps whose recent versions count in Unity's sessions, so their beats come only from older phones. */
 export function liveTile(l: Live, lobby: readonly string[] = []): { total: number; lines: string[] } {
-	const total = l.apps.reduce((n, a) => n + (a.live ?? 0), 0);
+	// A lobby app's beats miss its recent versions, so Umami's count, which sees every version, wins when larger.
+	const isLobby = (a: Live['apps'][number]) => a.source === 'presence' && lobby.includes(a.name);
+	const total = l.apps.reduce((n, a) => n + (isLobby(a) && a.umami != null ? Math.max(a.live ?? 0, a.umami) : a.live ?? 0), 0);
 	const lines = l.apps
 		.filter((a) => a.live !== 0 || a.source === 'presence')
 		.map((a) => {
 			const n = a.live;
 			if (n === null) return `${nameOf(a.name)} : non lu`;
-			const old = a.source === 'presence' && lobby.includes(a.name) ? ' · versions avant 1.0.26' : '';
+			if (isLobby(a) && a.umami != null) {
+				return `${nameOf(a.name)} : ${int.format(a.umami)} joueur${a.umami > 1 ? 's' : ''} actif${a.umami > 1 ? 's' : ''} (Umami, 5 min) · ${int.format(n)} téléphone${n > 1 ? 's' : ''} avant 1.0.26 vu${n > 1 ? 's' : ''} en jeu (6 min)`;
+			}
+			const old = isLobby(a) ? ' · versions avant 1.0.26' : '';
 			// A beating app also shows Umami's figure: phones on screen (6 min) and players who did something (5 min).
 			if (a.source === 'presence' && a.umami != null) return `${nameOf(a.name)} : ${int.format(n)} en jeu${old} · ${int.format(a.umami)} actif${a.umami > 1 ? 's' : ''}`;
 			const what = a.source === 'presence' ? `téléphone${n > 1 ? 's' : ''} en jeu` : `visiteur${n > 1 ? 's' : ''}`;

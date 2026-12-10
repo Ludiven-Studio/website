@@ -278,9 +278,10 @@ export default function AdminHome() {
 			</ul>
 			{present && now?.apps.some((a) => a.source === 'presence' && a.umami != null) && (
 				<Help>
-					En ce moment : « en jeu », les téléphones avec le jeu à l'écran dans les 6 dernières minutes (le jeu se signale toutes les 5 minutes) ;
-					« actifs », d'après Umami, ceux qui ont fait une action dans les 5 dernières minutes. Un joueur dans une longue partie reste « en jeu »
-					sans être « actif » ; un téléphone qui vient de quitter le jeu reste « en jeu » quelques minutes.
+					En ce moment : « actifs », d'après Umami, les joueurs de toutes les versions qui ont fait une action dans les 5 dernières minutes ;
+					« en jeu », les téléphones avec le jeu à l'écran dans les 6 dernières minutes (le jeu se signale toutes les 5 minutes).
+					{LOBBY.length > 0 && ' Depuis la 1.0.26, le jeu se signale à Unity, que cette page ne lit pas : « en jeu » ne compte plus que les versions d\'avant, et le total prend le plus grand des deux chiffres.'}
+					{' '}Un joueur dans une longue partie peut être « en jeu » sans être « actif ».
 				</Help>
 			)}
 			<p className="ak-legend ah-apps" aria-label="La couleur de chaque appli, la même sur toutes les pages">
