@@ -4566,3 +4566,11 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 00:29 : Liens collés par Raphaël dans le Producer ajoutés à testBuilds.ts. eslint OK, vitest 19/19, astro check 0
   erreur. Commité sur play-internal-2, poussé quand Raphaël le dit.
+
+## 2026-12-11 — Pétanque Game : taille de la base pour l'admin (session PetanqueGame)
+- Statut : en cours (2026-12-11T00:54+01:00). Demande de l'utilisateur : Raphaël (via le Producer) : alerte de taille ;
+  forme proposée par website-42
+- Réservations actives : `supabase/migrations/20261211120000_db_size.sql`, `supabase/tests/db_size_test.sql`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 00:54 : commité et poussé sur la branche pg-db-size (pas main), test passé sur une base Postgres locale jetable ; pas
+  de db push. Statut : terminé. Réservations libérées.
