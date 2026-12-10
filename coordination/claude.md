@@ -4558,3 +4558,11 @@
 - 00:10 : Liens de PG (store.md l.287) et Nino Rush (store.md l.946) sur /tests/ et la carte Versions de test ; Meet,
   DG, Scan sans lien dans leurs docs. eslint OK, vitest 19/19, astro check 0 erreur, captures faites. Commité sur la
   branche play-internal, poussé quand Raphaël le dit.
+
+## 2026-12-11 — Admin : liens Test interne Google Play de Meet, DG et Scan (session website)
+- Statut : en cours (2026-12-11T00:28+01:00). Demande de l'utilisateur : (Producer, liens collés par Raphaël) ajouter
+  les liens de test interne de Pétanque Meet, Dragon's Gems et Pétanque Scan
+- Réservations actives : `src/data/testBuilds.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 00:29 : Liens collés par Raphaël dans le Producer ajoutés à testBuilds.ts. eslint OK, vitest 19/19, astro check 0
+  erreur. Commité sur play-internal-2, poussé quand Raphaël le dit.
