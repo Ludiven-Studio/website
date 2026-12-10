@@ -4502,3 +4502,11 @@
 - 23:43 : commité et poussé à la demande de l'utilisateur (Raphaël, tapé dans la session Pétanque Game) : mes 35
   fichiers (6f973cdc, 298f820c) et cette section seulement. Statut : terminé. Réservations libérées.. Statut : terminé.
   Réservations libérées.
+
+## 2026-12-10 — Pétanque Game : version.json iOS 1.0.26 et minimum en ligne 1.0.26 (session PetanqueGame)
+- Statut : en cours (2026-12-10T08:24+01:00). Demande de l'utilisateur : Mets latest_ios, online_min_android et
+  online_min_ios à 1.0.26 dans le version.json de Pétanque Game et pousse le site
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 08:24 : commité et poussé à la demande de l'utilisateur : mon fichier et cette section seulement. Statut : terminé.
+  Réservations libérées.
