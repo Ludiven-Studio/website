@@ -4462,3 +4462,13 @@
 - 18:34 : build complet OK (279 pages, 0 erreur, précache 467 et liens 308 OK).
 - 18:34 : commité et poussé à la demande de l'utilisateur (« ok publie » de Raphaël relayé par le Producer) : ma page
   et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pétanque Game : test SQL de la purge des parties en différé (session PetanqueGame)
+- Statut : en cours (2026-12-11T00:51+01:00). Demande de l'utilisateur : Raphaël (via le Producer) : « ok pour 30 jours
+  », test de async_expire
+- Réservations actives : `supabase/tests/async_expire_test.sql`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 00:51 : test écrit, passé sur une base Postgres 16 locale jetable (port 55433), branche pg-async-purge depuis
+  hetzner-c ; aucune migration ni déploiement
+- 00:51 : commité et poussé sur la branche pg-async-purge (pas main) : mon fichier de test et cette section seulement.
+  Statut : terminé. Réservations libérées.
