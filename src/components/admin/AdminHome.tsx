@@ -29,7 +29,9 @@ const APPS = ['Pétanque Game', "Dragon's Gems", 'Pétanque Meet', 'Nino Rush', 
 // With « presence »: « lobby », Pétanque Game 1.0.26 on counts in Unity's sessions and no longer beats app-presence.
 const LOBBY = (pgVersion as { presence?: string }).presence === 'lobby' ? ['Pétanque Game'] : [];
 
-interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; fresh?: ReactNode; top?: boolean }
+const PLAY_INTERNAL = TEST_APPS.filter((a) => a.playInternal);
+
+interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; fresh?: ReactNode; top?: boolean; links?: { label: string; href: string }[] }
 type Build = { name: string; version: string; date: Date | null };
 type Money = HomeMoney & { why: string };
 const TICK_MS = 60_000;
@@ -219,7 +221,10 @@ export default function AdminHome() {
 			figure: ads === null ? undefined : ads, ...badge('ads'),
 			lines: [ads === null ? undefined : `pub${ads > 1 ? 's' : ''} active${ads > 1 ? 's' : ''}`, ...(ov ? houseAdLines(ov) : [])],
 		},
-		{ href: '/tests/', title: 'Versions de test', text: 'Les APK de test des applis et les prototypes, au même endroit.', lines: tests.length ? ['Les plus récentes :', ...tests] : [] },
+		{
+			href: '/tests/', title: 'Versions de test', text: 'Les APK de test des applis et les prototypes, au même endroit.', lines: tests.length ? ['Les plus récentes :', ...tests] : [],
+			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${a.name}`, href: a.playInternal! })),
+		},
 	];
 
 	return (
@@ -266,6 +271,15 @@ export default function AdminHome() {
 								</>
 							)}
 							<a className="ah-all" href={t.href}>{top.length ? 'Tous les projets' : t.text}</a>
+						</div>
+					</li>
+				) : t.links?.length ? (
+					<li key={t.title}>
+						<div className="ak-tile ah-tile ah-links">
+							<a className="ah-head" href={t.href}>{t.title}</a>
+							<em>{t.text}</em>
+							{t.lines?.filter(Boolean).map((l) => <small key={l}>{l}</small>)}
+							{t.links.map((l) => <a key={l.href} className="ah-all" href={l.href} rel="noopener">{l.label}</a>)}
 						</div>
 					</li>
 				) : (

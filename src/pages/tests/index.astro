@@ -53,6 +53,11 @@ import { PROTOTYPES } from '../../data/prototypes';
 							<a class="test-page-link" href={a.page}>
 								Page de test <Icon icon="arrow-right" size="1em" />
 							</a>
+							{a.playInternal && (
+								<a class="test-page-link" href={a.playInternal} rel="noopener">
+									Test interne Google Play <Icon icon="arrow-right" size="1em" />
+								</a>
+							)}
 						</div>
 					</li>
 				))

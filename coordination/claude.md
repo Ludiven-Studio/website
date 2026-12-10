@@ -4548,3 +4548,13 @@
 - 17:30 : Accueil : relance le relevé des classements quand le dernier a plus de 8 h (ou aucun), carte qui le dit.
   vitest 23/23, eslint OK, astro check 0 erreur. Commité et poussé à la demande de l'utilisateur : mes 3 fichiers et
   cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Admin : lien Test interne Google Play (session website)
+- Statut : en cours (2026-12-11T00:07+01:00). Demande de l'utilisateur : (Producer) dans les versions de test sur web
+  admin mettre un lien vers la version google play interne
+- Réservations actives : `src/data/testBuilds.ts`, `src/pages/tests/index.astro`, `src/components/admin/AdminHome.tsx`,
+  `src/components/admin/admin.css`.
+- Ressources : serveur de dev sur le port 4471 ; eslint, `astro check`. Build annoncé ici avant.
+- 00:10 : Liens de PG (store.md l.287) et Nino Rush (store.md l.946) sur /tests/ et la carte Versions de test ; Meet,
+  DG, Scan sans lien dans leurs docs. eslint OK, vitest 19/19, astro check 0 erreur, captures faites. Commité sur la
+  branche play-internal, poussé quand Raphaël le dit.
