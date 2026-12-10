@@ -6,9 +6,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, rates, ranksPeek, revenue, reviews, statsMessage, totals, type Ranks, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
+import { isDue } from '../../lib/freshness';
 import { homeIncome, revenueTile, weekLine, type HomeMoney } from '../../lib/homeRevenue';
 import { LIVE_RELOAD_MS, NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
@@ -93,7 +94,14 @@ export default function AdminHome() {
 				setRated(r);
 				note('reviews', r.reviews.length);
 			}).catch(() => undefined);
-			ranksPeek().then(setRanked).catch(() => undefined);
+			// The home starts the ranks' reading itself once the last one is past its 8 h: no schedule reads them.
+			const readRanks = () => ranks().then(setRanked).catch(() => undefined);
+			ranksPeek().then((r) => {
+				setRanked(r);
+				if (isDue(r.generatedAt, 'ranks', new Date())) void readRanks();
+			}).catch((e) => {
+				if (e instanceof StatsError && e.status === 404) void readRanks();
+			});
 			campaigns().then((r) => {
 				const tile = campaignTile(r.campaigns);
 				setAd(tile);
@@ -202,7 +210,7 @@ export default function AdminHome() {
 			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" />,
 		},
 		{
-			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores.",
+			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées à l'ouverture de l'admin, toutes les 8 h au plus.",
 			figure: charts?.figure, lines: charts?.lines ?? [],
 			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" />,
 		},

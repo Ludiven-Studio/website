@@ -4539,3 +4539,12 @@
   erreur.
 - 15:15 : commité et poussé à la demande de l'utilisateur : mes 2 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-10 — Admin : relevé des classements depuis l'accueil (session website)
+- Statut : en cours (2026-12-10T17:28+01:00). Demande de l'utilisateur : Corrige les cartes « En ce moment », «
+  Campagnes » et « Classements » (…, relevé des classements toutes les 8 h à l'ouverture), puis pousse le site
+- Réservations actives : `src/components/admin/AdminHome.tsx`, `src/lib/freshness.ts`, `src/lib/freshness.test.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 17:30 : Accueil : relance le relevé des classements quand le dernier a plus de 8 h (ou aucun), carte qui le dit.
+  vitest 23/23, eslint OK, astro check 0 erreur. Commité et poussé à la demande de l'utilisateur : mes 3 fichiers et
+  cette section seulement. Statut : terminé. Réservations libérées.

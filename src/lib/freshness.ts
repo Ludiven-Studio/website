@@ -44,3 +44,9 @@ export function freshLine(generatedAt: string | null | undefined, source: Cached
 	const read = `${label} ${at(t, now)} (${ago(now.getTime() - t.getTime())})`;
 	return next.getTime() > now.getTime() ? `${read} · prochain vers ${clock.format(next)}` : read;
 }
+
+/** Whether a reading is older than its source's cache, so the next call reads the source again. */
+export function isDue(generatedAt: string | null | undefined, source: CachedSource, now: Date): boolean {
+	const t = generatedAt ? new Date(generatedAt).getTime() : NaN;
+	return Number.isNaN(t) || now.getTime() - t >= CACHE_MINUTES[source] * MIN;
+}

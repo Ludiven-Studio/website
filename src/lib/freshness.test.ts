@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CACHE_MINUTES, ago, freshLine } from './freshness';
+import { CACHE_MINUTES, ago, freshLine, isDue } from './freshness';
 import { CACHE_MINUTES as UMAMI, REVENUE_CACHE_MINUTES } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { ORDERS_CACHE_MINUTES } from '../../supabase/functions/_shared/playSales.mjs';
 import { APPSTORE_CACHE_MINUTES, RATES_CACHE_MINUTES } from '../../supabase/functions/_shared/appStoreSales.mjs';
@@ -44,5 +44,13 @@ describe('freshness', () => {
 		expect(ago(59_000)).toBe("à l'instant");
 		expect(ago(60 * 60_000)).toBe('il y a 1 h');
 		expect(ago(72 * 3_600_000)).toBe('il y a 3 j');
+	});
+
+	it('says when a reading is due again', () => {
+		const now = new Date('2026-12-10T16:00:00Z');
+		expect(isDue('2026-12-10T08:01:00Z', 'ranks', now)).toBe(false);
+		expect(isDue('2026-12-10T08:00:00Z', 'ranks', now)).toBe(true);
+		expect(isDue('2026-12-09T08:55:00Z', 'ranks', now)).toBe(true);
+		expect(isDue(undefined, 'ranks', now)).toBe(true);
 	});
 });
