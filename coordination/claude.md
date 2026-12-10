@@ -4528,3 +4528,14 @@
 - 13:21 : fait dans le worktree live-card : le total prend le plus grand des actifs Umami et des téléphones en jeu pour
   Pétanque Game, nouvelle ligne et aide ; vitest adminHome 12/12, eslint, astro check 0 erreur ; commité et poussé à la
   demande de l'utilisateur, mes 3 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-10 — Admin : libellés de la carte Campagnes (session website)
+- Statut : en cours (2026-12-10T15:13+01:00). Demande de l'utilisateur : Corrige les cartes « En ce moment » et «
+  Campagnes » avec les libellés proposés (…), puis pousse le site
+- Réservations actives : `src/components/admin/AdminCampaigns.tsx`, `src/components/admin/AdminCampaigns.test.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 15:15 : Carte d'accueil et page /admin/campagnes/ : depuis le 4 déc., appuis par visite, budget ~ et pas la facture
+  Meta, premières ouvertures (pub ou non) contre les 7 jours d'avant. vitest admin 4/4, eslint OK, astro check 0
+  erreur.
+- 15:15 : commité et poussé à la demande de l'utilisateur : mes 2 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.

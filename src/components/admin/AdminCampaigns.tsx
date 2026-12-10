@@ -9,13 +9,23 @@ import { Help, Tile } from './AdminParts';
 import AdminLanding from './AdminLanding';
 
 const int = new Intl.NumberFormat('fr-FR');
-const euro = (n: number, currency = 'EUR') => new Intl.NumberFormat('fr-FR', { style: 'currency', currency, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n);
+const euro = (n: number, currency = 'EUR') => new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: n < 10 && !Number.isInteger(n) ? 2 : 0, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n);
 const when = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const dayLabel = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
 const AD_NAMES: Record<string, string> = { android: 'Android', ios: 'iPhone' };
 const adName = (ad: string) => AD_NAMES[ad] ?? ad;
 const PLATFORMS = ['android', 'ios'] as const;
 const dec = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const dec2 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+const count = (n: number) => (n >= 10 ? int.format(Math.round(n)) : dec.format(n));
+const shortDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+// A visit can tap several times: taps per visit, not a share of visitors.
+const tapsPerVisit = (taps: number, visits: number) => {
+	const r = taps / visits;
+	return `${dec2.format(r)} appui${r >= 2 ? 's' : ''} par visite`;
+};
+// PLAYERS_BEFORE_DAYS in supabase/functions/_shared/campaigns.mjs.
+const PLAYERS_BEFORE_DAYS = 7;
 
 function campaignsMessage(e: unknown): string {
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « campaigns » : elle attend son déploiement.";
@@ -46,14 +56,15 @@ export function campaignTile(list: CampaignStats[]): { taps: number; figure: str
 	const s = (n: number) => (n > 1 ? 's' : '');
 	const perDay = t.players && t.playerDays ? (t.players.android + t.players.ios) / t.playerDays : null;
 	const before = c.playersBefore ? c.playersBefore.android + c.playersBefore.ios : null;
+	const since = shortDay(c.start);
 	return {
 		taps: t.taps,
 		figure: int.format(t.taps),
 		lines: [
-			`appui${s(t.taps)} sur un store`,
-			`${int.format(t.visits)} visite${s(t.visits)} de la pub${t.visits ? `, ${int.format(Math.round((100 * t.taps) / t.visits))} % ont appuyé` : ''}`,
-			`${t.perTap === null ? '' : `${euro(t.perTap, c.currency)} par appui · `}${euro(t.spent, c.currency)} sur ${euro(c.budget, c.currency)}`,
-			...(perDay === null ? [] : [`nouveaux joueurs : ${dec.format(perDay)} par jour${before === null ? '' : `, contre ${dec.format(before)} avant`}`]),
+			`appui${s(t.taps)} sur un store · depuis le ${since}`,
+			`${int.format(t.visits)} visite${s(t.visits)} de la pub${t.visits ? ` · ${tapsPerVisit(t.taps, t.visits)}` : ''}`,
+			`~${euro(t.spent, c.currency)} (budget ${euro(c.dailySpend, c.currency)}/j × ${c.days.length} j, pas la facture Meta) sur ${euro(c.budget, c.currency)}${t.perTap === null ? '' : ` · ~${euro(t.perTap, c.currency)} par appui`}`,
+			...(perDay === null ? [] : [`premières ouvertures de l'appli : ${count(perDay)} par jour depuis le ${since}${before === null ? '' : `, contre ${count(before)} les ${PLAYERS_BEFORE_DAYS} jours d'avant`} (pub ou non)`]),
 			`${c.name}, ${c.days.length < length ? `jour ${c.days.length} sur ${length}` : 'terminée'}`,
 		],
 	};
@@ -72,12 +83,12 @@ function Campaign({ c }: { c: CampaignStats }) {
 			<div className="ak-tiles">
 				<Tile label="Visites venues de la pub" value={int.format(t.visits)} sub={c.ads.map((ad) => `${adName(ad)} ${int.format(t.byAd[ad])}`).join(' · ')} />
 				<Tile label="Appuis sur un store" value={int.format(t.taps)} sub={`Google Play ${int.format(t.play)} · App Store ${int.format(t.appstore)}`} />
-				<Tile label="Dépensé" value={euro(t.spent, c.currency)} sub={`sur ${euro(c.budget, c.currency)} prévus`} />
-				<Tile label="Coût par appui" value={t.perTap === null ? '–' : euro(t.perTap, c.currency)} sub={t.visits ? `${int.format(Math.round((100 * t.taps) / t.visits))} % des visites` : 'pas encore de visite'} />
+				<Tile label="Budget écoulé" value={`~${euro(t.spent, c.currency)}`} sub={`${euro(c.dailySpend, c.currency)}/j × ${c.days.length} j sur ${euro(c.budget, c.currency)} prévus, pas la facture Meta`} />
+				<Tile label="Coût par appui" value={t.perTap === null ? '–' : `~${euro(t.perTap, c.currency)}`} sub={t.visits ? tapsPerVisit(t.taps, t.visits) : 'pas encore de visite'} />
 				<Tile
-					label="Nouveaux joueurs de l'appli"
+					label="Premières ouvertures de l'appli"
 					value={t.players ? int.format(t.players.android + t.players.ios) : '–'}
-					sub={t.players ? `${dec.format(perDay ?? 0)} par jour${before ? `, contre ${dec.format(before.android + before.ios)} avant` : ''}` : 'pas lus'}
+					sub={t.players ? `${count(perDay ?? 0)} par jour${before ? `, contre ${count(before.android + before.ios)} les ${PLAYERS_BEFORE_DAYS} jours d'avant` : ''} (pub ou non)` : 'pas lues'}
 				/>
 			</div>
 			{unread > 0 && <p className="ak-note">{unread} jour{unread > 1 ? 's' : ''} pas lu{unread > 1 ? 's' : ''} : Umami n'a pas répondu (détail en bas de page).</p>}
@@ -89,9 +100,9 @@ function Campaign({ c }: { c: CampaignStats }) {
 							{c.ads.map((ad) => <th scope="col" key={ad}>Visites {adName(ad)}</th>)}
 							<th scope="col">Google Play</th>
 							<th scope="col">App Store</th>
-							<th scope="col">Dépense</th>
+							<th scope="col">Budget du jour</th>
 							<th scope="col">Par appui</th>
-							<th scope="col">Nouveaux joueurs<br /><small>Android · iPhone</small></th>
+							<th scope="col">Premières ouvertures<br /><small>Android · iPhone</small></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -178,15 +189,15 @@ export default function AdminCampaigns() {
 				Une visite : une page du site ouverte depuis le lien d'une pub (ses utm_*), comptée par le site lui-même, car Umami
 				ne voit jamais les paramètres des adresses. Un appui : un toucher sur un bouton Google Play ou App Store après
 				cette visite, dans le même onglet. Les deux ne sont comptés que depuis la mise à jour du site du 4 décembre 2026 :
-				les visites d'avant ne sont pas connues. Les jours sont ceux de Paris. La dépense est le budget quotidien de la campagne, pas le montant facturé par Meta. Les
+				les visites d'avant ne sont pas connues. Les jours sont ceux de Paris. La dépense est le budget quotidien de la campagne, compté en entier pour le jour en cours, pas le montant facturé par Meta (lu dans le gestionnaire de publicités). Un appui n'est pas une personne : une visite peut appuyer plusieurs fois, d'où des appuis par visite et non un pourcentage. Les
 				installations se lisent dans la Play Console (acquisition, campagnes UTM) et dans App Store Connect (App
 				Analytics, campagnes), qui reçoivent la campagne avec le lien.
 				<br />
-				Nouveaux joueurs : les téléphones qui ont ouvert l'appli pour la première fois ce jour-là (Pétanque Game 1.0.14 et
+				Premières ouvertures : les téléphones qui ont ouvert l'appli pour la première fois ce jour-là (Pétanque Game 1.0.14 et
 				suivantes), lus dans les statistiques de l'appli, par système. Ce sont tous les nouveaux joueurs, venus de la pub
 				ou non : rien ne relie une visite du site à un téléphone, la colonne montre une corrélation, pas une attribution.
 				La ligne grise donne la moyenne par jour des 7 jours d'avant la campagne, pour comparer. Une réinstallation compte
-				comme un nouveau joueur, comme un téléphone qui passe d'une version d'avant la 1.0.14.
+				comme une première ouverture, comme un téléphone qui passe d'une version d'avant la 1.0.14.
 			</Help>
 			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
 			{data?.landings?.map((l) => <AdminLanding key={l.app} l={l} />)}
