@@ -1051,8 +1051,22 @@ export function dbWhere(where, now) {
 
 /** Every project's database figures through reader.count(table, where) and reader.sum(table, column, where);
  *  a table that fails gives null and an error line, never the whole answer. */
+/** The Free plan's database limit, and the size from which the admin home says it in red. */
+export const DB_LIMIT_BYTES = 500 * 1024 * 1024;
+export const DB_WARN_BYTES = 350 * 1024 * 1024;
+
 export async function dbFigures(reader, now) {
 	const errors = [];
+	// The database's size, from db_size_bytes() (migration 20261211120000); null before it exists or when it fails.
+	let size = null;
+	if (reader.size) {
+		try {
+			const bytes = num(await reader.size());
+			size = { bytes, limit: DB_LIMIT_BYTES, warn: bytes >= DB_WARN_BYTES };
+		} catch (e) {
+			errors.push(`Taille de la base : ${String(e?.message ?? e).slice(0, 120)}`);
+		}
+	}
 	const read = await Promise.all(DB_FIGURES.map(async (f) => {
 		const where = dbWhere(f.where, now);
 		try {
@@ -1071,7 +1085,7 @@ export async function dbFigures(reader, now) {
 		app.figures.push({ key: f.key, label: f.label, sub: f.sub, value, warn: !!f.warn && (value ?? 0) > 0 });
 	}
 	const gameDays = await dbGameDays(reader, now, errors);
-	return { generatedAt: now.toISOString(), apps, gameDays, errors };
+	return { generatedAt: now.toISOString(), apps, gameDays, size, errors };
 }
 
 /**

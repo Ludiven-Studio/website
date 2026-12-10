@@ -1057,6 +1057,18 @@ describe('database figures', () => {
 		expect(out.errors).toEqual([]);
 	});
 
+	it("reads the database's size, warns from 350 MB, and says nothing of it without the function", async () => {
+		const mb = 1024 * 1024;
+		const small = await dbFigures({ ...fakeTables({}), size: async () => 212 * mb }, NOW);
+		expect(small.size).toEqual({ bytes: 212 * mb, limit: 500 * mb, warn: false });
+		const big = await dbFigures({ ...fakeTables({}), size: async () => 350 * mb }, NOW);
+		expect(big.size?.warn).toBe(true);
+		const missing = await dbFigures({ ...fakeTables({}), size: async () => { throw new Error('function public.db_size_bytes() does not exist'); } }, NOW);
+		expect(missing.size).toBeNull();
+		expect(missing.errors).toEqual(['Taille de la base : function public.db_size_bytes() does not exist']);
+		expect((await dbFigures(fakeTables({}), NOW)).size).toBeNull();
+	});
+
 	it('gives null for a table that fails, and keeps the others', async () => {
 		const out = await dbFigures(fakeTables({ app_saves: 4 }, 'meetup_spots'), NOW);
 		const spots = out.apps.find((a) => a.app === 'petanque-meet')!.figures.find((f) => f.key === 'spots');

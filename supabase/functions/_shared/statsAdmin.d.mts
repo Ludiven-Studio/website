@@ -234,8 +234,11 @@ export type DbFilter = ['eq' | 'gte' | 'lt', string, unknown];
 export interface DbFigureSpec { app: string; key: string; label: string; sub: string; table: string | string[]; where: DbFilter[]; warn?: boolean; sum?: string }
 export interface DbFigure { key: string; label: string; sub: string; value: number | null; warn: boolean }
 export interface DbApp { app: string; figures: DbFigure[] }
-export interface DbFigures { generatedAt: string; apps: DbApp[]; gameDays?: GameDays[]; errors: string[]; cached?: boolean }
-export interface DbReader { count(table: string, where: DbFilter[]): Promise<number>; sum(table: string, column: string, where: DbFilter[]): Promise<number> }
+export interface DbSize { bytes: number; limit: number; warn: boolean }
+export interface DbFigures { generatedAt: string; apps: DbApp[]; gameDays?: GameDays[]; size?: DbSize | null; errors: string[]; cached?: boolean }
+export interface DbReader { count(table: string, where: DbFilter[]): Promise<number>; sum(table: string, column: string, where: DbFilter[]): Promise<number>; size?(): Promise<number> }
+export const DB_LIMIT_BYTES: number;
+export const DB_WARN_BYTES: number;
 export const DB_KEY: string;
 export const DB_CACHE_MINUTES: number;
 export const DB_FIGURES: DbFigureSpec[];

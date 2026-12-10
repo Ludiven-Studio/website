@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines } from './adminHome';
+import { NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines } from './adminHome';
 import type { Board, BoardApp, Overview } from './statsAdmin';
 
 const nbsp = (s: string) => s.replace(/\s/g, ' ');
@@ -127,5 +127,12 @@ describe('admin home test builds, hostile dates', () => {
 			{ name: 'Nino Rush', version: '1.0', date: new Date(NaN) },
 			{ name: 'Nino Rush', version: '1.1', date: new Date('2026-12-03T12:00:00Z') },
 		], 1)).toEqual(['Nino Rush 1.1, le 3 déc.']);
+	});
+
+	it("words the database's size", () => {
+		const mb = 1024 * 1024;
+		expect(dbSizeLine({ bytes: 212.4 * mb, limit: 500 * mb, warn: false }).replace(/\s/g, ' ')).toBe('Base de données : 212 Mo sur 500 Mo (plan gratuit)');
+		expect(dbSizeLine({ bytes: 361 * mb, limit: 500 * mb, warn: true }).replace(/\s/g, ' ')).toBe('⚠ Base de données presque pleine : 361 Mo sur 500 Mo (plan gratuit)');
+		expect(dbSizeLine(null)).toBe('Base de données : taille pas lue');
 	});
 });

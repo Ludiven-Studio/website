@@ -33,6 +33,14 @@ export function statsLines(o: Overview): string[] {
 	return lines;
 }
 
+/** The database's size on the Statistiques card, in MB of the Free plan's 500; null when stats-admin gave no db answer. */
+export function dbSizeLine(size: { bytes: number; limit: number; warn: boolean } | null | undefined): string {
+	if (!size) return 'Base de données : taille pas lue';
+	const mb = (b: number) => int.format(Math.round(b / (1024 * 1024)));
+	const of = `${mb(size.bytes)} Mo sur ${mb(size.limit)} Mo (plan gratuit)`;
+	return size.warn ? `⚠ Base de données presque pleine : ${of}` : `Base de données : ${of}`;
+}
+
 /** The Versions card: the first waits of the board, in its order, each with its app; then how many more. */
 export function waitLines(b: Board, max = 3): string[] {
 	const all = b.apps.flatMap((a) => a.waits.map((w) => `${a.name} : ${w}`));

@@ -4574,3 +4574,16 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 00:54 : commité et poussé sur la branche pg-db-size (pas main), test passé sur une base Postgres locale jetable ; pas
   de db push. Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Admin : taille de la base sur l'accueil (session website)
+- Statut : en cours (2026-12-11T00:54+01:00). Demande de l'utilisateur : (PG session, accord de Raphaël dans le
+  Producer) alerte de taille de la base, montrée dans l'admin
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `supabase/functions/stats-admin/index.ts`, `src/lib/adminHome.ts`, `src/components/admin/AdminHome.tsx`,
+  `src/lib/statsAdmin.test.ts`, `supabase/migrations/20261209200*_async_games*.sql`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 00:57 : stats-admin (action db) lit db_size_bytes() ; l'accueil, carte Statistiques : « Base de données : N Mo sur
+  500 Mo (plan gratuit) », alerte dès 350 Mo, « taille pas lue » sans la fonction. Migrations async copiées de
+  hetzner-c sur main (déjà appliquées en prod). vitest 98/98, eslint OK, deno check OK, astro check 0 erreur. Commité
+  sur db-size ; ordre : db push (session PG), déploiement de stats-admin, push du site, chacun sur la parole de
+  Raphaël.

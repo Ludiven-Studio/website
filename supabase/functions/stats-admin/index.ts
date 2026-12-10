@@ -96,6 +96,11 @@ const tables = {
 		if (typeof count !== 'number' || rows.length !== count) throw new Error(`${count} rows, ${rows.length} read: not summed`);
 		return rows.reduce((n, r) => n + (Number(r[column]) || 0), 0);
 	},
+	async size() {
+		const { data, error } = await db.rpc('db_size_bytes');
+		if (error) throw new Error(error.message);
+		return Number(data);
+	},
 };
 
 // The ranks' history: a reading of the day replaces that day's rows (upsert), and rows older than 400 days go.

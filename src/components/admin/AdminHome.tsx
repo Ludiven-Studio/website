@@ -6,12 +6,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type Ranks, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, playOrders, purchases, dbFigures, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
 import { homeIncome, revenueTile, weekLine, type HomeMoney } from '../../lib/homeRevenue';
-import { LIVE_RELOAD_MS, NO_TRACK, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
+import { LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import type { Live, Overview } from '../../lib/statsAdmin';
@@ -45,6 +45,8 @@ export function whyMissing(e: unknown): string {
 export default function AdminHome() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [ov, setOv] = useState<Overview | null>(null);
+	// undefined until the db action answers: no line rather than a false « pas lue ».
+	const [dbSize, setDbSize] = useState<DbFigures['size'] | undefined>(undefined);
 	const [waitList, setWaitList] = useState<string[]>([]);
 	const [builds, setBuilds] = useState<Build[]>([]);
 	const [moved, setMoved] = useState<Track>(NO_TRACK);
@@ -98,6 +100,7 @@ export default function AdminHome() {
 			}).catch(() => undefined);
 			// The home starts the ranks' reading itself once the last one is past its 8 h: no schedule reads them.
 			const readRanks = () => ranks().then(setRanked).catch(() => undefined);
+			dbFigures().then((d) => setDbSize(d.size ?? null)).catch(() => undefined);
 			ranksPeek().then((r) => {
 				setRanked(r);
 				if (isDue(r.generatedAt, 'ranks', new Date())) void readRanks();
@@ -188,6 +191,7 @@ export default function AdminHome() {
 				stats ? `visiteurs des 7 derniers jours · ${stats.apps} applis` : statsError ?? undefined,
 				...(ov ? statsLines(ov) : []),
 				counted && money ? weekLine(counted, money.why) : undefined,
+				dbSize === undefined ? undefined : dbSizeLine(dbSize),
 			],
 			fresh: ov && <Fresh at={ov.generatedAt} source="overview" />,
 		},
