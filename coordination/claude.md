@@ -4472,3 +4472,17 @@
   hetzner-c ; aucune migration ni déploiement
 - 00:51 : commité et poussé sur la branche pg-async-purge (pas main) : mon fichier de test et cette section seulement.
   Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pétanque Game : coups des parties en différé dans une fonction SQL (session website)
+- Statut : en cours (2026-12-11T09:09+01:00). Demande de l'utilisateur : Écris la fonction SQL des coups des parties en
+  différé ; Merge pg-async-fixes dans hetzner-c et déploie async-game
+- Réservations actives : `supabase/migrations/20261211180000_async_move.sql`, `supabase/tests/async_move_test.sql`,
+  `supabase/functions/async-game/index.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:09 : pg-async-fixes (7e394f4d) fusionné dans hetzner-c et poussé ; async-game déployé depuis 7e394f4d sur le
+  serveur de stats (OPTIONS 204, POST sans jeton 401, GET 405).
+- 09:11 : async_move(): verrou sur la partie, contrôle, remplacement d'une ligne jamais comptée du même côté, insertion
+  et compteur en une transaction ; move() d'async-game n'est plus qu'un appel. Tests : async_move_test.sql ok,
+  async_move_twins.sh ok (deux sessions réelles ; échoue sans le verrou), async_expire_test ok, deno check,
+  asyncGames_test 17/17. Commité sur la branche async-move ; db push, fusion dans hetzner-c et déploiement sur la
+  parole de Raphaël.

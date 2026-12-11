@@ -173,9 +173,6 @@ async function seek(player: string, b: Record<string, unknown>) {
 	return mine[0] ?? await open(player, b, true);
 }
 
-// Older than the longest run, a move's row the game has not counted is no move.
-const UNCOUNTED_ROW_MS = 3 * 60_000;
-
 async function move(player: string, b: Record<string, unknown>) {
 	const call = parseMove(b);
 	if (!call) throw new Refused('bad move');
@@ -188,50 +185,16 @@ async function move(player: string, b: Record<string, unknown>) {
 	const why = mayMove(g as { status: string; turn: number; moves: number; deadline: string | null }, side, call.n) ??
 		mayScore(Number(g.points), [Number(g.score0), Number(g.score1)], side, call);
 	if (why) throw new Refused(why, 409);
-	const ins = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
-	if (ins.error) {
-		// A row left by a run cut between it and the game's counter, else the game waited on a number it refused for ever
-		// (Codex's review, 11/12): the same move sent again takes it as it is; another of the same side replaces it once it is
-		// old enough that no run of its own can still count it, the newest word of its author winning (website-42's review).
-		const kept = must(await db.from('async_moves').select('side, move, ruling, at').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
-			{ side: number; move: unknown; ruling: unknown; at: string } | null;
-		if (!isReplay(kept, side, b.move)) {
-			if (!kept || kept.side !== side || !(Date.parse(kept.at) < Date.now() - UNCOUNTED_ROW_MS)) throw new Refused('out of order', 409);
-			const fresh = must(await db.from('async_games').select('moves').eq('id', g.id as string).maybeSingle(), 'recheck') as { moves: number } | null;
-			if (!fresh || Number(fresh.moves) !== call.n) throw new Refused('out of order', 409);
-			must(await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n).eq('at', kept.at), 'uncounted');
-			const again = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
-			if (again.error) throw new Refused('out of order', 409);
-		}
-	}
-	const now = Date.now();
-	const r = await db.from('async_games').update({
-		moves: call.n + 1, turn: call.next, score0: call.score[0], score1: call.score[1],
-		deadline: call.over ? null : nextDeadline(g.mode as 'daily1', g.deadline as string | null, side, call.next, now),
-		status: call.over ? 'over' : 'playing', winner: call.winner, reason: call.over ? 'score' : null,
-		[side === 0 ? 'seen0' : 'seen1']: call.n + 1, updated_at: new Date(now).toISOString(),
-	}).eq('id', g.id as string).eq('moves', call.n).eq('status', 'playing').gt('deadline', new Date(now).toISOString())
-		.select('*').maybeSingle();
-	if (r.error || !r.data) {
-		// Counted meanwhile by the same move sent twice at once: that one stands, its row with it.
-		const now2 = must(await db.from('async_games').select('*').eq('id', g.id as string).maybeSingle(), 'recheck') as Record<string, unknown> | null;
-		if (now2 && Number(now2.moves) > call.n) {
-			// The row stands as it is when the counter moved: a retry of this move counted it (website-42's review, 11/12: putting
-			// back the row this call replaced scored the game from one move and kept another).
-			const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
-				{ side: number; move: unknown } | null;
-			if (isReplay(kept, side, b.move)) return now2;
-			throw new Refused('out of order', 409);
-		}
-		// Not counted: the row goes, so the number is free. A twin request counting it between the read and the delete gets
-		// it back (Codex's review, 11/12: the counted move was lost). A transaction would close this for good.
-		await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n);
-		const after = must(await db.from('async_games').select('moves').eq('id', g.id as string).maybeSingle(), 'after') as { moves: number } | null;
-		if (after && Number(after.moves) > call.n)
-			await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
-		throw new Refused('out of order', 409);
-	}
-	return r.data as Record<string, unknown>;
+	// The row and the counter in one transaction, the game locked (migration 20261211180000): a run cut between them, or
+	// two requests at once, can no longer leave a row the game never counted, nor score it from another move.
+	const r = must(await db.rpc('async_move', {
+		p_game: g.id, p_n: call.n, p_side: side, p_move: b.move, p_ruling: b.ruling ?? null,
+		p_turn: call.next, p_score0: call.score[0], p_score1: call.score[1],
+		p_deadline: call.over ? null : nextDeadline(g.mode as 'daily1', g.deadline as string | null, side, call.next, Date.now()),
+		p_over: call.over, p_winner: call.winner,
+	}), 'move') as { result: string; game?: Record<string, unknown> };
+	if ((r.result === 'ok' || r.result === 'replay') && r.game) return r.game;
+	throw new Refused('out of order', 409);
 }
 
 async function handle(player: string, b: Record<string, unknown>): Promise<Response> {
