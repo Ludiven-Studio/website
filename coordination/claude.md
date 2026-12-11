@@ -4587,3 +4587,25 @@
   hetzner-c sur main (déjà appliquées en prod). vitest 98/98, eslint OK, deno check OK, astro check 0 erreur. Commité
   sur db-size ; ordre : db push (session PG), déploiement de stats-admin, push du site, chacun sur la parole de
   Raphaël.
+
+## 2026-12-11 — Pétanque Game : coups des parties en différé dans une fonction SQL (session website)
+- Statut : en cours (2026-12-11T09:09+01:00). Demande de l'utilisateur : Écris la fonction SQL des coups des parties en
+  différé ; Merge pg-async-fixes dans hetzner-c et déploie async-game
+- Réservations actives : `supabase/migrations/20261211180000_async_move.sql`, `supabase/tests/async_move_test.sql`,
+  `supabase/functions/async-game/index.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:09 : pg-async-fixes (7e394f4d) fusionné dans hetzner-c et poussé ; async-game déployé depuis 7e394f4d sur le
+  serveur de stats (OPTIONS 204, POST sans jeton 401, GET 405).
+- 09:11 : async_move(): verrou sur la partie, contrôle, remplacement d'une ligne jamais comptée du même côté, insertion
+  et compteur en une transaction ; move() d'async-game n'est plus qu'un appel. Tests : async_move_test.sql ok,
+  async_move_twins.sh ok (deux sessions réelles ; échoue sans le verrou), async_expire_test ok, deno check,
+  asyncGames_test 17/17. Commité sur la branche async-move ; db push, fusion dans hetzner-c et déploiement sur la
+  parole de Raphaël.
+- 10:04 : fait par la session PetanqueGame sur la phrase de Raphaël tapée chez elle (« Installe la fonction des coups
+  en différé : migration, fusion dans hetzner-c et déploiement d'async-game ») : migration 20261211180000_async_move
+  appliquée en production (db push, essai à blanc d'abord ; 20261211120000_db_size de main copiée le temps du push puis
+  retirée, hetzner-c ne l'a pas) ; hetzner-c avancé sur async-move (d4742754) et poussé ; async-game déployé depuis
+  d4742754 (ops deploy.sh) : OPTIONS 204, POST sans jeton 401, GET 405. Reste : mettre la migration sur main (db push
+  depuis main la trouve), branche async-move fusionnée à supprimer
+- 10:06 : branche async-move fusionnée supprimée (locale et origin) ; migration et ses tests copiés sur la branche
+  async-main (depuis origin/main), poussée sur main sur la parole de Raphaël. Statut : terminé. Réservations libérées.
