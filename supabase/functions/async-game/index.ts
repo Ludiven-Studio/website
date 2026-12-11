@@ -188,8 +188,6 @@ async function move(player: string, b: Record<string, unknown>) {
 	const why = mayMove(g as { status: string; turn: number; moves: number; deadline: string | null }, side, call.n) ??
 		mayScore(Number(g.points), [Number(g.score0), Number(g.score1)], side, call);
 	if (why) throw new Refused(why, 409);
-	// The row this call replaced, put back if a twin request counts it meanwhile.
-	let replaced: { move: unknown; ruling: unknown } | null = null;
 	const ins = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 	if (ins.error) {
 		// A row left by a run cut between it and the game's counter, else the game waited on a number it refused for ever
@@ -204,7 +202,6 @@ async function move(player: string, b: Record<string, unknown>) {
 			must(await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n).eq('at', kept.at), 'uncounted');
 			const again = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 			if (again.error) throw new Refused('out of order', 409);
-			replaced = kept;
 		}
 	}
 	const now = Date.now();
@@ -219,12 +216,8 @@ async function move(player: string, b: Record<string, unknown>) {
 		// Counted meanwhile by the same move sent twice at once: that one stands, its row with it.
 		const now2 = must(await db.from('async_games').select('*').eq('id', g.id as string).maybeSingle(), 'recheck') as Record<string, unknown> | null;
 		if (now2 && Number(now2.moves) > call.n) {
-			if (replaced) {
-				// A twin request counted the row this call had replaced: that row comes back (Codex's review, 11/12).
-				await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n);
-				await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: replaced.move, ruling: replaced.ruling });
-				throw new Refused('out of order', 409);
-			}
+			// The row stands as it is when the counter moved: a retry of this move counted it (website-42's review, 11/12: putting
+			// back the row this call replaced scored the game from one move and kept another).
 			const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
 				{ side: number; move: unknown } | null;
 			if (isReplay(kept, side, b.move)) return now2;
