@@ -155,6 +155,10 @@ async function seek(player: string, b: Record<string, unknown>) {
 	if (!isMode(b.mode) || !isPoints(b.points) || !isProto(b.proto)) throw new Refused('bad game');
 	const kit = parseKit(b.kit);
 	if (!kit) throw new Refused('bad kit');
+	// This player's waiting game of another version goes first: it held a place under the cap and stayed open to the old
+	// version's players (Codex's reviews, 11/12: an update kept the player waiting there).
+	must(await db.from('async_games').delete().eq('status', 'open').eq('public', true).eq('host', player)
+		.eq('mode', b.mode).eq('points', b.points).neq('proto', b.proto), 'stale search');
 	if (await active(player) >= MAX_ACTIVE) throw new Refused('too many games', 409);
 	const waiting = must(await db.from('async_games').select('*').eq('status', 'open').eq('public', true)
 		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).neq('host', player)
@@ -163,10 +167,7 @@ async function seek(player: string, b: Record<string, unknown>) {
 		const taken = await take(g, player, kit);
 		if (taken) return taken;
 	}
-	// One public game waiting per player and mode: a second search finds the first. One opened by an older version, whose
-	// players no longer meet this one's, goes (Codex's review, 11/12: an update kept the player waiting there).
-	must(await db.from('async_games').delete().eq('status', 'open').eq('public', true).eq('host', player)
-		.eq('mode', b.mode).eq('points', b.points).neq('proto', b.proto), 'stale search');
+	// One public game waiting per player and mode: a second search finds the first.
 	const mine = must(await db.from('async_games').select('*').eq('status', 'open').eq('public', true).eq('host', player)
 		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).limit(1), 'mine') as Record<string, unknown>[];
 	return mine[0] ?? await open(player, b, true);
@@ -187,13 +188,15 @@ async function move(player: string, b: Record<string, unknown>) {
 	const why = mayMove(g as { status: string; turn: number; moves: number; deadline: string | null }, side, call.n) ??
 		mayScore(Number(g.points), [Number(g.score0), Number(g.score1)], side, call);
 	if (why) throw new Refused(why, 409);
+	// The row this call replaced, put back if a twin request counts it meanwhile.
+	let replaced: { move: unknown; ruling: unknown } | null = null;
 	const ins = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 	if (ins.error) {
 		// A row left by a run cut between it and the game's counter, else the game waited on a number it refused for ever
 		// (Codex's review, 11/12): the same move sent again takes it as it is; another of the same side replaces it once it is
 		// old enough that no run of its own can still count it, the newest word of its author winning (website-42's review).
-		const kept = must(await db.from('async_moves').select('side, move, at').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
-			{ side: number; move: unknown; at: string } | null;
+		const kept = must(await db.from('async_moves').select('side, move, ruling, at').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
+			{ side: number; move: unknown; ruling: unknown; at: string } | null;
 		if (!isReplay(kept, side, b.move)) {
 			if (!kept || kept.side !== side || !(Date.parse(kept.at) < Date.now() - UNCOUNTED_ROW_MS)) throw new Refused('out of order', 409);
 			const fresh = must(await db.from('async_games').select('moves').eq('id', g.id as string).maybeSingle(), 'recheck') as { moves: number } | null;
@@ -201,6 +204,7 @@ async function move(player: string, b: Record<string, unknown>) {
 			must(await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n).eq('at', kept.at), 'uncounted');
 			const again = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 			if (again.error) throw new Refused('out of order', 409);
+			replaced = kept;
 		}
 	}
 	const now = Date.now();
@@ -215,12 +219,23 @@ async function move(player: string, b: Record<string, unknown>) {
 		// Counted meanwhile by the same move sent twice at once: that one stands, its row with it.
 		const now2 = must(await db.from('async_games').select('*').eq('id', g.id as string).maybeSingle(), 'recheck') as Record<string, unknown> | null;
 		if (now2 && Number(now2.moves) > call.n) {
+			if (replaced) {
+				// A twin request counted the row this call had replaced: that row comes back (Codex's review, 11/12).
+				await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n);
+				await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: replaced.move, ruling: replaced.ruling });
+				throw new Refused('out of order', 409);
+			}
 			const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
 				{ side: number; move: unknown } | null;
 			if (isReplay(kept, side, b.move)) return now2;
 			throw new Refused('out of order', 409);
 		}
+		// Not counted: the row goes, so the number is free. A twin request counting it between the read and the delete gets
+		// it back (Codex's review, 11/12: the counted move was lost). A transaction would close this for good.
 		await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n);
+		const after = must(await db.from('async_games').select('moves').eq('id', g.id as string).maybeSingle(), 'after') as { moves: number } | null;
+		if (after && Number(after.moves) > call.n)
+			await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 		throw new Refused('out of order', 409);
 	}
 	return r.data as Record<string, unknown>;
@@ -249,7 +264,10 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 				.in('status', ['open', 'playing']), 'list') as Record<string, unknown>[];
 			const done = must(await db.from('async_games').select('*').or(`host.eq.${player},guest.eq.${player}`).eq('status', 'over')
 				.order('updated_at', { ascending: false }).limit(40), 'list') as Record<string, unknown>[];
-			const rows = [...live, ...done].sort((a, c) => String(c.updated_at).localeCompare(String(a.updated_at)));
+			// A game that ended between the two reads is in both: its finished line wins.
+			const byId = new Map<unknown, Record<string, unknown>>();
+			for (const g of [...live, ...done]) byId.set(g.id, g);
+			const rows = [...byId.values()].sort((a, c) => String(c.updated_at).localeCompare(String(a.updated_at)));
 			return json({ games: rows.map((g) => view(g, sideOf(g as { host: string; guest: string | null }, player) ?? 0)) });
 		}
 		case 'get': {
