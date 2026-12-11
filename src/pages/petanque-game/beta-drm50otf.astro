@@ -2,23 +2,23 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (53d0a34d) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (0e7b341a) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
-	version: '1.0.26',
-	date: '2026-12-09',
-	size: 95429943,
+	version: '1.0.28',
+	date: '2026-12-11',
+	size: 95480243,
 	android: '7.1',
-	sha256: '0466bd8f21f1e2d86ac840380c2554c74bbe2cd49a455ff6dee7749b03bfe722',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.26-beta15.apk',
+	sha256: '4d358a29ab9dd81c3c0ebe3a0e93e56957c3ec4fdfe5240c179ecf03c19a86f2',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.28-beta18.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 ---
 
 <BaseLayout
-	title="Pétanque Game β — version 1.0.26 | Ludiven Studio"
-	description="Version bêta Android de Pétanque Game 1.0.26, pour les testeurs."
+	title="Pétanque Game β — version 1.0.28 | Ludiven Studio"
+	description="Version bêta Android de Pétanque Game 1.0.28, pour les testeurs."
 	noindex
 >
 	<div class="wrapper beta-page stack gap-6">
@@ -38,6 +38,32 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
+			<h3>Pétanque Game β 1.0.28 (beta18)</h3>
+			<ul>
+				<li>
+					Parties en différé&nbsp;: «&nbsp;Jouer ›&nbsp;» ouvre la partie où c’est ton tour&nbsp;; une carte dit à qui c’est de jouer
+					et le temps qui reste&nbsp;; «&nbsp;Revoir les derniers coups&nbsp;» rejoue ceux de l’adversaire&nbsp;; le menu ramène à
+					tes parties.
+				</li>
+				<li>
+					Amis&nbsp;: accepter une demande et rejoindre un ami marchent de nouveau&nbsp;; les invitations de groupe sont plus
+					fiables.
+				</li>
+				<li>Signaler un joueur envoie son pseudo et son identifiant à l’équipe.</li>
+				<li>
+					En doublette et en triplette contre l’ordinateur&nbsp;: un partenaire à qui tu dis de pointer pointe (sa posture et ce
+					que dit le jeu après), et un partenaire à qui tu dis de tirer tire, même si sa boule passe à côté.
+				</li>
+				<li>
+					En ligne sans compte&nbsp;: le nombre de parties ouvertes ne compte plus celles qui demandent un compte, et «&nbsp;Aucune
+					partie ouverte&nbsp;» dit combien de parties classées attendent, avec un bouton «&nbsp;Me connecter&nbsp;».
+				</li>
+				<li>
+					En ligne avec un compte&nbsp;: «&nbsp;Proposer&nbsp;» en «&nbsp;Classée&nbsp;» rejoint d’abord une partie non classée qui
+					attend (celle d’un joueur sans compte), au lieu d’attendre chacun de son côté.
+				</li>
+				<li>Hors connexion, «&nbsp;Jouer en ligne&nbsp;» dit «&nbsp;Hors connexion&nbsp;» au lieu de demander de se connecter.</li>
+			</ul>
 			<h3>Pétanque Game β 1.0.26 (beta15)</h3>
 			<p><strong>Nouveautés</strong></p>
 			<ul>

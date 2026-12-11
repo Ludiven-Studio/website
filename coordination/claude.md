@@ -4587,3 +4587,19 @@
   hetzner-c sur main (déjà appliquées en prod). vitest 98/98, eslint OK, deno check OK, astro check 0 erreur. Commité
   sur db-size ; ordre : db push (session PG), déploiement de stats-admin, push du site, chacun sur la parole de
   Raphaël.
+
+## 2026-12-11 — Pétanque Game : bêta 1.0.28 (beta18) (session release-publisher)
+- Statut : en cours (2026-12-11T14:10+01:00). Demande de l'utilisateur : (relayé par le Producer, Raphaël « ok oui il
+  faut sortir la version 28 » le 11/12) publie la bêta 1.0.28 (beta18) de Pétanque Game pour les testeurs ; APK sur la
+  prerelease petanque-game-beta
+- Réservations actives : `src/pages/petanque-game/beta-drm50otf.astro`.
+- Ressources : serveur de dev sur le port 4418 ; eslint, `astro check`. Build annoncé ici avant.
+- 14:11 : APK envoyé sur la prerelease petanque-game-beta sous petanque-game-1.0.28-beta18.apk ; le lien sert sha256
+  4d358a29… (95 480 243 octets), com.ludivenstudio.petanquegame.beta 1.0.28 (100028), signature vérifiée. Page
+  (worktree D:/tmp/site-publish-game-beta18) : constante (11/12, taille, sha, url GitHub), main du jeu 0e7b341a, titre,
+  et les notes de la session Pétanque Game (beta18) au-dessus de celles de la beta15.
+- 14:13 : eslint et astro check OK (0 erreur), page vue en téléphone (clair et sombre) et bureau (clair et sombre),
+  sans erreur console. Lancement du build complet (écrit dist/, .astro/, public/vendor/ du worktree)…
+- 14:15 : build complet OK (279 pages, 0 erreur, précache 467 et liens 308 OK).
+- 14:15 : commité et poussé à la demande de l'utilisateur (« ok oui il faut sortir la version 28 » de Raphaël relayé
+  par le Producer) : ma page et cette section seulement. Statut : terminé. Réservations libérées.
