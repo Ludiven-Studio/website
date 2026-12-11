@@ -172,6 +172,9 @@ async function seek(player: string, b: Record<string, unknown>) {
 	return mine[0] ?? await open(player, b, true);
 }
 
+// Older than the longest run, a move's row the game has not counted is no move.
+const UNCOUNTED_ROW_MS = 3 * 60_000;
+
 async function move(player: string, b: Record<string, unknown>) {
 	const call = parseMove(b);
 	if (!call) throw new Refused('bad move');
@@ -186,11 +189,19 @@ async function move(player: string, b: Record<string, unknown>) {
 	if (why) throw new Refused(why, 409);
 	const ins = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
 	if (ins.error) {
-		// The same move sent again after a run cut between its row and the game's counter: the row is taken as it is, else
-		// the game waited on a number it refused for ever (Codex's review, 11/12).
-		const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
-			{ side: number; move: unknown } | null;
-		if (!isReplay(kept, side, b.move)) throw new Refused('out of order', 409);
+		// A row left by a run cut between it and the game's counter, else the game waited on a number it refused for ever
+		// (Codex's review, 11/12): the same move sent again takes it as it is; another of the same side replaces it once it is
+		// old enough that no run of its own can still count it, the newest word of its author winning (website-42's review).
+		const kept = must(await db.from('async_moves').select('side, move, at').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
+			{ side: number; move: unknown; at: string } | null;
+		if (!isReplay(kept, side, b.move)) {
+			if (!kept || kept.side !== side || !(Date.parse(kept.at) < Date.now() - UNCOUNTED_ROW_MS)) throw new Refused('out of order', 409);
+			const fresh = must(await db.from('async_games').select('moves').eq('id', g.id as string).maybeSingle(), 'recheck') as { moves: number } | null;
+			if (!fresh || Number(fresh.moves) !== call.n) throw new Refused('out of order', 409);
+			must(await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n).eq('at', kept.at), 'uncounted');
+			const again = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
+			if (again.error) throw new Refused('out of order', 409);
+		}
 	}
 	const now = Date.now();
 	const r = await db.from('async_games').update({
@@ -232,7 +243,7 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 			return json({ game: view(g, sideOf(g as { host: string; guest: string | null }, player) ?? 0) });
 		}
 		case 'list': {
-			// Every game waiting or under way (10 at most), then the 40 latest finished: forty games finished since pushed an
+			// Every game waiting or under way (MAX_ACTIVE at most), then the 40 latest finished: forty games finished since pushed an
 			// older one under way out of the list and its reminders (Codex's review, 11/12).
 			const live = must(await db.from('async_games').select('*').or(`host.eq.${player},guest.eq.${player}`)
 				.in('status', ['open', 'playing']), 'list') as Record<string, unknown>[];
