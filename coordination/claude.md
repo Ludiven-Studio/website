@@ -4633,3 +4633,15 @@
   1.0.27). astro check 0 erreur, captures FR et DE sans erreur console.
 - 01:39 : commité et poussé sur la branche pg-privacy-1028 (pas main) : mes 5 fichiers et cette section ; à pousser sur
   main à la sortie de la 1.0.28, sur la parole de Raphaël. Statut : terminé. Réservations libérées.
+## 2026-12-11 — Dragon's Gems : Google AdMob dans la politique de confidentialité (1.4.0) (session website)
+- Statut : en cours (2026-12-11T22:19+01:00). Demande de l'utilisateur : (transmis par le Producer, contenu validé par
+  Raphaël dans la session Dragon's Gems le 11-12) textes AdMob 1.4.0 sur la politique de Dragon's Gems et la page des
+  sociétés de la publicité, FR EN ES DE IT, sur une branche, sans pousser
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}dragons-gems/confidentialite.astro`,
+  `src/pages/{,en/,es/,de/,it/}publicite/societes.astro`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:36 : FR appliqué depuis site-texts.md et declarations.md §5 (date, L'essentiel, §2, §5, §6 Android/iPhone, §10,
+  §11, §12, §14 ; page des sociétés §2-§5) ; EN ES DE IT sur le modèle de Pétanque Game 1.0.20, titres de la fenêtre
+  repris du jeu ; astro check 0 erreur ; captures OK
+- 22:36 : commité sur la branche locale dg-admob-140, non poussé : la mise en ligne attend la parole de Raphaël. Statut
+  : terminé. Réservations libérées.
