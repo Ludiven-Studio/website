@@ -163,9 +163,12 @@ async function seek(player: string, b: Record<string, unknown>) {
 		const taken = await take(g, player, kit);
 		if (taken) return taken;
 	}
-	// One public game waiting per player and mode: a second search finds the first.
+	// One public game waiting per player and mode: a second search finds the first. One opened by an older version, whose
+	// players no longer meet this one's, goes (Codex's review, 11/12: an update kept the player waiting there).
+	must(await db.from('async_games').delete().eq('status', 'open').eq('public', true).eq('host', player)
+		.eq('mode', b.mode).eq('points', b.points).neq('proto', b.proto), 'stale search');
 	const mine = must(await db.from('async_games').select('*').eq('status', 'open').eq('public', true).eq('host', player)
-		.eq('mode', b.mode).eq('points', b.points).limit(1), 'mine') as Record<string, unknown>[];
+		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).limit(1), 'mine') as Record<string, unknown>[];
 	return mine[0] ?? await open(player, b, true);
 }
 
@@ -182,7 +185,13 @@ async function move(player: string, b: Record<string, unknown>) {
 		mayScore(Number(g.points), [Number(g.score0), Number(g.score1)], side, call);
 	if (why) throw new Refused(why, 409);
 	const ins = await db.from('async_moves').insert({ game: g.id, n: call.n, side, move: b.move, ruling: b.ruling ?? null });
-	if (ins.error) throw new Refused('out of order', 409);
+	if (ins.error) {
+		// The same move sent again after a run cut between its row and the game's counter: the row is taken as it is, else
+		// the game waited on a number it refused for ever (Codex's review, 11/12).
+		const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
+			{ side: number; move: unknown } | null;
+		if (!isReplay(kept, side, b.move)) throw new Refused('out of order', 409);
+	}
 	const now = Date.now();
 	const r = await db.from('async_games').update({
 		moves: call.n + 1, turn: call.next, score0: call.score[0], score1: call.score[1],
@@ -192,6 +201,14 @@ async function move(player: string, b: Record<string, unknown>) {
 	}).eq('id', g.id as string).eq('moves', call.n).eq('status', 'playing').gt('deadline', new Date(now).toISOString())
 		.select('*').maybeSingle();
 	if (r.error || !r.data) {
+		// Counted meanwhile by the same move sent twice at once: that one stands, its row with it.
+		const now2 = must(await db.from('async_games').select('*').eq('id', g.id as string).maybeSingle(), 'recheck') as Record<string, unknown> | null;
+		if (now2 && Number(now2.moves) > call.n) {
+			const kept = must(await db.from('async_moves').select('side, move').eq('game', g.id as string).eq('n', call.n).maybeSingle(), 'kept') as
+				{ side: number; move: unknown } | null;
+			if (isReplay(kept, side, b.move)) return now2;
+			throw new Refused('out of order', 409);
+		}
 		await db.from('async_moves').delete().eq('game', g.id as string).eq('n', call.n);
 		throw new Refused('out of order', 409);
 	}
@@ -215,8 +232,13 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 			return json({ game: view(g, sideOf(g as { host: string; guest: string | null }, player) ?? 0) });
 		}
 		case 'list': {
-			const rows = must(await db.from('async_games').select('*').or(`host.eq.${player},guest.eq.${player}`)
+			// Every game waiting or under way (10 at most), then the 40 latest finished: forty games finished since pushed an
+			// older one under way out of the list and its reminders (Codex's review, 11/12).
+			const live = must(await db.from('async_games').select('*').or(`host.eq.${player},guest.eq.${player}`)
+				.in('status', ['open', 'playing']), 'list') as Record<string, unknown>[];
+			const done = must(await db.from('async_games').select('*').or(`host.eq.${player},guest.eq.${player}`).eq('status', 'over')
 				.order('updated_at', { ascending: false }).limit(40), 'list') as Record<string, unknown>[];
+			const rows = [...live, ...done].sort((a, c) => String(c.updated_at).localeCompare(String(a.updated_at)));
 			return json({ games: rows.map((g) => view(g, sideOf(g as { host: string; guest: string | null }, player) ?? 0)) });
 		}
 		case 'get': {
@@ -225,8 +247,10 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 			const states = must(await db.from('async_states').select('k, state').eq('game', g.id as string).lte('k', from)
 				.order('k', { ascending: false }).limit(1), 'state') as { k: number; state: unknown }[];
 			const k = states[0]?.k ?? 0;
+			// Only the moves the game has counted: a row written but not yet counted (or refused and taken back) is no move
+			// (Codex's review, 11/12).
 			const moves = must(await db.from('async_moves').select('n, side, move, ruling').eq('game', g.id as string).gte('n', k)
-				.order('n', { ascending: true }), 'moves');
+				.lt('n', Number(g.moves)).order('n', { ascending: true }), 'moves');
 			return json({ game: view(g, side), state: states[0] ?? null, moves });
 		}
 		case 'move': {
@@ -241,13 +265,16 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 			const last = must(await db.from('async_moves').select('side').eq('game', g.id as string).eq('n', k - 1).maybeSingle(), 'state') as
 				{ side: number } | null;
 			if (last?.side !== side) throw new Refused('not your move', 403);
-			must(await db.from('async_states').upsert({ game: g.id, k, state: b.state }), 'state');
+			// Once given, a pitch stands: a board laid from it must find it again (Codex's review, 11/12).
+			must(await db.from('async_states').upsert({ game: g.id, k, state: b.state }, { onConflict: 'game,k', ignoreDuplicates: true }), 'state');
 			return json({ ok: true });
 		}
 		case 'seen': {
 			const { g, side } = await game(String(b.id ?? ''), player);
 			const n = typeof b.n === 'number' && Number.isInteger(b.n) ? Math.max(0, Math.min(b.n, g.moves as number)) : 0;
-			must(await db.from('async_games').update({ [side === 0 ? 'seen0' : 'seen1']: n }).eq('id', g.id as string), 'seen');
+			// Only up: a late word from another phone of the player must not take it back (Codex's review, 11/12).
+			const col = side === 0 ? 'seen0' : 'seen1';
+			must(await db.from('async_games').update({ [col]: n }).eq('id', g.id as string).lt(col, n), 'seen');
 			return json({ ok: true });
 		}
 		case 'resign': {
