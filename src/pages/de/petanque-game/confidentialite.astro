@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Diese Erklärung betrifft <strong>die mobile App Pétanque Game</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). Das Pétanque-Spiel der Website
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) und die übrige Website haben eine
-			<a href="/confidentialite/">eigene Datenschutzerklärung</a>. Letzte Aktualisierung: 9. Dezember 2026 (Version 1.0.26: Freunde und Freundesgruppe, Partien über mehrere Tage, Online-Spiel ohne Konto, Spieler blockieren und melden, die Zählung der Online-Spieler über Unity, eine Wertung pro Modus, die klassische Schuss-Challenge und die Zeit der Serie, unsere Videos zwischen den Partien nach einer Ablehnung, die Herkunft der Installation unter Android; Version 1.0.20: Google AdMob unter den Werbenetzwerken; unter Android das Einwilligungsformular von Google; auf dem iPhone die Tracking-Frage von Apple als einzige Frage zur Werbung; die kostenpflichtige Schuss-Challenge nach der ersten Serie des Tages; der Zeitpunkt deiner Wahl zur Werbung und auf dem iPhone deine Antwort auf Apples Frage zum Tracking, in der Statistik gezählt; Version 1.0.15: die Anwesenheit während des Online-Spiels, eine Werbung vor dem Finale eines Pokals, die laufende Ranglistenpartie, die Uhrzeit des Spiels, abgebrochene und fehlgeschlagene Anmeldungen in den Statistiken; die geöffneten Bildschirme und deine Wahl zur Werbung in den Statistiken; Version 1.0.14: die Gegnersuche, die den anderen Spielern angezeigt wird, Münzen zu gewinnen in den Ranglisten der Schuss-Challenge, die Zahl der Spieler, die gerade online sind, die Schuss-Challenge und ihre Ranglisten, Münzen und Käufe ohne Konto; Version 1.0.8: unsere eigene Werbung, neues Fenster „Personalisierte Werbung“, keine Google-Datensicherung mehr auf Android).
+			<a href="/confidentialite/">eigene Datenschutzerklärung</a>. Letzte Aktualisierung: 11. Dezember 2026 (Version 1.0.27: die Melde-E-Mail nennt auch die ID des Spielers; Version 1.0.26: Freunde und Freundesgruppe, Partien über mehrere Tage, Online-Spiel ohne Konto, Spieler blockieren und melden, die Zählung der Online-Spieler über Unity, eine Wertung pro Modus, die klassische Schuss-Challenge und die Zeit der Serie, unsere Videos zwischen den Partien nach einer Ablehnung, die Herkunft der Installation unter Android; Version 1.0.20: Google AdMob unter den Werbenetzwerken; unter Android das Einwilligungsformular von Google; auf dem iPhone die Tracking-Frage von Apple als einzige Frage zur Werbung; die kostenpflichtige Schuss-Challenge nach der ersten Serie des Tages; der Zeitpunkt deiner Wahl zur Werbung und auf dem iPhone deine Antwort auf Apples Frage zum Tracking, in der Statistik gezählt; Version 1.0.15: die Anwesenheit während des Online-Spiels, eine Werbung vor dem Finale eines Pokals, die laufende Ranglistenpartie, die Uhrzeit des Spiels, abgebrochene und fehlgeschlagene Anmeldungen in den Statistiken; die geöffneten Bildschirme und deine Wahl zur Werbung in den Statistiken; Version 1.0.14: die Gegnersuche, die den anderen Spielern angezeigt wird, Münzen zu gewinnen in den Ranglisten der Schuss-Challenge, die Zahl der Spieler, die gerade online sind, die Schuss-Challenge und ihre Ranglisten, Münzen und Käufe ohne Konto; Version 1.0.8: unsere eigene Werbung, neues Fenster „Personalisierte Werbung“, keine Google-Datensicherung mehr auf Android).
 		</p>
 		<p class="updated">
 			Dies ist eine Höflichkeitsübersetzung. Bei Abweichungen gilt die
@@ -170,8 +170,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Ranglisten, Ende einer Online-Partie, Karte eines Freundes). <strong>Blockieren</strong> blendet seine
 				Partien und Suchen aus, lehnt seine Einladungen ab und speichert seine Unity-Spieler-ID und seinen
 				Spitznamen in deinem Spielstand (und bei Unity Friends). <strong>Melden</strong> blockiert ihn ebenfalls,
-				blendet seinen Spitznamen auf deinem Handy aus und öffnet deine Mail-App mit einer E-Mail an uns, die nur
-				diesen Spitznamen enthält: Du schickst sie selbst ab. Optionen › „Blockierte Spieler“ hebt die
+				blendet seinen Spitznamen auf deinem Handy aus und öffnet deine Mail-App mit einer E-Mail an uns, die
+				diesen Spitznamen und seine Unity-Spieler-ID enthält, mit einer Zeile, in der du schreiben kannst, was er getan
+				hat: Du schickst sie selbst ab, und der Spieler erfährt nichts davon. Optionen › „Blockierte Spieler“ hebt die
 				Blockierung auf.
 			</p>
 			<p>
@@ -250,7 +251,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Unity (Multiplayer); die Mitglieder der Gruppe</td>
 						</tr>
 						<tr>
-							<td>Blockierte Spieler (Unity-ID, Spitzname); gemeldete Spitznamen</td>
+							<td>Blockierte Spieler (Unity-ID, Spitzname); gemeldete Spitznamen; in der Melde-E-Mail Spitzname und Unity-ID des gemeldeten Spielers und was du schreibst</td>
 							<td>Einem Spieler nicht mehr begegnen; einen Spitznamen entfernen lassen</td>
 							<td>Vertragserfüllung; berechtigtes Interesse</td>
 							<td>Unity (Cloud Save, Friends); die Meldung erreicht uns über deine Mail-App</td>
@@ -490,7 +491,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>dein Unity-Konto wird gelöscht, mit seiner Verknüpfung zu deinem Google- oder Apple-Konto;</li>
 				<li>die Kopie deines Spielstands auf dem Handy wird gelöscht;</li>
 				<li>deine Freundesliste, deine Anfragen (gesendete und erhaltene) und deine Blockierungen bei Unity Friends werden gelöscht;</li>
-				<li>deine Partien über mehrere Tage: Laufende gehen verloren, solche, die auf einen Gegner warten, werden gelöscht, und in den anderen werden deine ID und dein Spitzname gelöscht (sie verschwinden dann 30 Tage nach ihrem letzten Wurf);</li>
+				<li>deine Partien über mehrere Tage: Laufende gehen verloren, solche, die auf einen Gegner warten, werden gelöscht, und in den anderen werden deine ID und dein Spitzname gelöscht (sie verschwinden dann 30 Tage nach ihrem letzten Wurf; die verschlüsselten Sicherungen unserer Datenbank bewahren diese Daten 30 Tage länger auf);</li>
 				<li>Hast du dich mit Apple angemeldet, fragt ein Fenster von Apple noch einmal nach deiner Apple-ID; der Code, den es liefert, geht mit der Kennung der App an unsere Serverfunktion, die ihn an Apple weitergibt, um dem Spiel den Zugriff über „Mit Apple anmelden“ zu entziehen. Nichts wird gespeichert. Schließt du dieses Fenster, wird das Konto trotzdem gelöscht: Entziehe den Zugriff dann selbst (siehe unten).</li>
 			</ul>
 			<p>

@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Questa informativa riguarda <strong>l'app mobile Pétanque Game</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). Il gioco di pétanque del sito
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) e il resto del sito hanno una
-			<a href="/confidentialite/">propria informativa</a>. Ultimo aggiornamento: 9 dicembre 2026 (versione 1.0.26: gli amici e il gruppo di amici, le partite per corrispondenza, il gioco online senza account, bloccare e segnalare un giocatore, il conteggio dei giocatori online tramite Unity, un punteggio per modalità, la sfida di bocciata classica e il tempo della serie, i nostri video tra le partite dopo un rifiuto, la provenienza dell'installazione su Android; versione 1.0.20: Google AdMob tra i circuiti pubblicitari; su Android, il modulo di consenso di Google; su iPhone, la domanda di tracciamento di Apple come unica domanda sulla pubblicità; la sfida di bocciata a pagamento dopo la prima serie del giorno; il momento della tua scelta sulla pubblicità e, su iPhone, la tua risposta alla domanda di tracciamento di Apple, contati nelle statistiche; versione 1.0.15: la presenza durante il gioco online, una pubblicità prima della finale di una coppa, la partita classificata in corso, l'ora del gioco, gli accessi annullati e falliti nelle statistiche; le schermate aperte e la tua scelta sulla pubblicità nelle statistiche; versione 1.0.14: la ricerca di un avversario annunciata agli altri giocatori, monete in palio nelle classifiche della sfida di bocciata, il numero di giocatori collegati in questo momento, la sfida di bocciata e le sue classifiche, monete e acquisti senza account; versione 1.0.8: le nostre pubblicità, nuova finestra «Pubblicità personalizzata», niente più backup di Google su Android).
+			<a href="/confidentialite/">propria informativa</a>. Ultimo aggiornamento: 11 dicembre 2026 (versione 1.0.27: l'e-mail di segnalazione indica anche l'ID del giocatore; versione 1.0.26: gli amici e il gruppo di amici, le partite per corrispondenza, il gioco online senza account, bloccare e segnalare un giocatore, il conteggio dei giocatori online tramite Unity, un punteggio per modalità, la sfida di bocciata classica e il tempo della serie, i nostri video tra le partite dopo un rifiuto, la provenienza dell'installazione su Android; versione 1.0.20: Google AdMob tra i circuiti pubblicitari; su Android, il modulo di consenso di Google; su iPhone, la domanda di tracciamento di Apple come unica domanda sulla pubblicità; la sfida di bocciata a pagamento dopo la prima serie del giorno; il momento della tua scelta sulla pubblicità e, su iPhone, la tua risposta alla domanda di tracciamento di Apple, contati nelle statistiche; versione 1.0.15: la presenza durante il gioco online, una pubblicità prima della finale di una coppa, la partita classificata in corso, l'ora del gioco, gli accessi annullati e falliti nelle statistiche; le schermate aperte e la tua scelta sulla pubblicità nelle statistiche; versione 1.0.14: la ricerca di un avversario annunciata agli altri giocatori, monete in palio nelle classifiche della sfida di bocciata, il numero di giocatori collegati in questo momento, la sfida di bocciata e le sue classifiche, monete e acquisti senza account; versione 1.0.8: le nostre pubblicità, nuova finestra «Pubblicità personalizzata», niente più backup di Google su Android).
 		</p>
 		<p class="updated">
 			Questa è una traduzione di cortesia. In caso di discordanza, prevale la
@@ -170,7 +170,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				partite e le sue ricerche, rifiuta i suoi inviti e conserva il suo identificativo di giocatore Unity e il
 				suo nickname nei tuoi progressi (e presso Unity Friends). <strong>Segnala</strong> lo blocca anche,
 				nasconde il suo nickname sul tuo telefono e apre la tua app di posta con un'e-mail per noi che contiene
-				solo quel nickname: sei tu a inviarla. Opzioni › «Giocatori bloccati» li sblocca.
+				quel nickname e il suo ID giocatore Unity, con una riga per dire cosa ha fatto: sei tu a inviarla, e il
+				giocatore non ne sa nulla. Opzioni › «Giocatori bloccati» li sblocca.
 			</p>
 			<p>
 				Non ci sono <strong>né chat, né voce, né messaggi che scrivi tu</strong>: tra amici passano solo gli
@@ -248,7 +249,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Unity (Multiplayer); i membri del gruppo</td>
 						</tr>
 						<tr>
-							<td>Giocatori bloccati (identificativo Unity, nickname); nickname segnalati</td>
+							<td>Giocatori bloccati (identificativo Unity, nickname); nickname segnalati; nell'e-mail di segnalazione, il nickname e l'identificativo Unity del giocatore segnalato e ciò che scrivi</td>
 							<td>Non incrociare più un giocatore; far rimuovere un nickname</td>
 							<td>Esecuzione del contratto; legittimo interesse</td>
 							<td>Unity (Cloud Save, Friends); l'e-mail di segnalazione ci arriva dalla tua app di posta</td>
@@ -488,7 +489,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>il tuo account Unity viene cancellato, insieme al suo collegamento con il tuo account Google o Apple;</li>
 				<li>la copia dei tuoi progressi sul telefono viene cancellata;</li>
 				<li>la tua lista di amici, le tue richieste (inviate e ricevute) e i tuoi blocchi presso Unity Friends vengono cancellati;</li>
-				<li>le tue partite per corrispondenza: quelle in corso sono perse, quelle che aspettavano un avversario vengono cancellate, e nelle altre il tuo identificativo e il tuo nickname vengono cancellati (spariscono poi 30 giorni dopo la loro ultima mossa);</li>
+				<li>le tue partite per corrispondenza: quelle in corso sono perse, quelle che aspettavano un avversario vengono cancellate, e nelle altre il tuo identificativo e il tuo nickname vengono cancellati (spariscono poi 30 giorni dopo la loro ultima mossa; i backup cifrati del nostro database conservano questi dati per altri 30 giorni);</li>
 				<li>se avevi fatto l'accesso con Apple, una finestra di Apple ti chiede di nuovo il tuo ID Apple; il codice che fornisce viene inviato, con l'identificativo dell'app, alla nostra funzione server, che lo consegna ad Apple per revocare al gioco l'accesso «Accedi con Apple». Non viene conservato nulla. Se chiudi quella finestra, l'account viene eliminato comunque: revoca allora tu l'accesso (vedi sotto).</li>
 			</ul>
 			<p>

@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Esta política se refiere a <strong>la aplicación móvil Pétanque Game</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). El juego de petanca del sitio web
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) y el resto del sitio tienen su
-			<a href="/confidentialite/">propia política</a>. Última actualización: 9 de diciembre de 2026 (versión 1.0.26: los amigos y el grupo de amigos, las partidas por turnos, el juego en línea sin cuenta, bloquear y denunciar a un jugador, el recuento de los jugadores conectados a través de Unity, una puntuación por modo, el desafío de tiro clásico y el tiempo de la serie, nuestros vídeos entre partidas tras un rechazo, el origen de la instalación en Android; versión 1.0.20: Google AdMob entre las redes; en Android, el formulario de consentimiento de Google; en iPhone, la pregunta de seguimiento de Apple como única pregunta sobre la publicidad; el desafío de tiro de pago tras la primera serie del día; el momento de tu elección sobre la publicidad y, en iPhone, tu respuesta a la pregunta de seguimiento de Apple, contados en las estadísticas; versión 1.0.15: la presencia durante el juego en línea, un anuncio antes de la final de una copa, la partida clasificatoria en curso, la hora del juego, las cancelaciones y los fallos de inicio de sesión en las estadísticas; las pantallas abiertas y tu elección sobre la publicidad, contadas en las estadísticas; versión 1.0.14: la búsqueda de rival anunciada a los demás jugadores, monedas en juego en las clasificaciones del desafío de tiro, el número de jugadores conectados en este momento, el desafío de tiro y sus clasificaciones, monedas y compras sin cuenta; versión 1.0.8: nuestros propios anuncios, nueva ventana «Publicidad personalizada», ya sin copia de seguridad de Google en Android).
+			<a href="/confidentialite/">propia política</a>. Última actualización: 11 de diciembre de 2026 (versión 1.0.27: el correo de denuncia también da el identificador del jugador; versión 1.0.26: los amigos y el grupo de amigos, las partidas por turnos, el juego en línea sin cuenta, bloquear y denunciar a un jugador, el recuento de los jugadores conectados a través de Unity, una puntuación por modo, el desafío de tiro clásico y el tiempo de la serie, nuestros vídeos entre partidas tras un rechazo, el origen de la instalación en Android; versión 1.0.20: Google AdMob entre las redes; en Android, el formulario de consentimiento de Google; en iPhone, la pregunta de seguimiento de Apple como única pregunta sobre la publicidad; el desafío de tiro de pago tras la primera serie del día; el momento de tu elección sobre la publicidad y, en iPhone, tu respuesta a la pregunta de seguimiento de Apple, contados en las estadísticas; versión 1.0.15: la presencia durante el juego en línea, un anuncio antes de la final de una copa, la partida clasificatoria en curso, la hora del juego, las cancelaciones y los fallos de inicio de sesión en las estadísticas; las pantallas abiertas y tu elección sobre la publicidad, contadas en las estadísticas; versión 1.0.14: la búsqueda de rival anunciada a los demás jugadores, monedas en juego en las clasificaciones del desafío de tiro, el número de jugadores conectados en este momento, el desafío de tiro y sus clasificaciones, monedas y compras sin cuenta; versión 1.0.8: nuestros propios anuncios, nueva ventana «Publicidad personalizada», ya sin copia de seguridad de Google en Android).
 		</p>
 		<p class="updated">
 			Esta es una traducción de cortesía. En caso de discrepancia, prevalece la
@@ -168,8 +168,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				final de una partida en línea, ficha de un amigo). <strong>Bloquear</strong> oculta sus partidas y sus
 				búsquedas, rechaza sus invitaciones, y guarda su identificador de jugador de Unity y su apodo en tu
 				progreso (y en Unity Friends). <strong>Denunciar</strong> también lo bloquea, oculta su apodo en tu
-				teléfono y abre tu aplicación de correo con un mensaje para nosotros que solo contiene ese apodo: eres tú
-				quien lo envía. Opciones › «Jugadores bloqueados» los desbloquea.
+				teléfono y abre tu aplicación de correo con un mensaje para nosotros que contiene ese apodo y su identificador de jugador de Unity, con una línea para contar qué hizo: eres tú
+				quien lo envía, y el jugador no se entera. Opciones › «Jugadores bloqueados» los desbloquea.
 			</p>
 			<p>
 				No hay <strong>ni chat, ni voz, ni mensajes que escribas tú</strong>: entre amigos, solo pasan las
@@ -247,7 +247,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Unity (Multiplayer); los miembros del grupo</td>
 						</tr>
 						<tr>
-							<td>Jugadores bloqueados (identificador Unity, apodo); apodos denunciados</td>
+							<td>Jugadores bloqueados (identificador Unity, apodo); apodos denunciados; en el correo de denuncia, el apodo y el identificador Unity del jugador denunciado y lo que escribas</td>
 							<td>Dejar de cruzarte con un jugador; que se retire un apodo</td>
 							<td>Ejecución del contrato; interés legítimo</td>
 							<td>Unity (Cloud Save, Friends); el correo de denuncia nos llega a través de tu aplicación de correo</td>
@@ -484,7 +484,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>tu cuenta de Unity se borra, con su vínculo a tu cuenta de Google o Apple;</li>
 				<li>la copia de tu progreso en el teléfono se borra;</li>
 				<li>tu lista de amigos, tus solicitudes (enviadas y recibidas) y tus bloqueos en Unity Friends se borran;</li>
-				<li>tus partidas por turnos: las que están en curso se pierden, las que esperaban un rival se borran, y en las demás se borran tu identificador y tu apodo (después desaparecen 30 días tras su último lanzamiento);</li>
+				<li>tus partidas por turnos: las que están en curso se pierden, las que esperaban un rival se borran, y en las demás se borran tu identificador y tu apodo (después desaparecen 30 días tras su último lanzamiento; las copias de seguridad cifradas de nuestra base conservan estos datos 30 días más);</li>
 				<li>si te conectaste con Apple, una ventana de Apple te vuelve a pedir tu ID de Apple; el código que da se envía, con el identificador de la aplicación, a nuestra función de servidor, que se lo entrega a Apple para retirar al juego su acceso «Iniciar sesión con Apple». No se guarda nada. Si cierras esa ventana, la cuenta se elimina igualmente: retira entonces tú el acceso (ver más abajo).</li>
 			</ul>
 			<p>

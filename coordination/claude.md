@@ -4621,3 +4621,15 @@
   et liens OK), captures avant/après.
 - 23:45 : commité sur la branche locale early-store-tap, non poussé : la mise en ligne attend la parole de Raphaël.
   Statut : terminé. Réservations libérées.
+## 2026-12-11 — Pétanque Game : politique 1.0.28 (mail de signalement, sauvegardes) (session PetanqueGame)
+- Statut : en cours (2026-12-11T01:34+01:00). Demande de l'utilisateur : Raphaël (via le Producer) : lignes de
+  confidentialité de la 1.0.28, identifiant du signalement et 30 jours de sauvegardes
+- Réservations actives : `src/pages/petanque-game/confidentialite.astro`,
+  `src/pages/en/petanque-game/confidentialite.astro`, `src/pages/es/petanque-game/confidentialite.astro`,
+  `src/pages/de/petanque-game/confidentialite.astro`, `src/pages/it/petanque-game/confidentialite.astro`.
+- Ressources : serveur de dev sur le port 4337 ; eslint, `astro check`. Build annoncé ici avant.
+- 01:39 : 5 langues : le mail de signalement donne le pseudo, l'identifiant Unity et une ligne libre ; tableau des
+  données ; §11 : les sauvegardes chiffrées gardent les parties en différé 30 jours de plus ; date 11/12 (version
+  1.0.27). astro check 0 erreur, captures FR et DE sans erreur console.
+- 01:39 : commité et poussé sur la branche pg-privacy-1028 (pas main) : mes 5 fichiers et cette section ; à pousser sur
+  main à la sortie de la 1.0.28, sur la parole de Raphaël. Statut : terminé. Réservations libérées.

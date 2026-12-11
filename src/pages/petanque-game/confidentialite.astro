@@ -30,7 +30,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			Cette politique concerne <strong>l'application mobile Pétanque Game</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). Le jeu de pétanque du site
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) et le reste du site ont leur
-			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 9 décembre 2026 (version 1.0.26&nbsp;: les amis et le groupe d'amis, les parties en différé, le jeu en ligne sans compte, bloquer et signaler un joueur, le compte des joueurs en ligne par Unity, une note par mode, le défi de tir classique et le temps de la série, nos vidéos entre les parties après un refus, la provenance de l'installation sur Android&nbsp;; version 1.0.20&nbsp;: Google AdMob parmi les régies&nbsp;; sur Android, le formulaire de consentement de Google&nbsp;; sur iPhone, la question de suivi d'Apple comme seule question sur la publicité&nbsp;; le défi de tir payant après la première série du jour&nbsp;; le moment de ton choix sur la publicité et, sur iPhone, ta réponse à la question de suivi d'Apple, comptés dans les statistiques&nbsp;; version 1.0.15&nbsp;: la présence pendant le jeu en ligne, une publicité avant la finale d'une coupe, la partie classée en cours, l'heure du jeu, les annulations et les échecs de connexion dans les statistiques&nbsp;; les écrans ouverts et ton choix sur la publicité, comptés dans les statistiques&nbsp;; version 1.0.14&nbsp;: la recherche d'un adversaire annoncée aux autres joueurs, les pièces à gagner aux classements du défi de tir, le nombre de joueurs en ligne en ce moment, le défi de tir et ses classements, les pièces et les achats sans compte&nbsp;; version 1.0.8&nbsp;: nos propres publicités, nouvelle fenêtre «&nbsp;Publicité personnalisée&nbsp;», plus de sauvegarde Google sur Android).
+			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 11 décembre 2026 (version 1.0.27&nbsp;: le mail de signalement donne aussi l'identifiant du joueur&nbsp;; version 1.0.26&nbsp;: les amis et le groupe d'amis, les parties en différé, le jeu en ligne sans compte, bloquer et signaler un joueur, le compte des joueurs en ligne par Unity, une note par mode, le défi de tir classique et le temps de la série, nos vidéos entre les parties après un refus, la provenance de l'installation sur Android&nbsp;; version 1.0.20&nbsp;: Google AdMob parmi les régies&nbsp;; sur Android, le formulaire de consentement de Google&nbsp;; sur iPhone, la question de suivi d'Apple comme seule question sur la publicité&nbsp;; le défi de tir payant après la première série du jour&nbsp;; le moment de ton choix sur la publicité et, sur iPhone, ta réponse à la question de suivi d'Apple, comptés dans les statistiques&nbsp;; version 1.0.15&nbsp;: la présence pendant le jeu en ligne, une publicité avant la finale d'une coupe, la partie classée en cours, l'heure du jeu, les annulations et les échecs de connexion dans les statistiques&nbsp;; les écrans ouverts et ton choix sur la publicité, comptés dans les statistiques&nbsp;; version 1.0.14&nbsp;: la recherche d'un adversaire annoncée aux autres joueurs, les pièces à gagner aux classements du défi de tir, le nombre de joueurs en ligne en ce moment, le défi de tir et ses classements, les pièces et les achats sans compte&nbsp;; version 1.0.8&nbsp;: nos propres publicités, nouvelle fenêtre «&nbsp;Publicité personnalisée&nbsp;», plus de sauvegarde Google sur Android).
 		</p>
 
 		<div class="summary">
@@ -164,8 +164,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				d'une partie en ligne, fiche d'un ami). <strong>Bloquer</strong> cache ses parties et ses recherches,
 				refuse ses invitations, et garde son identifiant de joueur Unity et son pseudo dans ta progression (et
 				chez Unity Friends). <strong>Signaler</strong> le bloque aussi, cache son pseudo sur ton téléphone et
-				ouvre ta messagerie avec un mail pour nous qui contient seulement ce pseudo&nbsp;: c'est toi qui
-				l'envoies. Options › «&nbsp;Joueurs bloqués&nbsp;» les débloque.
+				ouvre ta messagerie avec un mail pour nous qui contient ce pseudo et son identifiant de joueur Unity, et une ligne
+				où tu peux dire ce qu'il a fait&nbsp;: c'est toi qui l'envoies, et le joueur n'en sait rien. Options › «&nbsp;Joueurs bloqués&nbsp;» les débloque.
 			</p>
 			<p>
 				Il n'y a <strong>ni chat, ni voix, ni message que tu écris</strong>&nbsp;: entre amis, seules passent les
@@ -243,7 +243,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 							<td>Unity (Multiplayer)&nbsp;; les membres du groupe</td>
 						</tr>
 						<tr>
-							<td>Joueurs bloqués (identifiant Unity, pseudo)&nbsp;; pseudos signalés</td>
+							<td>Joueurs bloqués (identifiant Unity, pseudo)&nbsp;; pseudos signalés&nbsp;; dans le mail de signalement, le pseudo et l'identifiant Unity du joueur signalé et ce que tu y écris</td>
 							<td>Ne plus croiser un joueur&nbsp;; faire retirer un pseudo</td>
 							<td>Exécution du contrat&nbsp;; intérêt légitime</td>
 							<td>Unity (Cloud Save, Friends)&nbsp;; le mail de signalement nous arrive par ta messagerie</td>
@@ -483,7 +483,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>ton compte Unity est effacé, avec son lien vers ton compte Google ou Apple&nbsp;;</li>
 				<li>la copie de ta progression sur le téléphone est effacée&nbsp;;</li>
 				<li>ta liste d'amis, tes demandes (envoyées et reçues) et tes blocages chez Unity Friends sont effacés&nbsp;;</li>
-				<li>tes parties en différé&nbsp;: celles en cours sont perdues, celles qui attendaient un adversaire sont effacées, et dans les autres ton identifiant et ton pseudo sont effacés (elles disparaissent ensuite 30 jours après leur dernier coup)&nbsp;;</li>
+				<li>tes parties en différé&nbsp;: celles en cours sont perdues, celles qui attendaient un adversaire sont effacées, et dans les autres ton identifiant et ton pseudo sont effacés (elles disparaissent ensuite 30 jours après leur dernier coup&nbsp;; les sauvegardes chiffrées de notre base gardent ces données 30 jours de plus)&nbsp;;</li>
 				<li>si tu t'étais connecté avec Apple, une fenêtre d'Apple te redemande ton identifiant&nbsp;; le code qu'elle donne part, avec l'identifiant de l'application, vers notre fonction serveur, qui le remet à Apple pour retirer au jeu son accès «&nbsp;Se connecter avec Apple&nbsp;». Rien n'est gardé. Si tu fermes cette fenêtre, le compte est supprimé quand même&nbsp;: retire alors l'accès toi-même (voir plus bas).</li>
 			</ul>
 			<p>

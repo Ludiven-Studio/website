@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Pétanque Game mobile app</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). The pétanque game on the website
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) and the rest of the website have their
-			<a href="/confidentialite/">own policy</a>. Last updated: 9 December 2026 (version 1.0.26: friends and friends' parties, games over days, online play without an account, blocking and reporting a player, the count of players online through Unity, one rating per mode, the classic shooting challenge and the series' time, our videos between games after a refusal, where the install came from on Android; version 1.0.20: Google AdMob among the ad networks; on Android, Google's consent form; on iPhone, Apple's tracking question as the only question about ads; the paid shooting challenge after the day's first series; when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics; version 1.0.15: presence during online play, an ad before a cup final, the rated match under way, the game's own time, sign-in cancels and failures in the statistics; the screens opened and your choice about ads, counted in the statistics; version 1.0.14: the opponent search shown to the other players, coins to win in the shooting challenge rankings, the number of players online right now, the shooting challenge and its rankings, coins and purchases without an account; version 1.0.8: our own ads, new "Personalised advertising" window, no more Google backup on Android).
+			<a href="/confidentialite/">own policy</a>. Last updated: 11 December 2026 (version 1.0.27: the report email also gives the player's ID; version 1.0.26: friends and friends' parties, games over days, online play without an account, blocking and reporting a player, the count of players online through Unity, one rating per mode, the classic shooting challenge and the series' time, our videos between games after a refusal, where the install came from on Android; version 1.0.20: Google AdMob among the ad networks; on Android, Google's consent form; on iPhone, Apple's tracking question as the only question about ads; the paid shooting challenge after the day's first series; when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics; version 1.0.15: presence during online play, an ad before a cup final, the rated match under way, the game's own time, sign-in cancels and failures in the statistics; the screens opened and your choice about ads, counted in the statistics; version 1.0.14: the opponent search shown to the other players, coins to win in the shooting challenge rankings, the number of players online right now, the shooting challenge and its rankings, coins and purchases without an account; version 1.0.8: our own ads, new "Personalised advertising" window, no more Google backup on Android).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -165,7 +165,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				online game, a friend's card). <strong>Block</strong> hides their games and searches, refuses their
 				invitations, and keeps their Unity player ID and name in your progress (and at Unity Friends).
 				<strong>Report</strong> also blocks them, hides their name on your phone and opens your mail app with an
-				email to us holding only that name: you send it. Options › "Blocked players" unblocks them.
+				email to us holding that name and their Unity player ID, with a line where you can say what they did: you
+				send it, and the player is not told. Options › "Blocked players" unblocks them.
 			</p>
 			<p>
 				There is <strong>no chat, no voice and no message you write</strong>: between friends only the game's
@@ -242,7 +243,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Unity (Multiplayer); the members of the party</td>
 						</tr>
 						<tr>
-							<td>Blocked players (Unity ID, name); reported names</td>
+							<td>Blocked players (Unity ID, name); reported names; in the report email, the reported player's name and Unity ID and what you write</td>
 							<td>No longer meeting a player; having a name removed</td>
 							<td>Performance of the contract; legitimate interest</td>
 							<td>Unity (Cloud Save, Friends); the report email reaches us through your mail app</td>
@@ -475,7 +476,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your Unity account is erased, with its link to your Google or Apple account;</li>
 				<li>the copy of your progress on the phone is erased;</li>
 				<li>your friends list, your requests (sent and received) and your blocks at Unity Friends are erased;</li>
-				<li>your games over days: those under way are lost, those waiting for an opponent are erased, and in the others your ID and your name are erased (they then go 30 days after their last throw);</li>
+				<li>your games over days: those under way are lost, those waiting for an opponent are erased, and in the others your ID and your name are erased (they then go 30 days after their last throw; our database's encrypted backups keep this data for 30 more days);</li>
 				<li>if you signed in with Apple, an Apple window asks for your Apple ID again; the code it gives goes, with the app's identifier, to our server function, which hands it to Apple to remove the game's "Sign in with Apple" access. Nothing is kept. If you close that window, the account is deleted anyway: then remove the access yourself (see below).</li>
 			</ul>
 			<p>
