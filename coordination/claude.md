@@ -4603,3 +4603,21 @@
 - 14:15 : build complet OK (279 pages, 0 erreur, précache 467 et liens 308 OK).
 - 14:15 : commité et poussé à la demande de l'utilisateur (« ok oui il faut sortir la version 28 » de Raphaël relayé
   par le Producer) : ma page et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pages des applis : un appui sur le store compté et marqué dès le premier affichage (session website)
+- Statut : en cours (2026-12-11T23:27+01:00). Demande de l'utilisateur : (décision de Raphaël relayée par le Producer,
+  11-12 ~23:40 : « Corriger seulement ») script en ligne qui marque les liens des stores et compte store_click dès le
+  premier affichage, sans test A/B ; branche sans pousser
+- Réservations actives : `src/layouts/BaseLayout.astro`, `src/lib/storeCampaign*.ts`,
+  `scripts/check-early-store-tap.mjs`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 23:33 : Lancement du build complet dans le worktree early-tap (écrit dist/, .astro/, public/vendor/ de ce worktree)…
+- 23:45 : script en ligne de la tête (storeCampaignEarly.ts) : marque le lien du store tapé avant le module et garde le
+  premier appui, que le module compte une fois ; store_click attend Umami (trackSoon). vitest 31/31 (dont la parité
+  avec withCampaign), check-early-store-tap.mjs OK (appui au premier affichage, Android ralenti : Play ouvert avec
+  referrer=utm_…, un seul store_click sur deux appuis). Puis, sur la demande de Raphaël relayée (« il faut aussi
+  remettre le bouton officiel ») : badges officiels Google Play / App Store à la place du bouton jaune dans
+  GameDownload.astro (Pétanque Game ; Dragon's Gems a déjà les badges officiels). Build complet OK (0 erreur, précache
+  et liens OK), captures avant/après.
+- 23:45 : commité sur la branche locale early-store-tap, non poussé : la mise en ligne attend la parole de Raphaël.
+  Statut : terminé. Réservations libérées.
