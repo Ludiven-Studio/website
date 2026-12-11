@@ -2,6 +2,7 @@
 // links, count each click on one. Links added later (React islands) are fixed when clicked.
 import { cleanUtm, clickData, deviceOs, dlKey, readUtm, storeOf, visitData, visitSource, withCampaign, type Utm } from './storeCampaign';
 import { trackEvent } from './analytics';
+import type { EarlyStore } from './storeCampaignEarly';
 
 const KEY = 'ludiven-utm';
 
@@ -40,19 +41,26 @@ export function startStoreCampaign(): void {
 		if (next !== a.href) a.href = next;
 	};
 	document.querySelectorAll<HTMLAnchorElement>('a[href*="play.google.com"], a[href*="apps.apple.com"]').forEach(fix);
-	// One tap counted per page load, so taps over visits is a share of visits.
+	// One tap counted per page load, so taps over visits is a share of visits. Umami may still be loading: trackSoon.
 	let counted = false;
-	const onClick = (e: MouseEvent) => {
-		const a = (e.target as Element | null)?.closest?.('a');
-		if (!a) return;
-		const s = storeOf(a.href);
-		if (!s) return;
-		fix(a);
-		if (counted) return;
+	const count = (href: string) => {
+		const s = storeOf(href);
+		if (!s || counted) return;
 		counted = true;
 		const data = clickData(s, utm, lang, location.pathname, os);
 		if (dlApp === s.app) Object.assign(data, { src, dl: dlKey(dlApp, src, os) });
-		trackEvent('store_click', data);
+		trackSoon('store_click', data);
+	};
+	// A tap made before this module ran: the head's inline script tagged the link and kept it (storeCampaignEarly.ts).
+	const w = window as unknown as { __ludivenStore?: EarlyStore };
+	const early = (w.__ludivenStore ??= {});
+	early.ready = true;
+	if (early.tap) count(early.tap);
+	const onClick = (e: MouseEvent) => {
+		const a = (e.target as Element | null)?.closest?.('a');
+		if (!a || !storeOf(a.href)) return;
+		fix(a);
+		count(a.href);
 	};
 	document.addEventListener('click', onClick, true);
 	document.addEventListener('auxclick', onClick, true);

@@ -9,6 +9,7 @@ import Footer from '../components/Footer.astro';
 import GameFullscreen from '../components/GameFullscreen.astro';
 import TabBar from '../components/TabBar.astro';
 import { games } from '../data/games';
+import { earlyStoreScript } from '../lib/storeCampaignEarly';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -82,6 +83,8 @@ if (path === '/' || path === '') {
 <html lang={lang}>
 	<head>
 		<MainHead title={title} description={description} image={ogImage} type={type} noindex={noindex || unlisted} lang={lang} altLang={altLang} alternates={alternates} canonical={canonical} />
+		{/* Store taps before the deferred modules run: tagged with the campaign and kept to be counted. */}
+		<script is:inline set:html={earlyStoreScript()} />
 		{jsonLd && <script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />}
 	</head>
 	<body class:list={{ 'has-tabbar': tabBar }}>
