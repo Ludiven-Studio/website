@@ -4633,3 +4633,16 @@
   1.0.27). astro check 0 erreur, captures FR et DE sans erreur console.
 - 01:39 : commité et poussé sur la branche pg-privacy-1028 (pas main) : mes 5 fichiers et cette section ; à pousser sur
   main à la sortie de la 1.0.28, sur la parole de Raphaël. Statut : terminé. Réservations libérées.
+
+## 2026-12-12 — Pétanque Game : politique 1.0.29 (champs de match_end) (session PetanqueGame)
+- Statut : en cours (2026-12-12T10:54+01:00). Demande de l'utilisateur : Raphaël (via le Producer, « Oui, fusionner et
+  préparer ») : préparer la 1.0.29 ; la fin d'une partie envoie aussi le format et le genre d'adversaire
+- Réservations actives : `src/pages/petanque-game/confidentialite.astro`,
+  `src/pages/en/petanque-game/confidentialite.astro`, `src/pages/es/petanque-game/confidentialite.astro`,
+  `src/pages/de/petanque-game/confidentialite.astro`, `src/pages/it/petanque-game/confidentialite.astro`.
+- Ressources : serveur de dev sur le port 4339 ; eslint, `astro check`. Build annoncé ici avant.
+- 11:10 : 5 langues : match_start / match_end disent, à la fin, depuis la 1.0.29, le format et le genre d'adversaire
+  (noms des formats repris du jeu) ; ligne de mise à jour au 12/12, version 1.0.29. eslint OK, astro check 0 erreur,
+  captures FR et DE sans erreur console.
+- 11:10 : commité et poussé sur la branche pg-privacy-1029 (pas main) : mes 5 fichiers et cette section ; à pousser sur
+  main à la sortie de la 1.0.29, sur la parole de Raphaël. Statut : terminé. Réservations libérées.
