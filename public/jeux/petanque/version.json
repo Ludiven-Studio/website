@@ -1,7 +1,7 @@
 {
-  "latest_android": "1.0.26",
-  "latest_ios": "1.0.26",
-  "min": "1.0.0",
+  "latest_android": "1.0.28",
+  "latest_ios": "1.0.28",
+  "min": "1.0.26",
   "online_min_android": "1.0.26",
   "online_min_ios": "1.0.26",
   "presence": "lobby",
