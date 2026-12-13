@@ -1186,3 +1186,37 @@ describe('LevelPlay answers', () => {
 		expect(cache.rows.size).toBe(0);
 	});
 });
+
+describe('the versions action', () => {
+	const SITE = '0b9e5a39-7b2c-4c49-9d0c-3f1f2d6a8e11';
+	const extraFirst = { id: SITE, name: 'Pétanque Game', domain: 'com.ludivenstudio.petanquegame' };
+
+	it.each([30, 14, 7, 3, 1])('reads hosts, OS and app_version over the last %i days only', async (days) => {
+		const { fetchFn, calls } = fakeUmami(3, { extraFirst });
+		const res = await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'versions', site: SITE, days }));
+		expect(res.status).toBe(200);
+		const body = await res.json() as { days: number; errors: string[]; cached: boolean };
+		expect([body.days, body.errors, body.cached]).toEqual([days, [], false]);
+		const reads = calls.filter((c) => c.includes(`/websites/${SITE}/`));
+		expect(reads.length).toBeGreaterThan(2);
+		for (const c of reads) {
+			const q = new URLSearchParams(c.split('?')[1]);
+			expect([Number(q.get('startAt')), Number(q.get('endAt'))]).toEqual([NOW.getTime() - days * 86_400_000, NOW.getTime()]);
+		}
+	});
+
+	it('refuses a period not on the card and a site that is not an id, and caches each period apart', async () => {
+		const { fetchFn, calls } = fakeUmami(3, { extraFirst });
+		const cache = fakeCache();
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW });
+		expect((await handle(post({ action: 'versions', site: SITE, days: 28 }))).status).toBe(400);
+		expect((await handle(post({ action: 'versions', site: 'w-pg', days: 7 }))).status).toBe(400);
+		expect((await handle(post({ action: 'versions', site: '11111111-2222-3333-4444-555555555555', days: 7 }))).status).toBe(404);
+		await handle(post({ action: 'versions', site: SITE, days: 7 }));
+		const after7 = calls.length;
+		expect(((await (await handle(post({ action: 'versions', site: SITE, days: 7 }))).json()) as { cached: boolean }).cached).toBe(true);
+		expect(calls.length).toBe(after7);
+		expect(((await (await handle(post({ action: 'versions', site: SITE, days: 3 }))).json()) as { cached: boolean }).cached).toBe(false);
+		expect([...cache.rows.keys()].filter((k) => k.startsWith('versions:'))).toEqual([`versions:${SITE}:7`, `versions:${SITE}:3`]);
+	});
+});

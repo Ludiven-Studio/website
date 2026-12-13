@@ -184,11 +184,11 @@ export function storeVersions(counts) {
 	return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => (a.key === b.key ? 0 : versionAtMost(a.key, b.key) ? 1 : -1));
 }
 
-/** The launches of the store builds per app version over 28 days (app_open.app_version, sent by every event of the
+/** The launches of the store builds per app version over 28 days (or `days`) (app_open.app_version, sent by every event of the
  *  Ludiven template), then per platform with Umami's OS filter. A store build's hostname is its bundle id, a test
  *  build's ends in .dev or .beta: each store host is read with Umami's host filter (host in v2, hostname in v3) and
  *  summed. Launches, not players. */
-export async function readVersions(values, osVisitors, hosts, domain, errors) {
+export async function readVersions(values, osVisitors, hosts, domain, errors, days = 28) {
 	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !/\.(dev|beta)$/i.test(h));
 	const storeHosts = listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
 	if (!storeHosts.length) return null;
@@ -202,7 +202,7 @@ export async function readVersions(values, osVisitors, hosts, domain, errors) {
 	const tests = (hosts ?? []).some((h) => /\.(dev|beta)$/i.test(h.key) && h.count > 0);
 	const allBuilds = all !== null && total(all) > 0 && (tests || storeHosts.length > 1) && total(store) >= total(all);
 	if (allBuilds) errors.push('app_version: Umami did not filter by host, test builds included');
-	const versions = { days: 28, total: storeVersions(allBuilds ? all : store), platforms: null, allBuilds };
+	const versions = { days, total: storeVersions(allBuilds ? all : store), platforms: null, allBuilds };
 	if (allBuilds) return versions;
 	const byPlatform = new Map();
 	for (const { key } of osVisitors ?? []) {
@@ -590,6 +590,38 @@ export async function projectFigures(env, fetchFn, now, siteId) {
 	const { u, sites } = await umamiSites(env, fetchFn);
 	const site = sites.find((s) => String(s.id) === siteId);
 	return site ? projectStats(projectApi(u, site.id), site, now) : null;
+}
+
+// The periods of the « Versions en usage » card, in days.
+export const VERSION_DAYS = [30, 14, 7, 3, 1];
+export const VERSIONS_KEY = 'versions:';
+
+/** readVersions over the last `days` for one website the Umami user sees: hosts and OS read over the same window;
+ *  null for any other id. */
+export async function versionFigures(env, fetchFn, now, siteId, days) {
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const site = sites.find((s) => String(s.id) === siteId);
+	if (!site) return null;
+	const id = encodeURIComponent(site.id);
+	const r = { startAt: now.getTime() - days * DAY, endAt: now.getTime() };
+	const errors = [];
+	const safe = async (what, fn) => {
+		try {
+			return await fn();
+		} catch (e) {
+			errors.push(`${what}: ${String(e?.message ?? e).slice(0, 240)}`);
+			return null;
+		}
+	};
+	const metrics = (type) => u.get(`/websites/${id}/metrics?${query({ ...r, type })}`).then(readCounts);
+	const values = (event, property, filters = {}) => safe(`${event}.${property}${filters.os ? ` (${filters.os})` : ''}`, async () =>
+		readCounts(await u.get(`/websites/${id}/event-data/values?${query({ ...r, event, eventName: event, propertyName: property, ...filters })}`)));
+	const [hosts, os] = await Promise.all([
+		safe('hosts', async () => (await metrics('hostname').catch(() => null)) ?? metrics('host')),
+		safe('os', () => metrics('os')),
+	]);
+	const versions = await readVersions(values, os, hosts, site.domain, errors, days);
+	return { generatedAt: now.toISOString(), days, versions, errors };
 }
 
 /** The whole overview: every website the Umami user sees, then each one's figures. */
@@ -1247,6 +1279,25 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, ran
 			let data;
 			try {
 				data = await projectFigures(env, fetchFn, at, site);
+			} catch (e) {
+				return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			}
+			if (!data) return json({ error: 'unknown site' }, 404);
+			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
+		if (body?.action === 'versions') {
+			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
+			const days = VERSION_DAYS.includes(body.days) ? body.days : null;
+			if (!site || !days) return json({ error: 'bad site or days' }, 400);
+			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
+			const at = now();
+			const key = `${VERSIONS_KEY}${site}:${days}`;
+			const hit = await kept(key, PROJECT_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
+			let data;
+			try {
+				data = await versionFigures(env, fetchFn, at, site, days);
 			} catch (e) {
 				return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
 			}

@@ -36,6 +36,7 @@ describe('launches per app version', () => {
 		const values = async (_e: string, _p: string, f: F = {}) => (!f.host ? [{ key: '2.0.0', count: 9 }] : f.host === 'a.ios' ? [{ key: '2.0.0', count: 3 }] : [{ key: '2.0.0', count: 5 }]);
 		const v = await readVersions(values, null, [{ key: 'a.android', count: 5 }, { key: 'a.ios', count: 3 }], 'a.android', []);
 		expect(v?.total).toEqual([{ key: '2.0.0', count: 8 }]);
+		expect((await readVersions(values, null, [{ key: 'a.android', count: 5 }], 'a.android', [], 3))?.days).toBe(3);
 	});
 
 	it('says so when Umami ignores the host filter, and when it ignores the OS filter', async () => {
