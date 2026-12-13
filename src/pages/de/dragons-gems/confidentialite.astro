@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Diese Erklärung betrifft <strong>die Handy-App Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) und ihre Ranglisten, die sie mit dem Spiel auf der Website teilt
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Die übrige Website hat eine
-			<a href="/confidentialite/">eigene Datenschutzerklärung</a> (auf Französisch). Letzte Aktualisierung: 13. Dezember 2026 (Version 1.4.0: Google AdMob unter den Werbenetzwerken; das Einwilligungsformular von Google, unter Android und, nach der Frage von Apple, auf dem iPhone; die Android- und iCloud-Sicherung deines Fortschritts).
+			<a href="/confidentialite/">eigene Datenschutzerklärung</a> (auf Französisch). Letzte Aktualisierung: 13. Dezember 2026 (Version 1.4.0: Google AdMob unter den Werbenetzwerken; das Einwilligungsformular von Google, unter Android und auf dem iPhone, wo die Frage von Apple erst nach deiner Zustimmung kommt; die Android- und iCloud-Sicherung deines Fortschritts).
 		</p>
 		<p class="updated">
 			Dies ist eine Höflichkeitsübersetzung. Bei Abweichungen gilt die
@@ -44,7 +44,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>Du spielst <strong>ohne Konto</strong>. Dein Fortschritt bleibt auf deinem Handy.</li>
 				<li>Ein freiwilliges <strong>Google- oder Apple-Konto</strong> sichert deinen Fortschritt online, damit du ihn auf all deinen Geräten wiederfindest.</li>
 				<li>Die Ranglisten der Täglichen Aufgabe, des Endlos-Modus und der Gipfelprobe zeigen allen <strong>deinen Namen und deinen Punktestand</strong>. Sonst nichts.</li>
-				<li><strong>Freiwillige Videos</strong> bringen Herzen und Münzen: die von Unity und Google AdMob, wenn du sie akzeptierst (im Formular von Google oder in unserem Fenster; auf dem iPhone nach der Tracking-Frage von Apple), sonst Videos unserer anderen Spiele und Apps. Die App fragt weder nach deinem Standort noch nach deinen Kontakten oder deinen Fotos.</li>
+				<li><strong>Freiwillige Videos</strong> bringen Herzen und Münzen: die von Unity und Google AdMob, wenn du sie akzeptierst (im Formular von Google oder in unserem Fenster), sonst Videos unserer anderen Spiele und Apps. Die App fragt weder nach deinem Standort noch nach deinen Kontakten oder deinen Fotos.</li>
 				<li><strong>Nutzungsstatistiken</strong> ohne Kennung (gespielte Level, Videos, Käufe…) gehen an unseren eigenen Server in Deutschland.</li>
 				<li>Freiwillige <strong>In-App-Käufe</strong> (Münzen, unbegrenzte Herzen), bezahlt über Google Play oder den App Store.</li>
 				<li>Du kannst jederzeit in den Optionen der App <strong>dein Konto löschen</strong>.</li>
@@ -254,16 +254,19 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Google AdMob hinzufügt, fragt alle Spieler erneut nach ihrer Entscheidung.
 			</p>
 			<p>
-				<strong>Auf dem iPhone zuerst die Frage von Apple.</strong> Vor allem anderen fragt dich Apple, ob du dem
-				Spiel erlaubst, deine Aktivitäten zu verfolgen; ihr Text nennt Unity Ads, ironSource, Google AdMob und ihre
-				Partner. Lehnst du ab, oder ist das Tracking auf deinem iPhone eingeschränkt, zeigt das Spiel kein Fenster
-				zur Werbung, kein Werbemodul startet und ihnen wird nichts übermittelt: Du spielst ganz normal, und die
-				Belohnungen kommen über Videos unserer anderen Spiele und Apps. Erlaubst du es, oder antwortest du nicht,
-				folgt seit Version 1.4.0 das Formular von Google, wo Google die Frage stellt, wie unter Android; anderswo
-				sagt dir ein Hinweis einmal, mit einer einzigen Schaltfläche OK, was diese Unternehmen mit der Werbe-ID
-				deines iPhones machen, mit einem Link zur Liste der Unternehmen und zu dieser Erklärung, und wo du deine
-				Meinung ändern kannst, und die Werbung startet nach OK. Die Werbung wird nur personalisiert, wenn du auch
-				das Tracking erlaubt hast.
+				<strong>Auf dem iPhone.</strong> Seit Version 1.4.0 kommt dort, wo Google die Frage stellt, sein Formular
+				zuerst, wie unter Android. Stimmst du nicht zu, fragt dich das Spiel nichts weiter, nicht einmal die Frage
+				von Apple, und kein Werbemodul startet: Die Belohnungen kommen über Videos unserer anderen Spiele und Apps.
+				Stimmst du zu, fragt dich Apple danach, ob du dem Spiel erlaubst, deine Aktivitäten zu verfolgen; ihr Text
+				nennt Unity Ads, ironSource, Google AdMob und ihre Partner. Erlaubst du es, kann die Werbung nach deinem
+				Profil ausgewählt werden. Lehnst du ab, oder ist das Tracking auf deinem iPhone eingeschränkt, gibt es kein
+				Tracking: Die Werbenetzwerke erhalten die Werbe-ID deines iPhones nicht, und die Werbung, der du im Formular
+				von Google zugestimmt hast, bleibt möglich, aber nicht personalisiert. Wo Google keine Frage stellt, kommt
+				die Frage von Apple zuerst: Lehnst du ab, oder ist das Tracking eingeschränkt, zeigt das Spiel kein Fenster
+				zur Werbung, kein Werbemodul startet und ihnen wird nichts übermittelt; erlaubst du es, oder antwortest du
+				nicht, sagt dir ein Hinweis einmal, mit einer einzigen Schaltfläche OK, was diese Unternehmen mit der
+				Werbe-ID deines iPhones machen, mit einem Link zur Liste der Unternehmen und zu dieser Erklärung, und wo du
+				deine Meinung ändern kannst, und die Werbung startet nach OK.
 			</p>
 			<p>
 				Ohne deine Zustimmung kommen die Belohnungen über Videos unserer anderen Spiele und Apps, die von unserer
@@ -377,7 +380,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li><strong>Supabase</strong> — Datenbank, Konten und Sicherungen. Daten gehostet in der Europäischen Union (Irland).</li>
 				<li><strong>Unity Technologies</strong> (und seiner Tochtergesellschaft ironSource) — Werbevideos (LevelPlay, Unity Ads) und Kaufmodul. Bei der Werbung handelt Unity auch auf eigene Rechnung und teilt Daten mit Werbetreibenden (siehe <a href="#publicite">Werbung</a>).</li>
-				<li><strong>Google</strong> (Google Ireland Limited, Google LLC) und <strong>Apple</strong> — Anmeldung bei deinem Konto, Vertrieb der App und Zahlung der Käufe. Seit Version 1.4.0 außerdem Google: das Einwilligungsformular zur Werbung (Google User Messaging Platform), bei jedem Start (auf dem iPhone nach der Frage von Apple); wenn du sie akzeptiert hast, die Werbung (Google AdMob, über die Auktionen von Unity LevelPlay). Bei der Werbung handelt Google auch auf eigene Rechnung. Auf dem iPhone erfasst das Anmeldemodul von Google für Google außerdem deinen ungefähren Standort, der für das Funktionieren der Anmeldung dient, sowie Kennungen des Geräts und des Kontos und Nutzungsdaten, die für die Statistiken von Google dienen.</li>
+				<li><strong>Google</strong> (Google Ireland Limited, Google LLC) und <strong>Apple</strong> — Anmeldung bei deinem Konto, Vertrieb der App und Zahlung der Käufe. Seit Version 1.4.0 außerdem Google: das Einwilligungsformular zur Werbung (Google User Messaging Platform), bei jedem Start; wenn du sie akzeptiert hast, die Werbung (Google AdMob, über die Auktionen von Unity LevelPlay). Bei der Werbung handelt Google auch auf eigene Rechnung. Auf dem iPhone erfasst das Anmeldemodul von Google für Google außerdem deinen ungefähren Standort, der für das Funktionieren der Anmeldung dient, sowie Kennungen des Geräts und des Kontos und Nutzungsdaten, die für die Statistiken von Google dienen.</li>
 				<li><strong>Hetzner Online GmbH</strong> — Hosting unseres Servers für Nutzungsstatistiken, in Deutschland (siehe §8).</li>
 				<li><strong>GitHub</strong> (GitHub Pages) — Hosting unserer Website, auf der die App prüft, ob es eine neue Version gibt, und von der sie die Videos unserer anderen Spiele und Apps herunterlädt.</li>
 			</ul>
