@@ -4659,3 +4659,17 @@
   repris du jeu ; astro check 0 erreur ; captures OK
 - 22:36 : commité sur la branche locale dg-admob-140, non poussé : la mise en ligne attend la parole de Raphaël. Statut
   : terminé. Réservations libérées.
+
+## 2026-12-13 — Pétanque Game : consentement iPhone 1.0.29 et ligne online_join / fluidité (session PetanqueGame)
+- Statut : en cours (2026-12-13T18:37+01:00). Demande de l'utilisateur : (transmis par le Producer) préparer sur une
+  branche les textes du consentement iPhone de PG 1.0.29 : page des sociétés et politique de PG, 5 langues ; plus une
+  ligne de la politique pour online_join et la mesure de fluidité ; sans fusionner ni déployer
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro`,
+  `src/pages/{,en/,es/,de/,it/}publicite/societes.astro`.
+- Ressources : serveur de dev sur le port 4341 ; eslint, `astro check`. Build annoncé ici avant.
+- 18:53 : 5 langues : page des sociétés (puce iPhone, §4, §5, AdMob en Europe sur iPhone depuis 1.0.29 après l'accord
+  du formulaire) et politique de PG (date, L'essentiel, tableau, §6 « Ton accord sur iPhone », refus, changer d'avis,
+  Google et Apple au §10, conservation, retrait ; §7 online_join et match_perf). eslint OK, astro check 0 erreur,
+  captures FR et DE clair, sombre, téléphone, sans erreur console.
+- 18:53 : commité et poussé sur la branche pg-privacy-1029 (pas main) : mes 10 fichiers et cette section ; à pousser
+  sur main avant la sortie iOS de la 1.0.29, sur la parole de Raphaël. Statut : terminé. Réservations libérées.
