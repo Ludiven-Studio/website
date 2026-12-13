@@ -181,7 +181,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			{d.board ? (
 				<div className="ap-pair">
 					<BoardCard app={d.board} now={now} rated={data.reviews} title="Versions" />
-					{d.stats?.versions && <VersionsInUse v={d.stats.versions} color={appColor(project.name, project.key)} />}
+					{d.stats?.versions && <VersionsInUse v={d.stats.versions} site={d.stats.id} color={appColor(project.name, project.key)} />}
 					{d.board.waits.length > 0 && (
 						<section className="pa-card ak-card">
 							<header><h2>T'attend</h2></header>

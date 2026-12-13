@@ -177,6 +177,7 @@ export function readVersions(
 	hosts: Count[] | null,
 	domain: string,
 	errors: string[],
+	days?: number,
 ): Promise<AppVersions | null>;
 export function onlineMatches(byVersion: Count[] | null, modes: Count[] | null, errors: string[]): OnlineMatches | null;
 export function buildOf(hostname: string | undefined, appVersion?: string): 'store' | 'dev' | 'beta' | '?';
@@ -202,6 +203,10 @@ export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?:
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
 export function overview(env: StatsEnv, fetchFn: typeof fetch, now: Date): Promise<Overview>;
 export function projectApi(u: ReturnType<typeof umami>, websiteId: string): ProjectApi;
+export const VERSION_DAYS: number[];
+export const VERSIONS_KEY: string;
+export interface VersionFigures { generatedAt: string; days: number; versions: AppVersions | null; errors: string[]; cached?: boolean }
+export function versionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, days: number): Promise<VersionFigures | null>;
 export function projectFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string): Promise<ProjectStats | null>;
 export const BOARD_FIELDS: string[];
 export function readBoard(rows: unknown, now: Date): Board;

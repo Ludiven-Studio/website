@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Esta política se refiere a <strong>la aplicación móvil Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) y a sus clasificaciones, compartidas con el juego del sitio web
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). El resto del sitio web tiene su
-			<a href="/confidentialite/">propia política</a> (en francés). Última actualización: 8 de diciembre de 2026 (la copia de seguridad de Android e iCloud de tu progreso).
+			<a href="/confidentialite/">propia política</a> (en francés). Última actualización: 13 de diciembre de 2026 (versión 1.4.0: Google AdMob entre las redes publicitarias; el formulario de consentimiento de Google, en Android y en iPhone, donde la pregunta de Apple solo llega después de tu consentimiento; la copia de seguridad de Android e iCloud de tu progreso).
 		</p>
 		<p class="updated">
 			Esta es una traducción de cortesía. En caso de discrepancia, prevalece la
@@ -44,7 +44,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>El juego se juega <strong>sin cuenta</strong>. Tu progreso se guarda en tu teléfono.</li>
 				<li>Una <strong>cuenta de Google o Apple</strong>, opcional, guarda tu progreso en línea para recuperarlo en todos tus dispositivos.</li>
 				<li>Las clasificaciones del reto del día, del modo infinito y del reto de la cima muestran <strong>tu nombre y tu puntuación</strong> a todo el mundo. Nada más.</li>
-				<li>Unos <strong>vídeos opcionales</strong> dan corazones y monedas: los de Unity si los aceptas; si no, vídeos de nuestros otros juegos y apps. La aplicación no pide ni tu ubicación, ni tus contactos, ni tus fotos.</li>
+				<li>Unos <strong>vídeos opcionales</strong> dan corazones y monedas: los de Unity y de Google AdMob si los aceptas (en el formulario de Google o en nuestra ventana); si no, vídeos de nuestros otros juegos y apps. La aplicación no pide ni tu ubicación, ni tus contactos, ni tus fotos.</li>
 				<li>Unas <strong>estadísticas de uso</strong> sin identificador (niveles jugados, vídeos, compras…) se envían a nuestro propio servidor, en Alemania.</li>
 				<li><strong>Compras integradas</strong> opcionales (monedas, corazones ilimitados), pagadas a través de Google Play o el App Store.</li>
 				<li>Puedes <strong>eliminar tu cuenta</strong> en cualquier momento desde las Opciones de la aplicación.</li>
@@ -83,6 +83,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</ul>
 			<p>Sin red, el resultado espera en tu teléfono y se envía cuando vuelve la conexión.</p>
 			<p>La aplicación también envía estadísticas de uso, sin identificador (ver §8).</p>
+			<p>
+				En Android, en cada inicio, se envía una consulta al servicio de consentimiento de Google, para saber si
+				hay que hacerte la pregunta sobre la publicidad (ver §6).
+			</p>
 		</section>
 
 		<section class="stack gap-2">
@@ -174,16 +178,16 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Supabase</td>
 						</tr>
 						<tr>
-							<td>Identificador publicitario (en iPhone, solo si autorizas el seguimiento), otros identificadores del dispositivo y de la aplicación, dirección IP (ubicación aproximada), interacciones con los anuncios, tiempo de uso, historial de compras, información técnica (modelo, idioma, pantalla, conexión, rendimiento) y, en Android, las tiendas de aplicaciones instaladas</td>
+							<td>Identificador publicitario (en iPhone, solo si autorizas el seguimiento), otros identificadores del dispositivo y de la aplicación, dirección IP (ubicación aproximada), interacciones con los anuncios, tiempo de uso, historial de compras, información técnica (modelo, idioma, pantalla, conexión, rendimiento), registros de fallos y, en Android, las tiendas de aplicaciones instaladas, el identificador de conjunto de apps y, en su caso, identificadores ligados a las cuentas conectadas del teléfono</td>
 							<td>Mostrar los vídeos que pides, medirlos, luchar contra el fraude y adaptarlos a tus intereses (en iPhone, solo si autorizas el seguimiento)</td>
 							<td>Tu consentimiento (art. 6.1.a)</td>
-							<td>Unity (LevelPlay, Unity Ads, ironSource Ads), que los comparte con anunciantes</td>
+							<td>Unity (LevelPlay, Unity Ads, ironSource Ads) y Google (Google AdMob, desde la versión 1.4.0), que los comparten con anunciantes</td>
 						</tr>
 						<tr>
-							<td>Tu elección sobre la publicidad y su fecha</td>
-							<td>Recordarla seis meses y luego volver a preguntarte; transmitirla a Unity</td>
+							<td>Tu respuesta sobre la publicidad (al formulario de Google o a nuestra ventana; en iPhone, también a la pregunta de seguimiento de Apple) y su fecha</td>
+							<td>Recordarla, volver a preguntarte cuando haga falta; transmitirla a las redes publicitarias</td>
 							<td>Obligación legal</td>
-							<td>Tu teléfono; Unity; Umami cuenta los sí y los no, sin identificador (ver §8)</td>
+							<td>Tu teléfono; Unity y Google; Google recibe y cuenta las respuestas a su formulario; Umami cuenta los sí y los no de nuestra ventana, sin identificador (ver §8)</td>
 						</tr>
 						<tr>
 							<td>Producto comprado, recibo de la tienda, número de transacción</td>
@@ -207,7 +211,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Dirección IP</td>
 							<td>Encaminar los intercambios</td>
 							<td>Interés legítimo</td>
-							<td>Supabase; Unity; Google o Apple durante un inicio de sesión; nuestro servidor de estadísticas</td>
+							<td>Supabase; Unity; Google (el servicio de consentimiento en cada inicio; Google AdMob, si has aceptado); Google o Apple durante un inicio de sesión; nuestro servidor de estadísticas</td>
 						</tr>
 					</tbody>
 				</table>
@@ -218,36 +222,64 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>6. Publicidad</h2>
 			<p>
 				El juego es gratuito. Se te proponen vídeos publicitarios de <strong>Unity Ads</strong> y de
-				<strong>ironSource Ads</strong>, dos redes de Unity, mediante la mediación <strong>Unity LevelPlay</strong>,
-				siempre a tu elección: un corazón cuando no te queda ninguno, continuar un nivel perdido, duplicar tu
-				regalo del día, monedas en la tienda, algunas veces al día. Nunca durante el reto del día, el modo
-				infinito o el reto de la cima.
+				<strong>ironSource Ads</strong> (Unity) y, desde la versión 1.4.0, de <strong>Google AdMob</strong>
+				(Google), mediante la mediación <strong>Unity LevelPlay</strong>, siempre a tu elección: un corazón
+				cuando no te queda ninguno, continuar un nivel perdido, duplicar tu regalo del día, monedas en la
+				tienda, algunas veces al día. Nunca durante el reto del día, el modo infinito o el reto de la cima.
 			</p>
 			<p>
-				Para mostrar estos vídeos, medirlos y luchar contra el fraude, el módulo de Unity recibe el
+				Para mostrar estos vídeos, medirlos y luchar contra el fraude, los módulos de Unity y de Google reciben el
 				identificador publicitario de tu teléfono (en iPhone, solo si autorizas el seguimiento) y otros
 				identificadores del dispositivo y de la aplicación, tu dirección IP (que da una ubicación aproximada),
 				tus interacciones con los anuncios, tu tiempo de uso, el historial de tus compras, información técnica
-				(modelo, idioma, tamaño de pantalla, tipo de conexión, rendimiento) y, en Android, las tiendas de
-				aplicaciones instaladas en tu teléfono (Google Play, Samsung, Huawei…). No le transmitimos ni tu cuenta,
+				(modelo, idioma, tamaño de pantalla, tipo de conexión, rendimiento, fallos) y, en Android, las tiendas de
+				aplicaciones instaladas en tu teléfono (Google Play, Samsung, Huawei…). No les transmitimos ni tu cuenta,
 				ni tu nombre, ni tu progreso.
 			</p>
 			<p>
-				<strong>Tu consentimiento.</strong> Antes del primer vídeo, el juego te pregunta si aceptas los vídeos
-				publicitarios de Unity («Sí, según mi perfil» o «No, solo nuestros juegos»); también remite a la
-				<a href="/es/publicite/societes/">lista de las empresas implicadas</a>. El módulo de Unity solo se pone
-				en marcha después de «Sí, según mi perfil». Después de «No, solo nuestros juegos», Unity no recibe nada:
-				las recompensas llegan mediante vídeos de nuestros otros juegos y apps, descargados desde nuestro sitio
-				web, y el juego te propone una vez por sesión activar los vídeos de Unity; «Activar anuncios» equivale
-				entonces a «Sí, según mi perfil». Tu elección vale seis meses; después, el juego te lo vuelve a
-				preguntar. Puedes cambiar de opinión en cualquier momento: Opciones › «Opciones de publicidad». En
-				iPhone, después de «Sí, según mi perfil» o «Activar anuncios», Apple te pide la autorización de
-				seguimiento; sin ella, el identificador publicitario del iPhone no se usa y los vídeos no se adaptan a
-				tus intereses, lo que también equivale, para Unity, a rechazar la venta de tus datos en el sentido de
-				las leyes de los estados de EE.&nbsp;UU. También puedes
-				restablecer o eliminar el identificador publicitario en los ajustes de tu teléfono. Para saber
-				más: la
-				<a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener">política de privacidad de Unity</a>.
+				<strong>Tu consentimiento.</strong> Desde la versión 1.4.0, en cada inicio, antes de cualquier
+				anuncio, el juego pregunta al servicio de consentimiento de Google (Google User Messaging Platform) si
+				debe hacerte la pregunta. Para ello, Google recibe la dirección IP de tu teléfono (que le da tu país o tu
+				región), el identificador de la aplicación e información técnica sobre el teléfono, pero no su
+				identificador publicitario. Si hace falta, se muestra el formulario de Google: presenta las empresas
+				publicitarias, entre ellas Google, ironSource y Unity Ads, y sus finalidades, y te deja consentir,
+				rechazar o ajustar cada opción. Tu respuesta se guarda en tu teléfono, en el formato estándar del sector
+				(IAB TCF), donde la leen los módulos publicitarios; Google también cuenta las respuestas a su formulario.
+				Las redes publicitarias solo se inician si aceptas al menos el almacenamiento de información en tu
+				teléfono. Donde Google no pregunta nada, nuestra ventana «¿Anuncios elegidos para ti?» te pregunta si
+				aceptas que Unity Ads, ironSource (grupo Unity), Google AdMob y sus socios elijan los anuncios según tu
+				perfil, limiten su repetición, midan su eficacia y luchen contra el fraude. Para ello, sus módulos
+				guardan y leen información en tu teléfono, incluido su identificador publicitario. El enlace «Ver las
+				empresas» de la ventana lleva a la
+				<a href="/es/publicite/societes/">lista de las empresas implicadas</a>, y otro a esta política.
+				«Sí, según mi perfil» y «No, solo nuestros juegos» tienen el mismo peso. Tu elección en nuestra ventana
+				vale seis meses; después, el juego te la vuelve a pedir. La versión 1.4.0, que añade Google AdMob,
+				vuelve a pedir la elección a todos los jugadores.
+			</p>
+			<p>
+				<strong>En iPhone.</strong> Desde la versión 1.4.0, allí donde Google hace la pregunta, su formulario va
+				primero, como en Android. Si no das tu consentimiento, el juego no te pregunta nada más, ni siquiera la
+				pregunta de Apple, y no se inicia ningún módulo publicitario: las recompensas llegan mediante vídeos de
+				nuestros otros juegos y apps. Si das tu consentimiento, Apple te pregunta después si permites que el juego
+				siga tu actividad; su texto nombra a Unity Ads, ironSource, Google AdMob y sus socios. Si lo permites, los
+				anuncios pueden elegirse según tu perfil. Si lo rechazas, o si el seguimiento está restringido en tu iPhone,
+				no hay seguimiento: las redes publicitarias no reciben el identificador publicitario de tu iPhone, y los
+				anuncios que aceptaste en el formulario de Google siguen siendo posibles, sin personalizar. Allí donde
+				Google no hace la pregunta, la pregunta de Apple va primero: si lo rechazas, o si el seguimiento está
+				restringido, el juego no muestra ninguna ventana sobre la publicidad, no se inicia ningún módulo
+				publicitario y no se les transmite nada; si lo permites, o si no respondes, una nota te explica una vez, con
+				un solo botón OK, qué hacen estas empresas con el identificador publicitario de tu iPhone, con un enlace a
+				la lista de las empresas y a esta política, y dónde cambiar de opinión, y la publicidad se inicia tras OK.
+			</p>
+			<p>
+				Sin tu consentimiento, las recompensas llegan mediante vídeos de nuestros otros juegos y apps,
+				descargados desde nuestro sitio web. Puedes cambiar de opinión en cualquier momento: en el juego,
+				Opciones › «Opciones de publicidad» (el formulario de Google, o nuestra ventana donde Google no pregunta
+				nada); en iPhone, también Ajustes del iPhone › Privacidad y seguridad › Rastreo. También puedes restablecer o
+				eliminar el identificador publicitario en los ajustes de tu teléfono. Para saber más: la
+				<a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener">política de privacidad de Unity</a>;
+				para Google, <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">cómo usa Google los datos de las apps asociadas</a>
+				y su <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">política de privacidad</a>.
 			</p>
 			<p>
 				<strong>Los vídeos de nuestros juegos y apps.</strong> No pasan por ninguna red publicitaria y no te siguen.
@@ -327,7 +359,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>tu sesión y tu dirección de correo electrónico, si has iniciado sesión;</li>
 				<li>tu nombre y el identificador técnico de las clasificaciones;</li>
 				<li>tus ajustes: idioma, tema y recordatorios;</li>
-				<li>tu elección sobre la publicidad, el número de vídeos vistos en el día, los números de tus últimas compras, los resultados pendientes de envío a las clasificaciones, las compras y recompensas aún no enviadas a tu cuenta y el identificador de instalación de la copia; los módulos de Unity también guardan allí sus propios datos;</li>
+				<li>tu elección sobre la publicidad (nuestra ventana; en Android, tu respuesta al formulario de Google, en formato IAB TCF), el número de vídeos vistos en el día, los números de tus últimas compras, los resultados pendientes de envío a las clasificaciones, las compras y recompensas aún no enviadas a tu cuenta y el identificador de instalación de la copia; los módulos de Unity y de Google también guardan allí sus propios datos;</li>
 				<li>una copia de la lista y de las imágenes de los vídeos de nuestros otros juegos y apps, para mostrarlos sin esperar a la red; no contiene nada sobre ti. Los vídeos, en cambio, se reproducen en línea, salvo uno, incluido con la aplicación.</li>
 			</ul>
 			<p>
@@ -351,12 +383,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li><strong>Supabase</strong> — base de datos, cuentas y copias. Datos alojados en la Unión Europea (Irlanda).</li>
 				<li><strong>Unity Technologies</strong> (y su filial ironSource) — vídeos publicitarios (LevelPlay, Unity Ads) y módulo de compra. Para la publicidad, Unity también actúa por cuenta propia y comparte datos con anunciantes (ver <a href="#publicite">Publicidad</a>).</li>
-				<li><strong>Google</strong> y <strong>Apple</strong> — inicio de sesión en tu cuenta, distribución de la aplicación y pago de las compras. En iPhone, el módulo de inicio de sesión de Google también recoge, para Google, tu ubicación aproximada, que sirve para que funcione el inicio de sesión, así como identificadores del dispositivo y de la cuenta y datos de uso, que sirven para las estadísticas de Google.</li>
+				<li><strong>Google</strong> (Google Ireland Limited, Google LLC) y <strong>Apple</strong> — inicio de sesión en tu cuenta, distribución de la aplicación y pago de las compras. Desde la versión 1.4.0, también Google: el formulario de consentimiento a la publicidad (Google User Messaging Platform), en cada inicio; si la has aceptado, la publicidad (Google AdMob, a través de las subastas de Unity LevelPlay). Para la publicidad, Google también actúa por cuenta propia. En iPhone, el módulo de inicio de sesión de Google también recoge, para Google, tu ubicación aproximada, que sirve para que funcione el inicio de sesión, así como identificadores del dispositivo y de la cuenta y datos de uso, que sirven para las estadísticas de Google.</li>
 				<li><strong>Hetzner Online GmbH</strong> — alojamiento de nuestro servidor de estadísticas de uso, en Alemania (ver §8).</li>
 				<li><strong>GitHub</strong> (GitHub Pages) — alojamiento de nuestro sitio web, desde donde la aplicación comprueba si existe una nueva versión y descarga los vídeos de nuestros otros juegos y apps.</li>
 			</ul>
 			<p>
-				Supabase, Unity y GitHub son empresas estadounidenses. Esta transferencia está amparada por los mecanismos
+				Supabase, Unity, Google y GitHub son empresas estadounidenses. Esta transferencia está amparada por los mecanismos
 				del capítulo V del RGPD (cláusulas contractuales tipo).
 			</p>
 			<p>Plazos de conservación:</p>
@@ -365,7 +397,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Puntuaciones de las clasificaciones</strong> y sus números de envío: mientras la clasificación esté en línea. A simple petición, retiramos tu nombre y tus puntuaciones (ver §13).</li>
 				<li><strong>Dirección IP</strong>: solo en los registros técnicos de Supabase, que este borra al cabo de unos días.</li>
 				<li><strong>Estadísticas de uso</strong>: se conservan <strong>24 meses</strong> en nuestro servidor y luego se borran; sus copias de seguridad cifradas, 30 días.</li>
-				<li><strong>Datos publicitarios</strong>: en Unity, según su política.</li>
+				<li><strong>Datos publicitarios</strong>: en Unity y Google, según sus políticas. Tu respuesta al formulario de Google: en tu teléfono, hasta que Google vuelva a preguntar o desinstales el juego.</li>
 			</ul>
 		</section>
 
@@ -389,7 +421,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>
 				Tus corazones ilimitados siguen vinculados a tu cuenta de Google Play o Apple: «Restaurar mis compras»
-				te los devuelve. Los datos publicitarios están en Unity: pídele que los borre
+				te los devuelve. Los datos publicitarios están en Unity y Google: pídeles que los borren
 				(<a href="#publicite">enlace más arriba</a>) o escríbenos y se lo transmitiremos.
 			</p>
 			<p>
@@ -419,7 +451,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>14. Menores</h2>
 			<p>
 				El juego no está dirigido a menores de 13 años y se juega sin cuenta. Si tienes menos de 15 años,
-				pregunta a tus padres antes de responder «Sí, según mi perfil» a los vídeos, antes de una compra y
+				pregunta a tus padres antes de aceptar la publicidad (formulario de Google, nuestra ventana o pregunta de Apple), antes de una compra y
 				antes de iniciar sesión con una cuenta. Elige un nombre que no sea tu nombre real. Si eres padre o madre
 				y quieres que se elimine una cuenta o un nombre, escríbenos: lo eliminaremos.
 			</p>

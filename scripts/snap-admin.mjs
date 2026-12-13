@@ -416,7 +416,14 @@ const EMPTY = {
 	reviews: { generatedAt: NOW_ISO, play: 'ok', apps: [], reviews: [], errors: [] }, db: { generatedAt: NOW_ISO, apps: [], errors: [] },
 	appstore: { ...APPSTORE, sales: [] },
 };
-const answerOf = (action, site) => (action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
+// The « Versions en usage » card's periods: Pétanque Game's 28 days scaled to the period asked, 24 h on the newest build mostly.
+const versionsOf = (site, days) => {
+	const v = ANSWERS.overview.apps.find((a) => a.id === site)?.versions;
+	if (!v) return { generatedAt: NOW_ISO, days, versions: null, errors: [] };
+	const scale = (list) => list.map((c, i) => ({ key: c.key, count: Math.round(c.count * (days / 28) * (days <= 3 ? (i === 0 ? 1.4 : 0.35) : 1)) })).filter((c) => c.count > 0);
+	return { generatedAt: NOW_ISO, days, errors: [], versions: { ...v, days, total: scale(v.total), platforms: v.platforms?.map((p) => ({ ...p, versions: scale(p.versions) })) ?? null } };
+};
+const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');
@@ -425,8 +432,8 @@ const mock = createServer((req, res) => {
 	let body = '';
 	req.on('data', (c) => (body += c));
 	req.on('end', () => {
-		const { action, site } = JSON.parse(body || '{}');
-		const answer = answerOf(action, site);
+		const { action, site, days } = JSON.parse(body || '{}');
+		const answer = answerOf(action, site, days);
 		res.writeHead(answer ? 200 : 400, { 'Content-Type': 'application/json' });
 		res.end(JSON.stringify(answer ?? { error: 'unknown action' }));
 	});
@@ -453,7 +460,7 @@ async function answerFunctions(page) {
 	await page.route(/\/functions\/v1\/(stats-admin|promo-admin)/, (route) => {
 		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
 		const { action, site } = JSON.parse(route.request().postData() || '{}');
-		const answer = answerOf(action, site);
+		const answer = answerOf(action, site, days);
 		return route.fulfill({ status: answer ? 200 : 400, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(answer ?? { error: 'unknown action' }) });
 	});
 }
@@ -485,6 +492,12 @@ try {
 			await page.addStyleTag({ content: 'astro-dev-toolbar, nav.tb { display: none !important; }' });
 			await page.waitForTimeout(800);
 			// SNAP_OPEN=1: the folded failure tables open.
+			// SNAP_CLICK=<text>: the button with that text is clicked first (a period switch, a toggle).
+			if (process.env.SNAP_CLICK) {
+				await page.getByRole('button', { name: process.env.SNAP_CLICK, exact: true }).first().click();
+				await page.waitForLoadState('networkidle');
+				await page.waitForTimeout(300);
+			}
 			if (process.env.SNAP_OPEN) await page.$$eval('details.ak-fails', (ds) => ds.forEach((d) => { d.open = true; }));
 			// SNAP_EDIT=1: two weights changed, then the screen as it is, the save bar at its bottom over the weights table.
 			const edit = !!process.env.SNAP_EDIT && (await page.locator('.pw-root:not(.pm-root) .pw-table input[type="number"]').count()) > 0;
@@ -496,7 +509,9 @@ try {
 				await page.waitForTimeout(300);
 			}
 			const name = `${path.replace(/^\/|\/$/g, '').replace(/[/?=&]/g, '_')}-${view}${edit ? '-edit' : ''}.png`;
-			await page.screenshot({ path: `${out}/${name}`, fullPage: !edit });
+			// SNAP_ELEMENT=<selector>: only that element, not the page.
+			if (process.env.SNAP_ELEMENT) await page.locator(process.env.SNAP_ELEMENT).first().screenshot({ path: `${out}/${name}` });
+			else await page.screenshot({ path: `${out}/${name}`, fullPage: !edit });
 			console.log(`${out}/${name}`);
 			await ctx.close();
 		}
