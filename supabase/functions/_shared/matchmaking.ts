@@ -100,13 +100,14 @@ export function visible(me: Ticket, t: Ticket, now: number): boolean {
 }
 
 /** « Qui cherche en ce moment »: the longest waiting first, each with what it plays and whether a tap may join it. No
- *  Unity id leaves the server: a line is named by its ticket. */
+ *  Unity player id leaves the server: a line is named by its ticket; `game`, its public Unity game, which Unity's own
+ *  list shows anyone, lets the phone leave that game out of the older versions' lines. */
 export function listFor(me: Ticket, rows: Ticket[], now: number) {
 	return rows.filter((t) => visible(me, t, now))
 		.sort((a, c) => a.entered_at.localeCompare(c.entered_at))
 		.slice(0, MAX_LIST)
 		.map((t) => ({
-			id: t.id, nick: t.nick, format: t.format, points: t.points, rated: t.rated, tier: t.tier,
+			id: t.id, nick: t.nick, format: t.format, points: t.points, rated: t.rated, tier: t.tier, game: t.session,
 			waited: Math.max(0, Math.floor((now - Date.parse(t.entered_at)) / 1000)),
 			joinable: t.session !== null && fits(me, t, true),
 		}));
@@ -116,7 +117,7 @@ export function listFor(me: Ticket, rows: Ticket[], now: number) {
  *  at that line's terms, so it may join any game that has opened, but a rated one only with an account. */
 export function lookFor(account: boolean, rows: Ticket[], now: number) {
 	return rows.slice(0, MAX_LIST).map((t) => ({
-		id: t.id, nick: t.nick, format: t.format, points: t.points, rated: t.rated, tier: t.tier,
+		id: t.id, nick: t.nick, format: t.format, points: t.points, rated: t.rated, tier: t.tier, game: t.session,
 		waited: Math.max(0, Math.floor((now - Date.parse(t.entered_at)) / 1000)),
 		joinable: t.session !== null && (!t.rated || account),
 	}));

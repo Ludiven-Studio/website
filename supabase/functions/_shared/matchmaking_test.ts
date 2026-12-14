@@ -63,7 +63,7 @@ Deno.test('« Qui cherche »: the others still searching, the longest first, the
 	];
 	const list = listFor({ ...me, account: false }, rows, now);
 	assertEquals(list.map((l) => l.id), ['early', 'ranked', 'late', 'opening']);
-	assertEquals(list[0], { id: 'early', nick: '', format: 1, points: 13, rated: false, tier: 0, waited: 90, joinable: true });
+	assertEquals(list[0], { id: 'early', nick: '', format: 1, points: 13, rated: false, tier: 0, game: 's-early', waited: 90, joinable: true });
 	assertEquals(list.find((l) => l.id === 'opening')?.joinable, false, 'no game opened yet');
 	assertEquals(list.find((l) => l.id === 'ranked')?.joinable, false, 'a rated game without an account');
 	assert(!JSON.stringify(list).includes('"player"'));
@@ -78,7 +78,8 @@ Deno.test('« Qui cherche » before a search: any game opened may be joined at i
 	];
 	const guest = lookFor(false, rows, now);
 	assertEquals(guest.map((l) => [l.id, l.joinable]), [['pair', true], ['ranked', false], ['opening', false]]);
-	assertEquals(guest[0], { id: 'pair', nick: '', format: 2, points: 7, rated: false, tier: 0, waited: 70, joinable: true });
+	assertEquals(guest[0], { id: 'pair', nick: '', format: 2, points: 7, rated: false, tier: 0, game: 's-pair', waited: 70, joinable: true });
+	assertEquals(guest[2].game, null, 'no game opened yet');
 	assertEquals(lookFor(true, rows, now)[1].joinable, true);
 	assert(!JSON.stringify(guest).includes('"player"'));
 	assertEquals(lookFor(true, Array.from({ length: 60 }, (_, i) => ticket({ player: 'p' + i })), now).length, MAX_LIST);
