@@ -190,6 +190,15 @@ begin
 	if r->>'result' is distinct from 'busy' then raise exception 'never oneself: %', r; end if;
 	delete from public.mm_tickets;
 
+	-- A line tapped before searching: the search starts on that game, not on an elder one that fits as well.
+	perform pg_temp.host('ela', 90, 7);
+	perform pg_temp.host('elb', 60, 7);
+	r := public.mm_seek('elc', 'Nick elc', '19', 1::smallint, 7::smallint, false, true, 2::smallint, '{}', pg_temp.tk('elb'));
+	if r->>'result' is distinct from 'met' or r->'host'->>'player' is distinct from 'elb' then raise exception 'a seek with a pick meets that one: %', r; end if;
+	r := public.mm_seek('eld', 'Nick eld', '19', 1::smallint, 7::smallint, false, true, 2::smallint, '{}', pg_temp.tk('elb'));
+	if r->>'result' is distinct from 'busy' or r->>'ticket' is null then raise exception 'a pick already given is busy, the search kept: %', r; end if;
+	delete from public.mm_tickets;
+
 	-- A given game whose guest never came in 15 s goes back to the queue; the guest searches again, never given that
 	-- game again (Codex's review: the pair formed again at once), though it may still pick it by name.
 	perform pg_temp.seek('xan'); perform pg_temp.open('xan'); perform pg_temp.age('xan', 80);
@@ -263,6 +272,12 @@ begin
 		raise exception 'the list shows who it may see: %', r;
 	end if;
 	if public.mm_list(gen_random_uuid()) is not null then raise exception 'no list for a search gone'; end if;
+	-- Before any search, the same list for whoever looks, by its id and its blocks.
+	r := public.mm_look('lme', '19', '{lb1}');
+	if (r->>'searching')::int is distinct from 1 or r->'rows'->0->>'player' is distinct from 'lb2' then raise exception 'a look sees the same: %', r; end if;
+	r := public.mm_look('new', '19', '{}');
+	if (r->>'searching')::int is distinct from 4 or r->'rows'->0->>'player' is distinct from 'lb1' then raise exception 'one who blocked nobody sees them all: %', r; end if;
+	if (public.mm_look('new', '19', '{lb1,lb2,lb3,lme}')->>'searching')::int is distinct from 0 then raise exception 'blocks hide them'; end if;
 
 	-- The day's counters: searches and meetings, no id.
 	if (select searches from public.mm_days) < 20 or (select meets from public.mm_days) < 10 then

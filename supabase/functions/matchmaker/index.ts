@@ -5,7 +5,9 @@
 // access token. Phones in version.json's "matchmaking": "lobby" never call it.
 //
 // POST header x-unity-token, body { action, ... }; every answer but leave's is a state (below):
-//   seek  { proto, format, points, rated, account, tier, nick, blocked }   a new search, met at once if a game fits
+//   look  { proto, account, blocked }   -> { result: 'look', list, searching }: « Qui cherche » before any search
+//   seek  { proto, format, points, rated, account, tier, nick, blocked, pick? }   a new search, met at once if a game
+//                                       fits; `pick`: a line tapped before searching, joined at its terms
 //   poll  { ticket, session?, widen?, pick? }   every 2 s while searching: its public game just opened, the
 //                                       preferences dropped (sent with each poll once chosen, at 30 s), a player of
 //                                       the list asked for by its ticket
@@ -26,7 +28,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
-import { hostView, isSession, isTicket, listFor, parseSeek, type Ticket } from '../_shared/matchmaking.ts';
+import { hostView, isProto, isSession, isTicket, listFor, lookFor, MAX_BLOCKED, parseSeek, type Ticket } from '../_shared/matchmaking.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -103,14 +105,23 @@ async function state(o: Outcome) {
 
 async function handle(player: string, b: Record<string, unknown>): Promise<Response> {
 	const action = String(b.action ?? '');
-	if (action !== 'seek' && !isTicket(b.ticket)) throw new Refused('bad ticket');
+	if (action !== 'seek' && action !== 'look' && !isTicket(b.ticket)) throw new Refused('bad ticket');
 	switch (action) {
+		case 'look': {
+			const blocked = b.blocked ?? [];
+			if (!isProto(b.proto) || typeof b.account !== 'boolean' || !Array.isArray(blocked) || blocked.length > MAX_BLOCKED ||
+				!blocked.every((x) => typeof x === 'string')) throw new Refused('bad look');
+			const r = must(await db.rpc('mm_look', { p_player: player, p_proto: b.proto, p_blocked: blocked }), 'look') as
+				{ rows: Ticket[]; searching: number };
+			return json({ result: 'look', list: lookFor(b.account, r.rows, Date.now()), searching: r.searching });
+		}
 		case 'seek': {
 			const s = parseSeek(b);
 			if (!s) throw new Refused('bad search');
+			if (b.pick !== undefined && b.pick !== null && !isTicket(b.pick)) throw new Refused('bad pick');
 			const o = must(await db.rpc('mm_seek', {
 				p_player: player, p_nick: s.nick, p_proto: s.proto, p_format: s.format, p_points: s.points, p_rated: s.rated,
-				p_account: s.account, p_tier: s.tier, p_blocked: s.blocked,
+				p_account: s.account, p_tier: s.tier, p_blocked: s.blocked, p_pick: b.pick ?? null,
 			}), 'seek') as Outcome;
 			return json(await state(o));
 		}

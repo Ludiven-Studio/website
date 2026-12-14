@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { cleanNick, fits, hostView, isSession, listFor, MAX_LIST, MAX_NICK, parseSeek, type Ticket } from './matchmaking.ts';
+import { cleanNick, fits, hostView, isSession, listFor, lookFor, MAX_LIST, MAX_NICK, parseSeek, type Ticket } from './matchmaking.ts';
 import cases from './matchmaking.json' with { type: 'json' };
 
 const now = Date.parse('2026-12-15T10:00:00Z');
@@ -68,6 +68,20 @@ Deno.test('« Qui cherche »: the others still searching, the longest first, the
 	assertEquals(list.find((l) => l.id === 'ranked')?.joinable, false, 'a rated game without an account');
 	assert(!JSON.stringify(list).includes('"player"'));
 	assertEquals(listFor(me, Array.from({ length: 60 }, (_, i) => ticket({ player: 'p' + i })), now).length, MAX_LIST);
+});
+
+Deno.test('« Qui cherche » before a search: any game opened may be joined at its terms, a rated one with an account', () => {
+	const rows = [
+		ticket({ player: 'pair', format: 2, entered_at: at(70) }),
+		ticket({ player: 'ranked', rated: true, points: 13 }),
+		ticket({ player: 'opening', session: null }),
+	];
+	const guest = lookFor(false, rows, now);
+	assertEquals(guest.map((l) => [l.id, l.joinable]), [['pair', true], ['ranked', false], ['opening', false]]);
+	assertEquals(guest[0], { id: 'pair', nick: '', format: 2, points: 7, rated: false, tier: 0, waited: 70, joinable: true });
+	assertEquals(lookFor(true, rows, now)[1].joinable, true);
+	assert(!JSON.stringify(guest).includes('"player"'));
+	assertEquals(lookFor(true, Array.from({ length: 60 }, (_, i) => ticket({ player: 'p' + i })), now).length, MAX_LIST);
 });
 
 Deno.test('the game given: its session, its terms and the host\'s ticket only', () => {

@@ -216,9 +216,10 @@ end;
 $$;
 
 -- A new search: the player's last one goes (its meeting undone), the new one comes in now, counted, then settles.
+-- `p_pick`: a line of « Qui cherche » tapped before searching, its game asked for at its terms.
 create or replace function public.mm_seek(
 	p_player text, p_nick text, p_proto text, p_format smallint, p_points smallint, p_rated boolean, p_account boolean,
-	p_tier smallint, p_blocked text[]
+	p_tier smallint, p_blocked text[], p_pick uuid default null
 ) returns jsonb
 language plpgsql
 security definer
@@ -234,7 +235,7 @@ begin
 	returning id into t;
 	insert into public.mm_days (day, searches) values ((now() at time zone 'utc')::date, 1)
 	on conflict (day) do update set searches = public.mm_days.searches + 1;
-	return public.mm_match(t) || jsonb_build_object('ticket', t);
+	return public.mm_match(t, p_pick) || jsonb_build_object('ticket', t);
 end;
 $$;
 
@@ -312,26 +313,35 @@ begin
 end;
 $$;
 
--- « Qui cherche en ce moment » for search `p_ticket`: `me`, and the others of its version still searching and alive,
--- neither having blocked the other, the longest waiting first, 40 at most, and how many in all. Reads only; null when
--- the search is gone.
+-- « Qui cherche en ce moment », for player `p_player` of protocol `p_proto` who blocked `p_blocked`, searching or not
+-- (the page shows it before a search): the others still searching and alive, neither having blocked the other, the
+-- longest waiting first, 40 at most, and how many in all. Reads only.
+create or replace function public.mm_look(p_player text, p_proto text, p_blocked text[]) returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+	with seen as (
+		select t.* from public.mm_tickets t
+		where t.proto = p_proto and t.player <> p_player and public.mm_free(t)
+			and not (p_player = any (t.blocked)) and not (t.player = any (p_blocked))
+	)
+	select jsonb_build_object(
+		'searching', (select count(*) from seen),
+		'rows', coalesce((select jsonb_agg(to_jsonb(x) order by x.entered_at, x.id)
+			from (select * from seen order by entered_at, id limit 40) x), '[]'::jsonb));
+$$;
+
+-- The same for search `p_ticket`, with the ticket as `me`; null when the search is gone.
 create or replace function public.mm_list(p_ticket uuid) returns jsonb
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-	with me as (select * from public.mm_tickets where id = p_ticket),
-	seen as (
-		select t.* from public.mm_tickets t, me
-		where t.proto = me.proto and t.id <> me.id and t.player <> me.player and public.mm_free(t)
-			and not (me.player = any (t.blocked)) and not (t.player = any (me.blocked))
-	)
-	select case when not exists (select 1 from me) then null else jsonb_build_object(
-		'me', (select to_jsonb(me) from me),
-		'searching', (select count(*) from seen),
-		'rows', coalesce((select jsonb_agg(to_jsonb(x) order by x.entered_at, x.id)
-			from (select * from seen order by entered_at, id limit 40) x), '[]'::jsonb)) end;
+	select public.mm_look(me.player, me.proto, me.blocked) || jsonb_build_object('me', to_jsonb(me))
+	from public.mm_tickets me where me.id = p_ticket;
 $$;
 
 revoke all on function public.mm_lock() from public, anon, authenticated;
@@ -342,16 +352,18 @@ revoke all on function public.mm_expire() from public, anon, authenticated;
 revoke all on function public.mm_give(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.mm_first_for(public.mm_tickets) from public, anon, authenticated;
 revoke all on function public.mm_match(uuid, uuid) from public, anon, authenticated;
-revoke all on function public.mm_seek(text, text, text, smallint, smallint, boolean, boolean, smallint, text[]) from public, anon, authenticated;
+revoke all on function public.mm_seek(text, text, text, smallint, smallint, boolean, boolean, smallint, text[], uuid) from public, anon, authenticated;
 revoke all on function public.mm_poll(text, uuid, text, boolean, uuid) from public, anon, authenticated;
 revoke all on function public.mm_taken(text, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.mm_leave(text, uuid) from public, anon, authenticated;
+revoke all on function public.mm_look(text, text, text[]) from public, anon, authenticated;
 revoke all on function public.mm_list(uuid) from public, anon, authenticated;
 grant execute on function public.mm_expire() to service_role;
-grant execute on function public.mm_seek(text, text, text, smallint, smallint, boolean, boolean, smallint, text[]) to service_role;
+grant execute on function public.mm_seek(text, text, text, smallint, smallint, boolean, boolean, smallint, text[], uuid) to service_role;
 grant execute on function public.mm_poll(text, uuid, text, boolean, uuid) to service_role;
 grant execute on function public.mm_taken(text, uuid, uuid) to service_role;
 grant execute on function public.mm_leave(text, uuid) to service_role;
+grant execute on function public.mm_look(text, text, text[]) to service_role;
 grant execute on function public.mm_list(uuid) to service_role;
 
 -- pg_cron sweeps every minute where it is offered (Supabase; not a scratch test server). Scheduling under the same name

@@ -112,6 +112,16 @@ export function listFor(me: Ticket, rows: Ticket[], now: number) {
 		}));
 }
 
+/** « Qui cherche » for a player not searching yet (mm_look's rows, already filtered): a tap on a line starts a search
+ *  at that line's terms, so it may join any game that has opened, but a rated one only with an account. */
+export function lookFor(account: boolean, rows: Ticket[], now: number) {
+	return rows.slice(0, MAX_LIST).map((t) => ({
+		id: t.id, nick: t.nick, format: t.format, points: t.points, rated: t.rated, tier: t.tier,
+		waited: Math.max(0, Math.floor((now - Date.parse(t.entered_at)) / 1000)),
+		joinable: t.session !== null && (!t.rated || account),
+	}));
+}
+
 /** The game given, as the guest's phone needs it: the Unity session to join, what it will play, and the host's ticket
  *  to name in « taken ». */
 export function hostView(h: Partial<Ticket> | null | undefined) {
