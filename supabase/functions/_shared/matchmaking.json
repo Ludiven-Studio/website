@@ -1,0 +1,29 @@
+{
+	"about": "Who may meet whom in Pétanque Game's matchmaker. Each case: a seeker, a waiting host, whether the seeker picked that host by name, and whether they meet. Fields left out take the defaults. Read by matchmaking_test.ts (fits), tests/mm_fits_cases.ts (the database's mm_fits) and the game's MatchRulesTests (Core/MatchRules.cs).",
+	"defaults": { "proto": "19", "format": 1, "points": 7, "rated": false, "account": true, "blocked": [], "widened": false },
+	"cases": [
+		{ "name": "same criteria", "seeker": { "player": "s" }, "host": { "player": "h" }, "pick": false, "fits": true },
+		{ "name": "never oneself", "seeker": { "player": "s" }, "host": { "player": "s" }, "pick": false, "fits": false },
+		{ "name": "never oneself, even by name", "seeker": { "player": "s" }, "host": { "player": "s" }, "pick": true, "fits": false },
+		{ "name": "another version", "seeker": { "player": "s" }, "host": { "player": "h", "proto": "18" }, "pick": false, "fits": false },
+		{ "name": "another version, even widened", "seeker": { "player": "s", "widened": true }, "host": { "player": "h", "proto": "18" }, "pick": false, "fits": false },
+		{ "name": "another version, even by name", "seeker": { "player": "s" }, "host": { "player": "h", "proto": "18" }, "pick": true, "fits": false },
+		{ "name": "another format", "seeker": { "player": "s" }, "host": { "player": "h", "format": 2 }, "pick": false, "fits": false },
+		{ "name": "another format, even by name", "seeker": { "player": "s", "widened": true }, "host": { "player": "h", "format": 3 }, "pick": true, "fits": false },
+		{ "name": "other points", "seeker": { "player": "s", "points": 13 }, "host": { "player": "h" }, "pick": false, "fits": false },
+		{ "name": "other points, widened", "seeker": { "player": "s", "points": 13, "widened": true }, "host": { "player": "h" }, "pick": false, "fits": true },
+		{ "name": "other points, by name", "seeker": { "player": "s", "points": 13 }, "host": { "player": "h" }, "pick": true, "fits": true },
+		{ "name": "the host widened changes nothing for the seeker", "seeker": { "player": "s", "points": 13 }, "host": { "player": "h", "widened": true }, "pick": false, "fits": false },
+		{ "name": "rated against unrated", "seeker": { "player": "s", "rated": true }, "host": { "player": "h" }, "pick": false, "fits": false },
+		{ "name": "rated against unrated, widened", "seeker": { "player": "s", "rated": true, "widened": true }, "host": { "player": "h" }, "pick": false, "fits": true },
+		{ "name": "both rated", "seeker": { "player": "s", "rated": true }, "host": { "player": "h", "rated": true }, "pick": false, "fits": true },
+		{ "name": "a rated game needs an account", "seeker": { "player": "s", "account": false }, "host": { "player": "h", "rated": true }, "pick": false, "fits": false },
+		{ "name": "a rated game needs an account, widened", "seeker": { "player": "s", "account": false, "widened": true }, "host": { "player": "h", "rated": true }, "pick": false, "fits": false },
+		{ "name": "a rated game needs an account, by name", "seeker": { "player": "s", "account": false }, "host": { "player": "h", "rated": true }, "pick": true, "fits": false },
+		{ "name": "an unrated game takes a guest", "seeker": { "player": "s", "account": false }, "host": { "player": "h" }, "pick": false, "fits": true },
+		{ "name": "the host blocked the seeker", "seeker": { "player": "s" }, "host": { "player": "h", "blocked": ["x", "s"] }, "pick": false, "fits": false },
+		{ "name": "the seeker blocked the host", "seeker": { "player": "s", "blocked": ["h"] }, "host": { "player": "h" }, "pick": false, "fits": false },
+		{ "name": "blocked, even by name", "seeker": { "player": "s", "blocked": ["h"] }, "host": { "player": "h" }, "pick": true, "fits": false },
+		{ "name": "someone else blocked", "seeker": { "player": "s", "blocked": ["z"] }, "host": { "player": "h", "blocked": ["y"] }, "pick": false, "fits": true }
+	]
+}
