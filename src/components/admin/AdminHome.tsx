@@ -76,7 +76,8 @@ export default function AdminHome() {
 			overview().then((o) => {
 				setOv(o);
 				setStatsError(null);
-				note('visitors', totals(o).visitors7);
+				// Apps still being read would show as a drop.
+				if (!o.pending?.length) note('visitors', totals(o).visitors7);
 			}).catch((e) => setStatsError(statsMessage(e)));
 			void Promise.allSettled([revenue(), playOrders(), appStore(), purchases(), rates()]).then(([ad, o, a, p, r]) => {
 				const ok = <T,>(x: PromiseSettledResult<T>): T | null => (x.status === 'fulfilled' ? x.value : null);
@@ -189,6 +190,7 @@ export default function AdminHome() {
 			figure: stats ? int.format(stats.visitors7) : undefined, ...badge('visitors'),
 			lines: [
 				stats ? `visiteurs des 7 derniers jours · ${stats.apps} applis` : statsError ?? undefined,
+				ov?.pending?.length ? `encore en lecture : ${ov.pending.map((p) => p.name).join(', ')}` : undefined,
 				...(ov ? statsLines(ov) : []),
 				counted && money ? weekLine(counted, money.why) : undefined,
 				dbSize === undefined ? undefined : dbSizeLine(dbSize),

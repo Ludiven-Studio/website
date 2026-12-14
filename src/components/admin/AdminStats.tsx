@@ -627,6 +627,11 @@ export default function AdminStats() {
 				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
+			{data?.pending?.length ? (
+				<p className="pa-card as-muted">
+					Encore en lecture : {data.pending.map((p) => p.name).join(', ')}. Les totaux ci-dessous ne les comptent pas encore&nbsp;: Actualiser dans une minute.
+				</p>
+			) : null}
 			<KeyFigures data={data} orders={orders} bought={bought} />
 			{data && <ByApp data={data} orders={orders} />}
 			{gameDayRows.length > 0 && <GameDaysCard rows={gameDayRows} />}
