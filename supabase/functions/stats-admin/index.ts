@@ -125,4 +125,8 @@ const ranks = {
 	},
 };
 
-Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables, ranks }));
+// The overview's apps still running when it answers finish in the background, for the next call.
+const runtime = (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime;
+const defer = (work: Promise<unknown>) => runtime?.waitUntil(work);
+
+Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, defer }));

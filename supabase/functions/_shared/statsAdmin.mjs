@@ -624,12 +624,38 @@ export async function versionFigures(env, fetchFn, now, siteId, days) {
 	return { generatedAt: now.toISOString(), days, versions, errors };
 }
 
-/** The whole overview: every website the Umami user sees, then each one's figures. */
-export async function overview(env, fetchFn, now) {
+// Each app's figures are cached on their own, so a call cut short still keeps what it read.
+export const APP_KEY = 'overview-app:';
+// The Edge Runtime stops a call at 150 s of wall clock (546, 14-12-2026: the whole overview took 80 to 150 s): answer by
+// then with the apps already read, and leave the others running for the next call.
+export const OVERVIEW_BUDGET_MS = 100_000;
+
+/**
+ * The whole overview: every website the Umami user sees, then each one's figures. opts: fromCache(key) → a fresh copy
+ * or null, save(key, body), defer(promise) to keep work running after the answer, budgetMs. An app not read within the
+ * budget is left out of apps and named in pending.
+ */
+export async function overview(env, fetchFn, now, opts = {}) {
+	const { fromCache, save, defer, budgetMs = OVERVIEW_BUDGET_MS } = opts;
 	const { u, sites } = await umamiSites(env, fetchFn);
-	const apps = await Promise.all(sites.map((s) => appStats(u, s, now)));
+	const tasks = sites.map(async (s) => {
+		const key = `${APP_KEY}${s.id}`;
+		const hit = fromCache ? await Promise.resolve().then(() => fromCache(key)).catch(() => null) : null;
+		if (hit) return hit;
+		const app = await appStats(u, s, now);
+		if (save) await Promise.resolve().then(() => save(key, app)).catch(() => undefined);
+		return app;
+	});
+	const LATE = Symbol('late');
+	let timer;
+	const late = new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), budgetMs); });
+	const read = await Promise.all(tasks.map((t) => Promise.race([t, late])));
+	clearTimeout(timer);
+	const apps = read.filter((a) => a !== LATE);
+	const pending = sites.filter((_, i) => read[i] === LATE).map((s) => ({ id: String(s.id), name: String(s.name ?? s.domain ?? s.id) }));
+	if (pending.length && defer) defer(Promise.allSettled(tasks));
 	apps.sort((a, b) => (b.periods.d28?.visitors ?? 0) - (a.periods.d28?.visitors ?? 0) || a.name.localeCompare(b.name));
-	return { generatedAt: now.toISOString(), apps };
+	return pending.length ? { generatedAt: now.toISOString(), apps, pending } : { generatedAt: now.toISOString(), apps };
 }
 
 export const LIVE_KEY = 'live';
@@ -1130,9 +1156,11 @@ export async function dbFigures(reader, now) {
  * - presence: { counts() → [{ app, online }] } for the live action;
  * - tables: { count(table, where), sum(table, column, where) } for the db action (read only);
  * - ranks: { save(rows), since(day) → rows } on store_ranks, the ranks action's history;
+ * - defer(promise): keeps work running after the answer (EdgeRuntime.waitUntil), for the overview's late apps;
+ *   overviewBudgetMs for the tests;
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs }) {
 	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
 	// reading, so a burst of clicks never reaches a source.
 	const kept = async (key, minutes, at, refresh) => {
@@ -1305,7 +1333,13 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, ran
 			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
-		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: overview, minutes: CACHE_MINUTES }
+		const appsCache = {
+			fromCache: (key) => kept(key, CACHE_MINUTES, now(), body?.refresh === true),
+			save: (key, data) => cache.put(key, data),
+			defer,
+			budgetMs: overviewBudgetMs,
+		};
+		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
 			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases, minutes: CACHE_MINUTES }
 			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: campaignStats, minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
@@ -1323,7 +1357,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, ran
 		} catch (e) {
 			return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
 		}
-		await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
+		// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
+		if (!data?.pending?.length) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
 		return json({ ...data, cached: false });
 	};
 }

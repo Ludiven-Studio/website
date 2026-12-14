@@ -80,7 +80,8 @@ export interface BoardApp {
 export interface Board { generatedAt: string; apps: BoardApp[] }
 export interface BoardRow { app: string; data: unknown; updated_at: string }
 
-export interface Overview { generatedAt: string; apps: AppStats[]; cached?: boolean }
+/** pending: the apps still being read when the overview answered, left out of apps. */
+export interface Overview { generatedAt: string; apps: AppStats[]; pending?: { id: string; name: string }[]; cached?: boolean }
 
 export interface RevenueDay { date: string; revenue: number }
 /** One ad network's share: network is LevelPlay's networkName (unityAds…), « ? » when the row has none. */
@@ -201,7 +202,14 @@ export function umami(base: string, fetchFn: typeof fetch): {
 };
 export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date): Promise<AppStats>;
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
-export function overview(env: StatsEnv, fetchFn: typeof fetch, now: Date): Promise<Overview>;
+export const APP_KEY: string;
+export const OVERVIEW_BUDGET_MS: number;
+export function overview(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?: {
+	fromCache?: (key: string) => Promise<unknown> | unknown;
+	save?: (key: string, body: unknown) => Promise<void> | void;
+	defer?: (work: Promise<unknown>) => void;
+	budgetMs?: number;
+}): Promise<Overview>;
 export function projectApi(u: ReturnType<typeof umami>, websiteId: string): ProjectApi;
 export const VERSION_DAYS: number[];
 export const VERSIONS_KEY: string;
@@ -261,4 +269,6 @@ export function statsHandler(deps: {
 	fetch?: typeof fetch;
 	now?: () => Date;
 	ranksOptions?: { gapMs?: number; playGapMs?: number };
+	defer?: (work: Promise<unknown>) => void;
+	overviewBudgetMs?: number;
 }): (req: Request) => Promise<Response>;

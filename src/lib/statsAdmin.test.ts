@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -266,6 +266,54 @@ describe('the stats-admin function', () => {
 		expect(calls.length).toBe(first * 2);
 		now = new Date(NOW.getTime() + 11 * 60_000);
 		expect((await (await handle(post({ action: 'overview' }))).json()).cached).toBe(false);
+	});
+
+	it('answers within its budget with the apps read, and the late app finishes for the next call (546, 14-12-2026)', async () => {
+		const { fetchFn, calls } = fakeUmami(3);
+		let release = () => {};
+		const held = new Promise<void>((r) => { release = r; });
+		// Pétanque Game's Umami reads hang until released, as a slow Umami did past the 150 s wall clock.
+		const slow = (async (url: string | URL | Request, init?: RequestInit) => {
+			if (/\/websites\/w-pg\//.test(String(url))) await held;
+			return fetchFn(url, init);
+		}) as typeof fetch;
+		const cache = fakeCache();
+		const deferred: Promise<unknown>[] = [];
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: slow, now: () => NOW, defer: (p) => deferred.push(p), overviewBudgetMs: 50 });
+		const first = await (await handle(post({ action: 'overview' }))).json() as Overview;
+		expect(first.apps.map((a) => a.name)).toEqual(['Pétanque Meet']);
+		expect(first.pending).toEqual([{ id: 'w-pg', name: 'Pétanque Game' }]);
+		expect(deferred).toHaveLength(1);
+		// Not the whole picture: not kept as the overview, only Meet on its own.
+		expect(cache.rows.has(CACHE_KEY)).toBe(false);
+		expect(cache.rows.has(`${APP_KEY}w-meet`)).toBe(true);
+		release();
+		await deferred[0];
+		expect(cache.rows.has(`${APP_KEY}w-pg`)).toBe(true);
+		const before = calls.length;
+		const second = await (await handle(post({ action: 'overview' }))).json() as Overview;
+		expect(second.apps.map((a) => a.name)).toEqual(['Pétanque Game', 'Pétanque Meet']);
+		expect(second.pending).toBeUndefined();
+		// Both apps came from their own copies: only the sign-in and the site list reached Umami.
+		expect(calls.slice(before).every((c) => !/\/websites\/w-/.test(c))).toBe(true);
+		expect(cache.rows.has(CACHE_KEY)).toBe(true);
+	});
+
+	it('refresh reads each app again, but not one read within the last minute', async () => {
+		const { fetchFn, calls } = fakeUmami(3);
+		const cache = fakeCache();
+		let now = NOW;
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => now });
+		await handle(post({ action: 'overview' }));
+		const reads = (from: number) => calls.slice(from).filter((c) => /\/websites\/w-/.test(c)).length;
+		let before = calls.length;
+		now = new Date(NOW.getTime() + 30_000);
+		await handle(post({ action: 'overview', refresh: true }));
+		expect(reads(before)).toBe(0);
+		before = calls.length;
+		now = new Date(NOW.getTime() + 2 * 60_000);
+		await handle(post({ action: 'overview', refresh: true }));
+		expect(reads(before)).toBeGreaterThan(0);
 	});
 
 	it.each([2, 3] as const)('reads the websites of the teams the user is in, once each (Umami v%i)', async (version) => {

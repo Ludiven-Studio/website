@@ -4684,3 +4684,14 @@
   (politique de PG et page des sociétés en 5 langues, mentions légales)
 - 12:34 : commité et poussé à la demande de l'utilisateur : mes 11 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-14 — stats-admin : HTTP 546 de l'overview (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-14T23:33+01:00). Demande de l'utilisateur : Diagnostiquer et corriger l'erreur 546 de la
+  carte Statistiques, sur une branche, sans déployer
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `supabase/functions/stats-admin/index.ts`, `src/lib/statsAdmin.test.ts`, `src/components/admin/AdminStats.tsx`,
+  `src/components/admin/AdminHome.tsx`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 23:33 : commité sur la branche stats-546 (poussée, sans fusion ni déploiement) : chaque appli en cache à part,
+  réponse sous 100 s, les applis en retard finissent en arrière-plan ; tests 879 OK, eslint, deno check, astro check
+  OK. Statut : terminé. Réservations libérées.
