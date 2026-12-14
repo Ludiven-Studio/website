@@ -25,8 +25,9 @@ const SYNC_WAIT_MS = 600;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no ambiguous chars (0/O, 1/I/L)
 /* Every room and the lobby carry the protocol in their name. Raise it with any change to how the
    pitch is laid or how a boule plays: a tab left open on the old page then never meets a new one,
-   which would roll the same throw on another ground. 2: uneven pitches and boule makes. */
-const ROOMS = 'petanque2';
+   which would roll the same throw on another ground. 2: uneven pitches and boule makes. 3: FIPJP 2027, the
+   jack and the circle 50 cm from the boards, a missed jack thrown again by the other side. */
+const ROOMS = 'petanque3';
 
 /** `boule` is the shop model the peer throws (shop.ts); absent from older clients. */
 export interface PetanquePeer { id: string; name: string; boule?: string; }

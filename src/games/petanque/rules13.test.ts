@@ -24,9 +24,14 @@ describe('the jack', () => {
 		expect(jackCheck(circle, { x: EDGE + 0.05, y: 1 + MIN_JACK + 1 })).toBe('ok');
 	});
 
-	it('keeps the official metre from the boards and measures from the circle’s inner edge', () => {
-		expect(EDGE).toBe(1);
-		expect(jackCheck(circle, { x: 0.8, y: 1 + MIN_JACK + 1 })).toBe('edge');
+	it('keeps the 2027 rules’ 50 cm from the boards and measures from the circle’s inner edge', () => {
+		expect(EDGE).toBe(0.5);
+		expect(CIRCLE_EDGE).toBe(0.75); // the circle's rim 50 cm from the board too
+		expect(jackCheck(circle, { x: 0.4, y: 1 + MIN_JACK + 1 })).toBe('edge');
+		// 60 cm from the side board: refused under the rules before 2027, good now.
+		expect(jackCheck(circle, { x: 0.6, y: 1 + MIN_JACK + 1 })).toBe('ok');
+		expect(jackCheck(circle, { x: 2, y: PITCH_L - 0.6 })).toBe('long');
+		expect(jackCheck({ x: 2, y: PITCH_L - 9 }, { x: PITCH_W - 0.6, y: PITCH_L - 0.6 })).toBe('ok');
 		// 6.1 m from the middle is 5.85 m from the inner edge: short.
 		expect(jackCheck(circle, { x: 2, y: 1 + MIN_JACK + 0.1 })).toBe('short');
 		expect(jackCheck(circle, { x: 2, y: 1 + JACK_LO + 0.01 })).toBe('ok');
@@ -34,15 +39,25 @@ describe('the jack', () => {
 		expect(initMatch13().circle.y).toBe(CIRCLE_EDGE);
 	});
 
-	it('an invalid jack hands the placing to the opponent, not the throw', () => {
+	it('an invalid jack is thrown again by the opponent, then placed by the first side (FIPJP 2027, art. 8)', () => {
 		const m = initMatch13(13, 0);
 		const bad = applyJack(m, { x: 2, y: 2 });
-		expect(bad.phase).toBe('place-jack');
-		expect(bad.turn).toBe(1); // the opponent places it
-		// ...but the thrower still plays the first boule of the end.
-		expect(applyPlacedJack(bad, { x: 2, y: 8 }).turn).toBe(0);
-		expect(applyPlacedJack(bad, { x: 2, y: 8 }).phase).toBe('play');
-		expect(applyPlacedJack(bad, { x: 2, y: 8 }).lastJack).toEqual({ x: 2, y: 8 });
+		expect(bad.phase).toBe('throw-jack');
+		expect(bad.turn).toBe(1); // the opponent throws it, from the same circle
+		expect(bad.circle).toEqual(m.circle);
+		expect(bad.lastEvent).toEqual({ k: 'jack-short', by: 1, place: false });
+		// A good second throw: the side that won the jack still plays the first boule.
+		const good = applyJack(bad, { x: 2, y: m.circle.y + JACK_LO + 1 });
+		expect(good.phase).toBe('play');
+		expect(good.turn).toBe(0);
+		// Missed again: the first side places it by hand.
+		const again = applyJack(bad, { x: 2, y: PITCH_L + 1 });
+		expect(again.phase).toBe('place-jack');
+		expect(again.turn).toBe(0);
+		expect(again.lastEvent).toEqual({ k: 'jack-out', by: 0, place: true });
+		expect(applyPlacedJack(again, { x: 2, y: 8 }).turn).toBe(0);
+		expect(applyPlacedJack(again, { x: 2, y: 8 }).phase).toBe('play');
+		expect(applyPlacedJack(again, { x: 2, y: 8 }).lastJack).toEqual({ x: 2, y: 8 });
 	});
 });
 
@@ -214,7 +229,7 @@ describe('scoring an end', () => {
 		expect(finishEnd(after, [], dead).scores).toEqual([0, 0]);
 	});
 
-	it('the next circle keeps a metre from the side board when the jack last lay against it', () => {
+	it('the next circle keeps 50 cm from the side board when the jack last lay against it', () => {
 		const m: Match13 = { ...initMatch13(13, 0), phase: 'end-done', turn: 0, left: [0, 2], lastJack: { x: 0.3, y: 8 } };
 		const next = finishEnd(m, [], { ...jackAt(-0.3, 8), live: false });
 		expect(next.scores).toEqual([0, 2]);
@@ -234,7 +249,7 @@ describe('the match', () => {
 		expect(next.phase).toBe('throw-jack');
 	});
 
-	it('keeps the circle far enough from the end board for a 6 m throw, and a metre from it', () => {
+	it('keeps the circle far enough from the end board for a 6 m throw, and 50 cm from it', () => {
 		expect(nextCircle(14.9, 1)).toBeLessThanOrEqual(PITCH_L - EDGE - JACK_LO);
 		expect(nextCircle(0.1, -1)).toBeGreaterThanOrEqual(EDGE + JACK_LO);
 		expect(nextCircle(0.1, 1)).toBe(CIRCLE_EDGE);

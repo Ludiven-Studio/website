@@ -293,7 +293,7 @@ export function planJack(s: Sim, state: Match13, skill: number, rng: number): { 
 	const k = norm(skill);
 	const from = state.circle;
 	const want = (JACK_LO + JACK_HI) / 2 + gauss(rng + 77, s.t.seed) * 0.6;
-	// Aimed inside the metre the rules keep from the side boards, as a player does.
+	// Aimed inside the 50 cm the rules keep from the side boards, as a player does.
 	const lateral = gauss(rng + 313, s.t.seed) * 0.35;
 	const x = Math.max(EDGE + AIM_SIDE, Math.min(PITCH_W - EDGE - AIM_SIDE, from.x + lateral));
 	return jackThrow(s, state, { x, y: from.y + state.dir * want }, {
