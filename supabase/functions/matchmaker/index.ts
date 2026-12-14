@@ -6,14 +6,18 @@
 //
 // POST header x-unity-token, body { action, ... }; every answer but leave's is a state (below):
 //   seek  { proto, format, points, rated, account, tier, nick, blocked }   a new search, met at once if a game fits
-//   poll  { session?, widen?, pick? }   every 2 s while searching: its public game just opened, the preferences
-//                                       dropped (after 30 s), a player of the list asked for by its ticket
-//   taken {}                            the game given was full or gone (« Partie déjà prise »): next one, first in line
-//   leave {}                            -> { ok }: cancelled, in a game, the page closed, the app in the background
+//   poll  { ticket, session?, widen?, pick? }   every 2 s while searching: its public game just opened, the
+//                                       preferences dropped (sent with each poll once chosen, at 30 s), a player of
+//                                       the list asked for by its ticket
+//   taken { ticket, host }              the game of that host was full or gone (« Partie déjà prise »): next one, first
+//                                       in line, never that game again
+//   leave { ticket }                    -> { ok }: cancelled, in a game, the page closed, the app in the background
+// Every call names its search's ticket, so a request sent twice or late never touches a newer search.
 // State: { result: 'wait' | 'met' | 'given' | 'busy' | 'gone', ticket, host?, list, searching }
-//   met: host = { session, nick, format, points, rated, tier }, the game to join by its id
+//   met: host = { id, session, nick, format, points, rated, tier }, the game to join by its Unity session id
 //   given: someone is joining this player's own game; busy: the player picked is no longer free; gone: no search
-//   list: « Qui cherche en ce moment », the longest waiting first; searching: how many others search
+//   list: « Qui cherche en ce moment », the longest waiting first, 40 at most; searching: how many others search
+// Each waiting game goes to the search waiting longest for it, whoever calls first (mm_match).
 //
 // Deploy:  supabase functions deploy matchmaker --no-verify-jwt, on the stats server as async-game (Raphaël's sentence)
 // Table:   migrations/20261214200000_mm_tickets.sql, applied first
@@ -22,7 +26,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
-import { hostView, isSession, isTicket, listFor, parseSeek, SILENT_S, type Ticket } from '../_shared/matchmaking.ts';
+import { hostView, isSession, isTicket, listFor, parseSeek, type Ticket } from '../_shared/matchmaking.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -68,21 +72,38 @@ const must = <T>(r: { data: T; error: { message: string } | null }, what: string
 
 type Outcome = { result: string; ticket?: string; host?: Partial<Ticket> };
 
-/** The answer to a search still on: what the queue said, and who else searches in this player's version. */
-async function state(player: string, o: Outcome) {
-	if (o.result === 'gone') return { result: 'gone', list: [], searching: 0 };
-	const me = must(await db.from('mm_tickets').select('*').eq('player', player).maybeSingle(), 'me') as Ticket | null;
-	if (!me) return { result: 'gone', list: [], searching: 0 };
-	const since = new Date(Date.now() - SILENT_S * 1000).toISOString();
-	const rows = must(await db.from('mm_tickets').select('*').eq('proto', me.proto).gte('seen_at', since)
-		.order('entered_at', { ascending: true }).limit(200), 'list') as Ticket[];
-	const list = listFor(me, rows, Date.now());
-	return { result: o.result, ticket: me.id, host: o.result === 'met' ? hostView(o.host) : undefined, list, searching: list.length };
+/** At most CALLS calls a player per WINDOW_MS, per worker: a poll every 2 s and the odd seek, taken or leave fit well
+ *  under it; a phone gone wild no longer holds the queue's lock for everyone. */
+const CALLS = 12, WINDOW_MS = 10_000;
+const calls = new Map<string, { since: number; n: number }>();
+
+function tooMany(player: string, now: number): boolean {
+	const c = calls.get(player);
+	if (!c || now - c.since >= WINDOW_MS) {
+		if (calls.size > 10_000) for (const [k, v] of calls) if (now - v.since >= WINDOW_MS) calls.delete(k);
+		calls.set(player, { since: now, n: 1 });
+		return false;
+	}
+	return ++c.n > CALLS;
+}
+
+/** The answer to a search still on: what the queue said, and who else searches in its version. A list that cannot be
+ *  read leaves the result as it is (a meeting must reach its phone), with an empty list. */
+async function state(o: Outcome) {
+	if (o.result === 'gone' || !o.ticket) return { result: 'gone', list: [], searching: 0 };
+	const host = o.result === 'met' ? hostView(o.host) : undefined;
+	const r = await db.rpc('mm_list', { p_ticket: o.ticket });
+	if (r.error || !r.data) {
+		if (r.error) console.error('matchmaker list', r.error.message);
+		return { result: o.result, ticket: o.ticket, host, list: [], searching: 0 };
+	}
+	const { me, rows, searching } = r.data as { me: Ticket; rows: Ticket[]; searching: number };
+	return { result: o.result, ticket: o.ticket, host, list: listFor(me, rows, Date.now()), searching };
 }
 
 async function handle(player: string, b: Record<string, unknown>): Promise<Response> {
 	const action = String(b.action ?? '');
-	must(await db.rpc('mm_expire'), 'expire');
+	if (action !== 'seek' && !isTicket(b.ticket)) throw new Refused('bad ticket');
 	switch (action) {
 		case 'seek': {
 			const s = parseSeek(b);
@@ -91,23 +112,23 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 				p_player: player, p_nick: s.nick, p_proto: s.proto, p_format: s.format, p_points: s.points, p_rated: s.rated,
 				p_account: s.account, p_tier: s.tier, p_blocked: s.blocked,
 			}), 'seek') as Outcome;
-			return json(await state(player, o));
+			return json(await state(o));
 		}
 		case 'poll': {
 			if (b.session !== undefined && b.session !== null && !isSession(b.session)) throw new Refused('bad session');
 			if (b.pick !== undefined && b.pick !== null && !isTicket(b.pick)) throw new Refused('bad pick');
 			const o = must(await db.rpc('mm_poll', {
-				p_player: player, p_session: b.session ?? null, p_widen: b.widen === true, p_pick: b.pick ?? null,
+				p_player: player, p_ticket: b.ticket, p_session: b.session ?? null, p_widen: b.widen === true, p_pick: b.pick ?? null,
 			}), 'poll') as Outcome;
-			return json(await state(player, o));
+			return json(await state(o));
 		}
 		case 'taken': {
-			const me = must(await db.from('mm_tickets').select('id').eq('player', player).maybeSingle(), 'me') as { id: string } | null;
-			const o = me ? must(await db.rpc('mm_taken', { p_ticket: me.id }), 'taken') as Outcome : { result: 'gone' };
-			return json(await state(player, o));
+			if (!isTicket(b.host)) throw new Refused('bad host');
+			const o = must(await db.rpc('mm_taken', { p_player: player, p_ticket: b.ticket, p_host: b.host }), 'taken') as Outcome;
+			return json(await state(o));
 		}
 		case 'leave': {
-			must(await db.from('mm_tickets').delete().eq('player', player), 'leave');
+			must(await db.rpc('mm_leave', { p_player: player, p_ticket: b.ticket }), 'leave');
 			return json({ ok: true });
 		}
 		default:
@@ -118,11 +139,13 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 Deno.serve(async (req) => {
 	if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 	if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-	const body = await readBody(req, 16_000);
+	// 300 blocked Unity ids of 64 characters at most, with the rest.
+	const body = await readBody(req, 32_000);
 	if (body === 'too big') return json({ error: 'too big' }, 413);
 	if (!body) return json({ error: 'invalid JSON body' }, 400);
 	const player = await playerOf(req.headers.get('x-unity-token') ?? '');
 	if (!player) return json({ error: 'sign in first' }, 401);
+	if (tooMany(player, Date.now())) return json({ error: 'too many calls' }, 429);
 	try {
 		return await handle(player, body);
 	} catch (e) {

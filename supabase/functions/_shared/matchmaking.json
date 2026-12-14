@@ -8,6 +8,8 @@
 		{ "name": "another version", "seeker": { "player": "s" }, "host": { "player": "h", "proto": "18" }, "pick": false, "fits": false },
 		{ "name": "another version, even widened", "seeker": { "player": "s", "widened": true }, "host": { "player": "h", "proto": "18" }, "pick": false, "fits": false },
 		{ "name": "another version, even by name", "seeker": { "player": "s" }, "host": { "player": "h", "proto": "18" }, "pick": true, "fits": false },
+		{ "name": "the test lane meets only itself", "seeker": { "player": "s", "proto": "19-test", "widened": true }, "host": { "player": "h" }, "pick": true, "fits": false },
+		{ "name": "two on the test lane", "seeker": { "player": "s", "proto": "19-test" }, "host": { "player": "h", "proto": "19-test" }, "pick": false, "fits": true },
 		{ "name": "another format", "seeker": { "player": "s" }, "host": { "player": "h", "format": 2 }, "pick": false, "fits": false },
 		{ "name": "another format, even by name", "seeker": { "player": "s", "widened": true }, "host": { "player": "h", "format": 3 }, "pick": true, "fits": false },
 		{ "name": "other points", "seeker": { "player": "s", "points": 13 }, "host": { "player": "h" }, "pick": false, "fits": false },

@@ -8,7 +8,7 @@ const at = (s: number) => new Date(now - s * 1000).toISOString();
 /** A ticket of the case file's shape, with the fields the list reads. */
 function ticket(t: Record<string, unknown>): Ticket {
 	return {
-		id: String(t.id ?? t.player), nick: '', tier: 0, session: 's-' + t.player, entered_at: at(30), seen_at: at(1), guest: null, host: null, given_at: null,
+		id: String(t.id ?? t.player), nick: '', tier: 0, session: 's-' + t.player, entered_at: at(30), seen_at: at(1), guest: null, host: null, given_at: null, tried: [],
 		...cases.defaults, ...t,
 	} as unknown as Ticket;
 }
@@ -25,7 +25,8 @@ Deno.test('a search is read strictly; a rated one needs an account and a tête-�
 	assertEquals(parseSeek({ ...ok, account: false })?.rated, false);
 	assertEquals(parseSeek({ ...ok, format: 2 })?.rated, false);
 	assertEquals(parseSeek({ ...ok, blocked: undefined })?.blocked, []);
-	for (const bad of [{ points: 9 }, { format: 4 }, { proto: 'x' }, { tier: 10 }, { tier: 1.5 }, { rated: 'yes' }, { blocked: ['a b'] }, { blocked: 'h' }]) {
+	assertEquals(parseSeek({ ...ok, proto: '19-test' })?.proto, '19-test', 'the test lane');
+	for (const bad of [{ points: 9 }, { format: 4 }, { proto: 'x' }, { proto: '19-prod' }, { proto: 'test' }, { tier: 10 }, { tier: 1.5 }, { rated: 'yes' }, { blocked: ['a b'] }, { blocked: 'h' }]) {
 		assertEquals(parseSeek({ ...ok, ...bad }), null, JSON.stringify(bad));
 	}
 	assertEquals(parseSeek({ ...ok, blocked: Array.from({ length: 301 }, (_, i) => 'p' + i) }), null, 'at most 300 blocked');
@@ -69,9 +70,9 @@ Deno.test('« Qui cherche »: the others still searching, the longest first, the
 	assertEquals(listFor(me, Array.from({ length: 60 }, (_, i) => ticket({ player: 'p' + i })), now).length, MAX_LIST);
 });
 
-Deno.test('the game given: its session and terms only', () => {
+Deno.test('the game given: its session, its terms and the host\'s ticket only', () => {
 	assertEquals(hostView({ ...ticket({ player: 'h', blocked: ['secret'] }), nick: 'Josiane', tier: 2 }),
-		{ session: 's-h', nick: 'Josiane', format: 1, points: 7, rated: false, tier: 2 });
+		{ id: 'h', session: 's-h', nick: 'Josiane', format: 1, points: 7, rated: false, tier: 2 });
 	assertEquals(hostView({ ...ticket({ player: 'h' }), session: null }), null);
 	assertEquals(hostView(null), null);
 });

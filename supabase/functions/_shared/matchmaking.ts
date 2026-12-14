@@ -2,7 +2,6 @@
 // The meeting itself is made in the database (migration 20261214200000_mm_tickets.sql, mm_match); fits() here is its
 // mm_fits, and the game's Core/MatchRules.cs the same again, all three checked against matchmaking.json.
 
-import { isProto } from './asyncGames.ts';
 
 /** A ticket as the table holds it (the fields the rules read). */
 export interface Ticket {
@@ -24,6 +23,8 @@ export interface Ticket {
 	host: string | null;
 	/** Set while it joins the game it was given, its host gone or not. */
 	given_at: string | null;
+	/** The games it failed to join in this search: never given again. */
+	tried: string[];
 }
 
 /** What a search sends: its criteria and who it never wants to meet. */
@@ -46,9 +47,12 @@ export const MAX_NICK = 24;
 export const MAX_LIST = 40;
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** The game's protocol, as async-game's, or a test lane's (« 19-test »), which meets only its own. */
+const PROTO_RE = /^\d{1,4}(-test)?$/;
 const SESSION_RE = /^[A-Za-z0-9_-]{4,80}$/;
 const TICKET_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export const isProto = (p: unknown): p is string => typeof p === 'string' && PROTO_RE.test(p);
 export const isSession = (s: unknown): s is string => typeof s === 'string' && SESSION_RE.test(s);
 export const isTicket = (s: unknown): s is string => typeof s === 'string' && TICKET_RE.test(s);
 
@@ -108,8 +112,9 @@ export function listFor(me: Ticket, rows: Ticket[], now: number) {
 		}));
 }
 
-/** The game given, as the guest's phone needs it: the Unity session to join and what it will play. */
+/** The game given, as the guest's phone needs it: the Unity session to join, what it will play, and the host's ticket
+ *  to name in « taken ». */
 export function hostView(h: Partial<Ticket> | null | undefined) {
 	if (!h || !h.session) return null;
-	return { session: h.session, nick: h.nick ?? '', format: h.format, points: h.points, rated: h.rated, tier: h.tier };
+	return { id: h.id, session: h.session, nick: h.nick ?? '', format: h.format, points: h.points, rated: h.rated, tier: h.tier };
 }
