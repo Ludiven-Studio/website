@@ -14,15 +14,15 @@ import { BOULE_R, JACK_R } from './engine';
 export type Side = 0 | 1;
 export type Phase = 'throw-jack' | 'place-jack' | 'play' | 'end-done' | 'match-done';
 
-/* The official rules (FIPJP art. 7): the jack 6 to 10 m from the circle's inner edge, a metre at
-   least from every board, and the circle's rim a metre from them too. */
+/* The official rules (FIPJP 2027, art. 6 and 7): the jack 6 to 10 m from the circle's inner edge and 50 cm at
+   least from any obstacle, the boards included, and the circle's rim 50 cm from them too. */
 export const MIN_JACK = 6; // m from the circle's inner edge
 export const MAX_JACK = 10;
 export const CIRCLE_R = 0.25; // m, the circle's inner radius: the official one is 50 cm across
 /** The window measured from the circle's middle, where the game draws and aims it. */
 export const JACK_LO = MIN_JACK + CIRCLE_R;
 export const JACK_HI = MAX_JACK + CIRCLE_R;
-export const EDGE = 1; // m the jack must keep from the boards
+export const EDGE = 0.5; // m the jack must keep from the boards
 export const CIRCLE_EDGE = EDGE + CIRCLE_R; // m from the boards to the circle's middle
 export const BOULES_PER_SIDE = 3;
 const TIE_EPS = 0.001; // 1 mm — below this the umpire calls it equal
@@ -58,7 +58,7 @@ export interface Match13 {
 /** What the umpire just called. Data, not words: the UI says it in the player's language and from
  *  the player's own seat, which online is not always side 0. */
 export type MatchEvent =
-	| { k: 'jack-short' | 'jack-long' | 'jack-out' | 'jack-edge' }
+	| { k: 'jack-short' | 'jack-long' | 'jack-out' | 'jack-edge'; by: Side; place: boolean } // `by` throws it again, or places it
 	| { k: 'jack-dead'; side: Side | null; points: number }
 	| { k: 'match-won'; side: Side; points: number }
 	| { k: 'end'; side: Side | null; points: number };
@@ -80,7 +80,7 @@ export const edgeGap = (b: Played, jack: Played): number => Math.max(0, gap(b, j
 export const TOUCH_GAP = 0.0005;
 
 /**
- * Keep the circle a metre from the boards and where a legal throw still fits on the pitch. Real
+ * Keep the circle 50 cm from the boards and where a legal throw still fits on the pitch. Real
  * play moves it back too. The margin matters: clamping to exactly JACK_LO leaves a single legal
  * distance, so a hand placed jack would have nowhere to go.
  */
@@ -185,21 +185,24 @@ export function countNow(state: Match13, bs: Played[], jack: Played): number | n
 	return holder === side && points > 0 && state.scores[side] + points >= state.target ? points : null;
 }
 
-/** The jack has landed. Valid → play; invalid → the opponent places it by hand. */
+/** The jack has landed (FIPJP 2027, art. 8). Valid → play. Invalid: the other side throws it once, from the same
+ * circle; invalid again, the side that threw first places it by hand. That side plays the first boule either way. */
 export function applyJack(state: Match13, jack: { x: number; y: number }): Match13 {
 	const v = jackCheck(state.circle, jack);
 	if (v === 'ok') {
 		return { ...state, phase: 'play', turn: state.jackThrower, lastJack: { x: jack.x, y: jack.y }, tied: false, lastEvent: null };
 	}
+	const again = state.turn === state.jackThrower;
+	const by = again ? other(state.jackThrower) : state.jackThrower;
 	return {
 		...state,
-		phase: 'place-jack',
-		turn: other(state.jackThrower),
-		lastEvent: { k: v === 'short' ? 'jack-short' : v === 'long' ? 'jack-long' : v === 'edge' ? 'jack-edge' : 'jack-out' },
+		phase: again ? 'throw-jack' : 'place-jack',
+		turn: by,
+		lastEvent: { k: v === 'short' ? 'jack-short' : v === 'long' ? 'jack-long' : v === 'edge' ? 'jack-edge' : 'jack-out', by, place: !again },
 	};
 }
 
-/** The opponent has placed the jack by hand, at `jack`. The thrower still plays the first boule. */
+/** The jack has been placed by hand, at `jack`. The side that threw it first plays the first boule. */
 export const applyPlacedJack = (state: Match13, jack: { x: number; y: number }): Match13 =>
 	({ ...state, phase: 'play', turn: state.jackThrower, lastJack: { x: jack.x, y: jack.y }, tied: false, lastEvent: null });
 
@@ -253,7 +256,7 @@ export function finishEnd(state: Match13, bs: Played[], jack: Played): Match13 {
 	}
 
 	/* The next end is thrown from where the jack lay (FIPJP art. 7), a dead one from its last place
-	   in play, by the winner, or after a null end by the same side; the circle a metre from the
+	   in play, by the winner, or after a null end by the same side; the circle 50 cm from the
 	   boards. The ends go back and forth, otherwise the circle walks off the pitch. */
 	const won = res.side;
 	const thrower: Side = won === null ? state.jackThrower : won;

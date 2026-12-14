@@ -1729,6 +1729,8 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 			setMatch(next);
 			holderRef.current = null; // a new end: nobody holds anything yet
 			if (next.phase === 'play') say([], next.turn, null);
+			// FIPJP 2027, art. 8: the other side throws it again, so the missed jack, the only body yet, goes.
+			if (next.phase === 'throw-jack') clearBodies();
 			if (next.phase === 'place-jack') {
 				statusRef.current = 'placing';
 				setStatus('placing');
@@ -1787,7 +1789,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 			return;
 		}
 		closeEnd(next, s.bs, j, carreauLine);
-	}, [closeEnd, enterJackView, gameId, reviewHead, say]);
+	}, [clearBodies, closeEnd, enterJackView, gameId, reviewHead, say]);
 
 	/**
 	 * The host rules at rest. Positions and the state it derived go out together, so a float that
