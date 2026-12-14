@@ -4695,3 +4695,16 @@
 - 23:33 : commité sur la branche stats-546 (poussée, sans fusion ni déploiement) : chaque appli en cache à part,
   réponse sous 100 s, les applis en retard finissent en arrière-plan ; tests 879 OK, eslint, deno check, astro check
   OK. Statut : terminé. Réservations libérées.
+
+## 2026-12-14 — Pétanque Scan : politique 1.2.24 (formulaire de Google d'abord sur iPhone), 5 langues (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-14T22:54+01:00). Demande de l'utilisateur : Préparer les pages confidentialité et sociétés
+  de Pétanque Scan pour la 1.2.24 dans les 5 langues, sur une branche, sans les pousser sur main
+- Réservations actives : `src/pages/**/petanque-scanner/confidentialite.astro`,
+  `src/pages/**/publicite/societes.astro`.
+- Ressources : serveur de dev sur le port 4791 ; eslint, `astro check`. Build annoncé ici avant.
+- 22:57 : 5 langues faites, astro check 0 erreur. Lancement du build complet (écrit dist/, .astro/, public/vendor/ de
+  ce worktree)…
+- 23:03 : commité sur la branche scan-privacy-1224 et la branche poussée, sans fusion dans main : astro check 0 erreur,
+  build complet OK (279 pages, precache et liens OK). Statut : terminé. Réservations libérées.
+- 2026-12-15 : rebasée sur main 6f47a173 et poussée sur main sur le mot de Raphaël (« Pousse le site avec la
+  politique de Pétanque Scan 1.2.24 »).
