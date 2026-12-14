@@ -4673,3 +4673,14 @@
   captures FR et DE clair, sombre, téléphone, sans erreur console.
 - 18:53 : commité et poussé sur la branche pg-privacy-1029 (pas main) : mes 10 fichiers et cette section ; à pousser
   sur main avant la sortie iOS de la 1.0.29, sur la parole de Raphaël. Statut : terminé. Réservations libérées.
+
+## 2026-12-14 — Pétanque Game : mise en ligne de la politique 1.0.29 et de la ligne Noto Emoji (session PetanqueGame)
+- Statut : en cours (2026-12-14T12:30+01:00). Demande de l'utilisateur : Raphaël, tapé dans la session : « Pousse sur
+  le site la politique de confidentialité 1.0.29 de Pétanque Game et la ligne Noto Emoji des mentions légales »
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro`,
+  `src/pages/{,en/,es/,de/,it/}publicite/societes.astro`, `src/pages/mentions-legales.astro`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 12:34 : branche pg-privacy-1029 rattrapée sur main (fusion) ; astro check 0 erreur, eslint OK sur les 11 pages
+  (politique de PG et page des sociétés en 5 langues, mentions légales)
+- 12:34 : commité et poussé à la demande de l'utilisateur : mes 11 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.
