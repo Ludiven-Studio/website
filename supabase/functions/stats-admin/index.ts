@@ -129,4 +129,4 @@ const ranks = {
 const runtime = (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime;
 const defer = (work: Promise<unknown>) => runtime?.waitUntil(work);
 
-Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, defer }));
+Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, defer, log: (line: string) => console.log(line) }));

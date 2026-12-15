@@ -263,7 +263,8 @@ describe('the stats-admin function', () => {
 		expect((await (await handle(post({ action: 'overview' }))).json()).cached).toBe(true);
 		expect(calls.length).toBe(first);
 		expect((await (await handle(post({ action: 'overview', refresh: true }))).json()).cached).toBe(false);
-		expect(calls.length).toBe(first * 2);
+		// Everything again but Pétanque Game's past days of duels, which no longer change.
+		expect(calls.length).toBe(first * 2 - (GAME_DAYS - 1));
 		now = new Date(NOW.getTime() + 11 * 60_000);
 		expect((await (await handle(post({ action: 'overview' }))).json()).cached).toBe(false);
 	});
@@ -297,6 +298,64 @@ describe('the stats-admin function', () => {
 		// Both apps came from their own copies: only the sign-in and the site list reached Umami.
 		expect(calls.slice(before).every((c) => !/\/websites\/w-/.test(c))).toBe(true);
 		expect(cache.rows.has(CACHE_KEY)).toBe(true);
+	});
+
+	it('an app too slow for any one call gets further at each call, then shows (Pétanque Game, 15-12-2026)', async () => {
+		const { fetchFn } = fakeUmami(3);
+		// The worker stops at 150 s: here after 30 of Pétanque Game's Umami answers, and every read still running dies
+		// with it. Its whole read needs more than that.
+		let call = 0, answered = 0;
+		const ALLOWED = 30;
+		const cut = (async (url: string | URL | Request, init?: RequestInit) => {
+			if (!/\/websites\/w-pg\//.test(String(url))) return fetchFn(url, init);
+			const mine = call;
+			if (answered >= ALLOWED || mine !== call) return new Promise<Response>(() => {});
+			answered++;
+			return fetchFn(url, init);
+		}) as typeof fetch;
+		const cache = fakeCache();
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: cut, now: () => NOW, defer: () => {}, overviewBudgetMs: 30 });
+		let body: Overview | null = null;
+		let calls = 0;
+		for (; calls < 8; calls++) {
+			call++;
+			answered = 0;
+			body = await (await handle(post({ action: 'overview' }))).json() as Overview;
+			if (!body.pending) break;
+		}
+		expect(calls).toBeGreaterThan(0);
+		expect(body?.pending).toBeUndefined();
+		expect(body?.apps.map((a) => a.name)).toEqual(['Pétanque Game', 'Pétanque Meet']);
+		const pg = body?.apps.find((a) => a.id === 'w-pg');
+		expect(pg?.gameDays?.days).toHaveLength(GAME_DAYS);
+		expect(pg?.purchases.results).toEqual([{ key: 'ok', count: 2 }, { key: 'cancel', count: 1 }]);
+		expect(pg?.periods.d7?.visitors).toBe(70);
+	});
+
+	it('keeps each past day of duels a day: a new read asks Umami for today only', async () => {
+		const { fetchFn, calls } = fakeUmami(3);
+		const cache = fakeCache();
+		let now = NOW;
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => now });
+		const dayReads = (from: number) => calls.slice(from).filter((c) => /w-pg\/event-data\/values/.test(c) && /event=match_start/.test(c) && /propertyName=mode/.test(c)).length;
+		await handle(post({ action: 'overview' }));
+		// The 28 days, and the 28-day total of the base figures.
+		expect(dayReads(0)).toBe(GAME_DAYS + 1);
+		const before = calls.length;
+		now = new Date(NOW.getTime() + 11 * 60_000);
+		const body = await (await handle(post({ action: 'overview' }))).json() as Overview;
+		expect(dayReads(before)).toBe(2);
+		expect(body.apps.find((a) => a.id === 'w-pg')?.gameDays?.days).toHaveLength(GAME_DAYS);
+	});
+
+	it('logs the time of each part of each app, and no figure', async () => {
+		const { fetchFn } = fakeUmami(3);
+		const lines: string[] = [];
+		await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW, log: (l) => lines.push(l) })(post({ action: 'overview' }));
+		expect(lines.length).toBeGreaterThan(0);
+		expect(lines.every((l) => /^stats-admin part (Pétanque Game|Pétanque Meet) [a-z_ ]+: \d+ ms$/.test(l))).toBe(true);
+		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin part Pétanque Game duels: \d+ ms$/));
+		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin part Pétanque Meet base: \d+ ms$/));
 	});
 
 	it('refresh reads each app again, but not one read within the last minute', async () => {

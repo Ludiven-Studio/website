@@ -200,15 +200,20 @@ export function umami(base: string, fetchFn: typeof fetch): {
 	get(path: string): Promise<unknown>;
 	post(path: string, body: unknown): Promise<unknown>;
 };
-export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date): Promise<AppStats>;
+export type Part = <T>(name: string, run: (errors: string[]) => Promise<T> | T, minutes?: number) => Promise<{ value: T; errors: string[] }>;
+export const plainPart: Part;
+export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date, part?: Part): Promise<AppStats>;
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
 export const APP_KEY: string;
 export const OVERVIEW_BUDGET_MS: number;
+export const PART_KEY: string;
+export const PAST_DAY_MINUTES: number;
 export function overview(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?: {
-	fromCache?: (key: string) => Promise<unknown> | unknown;
+	fromCache?: (key: string, minutes?: number) => Promise<unknown> | unknown;
 	save?: (key: string, body: unknown) => Promise<void> | void;
 	defer?: (work: Promise<unknown>) => void;
 	budgetMs?: number;
+	log?: (line: string) => void;
 }): Promise<Overview>;
 export function projectApi(u: ReturnType<typeof umami>, websiteId: string): ProjectApi;
 export const VERSION_DAYS: number[];
@@ -271,4 +276,5 @@ export function statsHandler(deps: {
 	ranksOptions?: { gapMs?: number; playGapMs?: number };
 	defer?: (work: Promise<unknown>) => void;
 	overviewBudgetMs?: number;
+	log?: (line: string) => void;
 }): (req: Request) => Promise<Response>;

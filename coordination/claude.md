@@ -4708,3 +4708,14 @@
   build complet OK (279 pages, precache et liens OK). Statut : terminé. Réservations libérées.
 - 2026-12-15 : rebasée sur main 6f47a173 et poussée sur main sur le mot de Raphaël (« Pousse le site avec la
   politique de Pétanque Scan 1.2.24 »).
+
+## 2026-12-15 — stats-admin : Pétanque Game lu par parties (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-15T18:04+01:00). Demande de l'utilisateur : Préparer la branche stats-admin : cache par
+  partie, jours de duels passés gardés 24 h, une ligne de durée par partie, tests ; sans pousser ni déployer
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/gameDays.mjs`,
+  `supabase/functions/_shared/statsAdmin.d.mts`, `src/lib/statsAdmin.test.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 18:10 : commité sur la branche stats-pg-parts et stats-admin déployé sur le mot de Raphaël (« Déploie stats-admin
+  avec le correctif de Pétanque Game ») : chaque partie d'une appli en cache à part, jours de duels passés gardés 24 h,
+  une ligne de durée par partie ; vitest src/lib 882 OK, eslint, deno check, astro check OK ; le test de l'appli trop
+  lente échoue sur l'ancien code. Statut : terminé. Réservations libérées.

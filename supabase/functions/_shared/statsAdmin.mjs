@@ -383,84 +383,106 @@ export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo 
 	};
 }
 
-/** Everything the page shows for one Umami website; each failed call is named in `errors`. */
-export async function appStats(u, site, now) {
+/** A part read without a cache: run(errors) → { value, errors }. */
+export async function plainPart(_name, run) {
+	const errors = [];
+	const value = await run(errors);
+	return { value, errors };
+}
+
+/**
+ * Everything the page shows for one Umami website; each failed call is named in `errors`. part(name, run, minutes?)
+ * reads one piece (run(errors) → value) and gives { value, errors }: the overview keeps each piece on its own, so an
+ * app too slow for one call still gets further at each call.
+ */
+export async function appStats(u, site, now, part = plainPart) {
 	const errors = [];
 	const id = encodeURIComponent(site.id);
 	const end = now.getTime();
 	const range = (days, back = 0) => ({ startAt: end - (days + back) * DAY, endAt: end - back * DAY });
-	const safe = async (what, fn) => {
+	const piece = async (name, run, minutes) => {
+		const r = await part(name, run, minutes);
+		errors.push(...r.errors);
+		return r.value;
+	};
+	const safeIn = (errs) => async (what, fn) => {
 		try {
 			return await fn();
 		} catch (e) {
-			errors.push(`${what}: ${String(e?.message ?? e).slice(0, 240)}`);
+			errs.push(`${what}: ${String(e?.message ?? e).slice(0, 240)}`);
 			return null;
 		}
 	};
-	const values = (event, property, filters = {}) => safe(`${event}.${property}${filters.os ? ` (${filters.os})` : ''}`, async () =>
+	const valuesIn = (errs) => (event, property, filters = {}) => safeIn(errs)(`${event}.${property}${filters.os ? ` (${filters.os})` : ''}`, async () =>
 		readCounts(await u.get(`/websites/${id}/event-data/values?${query({ ...range(28), event, eventName: event, propertyName: property, ...filters })}`)));
-	const periodStats = (what, r) => safe(what, async () => {
-		// /stats counts pageviews only; the apps send events only, so their visitors come from the session
-		// stats, which count every event (Umami 2.14 and later). The larger of the two wins.
-		const page = readStats(await u.get(`/websites/${id}/stats?${query(r)}`));
-		const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
-		return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
+	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource, onlineVersions, matchModes] = await piece('base', (errs) => {
+		const safe = safeIn(errs);
+		const values = valuesIn(errs);
+		const periodStats = (what, r) => safe(what, async () => {
+			// /stats counts pageviews only; the apps send events only, so their visitors come from the session
+			// stats, which count every event (Umami 2.14 and later). The larger of the two wins.
+			const page = readStats(await u.get(`/websites/${id}/stats?${query(r)}`));
+			const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
+			return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
+		});
+		return Promise.all([
+			...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
+			// The 7 days before the last 7, for the week's trend.
+			periodStats('stats 7 j précédents', range(7, 7)),
+			safe('events', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'event' })}`))),
+			safe('hosts', async () => {
+				// Newer Umami names it hostname, older host; an empty answer to hostname is an answer.
+				const v3 = await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'hostname' })}`).then(readCounts).catch(() => null);
+				return v3 ?? readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'host' })}`));
+			}),
+			values('iap_result', 'item'),
+			values('iap_result', 'result'),
+			values('sign_in', 'provider'),
+			values('sign_in', 'result'),
+			values('house_ad_show', 'ad'),
+			values('house_ad_tap', 'ad'),
+			safe('retention', async () => {
+				const startDate = new Date(end - RETENTION_DAYS * DAY).toISOString();
+				const endDate = now.toISOString();
+				// v3 takes parameters, v2 dateRange; each refuses the other's shape, so try one then the other.
+				const v3 = { websiteId: site.id, type: 'retention', filters: {}, parameters: { startDate, endDate, timezone: TIMEZONE } };
+				const v2 = { websiteId: site.id, dateRange: { startDate, endDate }, timezone: TIMEZONE };
+				return readRetention(await u.post('/reports/retention', v3).catch((e3) =>
+					u.post('/reports/retention', v2).catch((e2) => { throw new Error(`${e3.message} | ${e2.message}`); })));
+			}),
+			safe('os', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'os' })}`))),
+			// The ads the app put on screen (AdStats in LudivenTools): a banner counts once per session.
+			values('ad_start', 'format'),
+			values('ad_start', 'source'),
+			// Umami 2 filters the screen on `url`, Umami 3 on `path`; each ignores the other's name.
+			values('match_start', 'app_version', { url: ONLINE_PATH, path: ONLINE_PATH }),
+			values('match_start', 'mode'),
+		]);
 	});
-	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource, onlineVersions, matchModes] = await Promise.all([
-		...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
-		// The 7 days before the last 7, for the week's trend.
-		periodStats('stats 7 j précédents', range(7, 7)),
-		safe('events', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'event' })}`))),
-		safe('hosts', async () => {
-			// Newer Umami names it hostname, older host; an empty answer to hostname is an answer.
-			const v3 = await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'hostname' })}`).then(readCounts).catch(() => null);
-			return v3 ?? readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'host' })}`));
-		}),
-		values('iap_result', 'item'),
-		values('iap_result', 'result'),
-		values('sign_in', 'provider'),
-		values('sign_in', 'result'),
-		values('house_ad_show', 'ad'),
-		values('house_ad_tap', 'ad'),
-		safe('retention', async () => {
-			const startDate = new Date(end - RETENTION_DAYS * DAY).toISOString();
-			const endDate = now.toISOString();
-			// v3 takes parameters, v2 dateRange; each refuses the other's shape, so try one then the other.
-			const v3 = { websiteId: site.id, type: 'retention', filters: {}, parameters: { startDate, endDate, timezone: TIMEZONE } };
-			const v2 = { websiteId: site.id, dateRange: { startDate, endDate }, timezone: TIMEZONE };
-			return readRetention(await u.post('/reports/retention', v3).catch((e3) =>
-				u.post('/reports/retention', v2).catch((e2) => { throw new Error(`${e3.message} | ${e2.message}`); })));
-		}),
-		safe('os', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'os' })}`))),
-		// The ads the app put on screen (AdStats in LudivenTools): a banner counts once per session.
-		values('ad_start', 'format'),
-		values('ad_start', 'source'),
-		// Umami 2 filters the screen on `url`, Umami 3 on `path`; each ignores the other's name.
-		values('match_start', 'app_version', { url: ONLINE_PATH, path: ONLINE_PATH }),
-		values('match_start', 'mode'),
-	]);
-	const [consent, versions] = await Promise.all([readConsent(values, os, errors), readVersions(values, os, hostname, site.domain, errors)]);
-	// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
-	const paths = String(site.id) === SITE_WEBSITE_ID
-		? await safe('paths 7 j', async () => {
-			const v3 = await u.get(`/websites/${id}/metrics?${query({ ...range(7), type: 'path', limit: 500 })}`).then(readCounts).catch(() => null);
-			return v3 ?? readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(7), type: 'url', limit: 500 })}`));
-		})
-		: undefined;
-	const coins = await readCoins(values, events);
-	// Duels per day, for an app that sent any match_start: one read a day.
-	const gameDays = (events ?? []).some((e) => e.key === 'match_start' && e.count > 0)
-		? await umamiGameDays(umamiValues(u, readCounts, site.id), now, errors)
-		: null;
-	// Starts, wins and losses per level, for an app that sent any level_start.
-	const levels = (events ?? []).some((e) => e.key === 'level_start' && e.count > 0)
-		? await levelFunnel(umamiValues(u, readCounts, site.id), now, errors)
-		: null;
+	const sent = (event) => (events ?? []).some((e) => e.key === event && e.count > 0);
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
 	const noCancel = Object.hasOwn(NO_CANCEL, baseAppKey(site.domain)) ? NO_CANCEL[baseAppKey(site.domain)] : undefined;
-	const [purchaseOutcomes, signInOutcomes] = await Promise.all([
-		some(iapResult) ? safe('iap_result outcomes', () => readOutcomes(u, id, range(28), 'iap_result', 'item', { noCancelUpTo: noCancel?.iap_result })) : null,
-		some(signResult) ? safe('sign_in outcomes', () => readOutcomes(u, id, range(28), 'sign_in', 'provider', { noCancelUpTo: noCancel?.sign_in })) : null,
+	const umami = umamiValues(u, readCounts, site.id);
+	// A past day's duels no longer change: each is kept a day on its own, so only today's is read again.
+	const dayValues = (event, property, startAt, endAt, filters) => endAt < end - 1
+		? part(`day ${event}.${property} ${startAt}`, () => umami(event, property, startAt, endAt, filters), PAST_DAY_MINUTES).then((r) => r.value)
+		: umami(event, property, startAt, endAt, filters);
+	const [[consent, versions], paths, coins, gameDays, levels, purchaseOutcomes, signInOutcomes] = await Promise.all([
+		piece('versions', (errs) => Promise.all([readConsent(valuesIn(errs), os, errs), readVersions(valuesIn(errs), os, hostname, site.domain, errs)])),
+		// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
+		String(site.id) === SITE_WEBSITE_ID
+			? piece('paths', (errs) => safeIn(errs)('paths 7 j', async () => {
+				const v3 = await u.get(`/websites/${id}/metrics?${query({ ...range(7), type: 'path', limit: 500 })}`).then(readCounts).catch(() => null);
+				return v3 ?? readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(7), type: 'url', limit: 500 })}`));
+			}))
+			: undefined,
+		piece('coins', (errs) => readCoins(valuesIn(errs), events)),
+		// Duels per day, for an app that sent any match_start: one read a day.
+		sent('match_start') ? piece('duels', (errs) => umamiGameDays(dayValues, now, errs)) : null,
+		// Starts, wins and losses per level, for an app that sent any level_start.
+		sent('level_start') ? piece('levels', (errs) => levelFunnel(umami, now, errs)) : null,
+		some(iapResult) ? piece('iap_result outcomes', (errs) => safeIn(errs)('iap_result outcomes', () => readOutcomes(u, id, range(28), 'iap_result', 'item', { noCancelUpTo: noCancel?.iap_result }))) : null,
+		some(signResult) ? piece('sign_in outcomes', (errs) => safeIn(errs)('sign_in outcomes', () => readOutcomes(u, id, range(28), 'sign_in', 'provider', { noCancelUpTo: noCancel?.sign_in }))) : null,
 	]);
 	return {
 		id: String(site.id),
@@ -629,21 +651,39 @@ export const APP_KEY = 'overview-app:';
 // The Edge Runtime stops a call at 150 s of wall clock (546, 14-12-2026: the whole overview took 80 to 150 s): answer by
 // then with the apps already read, and leave the others running for the next call.
 export const OVERVIEW_BUDGET_MS = 100_000;
+// Each part of an app (its base figures, versions, duels, outcomes…) is cached on its own too: Pétanque Game alone took
+// more than 150 s (15-12-2026), so its read restarted from nothing at each call and never ended.
+export const PART_KEY = 'overview-part:';
+export const PAST_DAY_MINUTES = 24 * 60;
 
 /**
  * The whole overview: every website the Umami user sees, then each one's figures. opts: fromCache(key) → a fresh copy
- * or null, save(key, body), defer(promise) to keep work running after the answer, budgetMs. An app not read within the
- * budget is left out of apps and named in pending.
+ * or null (minutes: how old it may be, else the overview's own), save(key, body), defer(promise) to keep work running
+ * after the answer, budgetMs, log(line) for each part's time. An app not read within the budget is left out of apps and
+ * named in pending.
  */
 export async function overview(env, fetchFn, now, opts = {}) {
-	const { fromCache, save, defer, budgetMs = OVERVIEW_BUDGET_MS } = opts;
+	const { fromCache, save, defer, budgetMs = OVERVIEW_BUDGET_MS, log } = opts;
 	const { u, sites } = await umamiSites(env, fetchFn);
+	const cached = (key, minutes) => (fromCache ? Promise.resolve().then(() => fromCache(key, minutes)).catch(() => null) : Promise.resolve(null));
+	const keep = (key, body) => (save ? Promise.resolve().then(() => save(key, body)).catch(() => undefined) : Promise.resolve());
+	const partOf = (s) => async (name, run, minutes) => {
+		const key = `${PART_KEY}${s.id}:${name}`;
+		const hit = await cached(key, minutes);
+		if (hit && Array.isArray(hit.errors)) return hit;
+		const t0 = Date.now();
+		const r = await plainPart(name, run);
+		// Times only, never a figure: which part is slow.
+		if (log && !name.startsWith('day ')) log(`stats-admin part ${s.name ?? s.id} ${name}: ${Date.now() - t0} ms`);
+		await keep(key, r);
+		return r;
+	};
 	const tasks = sites.map(async (s) => {
 		const key = `${APP_KEY}${s.id}`;
-		const hit = fromCache ? await Promise.resolve().then(() => fromCache(key)).catch(() => null) : null;
+		const hit = await cached(key);
 		if (hit) return hit;
-		const app = await appStats(u, s, now);
-		if (save) await Promise.resolve().then(() => save(key, app)).catch(() => undefined);
+		const app = await appStats(u, s, now, partOf(s));
+		await keep(key, app);
 		return app;
 	});
 	const LATE = Symbol('late');
@@ -1158,9 +1198,10 @@ export async function dbFigures(reader, now) {
  * - ranks: { save(rows), since(day) → rows } on store_ranks, the ranks action's history;
  * - defer(promise): keeps work running after the answer (EdgeRuntime.waitUntil), for the overview's late apps;
  *   overviewBudgetMs for the tests;
+ * - log(line): each overview part's time (console.log in the function);
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs }) {
+export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
 	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
 	// reading, so a burst of clicks never reaches a source.
 	const kept = async (key, minutes, at, refresh) => {
@@ -1334,10 +1375,12 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, ran
 			return json({ ...data, cached: false });
 		}
 		const appsCache = {
-			fromCache: (key) => kept(key, CACHE_MINUTES, now(), body?.refresh === true),
+			// A part kept longer (a past day) is not read again on refresh: it no longer changes.
+			fromCache: (key, minutes) => kept(key, minutes ?? CACHE_MINUTES, now(), minutes === undefined && body?.refresh === true),
 			save: (key, data) => cache.put(key, data),
 			defer,
 			budgetMs: overviewBudgetMs,
+			log,
 		};
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
 			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases, minutes: CACHE_MINUTES }
