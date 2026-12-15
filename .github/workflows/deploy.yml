@@ -48,6 +48,9 @@ jobs:
     steps:
       - name: Checkout your repository using git
         uses: actions/checkout@v4
+      # Pétanque Game's store ratings as of this deploy; the committed ones stay if a store cannot be read.
+      - name: Read Pétanque Game's store ratings
+        run: node scripts/pg-reviews.mjs --ratings-only || echo "kept the committed ratings"
       - name: Install, build, and upload your site
         uses: withastro/action@v2
         with:

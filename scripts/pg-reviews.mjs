@@ -3,7 +3,9 @@
 // reviews list. The reviews are kept word for word; only the reviewer's name is cut to its initial, and a long
 // text to its first sentences. Run it by hand, then commit src/data/petanqueGameReviews.json:
 //   node scripts/pg-reviews.mjs
-import { writeFileSync } from 'node:fs';
+// The deploy runs it with --ratings-only: the two stores' figures only, the reviews kept as committed (each one is read
+// before it is quoted).
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const APPLE_ID = '6827514133';
 const PACKAGE = 'com.ludivenstudio.petanquegame';
@@ -100,6 +102,13 @@ async function play() {
 }
 
 const [a, p] = await Promise.all([apple(), play()]);
+if (process.argv.includes('--ratings-only')) {
+	const kept = JSON.parse(readFileSync(OUT, 'utf8'));
+	kept.ratings = { play: p.rating, appstore: a.rating };
+	writeFileSync(OUT, `${JSON.stringify(kept, null, '\t')}\n`);
+	console.log(`ratings only: play ${p.rating.average} (${p.rating.count}), appstore ${a.rating.average} (${a.rating.count})`);
+	process.exit(0);
+}
 const reviews = [...p.reviews, ...a.reviews]
 	.filter((r) => r.stars === 5 && r.text.trim())
 	.sort((x, y) => y.date.localeCompare(x.date))
