@@ -4761,3 +4761,13 @@
 - 22:46 : commité et poussé, stats-admin déployé, sur le mot de Raphaël (« Corrige le compteur En ce moment de Pétanque
   Game ») : une appli dont le version.json dit presence lobby prend le compte d'Umami ; vitest src/lib 887 OK, le test
   échoue sur l'ancien code, eslint, deno check, astro check OK. Statut : terminé. Réservations libérées.
+
+## 2026-12-15 — Pétanque Game : lancer animé en haut de page (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-15T22:57+01:00). Demande de l'utilisateur : Image animée en haut de la page de Pétanque
+  Game : un vrai lancer de 5 à 8 s, muet, en boucle
+- Réservations actives : `src/components/GameDownload.astro`, `public/assets/petanque-game/throw*`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:57 : commité sur la branche pg-hero, poussée, sans fusion : boucle de 4 s (social/fr.mp4 de Pétanque Game, 1,9 à
+  5,9 s), webm 309 Ko et mp4 350 Ko sur sa première image ; mouvement réduit ou économiseur de données : l'image seule,
+  vidéo non chargée ; eslint, astro check OK, captures avant/après sans erreur de page. Statut : terminé. Réservations
+  libérées.
