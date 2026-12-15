@@ -4486,3 +4486,13 @@
   async_move_twins.sh ok (deux sessions réelles ; échoue sans le verrou), async_expire_test ok, deno check,
   asyncGames_test 17/17. Commité sur la branche async-move ; db push, fusion dans hetzner-c et déploiement sur la
   parole de Raphaël.
+
+## 2026-12-15 — Pétanque Game : classement noté par le serveur (rated-match) (session PetanqueGame)
+- Statut : en cours (2026-12-15T22:16+01:00). Demande de l'utilisateur : Raphaël, 15/12 : « Dans la 1.0.29 » le serveur
+  note chaque partie classée ; il reste 20 %, on y va maintenant
+- Réservations actives : `supabase/functions/rated-match/`, `supabase/functions/_shared/ratedMatch*.ts`,
+  `supabase/migrations/20261216090000_rated_matches.sql` (branche pg-rated-match).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:26 : Fonction rated-match (start, end, mine), règles dans _shared/ratedMatch.ts (7 tests Deno), migration
+  rated_matches + ratings ; deno check OK. Commité sur la branche pg-rated-match, poussée sans fusion : déploiement et
+  migration sur la phrase de Raphaël.
