@@ -1,16 +1,72 @@
 {
-	"readAt": "2026-12-09",
+	"readAt": "2026-12-15",
 	"ratings": {
 		"play": {
-			"average": 4.6,
-			"count": 80
+			"average": 4.5,
+			"count": 153
 		},
 		"appstore": {
-			"average": 4.4,
-			"count": 16
+			"average": 4.6,
+			"count": 57
 		}
 	},
 	"reviews": [
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-14",
+			"name": "C.",
+			"title": "",
+			"text": "Bon jeu."
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-13",
+			"name": "M.",
+			"title": "",
+			"text": "j'aime bien"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-12",
+			"name": "S.",
+			"title": "",
+			"text": "super jeux"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-11",
+			"name": "S.",
+			"title": "",
+			"text": "super jeux"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-11",
+			"name": "M.",
+			"title": "",
+			"text": "manque un peu de réalisme sur le tir qui pour le moment n'est proposé qu'en faisant une plombée (pas d'autre courbe comme le tir rasant). …"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-09",
+			"name": "G.",
+			"title": "",
+			"text": "👍"
+		},
+		{
+			"store": "appstore",
+			"lang": "fr",
+			"date": "2026-12-09",
+			"name": "F.",
+			"title": "Je me croirais à Carpentras",
+			"text": "Ça me rappelle les vacances"
+		},
 		{
 			"store": "play",
 			"lang": "fr",
