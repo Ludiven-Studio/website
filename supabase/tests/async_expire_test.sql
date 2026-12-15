@@ -1,5 +1,5 @@
 -- Pétanque Game's games over days: what async_expire keeps and deletes (owner's call, 11/12: a finished game kept 30
--- days, then deleted with its moves and pitches; a game under way never). On a scratch database (never production):
+-- days, then deleted with its moves and pitches; a game under way never; 15/12: a public search goes after a day). On a scratch database (never production):
 --   psql -v ON_ERROR_STOP=1 -d <scratch db> -f supabase/tests/async_expire_test.sql
 -- Stands in for Supabase's roles, applies the async migrations, checks, then rolls everything back.
 
@@ -15,9 +15,11 @@ $$;
 
 \ir ../migrations/20261209200000_async_games.sql
 \ir ../migrations/20261209200100_async_games_ground.sql
+\ir ../migrations/20261215130000_async_search_day.sql
 
 -- id's last digit: 1 over 29 days ago, 2 over 31 days ago, 3 under way for 60 days, its turn not run out,
--- 4 under way past its turn's end, 5 open 6 days, 6 open 8 days.
+-- 4 under way past its turn's end, 5 open 6 days, 6 open 8 days (both a friend's game by its code), 7 a public search
+-- of 25 hours, 8 one of 23 hours.
 insert into public.async_games (id, mode, points, proto, status, host, guest, host_kit, guest_kit, seed, turn, deadline,
 	winner, reason, created_at, updated_at)
 values
@@ -33,6 +35,13 @@ values
 	 null, null, now() - interval '6 days', now() - interval '6 days'),
 	('00000000-0000-0000-0000-000000000006', 'daily1', 7, '18', 'open', 'h6', null, '{}', null, 6, 0, null,
 	 null, null, now() - interval '8 days', now() - interval '8 days');
+insert into public.async_games (id, mode, points, proto, status, public, host, guest, host_kit, guest_kit, seed, turn,
+	deadline, winner, reason, created_at, updated_at)
+values
+	('00000000-0000-0000-0000-000000000007', 'daily1', 7, '18', 'open', true, 'h7', null, '{}', null, 7, 0, null,
+	 null, null, now() - interval '25 hours', now() - interval '25 hours'),
+	('00000000-0000-0000-0000-000000000008', 'daily1', 7, '18', 'open', true, 'h8', null, '{}', null, 8, 0, null,
+	 null, null, now() - interval '23 hours', now() - interval '23 hours');
 insert into public.async_moves (game, n, side, move) values
 	('00000000-0000-0000-0000-000000000001', 0, 0, '{}'),
 	('00000000-0000-0000-0000-000000000002', 0, 0, '{}'),
@@ -79,6 +88,12 @@ begin
 	if exists (select 1 from public.async_games where id = '00000000-0000-0000-0000-000000000006') then
 		raise exception 'an open game nobody joined in 8 days is deleted';
 	end if;
+	if exists (select 1 from public.async_games where id = '00000000-0000-0000-0000-000000000007') then
+		raise exception 'a public search nobody joined in a day is deleted, so never matched';
+	end if;
+	if not exists (select 1 from public.async_games where id = '00000000-0000-0000-0000-000000000008') then
+		raise exception 'a public search of 23 hours is kept';
+	end if;
 end;
 $$;
 
@@ -86,7 +101,7 @@ $$;
 select public.async_expire();
 do $$
 begin
-	if (select count(*) from public.async_games) <> 4 then
+	if (select count(*) from public.async_games) <> 5 then
 		raise exception 'a second run deletes nothing more: % games', (select count(*) from public.async_games);
 	end if;
 end;
