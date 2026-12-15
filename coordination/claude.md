@@ -4740,3 +4740,14 @@
   [a-z0-9_-]{1,40}, donc les copies par appli, par partie, versions et projet n'étaient jamais écrites ; chaque clé
   passe par cacheSlot (k- + hash FNV-1a 64), une écriture refusée est journalisée ; vitest src/lib 884 OK, 6 tests
   échouent sur l'ancien code, eslint, deno check, astro check OK. Statut : terminé. Réservations libérées.
+
+## 2026-12-15 — stats-admin : une appli montrée sans ses issues encore en lecture (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-15T21:29+01:00). Demande de l'utilisateur : Préparer (b) : Pétanque Game montré dès que
+  ses autres parties sont là, seul le bloc des connexions « encore en lecture » ; sans déployer
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `src/lib/statsAdmin.test.ts`, `src/components/admin/AdminStats.tsx`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 21:32 : commité sur la branche stats-reading, poussée, sans déploiement : une appli dont les issues (achats,
+  connexions) ne sont pas lues un peu avant le budget s'affiche sans elles, bloc marqué « encore en lecture », lecture
+  finie en arrière-plan ; vitest src/lib 885 OK, le test échoue sur l'ancien code, eslint, deno check, astro check OK.
+  Statut : terminé. Réservations libérées.

@@ -378,6 +378,38 @@ describe('the stats-admin function', () => {
 		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin part Pétanque Meet base: \d+ ms$/));
 	});
 
+	it('shows an app without its sign-in results while they are still read, and with them at the next call (15-12-2026)', async () => {
+		const { fetchFn } = fakeUmami(3);
+		let release = () => {};
+		const held = new Promise<void>((r) => { release = r; });
+		// Pétanque Game's sign-in list hangs, as it did past a whole call.
+		const slow = (async (url: string | URL | Request, init?: RequestInit) => {
+			const u = new URL(String(url));
+			if (/\/websites\/w-pg\/(event-data|events)$/.test(u.pathname.replace(/^\/api/, '')) && u.searchParams.get('event') === 'sign_in') await held;
+			return fetchFn(url, init);
+		}) as typeof fetch;
+		const cache = fakeCache();
+		const deferred: Promise<unknown>[] = [];
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: slow, now: () => NOW, defer: (p) => deferred.push(p), overviewBudgetMs: 200 });
+		const first = await (await handle(post({ action: 'overview' }))).json() as Overview;
+		expect(first.pending).toBeUndefined();
+		const pg = first.apps.find((a) => a.id === 'w-pg');
+		expect(pg?.reading).toEqual(['signIn']);
+		expect(pg?.signIn.outcomes).toBeNull();
+		expect(pg?.signIn.providers?.[0]).toEqual({ key: 'google', count: 4 });
+		expect(pg?.purchases.outcomes).toBeTruthy();
+		expect(deferred).toHaveLength(1);
+		expect(cache.rows.has(CACHE_KEY)).toBe(false);
+		expect(cache.rows.has(cacheSlot(`${APP_KEY}w-pg`))).toBe(false);
+		release();
+		await deferred[0];
+		const second = await (await handle(post({ action: 'overview' }))).json() as Overview;
+		const done = second.apps.find((a) => a.id === 'w-pg');
+		expect(done?.reading).toBeUndefined();
+		expect(done?.signIn.outcomes).toBeTruthy();
+		expect(cache.rows.has(CACHE_KEY)).toBe(true);
+	});
+
 	it('refresh reads each app again, but not one read within the last minute', async () => {
 		const { fetchFn, calls } = fakeUmami(3);
 		const cache = fakeCache();

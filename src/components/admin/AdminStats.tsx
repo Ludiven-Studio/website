@@ -524,6 +524,7 @@ export function AppCard({ app, catalog, title = app.name }: { app: AppStats; cat
 						<Bars format={(n) => int.format(n)} empty="aucun" rows={buyBars ?? items.map(([key, n]) => ({ key, label: productName(key), value: n, color }))} />
 					)}
 					<OutcomeChips o={app.purchases.outcomes} rows={app.purchases.results} />
+					{app.reading?.includes('purchases') && <p className="as-muted">Détail des issues encore en lecture&nbsp;: Actualiser dans une minute.</p>}
 				</section>
 				<section>
 					<h3>Connexions <small>28 j</small></h3>
@@ -531,6 +532,7 @@ export function AppCard({ app, catalog, title = app.name }: { app: AppStats; cat
 						<Bars format={(n) => int.format(n)} empty="aucune" rows={signBars ?? providers.map(([key, n]) => ({ key, label: key, value: n, color }))} />
 					)}
 					<OutcomeChips o={app.signIn.outcomes} rows={app.signIn.results} />
+					{app.reading?.includes('signIn') && <p className="as-muted">Détail des issues encore en lecture&nbsp;: Actualiser dans une minute.</p>}
 				</section>
 			</div>
 			{app.coins && <CoinsSection coins={app.coins} color={color} />}

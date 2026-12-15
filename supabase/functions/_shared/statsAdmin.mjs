@@ -423,10 +423,25 @@ export async function plainPart(_name, run) {
 /**
  * Everything the page shows for one Umami website; each failed call is named in `errors`. part(name, run, minutes?)
  * reads one piece (run(errors) → value) and gives { value, errors }: the overview keeps each piece on its own, so an
- * app too slow for one call still gets further at each call.
+ * app too slow for one call still gets further at each call. until (epoch ms): an outcome part not read by then is left
+ * out, named in `reading`, and handed to late(promise) to finish for a later call.
  */
-export async function appStats(u, site, now, part = plainPart) {
+export async function appStats(u, site, now, part = plainPart, { until, late } = {}) {
 	const errors = [];
+	const reading = [];
+	// Pétanque Game's sign-ins took more than a whole call (15-12-2026): the app shows without them meanwhile.
+	const slow = async (name, work) => {
+		if (!until) return work;
+		let timer;
+		const LATE = Symbol('late');
+		const over = new Promise((resolve) => { timer = setTimeout(() => resolve(LATE), Math.max(0, until - Date.now())); });
+		const got = await Promise.race([work, over]);
+		clearTimeout(timer);
+		if (got !== LATE) return got;
+		reading.push(name);
+		late?.(work);
+		return null;
+	};
 	const id = encodeURIComponent(site.id);
 	const end = now.getTime();
 	const range = (days, back = 0) => ({ startAt: end - (days + back) * DAY, endAt: end - back * DAY });
@@ -511,8 +526,8 @@ export async function appStats(u, site, now, part = plainPart) {
 		sent('match_start') ? piece('duels', (errs) => umamiGameDays(dayValues, now, errs)) : null,
 		// Starts, wins and losses per level, for an app that sent any level_start.
 		sent('level_start') ? piece('levels', (errs) => levelFunnel(umami, now, errs)) : null,
-		some(iapResult) ? piece('iap_result outcomes', (errs) => safeIn(errs)('iap_result outcomes', () => readOutcomes(u, id, range(28), 'iap_result', 'item', { noCancelUpTo: noCancel?.iap_result }))) : null,
-		some(signResult) ? piece('sign_in outcomes', (errs) => safeIn(errs)('sign_in outcomes', () => readOutcomes(u, id, range(28), 'sign_in', 'provider', { noCancelUpTo: noCancel?.sign_in }))) : null,
+		some(iapResult) ? slow('purchases', piece('iap_result outcomes', (errs) => safeIn(errs)('iap_result outcomes', () => readOutcomes(u, id, range(28), 'iap_result', 'item', { noCancelUpTo: noCancel?.iap_result })))) : null,
+		some(signResult) ? slow('signIn', piece('sign_in outcomes', (errs) => safeIn(errs)('sign_in outcomes', () => readOutcomes(u, id, range(28), 'sign_in', 'provider', { noCancelUpTo: noCancel?.sign_in })))) : null,
 	]);
 	return {
 		id: String(site.id),
@@ -534,6 +549,7 @@ export async function appStats(u, site, now, part = plainPart) {
 		retention,
 		consent,
 		errors,
+		...(reading.length ? { reading } : {}),
 	};
 }
 
@@ -711,12 +727,16 @@ export async function overview(env, fetchFn, now, opts = {}) {
 		await keep(key, r);
 		return r;
 	};
+	// An outcome part not read a little before the budget ends lets its app show without it.
+	const until = Date.now() + budgetMs - Math.min(5_000, budgetMs / 5);
+	const lateWork = [];
 	const tasks = sites.map(async (s) => {
 		const key = `${APP_KEY}${s.id}`;
 		const hit = await cached(key);
 		if (hit) return hit;
-		const app = await appStats(u, s, now, partOf(s));
-		await keep(key, app);
+		const app = await appStats(u, s, now, partOf(s), { until, late: (work) => lateWork.push(work) });
+		// Not the whole app: its parts are kept, not the app.
+		if (!app.reading) await keep(key, app);
 		return app;
 	});
 	const LATE = Symbol('late');
@@ -726,7 +746,7 @@ export async function overview(env, fetchFn, now, opts = {}) {
 	clearTimeout(timer);
 	const apps = read.filter((a) => a !== LATE);
 	const pending = sites.filter((_, i) => read[i] === LATE).map((s) => ({ id: String(s.id), name: String(s.name ?? s.domain ?? s.id) }));
-	if (pending.length && defer) defer(Promise.allSettled(tasks));
+	if ((pending.length || lateWork.length) && defer) defer(Promise.allSettled(tasks).then(() => Promise.allSettled(lateWork)));
 	apps.sort((a, b) => (b.periods.d28?.visitors ?? 0) - (a.periods.d28?.visitors ?? 0) || a.name.localeCompare(b.name));
 	return pending.length ? { generatedAt: now.toISOString(), apps, pending } : { generatedAt: now.toISOString(), apps };
 }
@@ -1445,7 +1465,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
 		}
 		// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
-		if (!data?.pending?.length) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
+		if (!data?.pending?.length && !data?.apps?.some?.((a) => a.reading)) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
 		return json({ ...data, cached: false });
 	};
 }

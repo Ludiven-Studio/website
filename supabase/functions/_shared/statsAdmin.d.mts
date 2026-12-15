@@ -63,6 +63,8 @@ export interface AppStats {
 	/** Null when both consent reads failed; missing from figures cached before it. */
 	consent?: Consent | null;
 	errors: string[];
+	/** The outcome blocks still being read, shown without them meanwhile. */
+	reading?: ('purchases' | 'signIn')[];
 }
 
 export interface BoardApp {
@@ -202,7 +204,7 @@ export function umami(base: string, fetchFn: typeof fetch): {
 };
 export type Part = <T>(name: string, run: (errors: string[]) => Promise<T> | T, minutes?: number) => Promise<{ value: T; errors: string[] }>;
 export const plainPart: Part;
-export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date, part?: Part): Promise<AppStats>;
+export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date, part?: Part, opts?: { until?: number; late?: (work: Promise<unknown>) => void }): Promise<AppStats>;
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
 export function cacheSlot(key: string): string;
 export const APP_KEY: string;
