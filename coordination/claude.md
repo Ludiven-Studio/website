@@ -4771,3 +4771,14 @@
   5,9 s), webm 309 Ko et mp4 350 Ko sur sa première image ; mouvement réduit ou économiseur de données : l'image seule,
   vidéo non chargée ; eslint, astro check OK, captures avant/après sans erreur de page. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-15 — Pétanque Game : stats-admin, connexions et achats lus jour par jour (session PetanqueGame)
+- Statut : en cours (2026-12-15T23:22+01:00). Demande de l'utilisateur : Déploie stats-admin et pousse le site avec la
+  lecture des connexions par jour
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `src/lib/statsAdmin.test.ts` (branche stats-days).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 23:24 : stats-admin déployé et poussé sur main sur la phrase de Raphaël tapée dans la session Pétanque Game («
+  Déploie stats-admin et pousse le site avec la lecture des connexions par jour ») : commit de la branche stats-days
+  replacé sur main (4177cb0b), vitest src/lib 888 OK, eslint, deno check, astro check OK ; la fonction répond (OPTIONS
+  204, POST sans jeton 401). Seulement ce commit et cette section. Statut : terminé. Réservations libérées.
