@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -332,7 +332,7 @@ describe('the stats-admin function', () => {
 		expect(pg?.periods.d7?.visitors).toBe(70);
 	});
 
-	it('keeps each past day of duels a day: a new read asks Umami for today only', async () => {
+	it('keeps the parts an hour and each past day of duels a day: a new read asks Umami for today only', async () => {
 		const { fetchFn, calls } = fakeUmami(3);
 		const cache = fakeCache();
 		let now = NOW;
@@ -341,8 +341,14 @@ describe('the stats-admin function', () => {
 		await handle(post({ action: 'overview' }));
 		// The 28 days, and the 28-day total of the base figures.
 		expect(dayReads(0)).toBe(GAME_DAYS + 1);
-		const before = calls.length;
+		// The app is read again after 10 minutes, but its parts are kept an hour.
+		let before = calls.length;
 		now = new Date(NOW.getTime() + 11 * 60_000);
+		await handle(post({ action: 'overview' }));
+		expect(dayReads(before)).toBe(0);
+		// Past the hour: today, and the base figures' 28-day total.
+		before = calls.length;
+		now = new Date(NOW.getTime() + 61 * 60_000);
 		const body = await (await handle(post({ action: 'overview' }))).json() as Overview;
 		expect(dayReads(before)).toBe(2);
 		expect(body.apps.find((a) => a.id === 'w-pg')?.gameDays?.days).toHaveLength(GAME_DAYS);
@@ -472,6 +478,35 @@ describe('the stats-admin function', () => {
 		expect(buildOf('com.ludivenstudio.petanquegame.beta')).toBe('beta');
 		expect(buildOf('com.ludivenstudio.petanquegame', '1.0.15-beta3')).toBe('beta');
 		expect(buildOf(undefined)).toBe('?');
+	});
+
+	it('asks the pages after the first five at a time, and keeps every event and its platform (Pétanque Game sign-ins, 15-12-2026)', async () => {
+		const total = OUTCOME_PAGE * 11 + 30;
+		const at = (i: number) => new Date(NOW.getTime() - i * 60_000).toISOString();
+		const all = Array.from({ length: total }, (_, i) => iap(at(i), { provider: 'google', result: i % 2 ? 'ok' : 'fail' }, 'sign_in'));
+		const listed = all.map((e) => ({ id: e.eventId, hostname: 'com.ludivenstudio.petanquegame', os: 'iOS' }));
+		let open = 0, most = 0;
+		const asked: string[] = [];
+		const u = {
+			get: async (path: string) => {
+				asked.push(path);
+				open++;
+				most = Math.max(most, open);
+				await new Promise((r) => setTimeout(r, 5));
+				open--;
+				const q = new URLSearchParams(path.split('?')[1]);
+				const size = Number(q.get('pageSize')), page = Number(q.get('page'));
+				const list = path.includes('/event-data?') ? all : listed;
+				return { data: list.slice((page - 1) * size, page * size), count: total };
+			},
+		};
+		const out = await readOutcomes(u, 'w', { startAt: 0, endAt: 1 }, 'sign_in', 'provider');
+		expect(most).toBe(OUTCOME_BATCH);
+		expect(out).toMatchObject({ read: total, total, partial: false });
+		expect(out.split).toEqual([{ key: 'google', ok: total / 2, fail: total / 2, mixed: 0, cancel: 0, later: 0, other: 0, again: 0 }]);
+		expect(out.failures).toEqual([{ key: 'google', outcome: 'fail', reason: '', platform: 'ios', build: 'store', version: '?', count: total / 2 }]);
+		expect(asked.filter((a) => a.includes('/event-data?'))).toHaveLength(12);
+		expect(asked.filter((a) => a.includes('/events?'))).toHaveLength(12);
 	});
 
 	it('stops at its page limit and says the count is partial; a failure without its event row is of unknown platform', async () => {

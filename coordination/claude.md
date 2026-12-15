@@ -4719,3 +4719,13 @@
   avec le correctif de Pétanque Game ») : chaque partie d'une appli en cache à part, jours de duels passés gardés 24 h,
   une ligne de durée par partie ; vitest src/lib 882 OK, eslint, deno check, astro check OK ; le test de l'appli trop
   lente échoue sur l'ancien code. Statut : terminé. Réservations libérées.
+
+## 2026-12-15 — stats-admin : parties gardées 1 h, pages des issues en parallèle (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-15T19:16+01:00). Demande de l'utilisateur : Préparer le second correctif de Pétanque Game
+  sur stats-pg-parts : parties gardées 1 h, pages des issues par 5, tests ; sans déployer
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `src/lib/statsAdmin.test.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 19:16 : commité sur la branche stats-pg-parts, poussée, sans déploiement : parties gardées 1 h (l'appli 10 min),
+  pages des issues lues par 5 ; vitest src/lib 883 OK, eslint, deno check, astro check OK ; 2 tests échouent sur
+  c7c32893. Statut : terminé. Réservations libérées.

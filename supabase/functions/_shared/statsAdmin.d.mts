@@ -208,8 +208,10 @@ export const APP_KEY: string;
 export const OVERVIEW_BUDGET_MS: number;
 export const PART_KEY: string;
 export const PAST_DAY_MINUTES: number;
+export const PART_MINUTES: number;
+export const OUTCOME_BATCH: number;
 export function overview(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?: {
-	fromCache?: (key: string, minutes?: number) => Promise<unknown> | unknown;
+	fromCache?: (key: string, minutes?: number, fixed?: boolean) => Promise<unknown> | unknown;
 	save?: (key: string, body: unknown) => Promise<void> | void;
 	defer?: (work: Promise<unknown>) => void;
 	budgetMs?: number;

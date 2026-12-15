@@ -227,6 +227,22 @@ export async function readVersions(values, osVisitors, hosts, domain, errors, da
 // outcome, and the failures by reason, platform and build. The event list gives each failure's hostname and OS.
 export const OUTCOME_PAGE = 100;
 export const OUTCOME_PAGES = 20;
+// Pages after the first are asked this many at a time: one after another, Pétanque Game's sign-ins never ended within
+// a call (15-12-2026).
+export const OUTCOME_BATCH = 5;
+
+/** Pages 2…last of a list whose first page gave the count, OUTCOME_BATCH at a time, in page order. done(pages so far)
+ *  stops between two batches. */
+async function laterPages(last, read, done = () => false) {
+	const out = [];
+	for (let from = 2; from <= last; from += OUTCOME_BATCH) {
+		if (done(out)) break;
+		const batch = Array.from({ length: Math.min(OUTCOME_BATCH, last - from + 1) }, (_, i) => from + i);
+		out.push(...(await Promise.all(batch.map(read))));
+	}
+	return out;
+}
+const pagesFor = (count) => (Number.isFinite(count) ? Math.min(OUTCOME_PAGES, Math.ceil(count / OUTCOME_PAGE)) : 1);
 const OUTCOMES = { ok: 'ok', success: 'ok', fail: 'fail', failed: 'fail', error: 'fail', cancel: 'cancel', cancelled: 'cancel', canceled: 'cancel', later: 'later' };
 
 /** ok, fail, cancel, later, or other: the apps word the same outcome differently. */
@@ -305,12 +321,14 @@ function eventProps(entry) {
  *  noCancelUpTo: the last version whose fail also covers a cancel (« mixed »). */
 export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo } = {}) {
 	const found = [];
-	let total = 0;
-	let partial = false;
-	for (let page = 1; page <= OUTCOME_PAGES; page++) {
-		const body = await u.get(`/websites/${id}/event-data?${query({ ...range, event, page, pageSize: OUTCOME_PAGE })}`);
-		const data = rows(body);
-		for (const e of data) {
+	const dataPage = (page) => u.get(`/websites/${id}/event-data?${query({ ...range, event, page, pageSize: OUTCOME_PAGE })}`);
+	const first = await dataPage(1);
+	const count = Number(first?.count);
+	const total = Number.isFinite(count) ? count : rows(first).length;
+	const last = rows(first).length < OUTCOME_PAGE ? 1 : pagesFor(count);
+	const partial = Number.isFinite(count) && Math.ceil(count / OUTCOME_PAGE) > OUTCOME_PAGES;
+	for (const body of [first, ...(await laterPages(last, dataPage))]) {
+		for (const e of rows(body)) {
 			const name = e?.eventName ?? e?.event;
 			if (name !== undefined && name !== event) continue;
 			const props = eventProps(e);
@@ -331,10 +349,6 @@ export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo 
 				again: props.get('again') === 'yes',
 			});
 		}
-		const count = Number(body?.count);
-		total = Number.isFinite(count) ? count : found.length;
-		if (data.length < OUTCOME_PAGE || !Number.isFinite(count) || page * OUTCOME_PAGE >= count) break;
-		if (page === OUTCOME_PAGES) partial = true;
 	}
 
 	// The hostname and OS of the failures only, from the event list (newest first, like the event-data list).
@@ -342,14 +356,19 @@ export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo 
 	const failed = (f) => f.outcome === 'fail' || f.outcome === 'mixed';
 	const broken = (f) => failed(f) || f.outcome === 'cancel';
 	const wanted = new Set(found.filter((f) => broken(f) && f.event).map((f) => f.event));
-	for (let page = 1; page <= OUTCOME_PAGES && wanted.size > 0; page++) {
-		const data = rows(await u.get(`/websites/${id}/events?${query({ ...range, event, page, pageSize: OUTCOME_PAGE })}`));
-		for (const e of data) {
+	const take = (body) => {
+		for (const e of rows(body)) {
 			if (!e || !wanted.has(e.id)) continue;
 			meta.set(e.id, { host: typeof e.hostname === 'string' ? e.hostname : '', os: typeof e.os === 'string' ? e.os : '' });
 			wanted.delete(e.id);
 		}
-		if (data.length < OUTCOME_PAGE) break;
+	};
+	if (wanted.size > 0) {
+		const eventsPage = (page) => u.get(`/websites/${id}/events?${query({ ...range, event, page, pageSize: OUTCOME_PAGE })}`);
+		const head = await eventsPage(1);
+		take(head);
+		const more = rows(head).length < OUTCOME_PAGE ? 1 : pagesFor(Number(head?.count));
+		await laterPages(more, async (page) => take(await eventsPage(page)), () => wanted.size === 0);
 	}
 
 	const split = new Map();
@@ -655,21 +674,24 @@ export const OVERVIEW_BUDGET_MS = 100_000;
 // more than 150 s (15-12-2026), so its read restarted from nothing at each call and never ended.
 export const PART_KEY = 'overview-part:';
 export const PAST_DAY_MINUTES = 24 * 60;
+// A part outlives the app's 10 minutes: the home reloads every 10, and a part gone by then made Pétanque Game start over
+// at each load (15-12-2026). Figures over 28 days hardly move in an hour.
+export const PART_MINUTES = 60;
 
 /**
  * The whole overview: every website the Umami user sees, then each one's figures. opts: fromCache(key) → a fresh copy
- * or null (minutes: how old it may be, else the overview's own), save(key, body), defer(promise) to keep work running
+ * or null (minutes: how old it may be, else the overview's own; fixed: kept even on refresh), save(key, body), defer(promise) to keep work running
  * after the answer, budgetMs, log(line) for each part's time. An app not read within the budget is left out of apps and
  * named in pending.
  */
 export async function overview(env, fetchFn, now, opts = {}) {
 	const { fromCache, save, defer, budgetMs = OVERVIEW_BUDGET_MS, log } = opts;
 	const { u, sites } = await umamiSites(env, fetchFn);
-	const cached = (key, minutes) => (fromCache ? Promise.resolve().then(() => fromCache(key, minutes)).catch(() => null) : Promise.resolve(null));
+	const cached = (key, minutes, fixed) => (fromCache ? Promise.resolve().then(() => fromCache(key, minutes, fixed)).catch(() => null) : Promise.resolve(null));
 	const keep = (key, body) => (save ? Promise.resolve().then(() => save(key, body)).catch(() => undefined) : Promise.resolve());
 	const partOf = (s) => async (name, run, minutes) => {
 		const key = `${PART_KEY}${s.id}:${name}`;
-		const hit = await cached(key, minutes);
+		const hit = await cached(key, minutes ?? PART_MINUTES, minutes !== undefined);
 		if (hit && Array.isArray(hit.errors)) return hit;
 		const t0 = Date.now();
 		const r = await plainPart(name, run);
@@ -1375,8 +1397,8 @@ export function statsHandler({ env, isAdmin, cache, board, presence, tables, ran
 			return json({ ...data, cached: false });
 		}
 		const appsCache = {
-			// A part kept longer (a past day) is not read again on refresh: it no longer changes.
-			fromCache: (key, minutes) => kept(key, minutes ?? CACHE_MINUTES, now(), minutes === undefined && body?.refresh === true),
+			// A past day is not read again on refresh: it no longer changes.
+			fromCache: (key, minutes, fixed) => kept(key, minutes ?? CACHE_MINUTES, now(), !fixed && body?.refresh === true),
 			save: (key, data) => cache.put(key, data),
 			defer,
 			budgetMs: overviewBudgetMs,
