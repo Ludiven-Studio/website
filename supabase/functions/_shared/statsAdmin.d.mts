@@ -204,6 +204,7 @@ export type Part = <T>(name: string, run: (errors: string[]) => Promise<T> | T, 
 export const plainPart: Part;
 export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date, part?: Part): Promise<AppStats>;
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
+export function cacheSlot(key: string): string;
 export const APP_KEY: string;
 export const OVERVIEW_BUDGET_MS: number;
 export const PART_KEY: string;

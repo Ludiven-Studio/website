@@ -19,6 +19,17 @@ export const CACHE_MINUTES = 10;
 /** « Actualiser » reads a source again only when its copy is at least this old. */
 export const REFRESH_MIN_MINUTES = 1;
 export const CACHE_KEY = 'overview';
+// admin_stats_cache takes keys of 1 to 40 [a-z0-9_-] only. The keys with a « : » or an Umami id refused every write
+// (versions from 13-12-2026, the overview's apps and parts from 14-12), so Pétanque Game never got further.
+const SLOT = /^[a-z0-9_-]{1,40}$/;
+
+/** The row key for a cache key: itself when the table takes it, else k- and a 64-bit FNV-1a hash of it. */
+export function cacheSlot(key) {
+	if (SLOT.test(key)) return key;
+	let h = 0xcbf29ce484222325n;
+	for (const b of new TextEncoder().encode(key)) h = BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n);
+	return `k-${h.toString(16).padStart(16, '0')}`;
+}
 export const PERIODS = { d1: 1, d7: 7, d28: 28 };
 // Cohorts need a week after them for J7: the retention report reads 5 weeks.
 export const RETENTION_DAYS = 35;
@@ -1223,7 +1234,18 @@ export async function dbFigures(reader, now) {
  * - log(line): each overview part's time (console.log in the function);
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
+export function statsHandler({ env, isAdmin, cache: store, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
+	const cache = {
+		get: (key) => store.get(cacheSlot(key)),
+		put: async (key, body) => {
+			try {
+				await store.put(cacheSlot(key), body);
+			} catch (e) {
+				log?.(`stats-admin cache write failed (${cacheSlot(key)}): ${String(e?.message ?? e).slice(0, 160)}`);
+				throw e;
+			}
+		},
+	};
 	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
 	// reading, so a burst of clicks never reaches a source.
 	const kept = async (key, minutes, at, refresh) => {

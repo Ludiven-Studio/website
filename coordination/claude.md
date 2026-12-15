@@ -4729,3 +4729,14 @@
 - 19:16 : commité sur la branche stats-pg-parts, poussée, sans déploiement : parties gardées 1 h (l'appli 10 min),
   pages des issues lues par 5 ; vitest src/lib 883 OK, eslint, deno check, astro check OK ; 2 tests échouent sur
   c7c32893. Statut : terminé. Réservations libérées.
+
+## 2026-12-15 — stats-admin : clés de cache conformes à la table (session Producer / Marketing iOS de Pétanque Scan)
+- Statut : en cours (2026-12-15T20:36+01:00). Demande de l'utilisateur : Pétanque Game toujours absent : trouver
+  pourquoi le cache par partie ne sert pas, et corriger
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `supabase/functions/stats-admin/index.ts`, `src/lib/statsAdmin.test.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 20:39 : commité sur la branche stats-cache-keys, poussée, sans déploiement : admin_stats_cache refuse toute clé hors
+  [a-z0-9_-]{1,40}, donc les copies par appli, par partie, versions et projet n'étaient jamais écrites ; chaque clé
+  passe par cacheSlot (k- + hash FNV-1a 64), une écriture refusée est journalisée ; vitest src/lib 884 OK, 6 tests
+  échouent sur l'ancien code, eslint, deno check, astro check OK. Statut : terminé. Réservations libérées.

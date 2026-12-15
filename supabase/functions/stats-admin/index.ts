@@ -53,7 +53,8 @@ const cache = {
 		return { body: data.body as unknown, fetchedAt: data.fetched_at as string };
 	},
 	async put(key: string, body: unknown) {
-		await db.from('admin_stats_cache').upsert({ key, body, fetched_at: new Date().toISOString() });
+		const { error } = await db.from('admin_stats_cache').upsert({ key, body, fetched_at: new Date().toISOString() });
+		if (error) throw new Error(error.message);
 	},
 };
 

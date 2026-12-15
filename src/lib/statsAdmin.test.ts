@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -167,6 +167,8 @@ function fakeCache(broken = false) {
 		},
 		put: async (key: string, body: unknown) => {
 			if (broken) throw new Error('db down');
+			// admin_stats_cache's own check on its key.
+			if (!/^[a-z0-9_-]{1,40}$/.test(key)) throw new Error(`key refused: ${key}`);
 			rows.set(key, { body, fetchedAt: NOW.toISOString() });
 		},
 	};
@@ -287,10 +289,10 @@ describe('the stats-admin function', () => {
 		expect(deferred).toHaveLength(1);
 		// Not the whole picture: not kept as the overview, only Meet on its own.
 		expect(cache.rows.has(CACHE_KEY)).toBe(false);
-		expect(cache.rows.has(`${APP_KEY}w-meet`)).toBe(true);
+		expect(cache.rows.has(cacheSlot(`${APP_KEY}w-meet`))).toBe(true);
 		release();
 		await deferred[0];
-		expect(cache.rows.has(`${APP_KEY}w-pg`)).toBe(true);
+		expect(cache.rows.has(cacheSlot(`${APP_KEY}w-pg`))).toBe(true);
 		const before = calls.length;
 		const second = await (await handle(post({ action: 'overview' }))).json() as Overview;
 		expect(second.apps.map((a) => a.name)).toEqual(['Pétanque Game', 'Pétanque Meet']);
@@ -330,6 +332,18 @@ describe('the stats-admin function', () => {
 		expect(pg?.gameDays?.days).toHaveLength(GAME_DAYS);
 		expect(pg?.purchases.results).toEqual([{ key: 'ok', count: 2 }, { key: 'cancel', count: 1 }]);
 		expect(pg?.periods.d7?.visitors).toBe(70);
+	});
+
+	it('writes every cache key in a form admin_stats_cache takes, and logs a write it refused (15-12-2026)', async () => {
+		for (const key of [CACHE_KEY, 'db', `${APP_KEY}0b2f3c3e-1d4a-4c7e-9a52-6a1d5b7f2e10`, 'overview-part:0b2f3c3e-1d4a-4c7e-9a52-6a1d5b7f2e10:sign_in outcomes', 'versions:x:7']) {
+			expect(cacheSlot(key)).toMatch(/^[a-z0-9_-]{1,40}$/);
+		}
+		expect(cacheSlot('versions:x:7')).not.toBe(cacheSlot('versions:x:3'));
+		const { fetchFn } = fakeUmami(3);
+		const lines: string[] = [];
+		const refusing = { get: async () => null, put: async () => { throw new Error('violates check constraint'); } };
+		await statsHandler({ env: ENV, isAdmin, cache: refusing, fetch: fetchFn, now: () => NOW, log: (l) => lines.push(l) })(post({ action: 'overview' }));
+		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin cache write failed \(k-[0-9a-f]{16}\): violates check constraint$/));
 	});
 
 	it('keeps the parts an hour and each past day of duels a day: a new read asks Umami for today only', async () => {
@@ -1359,6 +1373,6 @@ describe('the versions action', () => {
 		expect(((await (await handle(post({ action: 'versions', site: SITE, days: 7 }))).json()) as { cached: boolean }).cached).toBe(true);
 		expect(calls.length).toBe(after7);
 		expect(((await (await handle(post({ action: 'versions', site: SITE, days: 3 }))).json()) as { cached: boolean }).cached).toBe(false);
-		expect([...cache.rows.keys()].filter((k) => k.startsWith('versions:'))).toEqual([`versions:${SITE}:7`, `versions:${SITE}:3`]);
+		expect([...cache.rows.keys()].filter((k) => k.startsWith('k-'))).toEqual([cacheSlot(`versions:${SITE}:7`), cacheSlot(`versions:${SITE}:3`)]);
 	});
 });
