@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { sumChain, type ChainLine, type Cuts, type Lines, type Store } from '../../lib/inAppChain';
 import type { Months } from '../../lib/inAppMonths';
+import { appColor } from '../../lib/appColors';
 import { STORES, type StoreCut } from '../../lib/statsAdmin';
-import { AppName } from './AdminParts';
+import { AppName, DayStack, type DaySeries } from './AdminParts';
 
 const eurFmt = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const eur = (n: number) => eurFmt.format(n);
@@ -17,6 +18,20 @@ const when = (l: ChainLine) => (l.at
 	: new Date(`${l.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
 const land = (c: string | null) => (c ? (COUNTRY.of(c.toUpperCase()) ?? c) : '–');
 const pct = (n: number) => `${Math.round(n * 100)} %`;
+const DAYS = 30;
+
+/** The net per day and game over the last 30 UTC days, oldest first. */
+export function netByDay(lines: ChainLine[], now: number): { days: string[]; series: DaySeries[] } {
+	const days = Array.from({ length: DAYS }, (_, i) => new Date(now - (DAYS - 1 - i) * DAY).toISOString().slice(0, 10));
+	const byApp = new Map<string, DaySeries>();
+	for (const l of lines) {
+		if (l.date < days[0]) continue;
+		let s = byApp.get(l.app.key);
+		if (!s) byApp.set(l.app.key, (s = { key: l.app.key, label: l.app.name, color: appColor(l.app.name, l.app.key), byDay: new Map() }));
+		s.byDay.set(l.date, (s.byDay.get(l.date) ?? 0) + l.net);
+	}
+	return { days, series: [...byApp.values()] };
+}
 
 /** App Store: Apple's own proceeds; Google Play and the apps' purchases: the price before tax less the rate. */
 const exact = (l: ChainLine) => l.commissionFrom === 'report';
@@ -35,6 +50,7 @@ export function RecentBuys({ sold, months, cuts, read }: { sold: Lines; months: 
 	const shown = all ? lines : lines.slice(0, SHOWN);
 	const newest = lines.length ? Date.parse(lines[0].date) : 0;
 	const week = sumChain(lines.filter((l) => Date.parse(l.date) > newest - 7 * DAY));
+	const perDay = netByDay(lines, Date.now());
 	const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 	const current = months.keys[months.keys.length - 1];
 	// Newest first: on a phone the current month shows without scrolling.
@@ -46,6 +62,8 @@ export function RecentBuys({ sold, months, cuts, read }: { sold: Lines; months: 
 				{lines.length ? (
 					<>
 						<p className="rb-sum">7 derniers jours : <strong>{week.units} achat{week.units > 1 ? 's' : ''}</strong>, {eur(week.ttc)} payés, <strong>{eur(week.net)} nets</strong> au studio</p>
+							<h3 className="rb-days-title">Net au studio par jour <small className="as-muted">30 jours, par jeu ; aujourd'hui en clair, pas fini</small></h3>
+							<DayStack days={perDay.days} series={perDay.series} unit={eur} partial />
 						<ul className="rb-list">
 							<li className="rb-head" aria-hidden="true"><span>Date</span><span>Jeu</span><span>Article</span><span>Store · pays</span><span>Payé</span><span>Net studio</span></li>
 							{shown.map((l, i) => (
