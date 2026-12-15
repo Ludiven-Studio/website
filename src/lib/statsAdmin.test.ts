@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -977,6 +977,18 @@ describe('live counts', () => {
 		expect(body.errors).toEqual([]);
 	});
 
+	it.each([['lobby', 'umami'], ['supabase', 'presence']] as const)('version.json saying presence %s gives Pétanque Game the %s count (15-12-2026)', async (mode, source) => {
+		const { fetchFn } = fakeUmami(3);
+		const withMode = (async (url: string | URL | Request, init?: RequestInit) => String(url) === PRESENCE_MODE_URLS.petanquegame
+			? new Response(JSON.stringify({ latest_android: '1.0.28', presence: mode }), { status: 200 })
+			: fetchFn(url, init)) as typeof fetch;
+		const presence = { counts: async () => [{ app: 'petanquegame', online: 1 }] };
+		const body = await (await statsHandler({ env: ENV, isAdmin, cache: memCache(), presence, fetch: withMode, now: () => NOW })(post({ action: 'live' }))).json() as Live;
+		expect(body.apps.find((a) => a.name === 'Pétanque Game')).toEqual(source === 'umami'
+			? { name: 'Pétanque Game', live: 4, source: 'umami', minutes: 5 }
+			: { name: 'Pétanque Game', live: 1, source: 'presence', minutes: 6, umami: 4 });
+	});
+
 	it('falls back to Umami and names the failure when presence is not readable', async () => {
 		const { fetchFn } = fakeUmami(3);
 		const presence = { counts: async () => { throw new Error('relation does not exist'); } };
@@ -1001,7 +1013,7 @@ describe('live counts', () => {
 
 	it('gives the presence count without Umami secrets', async () => {
 		const presence = { counts: async () => [{ app: 'petanquegame', online: 2 }] };
-		const res = await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin, cache: memCache(), presence })(post({ action: 'live' }));
+		const res = await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin, cache: memCache(), presence, fetch: (async () => new Response('{}', { status: 404 })) as typeof fetch })(post({ action: 'live' }));
 		expect(res.status).toBe(200);
 		expect((await res.json() as Live).apps).toEqual([{ name: 'Pétanque Game', live: 2, source: 'presence', minutes: 6, umami: null }]);
 		expect((await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin, cache: memCache() })(post({ action: 'overview' }))).status).toBe(503);

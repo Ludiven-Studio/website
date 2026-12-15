@@ -4751,3 +4751,13 @@
   connexions) ne sont pas lues un peu avant le budget s'affiche sans elles, bloc marqué « encore en lecture », lecture
   finie en arrière-plan ; vitest src/lib 885 OK, le test échoue sur l'ancien code, eslint, deno check, astro check OK.
   Statut : terminé. Réservations libérées.
+
+## 2026-12-15 — stats-admin : compteur En ce moment de Pétanque Game (session website)
+- Statut : en cours (2026-12-15T22:44+01:00). Demande de l'utilisateur : Corrige le compteur En ce moment de Pétanque
+  Game
+- Réservations actives : `supabase/functions/_shared/statsAdmin.mjs`, `supabase/functions/_shared/statsAdmin.d.mts`,
+  `src/lib/statsAdmin.test.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:46 : commité et poussé, stats-admin déployé, sur le mot de Raphaël (« Corrige le compteur En ce moment de Pétanque
+  Game ») : une appli dont le version.json dit presence lobby prend le compte d'Umami ; vitest src/lib 887 OK, le test
+  échoue sur l'ancien code, eslint, deno check, astro check OK. Statut : terminé. Réservations libérées.

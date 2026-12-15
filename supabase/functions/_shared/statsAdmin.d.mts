@@ -250,6 +250,8 @@ export interface Live { generatedAt: string; apps: LiveApp[]; errors: string[]; 
 export const LIVE_KEY: string;
 export const LIVE_CACHE_MINUTES: number;
 export const PRESENCE_APPS: Record<string, string>;
+export const PRESENCE_MODE_URLS: Record<string, string>;
+export function lobbyApps(fetchFn: typeof fetch): Promise<Set<string>>;
 export function readActive(raw: unknown): number;
 export function liveCounts(env: StatsEnv, fetchFn: typeof fetch, presence: { counts(): Promise<{ app: string; online: number }[]> } | undefined, now: Date): Promise<Live>;
 /** A database filter: [operator, column, value]; a value { ago: days } is a date that many days before now. */

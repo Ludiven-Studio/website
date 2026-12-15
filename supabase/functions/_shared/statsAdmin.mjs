@@ -757,6 +757,21 @@ export const LIVE_CACHE_MINUTES = 1;
 // The apps that beat app-presence, by its app id; their count replaces Umami's, which only sees the last 5 minutes'
 // events and so misses a phone left on a screen.
 export const PRESENCE_APPS = { petanquegame: 'Pétanque Game' };
+// Where each beating app says how it counts its players: « presence »: « lobby » there means Unity's sessions, and its
+// phones no longer beat app-presence (Pétanque Game, 15-12-2026: the card said 1 with 58 in Umami), so Umami's count
+// is shown instead.
+export const PRESENCE_MODE_URLS = { petanquegame: 'https://www.ludiven-studio.fr/jeux/petanque/version.json' };
+
+/** The beating apps whose version.json says they count in Unity's lobby; one that cannot be read keeps its beats. */
+export async function lobbyApps(fetchFn) {
+	const found = await Promise.all(Object.entries(PRESENCE_MODE_URLS).map(async ([id, url]) => {
+		const answer = await fetchFn(url).catch(() => null);
+		if (!answer?.ok) return null;
+		const body = await answer.json().catch(() => null);
+		return body?.presence === 'lobby' ? id : null;
+	}));
+	return new Set(found.filter(Boolean));
+}
 const plainName = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Umami's active visitors: { visitors } (v2.10 on, v3) or { x } (older v2). */
@@ -777,6 +792,7 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	// A read that worked counts a beating app that nobody plays as 0, not as missing (that fell back to Umami's count).
 	const heard = new Map(beats ? Object.keys(PRESENCE_APPS).map((id) => [id, 0]) : []);
 	for (const b of beats ?? []) heard.set(b.app, num(b.online));
+	for (const id of await lobbyApps(fetchFn)) heard.delete(id);
 	// Umami down or not set up still gives the beating apps' counts, read above.
 	const umamiSet = !!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD);
 	const { u, sites } = await (umamiSet ? umamiSites(env, fetchFn) : Promise.reject(new Error('not configured'))).catch((e) => {
