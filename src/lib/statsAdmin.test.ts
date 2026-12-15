@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -31,6 +31,11 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 		if (path === '/teams/t-ludiven/websites') return opts.inTeam ? ok({ data: SITES, count: 2 }) : new Response('{}', { status: 404 });
 		const site = path.split('/')[2];
 		const big = site === 'w-pg';
+		// The event lists keep only the events of the range asked, like Umami.
+		const inRange = (e: object) => {
+			const at = Date.parse((e as { eventProperties?: { createdAt?: string }[] }).eventProperties?.[0]?.createdAt ?? '');
+			return !q.get('startAt') || !Number.isFinite(at) || (at >= Number(q.get('startAt')) && at <= Number(q.get('endAt')));
+		};
 		if (path.endsWith('/active')) return ok(version === 2 ? { x: big ? 4 : 1 } : { visitors: big ? 4 : 1 });
 		if (path.endsWith('/sessions/stats')) {
 			if (!opts.eventsOnly) return new Response('{}', { status: 404 });
@@ -83,14 +88,14 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 		if (path.endsWith('/event-data')) {
 			// Umami 3 only: each event with its properties, newest first, one page of events at a time.
 			if (version === 2) return new Response('{}', { status: 404 });
-			const all = ((q.get('event') === 'sign_in' ? SIGN_EVENTS : opts.iapEvents ?? IAP_EVENTS)[site] ?? []) as { session?: string; host?: string; os?: string }[];
+			const all = (((q.get('event') === 'sign_in' ? SIGN_EVENTS : opts.iapEvents ?? IAP_EVENTS)[site] ?? []) as { session?: string; host?: string; os?: string }[]).filter(inRange);
 			const size = Number(q.get('pageSize') ?? 20), page = Number(q.get('page') ?? 1);
 			// This list carries no session: drop the fake's own field.
 			return ok({ data: all.slice((page - 1) * size, page * size).map(({ session: _session, host: _host, os: _os, ...e }) => e), count: all.length, page, pageSize: size });
 		}
 		if (path.endsWith('/events')) {
 			if (version === 2) return new Response('{}', { status: 404 });
-			const all = ((q.get('event') === 'sign_in' ? SIGN_EVENTS : opts.iapEvents ?? IAP_EVENTS)[site] ?? []) as { eventId: string; eventName: string; session?: string; host?: string; os?: string }[];
+			const all = (((q.get('event') === 'sign_in' ? SIGN_EVENTS : opts.iapEvents ?? IAP_EVENTS)[site] ?? []) as { eventId: string; eventName: string; session?: string; host?: string; os?: string }[]).filter(inRange);
 			const size = Number(q.get('pageSize') ?? 20), page = Number(q.get('page') ?? 1);
 			const data = all.slice((page - 1) * size, page * size)
 				.map((e) => ({ id: e.eventId, websiteId: site, sessionId: e.session, visitId: `v-${e.session}`, hostname: e.host ?? 'com.ludivenstudio.app', eventName: e.eventName, country: 'FR', device: 'mobile', os: e.os }));
@@ -146,10 +151,10 @@ const IAP_EVENTS: Record<string, unknown[]> = {
 	],
 	'w-meet': [
 		// A cancel with its reason (template, next versions), and a store's « UserCancelled » sent as a failure.
-		iap('2026-11-21T08:00:00Z', { item: 'hearts', result: 'cancel', reason: 'store_sheet', app_version: '1.1.6' }),
-		iap('2026-11-21T07:00:00Z', { item: 'hearts', result: 'cancel', reason: 'our_wait', app_version: '1.1.6' }),
-		iap('2026-11-21T06:00:00Z', { item: 'full', result: 'failed', reason: 'UserCancelled', app_version: '1.1.4' }),
-		iap('2026-11-21T05:00:00Z', { item: 'full', result: 'fail', reason: 'product_unavailable', app_version: '1.1.4' }),
+		iap('2026-11-20T11:00:00Z', { item: 'hearts', result: 'cancel', reason: 'store_sheet', app_version: '1.1.6' }),
+		iap('2026-11-20T10:00:00Z', { item: 'hearts', result: 'cancel', reason: 'our_wait', app_version: '1.1.6' }),
+		iap('2026-11-20T09:00:00Z', { item: 'full', result: 'failed', reason: 'UserCancelled', app_version: '1.1.4' }),
+		iap('2026-11-20T08:30:00Z', { item: 'full', result: 'fail', reason: 'product_unavailable', app_version: '1.1.4' }),
 		iap('2026-11-20T08:00:00Z', { item: 'hearts', result: 'ok', store: 'dev', asked: 'yes' }),
 		iap('2026-11-18T12:00:00Z', { item: 'full', result: 'ok', store: 'play', asked: 'yes' }, 'iap_result', 's-a'),
 		iap('2026-11-19T12:00:00Z', { item: 'wardrobe', result: 'ok', store: 'play', test: 'no', app_version: '1.0.15-Beta3' }, 'iap_result', 's-b'),
@@ -261,12 +266,15 @@ describe('the stats-admin function', () => {
 		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => now });
 		await handle(post({ action: 'overview' }));
 		const first = calls.length;
+		const today = Math.floor(NOW.getTime() / 86_400_000) * 86_400_000;
+		const pastOutcomes = calls.filter((c) => /\/(event-data|events)\?/.test(c) && Number(new URLSearchParams(c.split('?')[1]).get('startAt')) < today).length;
 		now = new Date(NOW.getTime() + 9 * 60_000);
 		expect((await (await handle(post({ action: 'overview' }))).json()).cached).toBe(true);
 		expect(calls.length).toBe(first);
 		expect((await (await handle(post({ action: 'overview', refresh: true }))).json()).cached).toBe(false);
-		// Everything again but Pétanque Game's past days of duels, which no longer change.
-		expect(calls.length).toBe(first * 2 - (GAME_DAYS - 1));
+		// Everything again but the past days, which no longer change: Pétanque Game's duels, every app's outcomes.
+		expect(pastOutcomes).toBeGreaterThan(0);
+		expect(calls.length).toBe(first * 2 - (GAME_DAYS - 1) - pastOutcomes);
 		now = new Date(NOW.getTime() + 11 * 60_000);
 		expect((await (await handle(post({ action: 'overview' }))).json()).cached).toBe(false);
 	});
@@ -553,6 +561,41 @@ describe('the stats-admin function', () => {
 		expect(out.failures).toEqual([{ key: 'google', outcome: 'fail', reason: '', platform: 'ios', build: 'store', version: '?', count: total / 2 }]);
 		expect(asked.filter((a) => a.includes('/event-data?'))).toHaveLength(12);
 		expect(asked.filter((a) => a.includes('/events?'))).toHaveLength(12);
+	});
+
+	it('reads 28 days one day at a time, keeps each past day, and reads only today again (Pétanque Game sign-ins, 15-12-2026)', async () => {
+		const DAY = 86_400_000;
+		// Three sign-ins a day over 40 days, one of them failed; the oldest 12 days fall outside.
+		const all = Array.from({ length: 120 }, (_, i) => iap(new Date(NOW.getTime() - Math.floor(i / 3) * DAY - (i % 3) * 3_600_000).toISOString(), { provider: 'google', result: i % 3 ? 'ok' : 'fail' }, 'sign_in'));
+		const asked: { startAt: number; endAt: number }[] = [];
+		const u = {
+			get: async (path: string) => {
+				const q = new URLSearchParams(path.split('?')[1]);
+				const startAt = Number(q.get('startAt')), endAt = Number(q.get('endAt'));
+				if (path.includes('/event-data?')) asked.push({ startAt, endAt });
+				const inside = all.filter((e) => { const at = Date.parse(e.eventProperties[0].createdAt); return at >= startAt && at <= endAt; });
+				return path.includes('/event-data?') ? { data: inside, count: inside.length } : { data: [], count: 0 };
+			},
+		};
+		const kept = new Map<string, { value: unknown; errors: string[] }>();
+		const dayPart = async (name: string, run: (errors: string[]) => Promise<unknown>) => {
+			if (!kept.has(name)) kept.set(name, { value: await run([]), errors: [] });
+			return kept.get(name)!;
+		};
+		const errors: string[] = [];
+		const end = NOW.getTime();
+		const out = await readOutcomesByDay(u, 'w', end, 'sign_in', 'provider', {}, dayPart, errors);
+		const today = Math.floor(end / DAY) * DAY;
+		const counted = all.filter((e) => Date.parse(e.eventProperties[0].createdAt) >= today - (OUTCOME_DAYS - 1) * DAY).length;
+		expect(errors).toEqual([]);
+		expect(asked).toHaveLength(OUTCOME_DAYS);
+		expect(asked.every((r) => r.endAt - r.startAt <= DAY)).toBe(true);
+		expect(out).toMatchObject({ read: counted, total: counted, partial: false });
+		expect(out!.split[0]).toMatchObject({ key: 'google', ok: counted - counted / 3, fail: counted / 3 });
+		expect(kept.size).toBe(OUTCOME_DAYS - 1);
+		asked.length = 0;
+		await readOutcomesByDay(u, 'w', end + 60_000, 'sign_in', 'provider', {}, dayPart, errors);
+		expect(asked).toEqual([{ startAt: today, endAt: end + 60_000 }]);
 	});
 
 	it('stops at its page limit and says the count is partial; a failure without its event row is of unknown platform', async () => {

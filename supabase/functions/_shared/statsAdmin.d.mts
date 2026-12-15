@@ -192,6 +192,32 @@ export function readOutcomes(
 	keyProp: string,
 	opts?: { noCancelUpTo?: string },
 ): Promise<Outcomes>;
+export interface OutcomeTally {
+	rows: { key: string; outcome: string; reason: string; platform: string; build: string; version: string; count: number; again: number }[];
+	read: number;
+	total: number;
+	partial: boolean;
+}
+export function readOutcomeTally(
+	u: { get: (path: string) => Promise<unknown> },
+	id: string,
+	range: { startAt: number; endAt: number },
+	event: string,
+	keyProp: string,
+	opts?: { noCancelUpTo?: string },
+): Promise<OutcomeTally>;
+export function outcomesFrom(tallies: OutcomeTally[]): Outcomes;
+export const OUTCOME_DAYS: number;
+export function readOutcomesByDay(
+	u: { get: (path: string) => Promise<unknown> },
+	id: string,
+	end: number,
+	event: string,
+	keyProp: string,
+	opts: { noCancelUpTo?: string },
+	dayPart: (name: string, run: (errors: string[]) => Promise<unknown>) => Promise<{ value: unknown; errors: string[] }>,
+	errors: string[],
+): Promise<Outcomes | null>;
 export function readConsent(
 	values: (event: string, property: string, filters?: { os?: string }) => Promise<Count[] | null>,
 	osVisitors: Count[] | null,

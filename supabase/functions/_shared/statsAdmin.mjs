@@ -330,7 +330,13 @@ function eventProps(entry) {
 /** One event's outcomes over the range, per value of keyProp (item, provider), and its failures by reason × key ×
  *  platform × build × version. partial: more events than OUTCOME_PAGES pages, the newest only are counted.
  *  noCancelUpTo: the last version whose fail also covers a cancel (« mixed »). */
-export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo } = {}) {
+export async function readOutcomes(u, id, range, event, keyProp, opts = {}) {
+	return outcomesFrom([await readOutcomeTally(u, id, range, event, keyProp, opts)]);
+}
+
+/** One range's outcomes as tally rows (key × outcome × reason × platform × build × version, with their count and
+ *  retries), small enough to keep: a past day's never change. */
+export async function readOutcomeTally(u, id, range, event, keyProp, { noCancelUpTo } = {}) {
 	const found = [];
 	const dataPage = (page) => u.get(`/websites/${id}/event-data?${query({ ...range, event, page, pageSize: OUTCOME_PAGE })}`);
 	const first = await dataPage(1);
@@ -382,24 +388,42 @@ export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo 
 		await laterPages(more, async (page) => take(await eventsPage(page)), () => wanted.size === 0);
 	}
 
+	const tally = new Map();
+	for (const f of found) {
+		let row;
+		if (broken(f)) {
+			const m = meta.get(f.event);
+			const platform = m ? (osPlatform(m.os) ?? (m.os ? 'other' : '?')) : '?';
+			row = { key: f.key, outcome: f.outcome, reason: f.reason, platform, build: buildOf(m?.host, f.version), version: f.base };
+		} else row = { key: f.key, outcome: f.outcome, reason: '', platform: '', build: '', version: '' };
+		const k = `${row.key}|${row.outcome}|${row.reason}|${row.platform}|${row.build}|${row.version}`;
+		const t = tally.get(k) ?? { ...row, count: 0, again: 0 };
+		t.count++;
+		// « Réessayer » after a failure (again=yes, Pétanque Game from 1.0.18).
+		if (f.again && failed(f)) t.again++;
+		tally.set(k, t);
+	}
+	return { rows: [...tally.values()], read: found.length, total, partial };
+}
+
+/** The page's outcomes from one or more tallies (one per range, e.g. per day). */
+export function outcomesFrom(tallies) {
 	const split = new Map();
 	const failures = new Map();
 	const cancels = new Map();
-	for (const f of found) {
-		const s = split.get(f.key) ?? { key: f.key, ok: 0, fail: 0, mixed: 0, cancel: 0, later: 0, other: 0, again: 0 };
-		s[f.outcome]++;
-		split.set(f.key, s);
-		if (!broken(f)) continue;
-		// « Réessayer » after a failure (again=yes, Pétanque Game from 1.0.18).
-		if (f.again && failed(f)) s.again++;
-		const m = meta.get(f.event);
-		const platform = m ? (osPlatform(m.os) ?? (m.os ? 'other' : '?')) : '?';
-		const build = buildOf(m?.host, f.version);
-		const into = failed(f) ? failures : cancels;
-		const k = `${f.key}|${f.outcome}|${f.reason}|${platform}|${build}|${f.base}`;
-		const row = into.get(k) ?? { key: f.key, outcome: f.outcome, reason: f.reason, platform, build, version: f.base, count: 0 };
-		row.count++;
-		into.set(k, row);
+	for (const t of tallies) {
+		for (const r of t.rows) {
+			const s = split.get(r.key) ?? { key: r.key, ok: 0, fail: 0, mixed: 0, cancel: 0, later: 0, other: 0, again: 0 };
+			s[r.outcome] += r.count;
+			s.again += r.again;
+			split.set(r.key, s);
+			if (r.outcome !== 'fail' && r.outcome !== 'mixed' && r.outcome !== 'cancel') continue;
+			const into = r.outcome === 'cancel' ? cancels : failures;
+			const k = `${r.key}|${r.outcome}|${r.reason}|${r.platform}|${r.build}|${r.version}`;
+			const row = into.get(k) ?? { key: r.key, outcome: r.outcome, reason: r.reason, platform: r.platform, build: r.build, version: r.version, count: 0 };
+			row.count += r.count;
+			into.set(k, row);
+		}
 	}
 	const byCount = (rows) => [...rows.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)).slice(0, 40);
 	const sum = (s) => s.ok + s.fail + s.mixed + s.cancel + s.later + s.other;
@@ -407,10 +431,40 @@ export async function readOutcomes(u, id, range, event, keyProp, { noCancelUpTo 
 		split: [...split.values()].sort((a, b) => sum(b) - sum(a) || a.key.localeCompare(b.key)),
 		failures: byCount(failures),
 		cancels: byCount(cancels),
-		read: found.length,
-		total,
-		partial,
+		read: tallies.reduce((n, t) => n + t.read, 0),
+		total: tallies.reduce((n, t) => n + t.total, 0),
+		partial: tallies.some((t) => t.partial),
 	};
+}
+
+export const OUTCOME_DAYS = 28;
+// Days read at once: Umami answers each with up to OUTCOME_BATCH pages in flight.
+const DAYS_AT_ONCE = 4;
+
+/** An event's outcomes over the last OUTCOME_DAYS UTC days, one tally a day. dayPart(name, run) keeps a past day's
+ *  (it no longer changes); today's is read at each call. A day that failed is named in errors and left out. */
+export async function readOutcomesByDay(u, id, end, event, keyProp, opts, dayPart, errors) {
+	const today = Math.floor(end / DAY) * DAY;
+	const read = (startAt) => readOutcomeTally(u, id, { startAt, endAt: Math.min(startAt + DAY, end) }, event, keyProp, opts);
+	// Today first: an Umami without the event list (v2) says so once.
+	let first;
+	try {
+		first = await read(today);
+	} catch (e) {
+		errors.push(`${event} outcomes: ${String(e?.message ?? e).slice(0, 240)}`);
+		return null;
+	}
+	const starts = Array.from({ length: OUTCOME_DAYS - 1 }, (_, i) => today - (i + 1) * DAY);
+	const tallies = [first];
+	for (let i = 0; i < starts.length; i += DAYS_AT_ONCE) {
+		const got = await Promise.allSettled(starts.slice(i, i + DAYS_AT_ONCE).map((startAt) =>
+			dayPart(`day ${event} outcomes ${startAt}`, () => read(startAt)).then((r) => r.value)));
+		got.forEach((g, k) => {
+			if (g.status === 'fulfilled') tallies.push(g.value);
+			else errors.push(`${event} ${new Date(starts[i + k]).toISOString().slice(0, 10)}: ${String(g.reason?.message ?? g.reason).slice(0, 200)}`);
+		});
+	}
+	return outcomesFrom(tallies);
 }
 
 /** A part read without a cache: run(errors) → { value, errors }. */
@@ -508,6 +562,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 	const some = (r) => (r ?? []).some((c) => c.count > 0);
 	const noCancel = Object.hasOwn(NO_CANCEL, baseAppKey(site.domain)) ? NO_CANCEL[baseAppKey(site.domain)] : undefined;
 	const umami = umamiValues(u, readCounts, site.id);
+	const dayPart = (name, run) => part(name, run, PAST_DAY_MINUTES);
 	// A past day's duels no longer change: each is kept a day on its own, so only today's is read again.
 	const dayValues = (event, property, startAt, endAt, filters) => endAt < end - 1
 		? part(`day ${event}.${property} ${startAt}`, () => umami(event, property, startAt, endAt, filters), PAST_DAY_MINUTES).then((r) => r.value)
@@ -526,8 +581,9 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		sent('match_start') ? piece('duels', (errs) => umamiGameDays(dayValues, now, errs)) : null,
 		// Starts, wins and losses per level, for an app that sent any level_start.
 		sent('level_start') ? piece('levels', (errs) => levelFunnel(umami, now, errs)) : null,
-		some(iapResult) ? slow('purchases', piece('iap_result outcomes', (errs) => safeIn(errs)('iap_result outcomes', () => readOutcomes(u, id, range(28), 'iap_result', 'item', { noCancelUpTo: noCancel?.iap_result })))) : null,
-		some(signResult) ? slow('signIn', piece('sign_in outcomes', (errs) => safeIn(errs)('sign_in outcomes', () => readOutcomes(u, id, range(28), 'sign_in', 'provider', { noCancelUpTo: noCancel?.sign_in })))) : null,
+		// Read day by day, each past day kept: Pétanque Game's 28 days of sign-ins never fitted in one call (15-12-2026).
+		some(iapResult) ? slow('purchases', piece('iap_result outcomes', (errs) => readOutcomesByDay(u, id, end, 'iap_result', 'item', { noCancelUpTo: noCancel?.iap_result }, dayPart, errs))) : null,
+		some(signResult) ? slow('signIn', piece('sign_in outcomes', (errs) => readOutcomesByDay(u, id, end, 'sign_in', 'provider', { noCancelUpTo: noCancel?.sign_in }, dayPart, errs))) : null,
 	]);
 	return {
 		id: String(site.id),
