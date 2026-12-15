@@ -162,6 +162,13 @@ export function nextDeadline(mode: Mode, was: string | null, sideBefore: number,
 }
 
 /** What « Mes parties » shows of a game, from the asking player's side; -1 for no winner (the game's JSON reader has no null). */
+/** The phone plays the FIPJP's 2027 rules: a 1.0.29 says « rules: "2027" » as it creates, joins or seeks (Raphaël, 15/12). */
+export const says2027 = (b: Record<string, unknown>): boolean => b.rules === '2027';
+
+/** The game's rules, frozen as it starts: the 2027 ones only when both phones play them, so a game with a 1.0.28 in it,
+ * or one opened before them, keeps the rules before 2027 on both boards. */
+export const rules2027At = (hostSaid: unknown, guestSays: boolean): boolean => hostSaid === true && guestSays;
+
 export function view(g: Record<string, unknown>, me: 0 | 1) {
 	const them = me === 0 ? g.guest_kit : g.host_kit;
 	return {
@@ -169,7 +176,7 @@ export function view(g: Record<string, unknown>, me: 0 | 1) {
 		code: g.status === 'open' && me === 0 ? g.code : null,
 		side: me, turn: g.turn, deadline: g.deadline, moves: g.moves,
 		score: [g.score0, g.score1], winner: g.winner ?? -1, reason: g.reason, seed: g.seed, proto: g.proto,
-		surface: g.surface ?? -1, pitch: g.pitch ?? -1,
+		surface: g.surface ?? -1, pitch: g.pitch ?? -1, rules2027: g.rules2027 === true,
 		seen: me === 0 ? g.seen0 : g.seen1,
 		mine: me === 0 ? g.host_kit : g.guest_kit, them: them ?? null,
 		updated: g.updated_at,

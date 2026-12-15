@@ -1,5 +1,17 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround } from './asyncGames.ts';
+import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027 } from './asyncGames.ts';
+
+Deno.test('the 2027 rules only when both phones play them, frozen as the game starts (Raphaël, 15/12)', () => {
+	assert(says2027({ rules: '2027' }));
+	assert(!says2027({}), 'a 1.0.28 says nothing');
+	assert(!says2027({ rules: 2027 }));
+	assert(rules2027At(true, true), 'two 1.0.29');
+	assert(!rules2027At(true, false), 'a 1.0.28 joins a 1.0.29');
+	assert(!rules2027At(false, true), 'a 1.0.29 joins a 1.0.28');
+	assert(!rules2027At(undefined, true), 'a game opened before the column');
+	assertEquals(view({ rules2027: true }, 1).rules2027, true);
+	assertEquals(view({}, 0).rules2027, false, 'absent: the rules before 2027');
+});
 
 Deno.test("a friend's game keeps the ground chosen, anything else left to chance", () => {
 	assertEquals(parseGround({ surface: 3, pitch: 70 }), { surface: 3, pitch: 70 });

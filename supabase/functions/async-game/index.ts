@@ -4,9 +4,10 @@
 // turn it is and the moves' order. Players are known by their Unity player id, proved by their Unity access token.
 //
 // POST header x-unity-token, body { action, ... }:
-//   create { mode, points, proto, kit, surface, pitch } -> { game }     a friend's game, its code to give, its ground
-//   join   { code, proto, kit }                   -> { game }
-//   seek   { mode, points, proto, kit }           -> { game }           joins the oldest public game waiting, else opens one
+//   create { mode, points, proto, kit, surface, pitch, rules } -> { game }   a friend's game, its code to give, its ground
+//   join   { code, proto, kit, rules }            -> { game }
+//   seek   { mode, points, proto, kit, rules }    -> { game }           joins the oldest public game waiting, else opens one
+//   rules "2027": the phone plays the FIPJP's 2027 rules; the game plays them only when both phones said so (rules2027).
 //   list   {}                                    -> { games }          this player's games, open, under way, over (30 days)
 //   get    { id, from }                          -> { game, state, moves }  the last state at or before `from`, the moves after it
 //   move   { id, n, move, ruling, next, score, over, winner } -> { game }
@@ -17,7 +18,8 @@
 //   forget {}                                    -> { ok }             the account is deleted: its games under way are lost
 //
 // Deploy:  supabase functions deploy async-game --no-verify-jwt   (the game holds no Supabase session)
-// Table:   migrations/20261209200000_async_games.sql and 20261209200100_async_games_ground.sql, applied first
+// Table:   migrations/20261209200000_async_games.sql, 20261209200100_async_games_ground.sql and 20261215160000_async_rules.sql,
+//          applied first
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (as shot-prizes)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
@@ -42,6 +44,8 @@ import {
 	readBody,
 	sideOf,
 	firstTurn,
+	rules2027At,
+	says2027,
 	view,
 } from '../_shared/asyncGames.ts';
 
@@ -117,7 +121,7 @@ async function open(player: string, b: Record<string, unknown>, isPublic: boolea
 	for (let i = 0; i < 5; i++) {
 		const r = await db.from('async_games').insert({
 			mode: b.mode, points: b.points, proto: b.proto, public: isPublic, code: isPublic ? null : newCode(),
-			host: player, host_kit: kit, seed: newSeed(),
+			host: player, host_kit: kit, seed: newSeed(), host_rules: says2027(b),
 			// A search's game keeps its ground to chance, as a quick match does.
 			...(isPublic ? {} : parseGround(b)),
 		}).select('*').single();
@@ -128,9 +132,9 @@ async function open(player: string, b: Record<string, unknown>, isPublic: boolea
 }
 
 /** Takes an open game for `player`: the guest's side, the game under way, the turn of the toss's winner (the first jack). */
-async function take(g: Record<string, unknown>, player: string, kit: Record<string, string | number>) {
+async function take(g: Record<string, unknown>, player: string, kit: Record<string, string | number>, guestSays2027: boolean) {
 	const r = await db.from('async_games').update({
-		guest: player, guest_kit: kit, status: 'playing', turn: firstTurn(Number(g.seed), g.proto), deadline: deadline(g.mode as 'daily1', Date.now()), updated_at: new Date().toISOString(),
+		guest: player, guest_kit: kit, rules2027: rules2027At(g.host_rules, guestSays2027), status: 'playing', turn: firstTurn(Number(g.seed), g.proto), deadline: deadline(g.mode as 'daily1', Date.now()), updated_at: new Date().toISOString(),
 	}).eq('id', g.id as string).eq('status', 'open').is('guest', null).select('*').maybeSingle();
 	if (r.error) throw new Error('join: ' + r.error.message);
 	return r.data as Record<string, unknown> | null;
@@ -146,7 +150,7 @@ async function join(player: string, b: Record<string, unknown>) {
 	if (g.host === player) throw new Refused('your own game', 409);
 	if (g.proto !== b.proto) throw new Refused('other version', 426);
 	if (await active(player) >= MAX_ACTIVE) throw new Refused('too many games', 409);
-	const taken = await take(g, player, kit);
+	const taken = await take(g, player, kit, says2027(b));
 	if (!taken) throw new Refused('no such game', 404);
 	return taken;
 }
@@ -164,7 +168,7 @@ async function seek(player: string, b: Record<string, unknown>) {
 		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).neq('host', player)
 		.order('created_at', { ascending: true }).limit(5), 'seek') as Record<string, unknown>[];
 	for (const g of waiting) {
-		const taken = await take(g, player, kit);
+		const taken = await take(g, player, kit, says2027(b));
 		if (taken) return taken;
 	}
 	// One public game waiting per player and mode: a second search finds the first.
