@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Pétanque Meet mobile app</strong>
 			(<code>com.ludivenstudio.petanquemeet</code>) and the meet-up map it shares with the website
 			(<a href="/en/petanque-meet/">ludiven-studio.fr/petanque-meet</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a>. Last updated: 6 December 2026 (version 1.1.7: on Android, where the install came from, sent once in the statistics; on iPhone, since 1.1.6, Apple's tracking question is the only question about ads).
+			<a href="/confidentialite/">own policy</a>. Last updated: 15 December 2026 (version 1.1.7: Google AdMob among the ad networks, and Google's consent form where it asks; on Android, where the install came from, sent once in the statistics; on iPhone, since 1.1.6, Apple's tracking question is the only question about ads).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -44,7 +44,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>Looking at the map needs <strong>no account</strong>. To publish, join or report a game, you sign in with <strong>Google or Apple</strong>.</li>
 				<li>What you publish is <strong>visible to everyone</strong>: the first name you enter, the pitch, the time, and for a tournament the club's information. Your email address, however, is never shown.</li>
 				<li>Your GPS location is used to centre the map and to compute distances, on your phone. <strong>It is never sent to us.</strong></li>
-				<li>An <strong>advertising banner</strong>, served by Unity LevelPlay (ironSource Ads and Unity Ads), funds the app. The ad networks receive nothing <strong>without your consent</strong>, requested at first launch. No data is resold.</li>
+				<li>An <strong>advertising banner</strong>, served by Unity LevelPlay (ironSource Ads, Unity Ads and, since version 1.1.7, Google AdMob), funds the app. The ad networks receive nothing <strong>without your consent</strong>, requested at first launch. No data is resold.</li>
 				<li>You can <strong>delete your account</strong> at any time from the app.</li>
 			</ul>
 		</div>
@@ -186,7 +186,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Advertising identifier and other device identifiers, IP address, interactions with ads, usage time, technical information, purchases (declared by Unity Ads; the app offers none) (see §9)</td>
 							<td>Showing, choosing and measuring the advertising banner, fighting fraud</td>
 							<td>Your consent (Art. 6(1)(a)). Up to version 0.1.6: your consent for personalised ads, legitimate interest otherwise</td>
-							<td>Unity Technologies and its subsidiary ironSource (Unity LevelPlay, ironSource Ads, Unity Ads); through their auctions, other ad buyers. Up to version 0.1.6: Google (AdMob) and its advertising partners</td>
+							<td>Unity Technologies and its subsidiary ironSource (Unity LevelPlay, ironSource Ads, Unity Ads); through their auctions, other ad buyers; since version 1.1.7, Google (Google AdMob). Up to version 0.1.6: Google (AdMob) and its advertising partners</td>
 						</tr>
 					</tbody>
 				</table>
@@ -195,7 +195,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The app does <strong>not</strong> collect your contacts or your photos (apart from the poster you
 				choose to send). As an option, a button under a tournament's approved poster saves that poster to your photos, in the "Pétanque Meet" album: nothing is sent. For this, the app asks on iPhone for permission to add photos, and on Android, up to version 9 only, for permission to write to storage. Your GPS location is never sent to us (see §5). Your surname is only asked for in a
 				"This is my club" request, and only the publisher sees it. Your phone's advertising identifier is only
-				read by the ironSource and Unity Ads advertising modules, and only with your consent (see §9): we do
+				read by the ironSource, Unity Ads and Google AdMob advertising modules, and only with your consent (see §9): we do
 				not receive it.
 			</p>
 		</section>
@@ -323,6 +323,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				games.
 			</p>
 			<p>
+				<strong>Google AdMob, since version 1.1.7.</strong> The <strong>Google AdMob</strong> network (Google) also bids for the banner, through Unity LevelPlay. At each launch, before any ad, the app asks Google's consent service (Google User Messaging Platform) whether to ask you; for this, Google receives your phone's IP address (which gives it your country), the app's identifier and technical information, but not the advertising identifier. Where it asks, notably in the European Economic Area, the United Kingdom and Switzerland, Google's form replaces our window: it presents the advertising companies, including Google, ironSource and Unity Ads, and lets you consent, refuse or set each choice. Your answer is kept on your phone in the industry's standard format (IAB TCF), where the advertising modules read it, and Google counts the answers to its form. No advertising module starts without your consent to storing information on your phone. On iPhone, this form comes first: Apple's tracking question is asked only after your consent, and if you then refuse tracking, ads are shown without tracking or personalisation; if you do not consent, there is neither Apple's question nor any advertising module. "Ad choices" then opens the options of Google's form. Elsewhere, our window and Apple's question stay as described above, and name Google AdMob too. Offline at first launch, no question is asked and only our banner shows, until Google answers. Version 1.1.7 asks everyone for their choice again.
+			</p>
+			<p>
 				Versions of the app up to 0.1.6 still request their ads from <strong>Google AdMob</strong>. At each
 				launch they check Google's consent form, which then sees your phone's IP address; without your
 				consent, their ads are not personalised.
@@ -331,7 +334,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				You can also reset or delete the advertising identifier in your phone's settings. To learn more, and
 				for ironSource's and Unity Ads' partners:
 				<a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener">Unity's
-				privacy policy</a>, which covers Unity Ads, LevelPlay and ironSource. For versions up to 0.1.6: the
+				privacy policy</a>, which covers Unity Ads, LevelPlay and ironSource. For Google AdMob, since version 1.1.7, and for versions up to 0.1.6: the
 				<a href="https://policies.google.com/privacy?hl=en" target="_blank" rel="noopener">Google Privacy
 				Policy</a>.
 			</p>
@@ -343,7 +346,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your sign-in session and your email address;</li>
 				<li>the first name you entered, the games you joined, the places you saved, the last spot shown on the map, the last number given for a partner search;</li>
 				<li>your preferences: language, theme, hidden organisers, messages already seen;</li>
-				<li>your choice about advertising and, if you accepted it, the data of the ironSource and Unity Ads advertising modules (see §9);</li>
+				<li>your choice about advertising and, if you accepted it, the data of the ironSource, Unity Ads and Google AdMob advertising modules (see §9);</li>
 				<li>the fact that the install's origin has already been sent, so that it is sent only once;</li>
 				<li>a cache of map tiles and posters, for faster display.</li>
 			</ul>
@@ -372,7 +375,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Supabase</strong> — database, accounts and poster storage. Data hosted in the European Union (Ireland).</li>
 				<li><strong>Google</strong> and <strong>Apple</strong> — signing in to your account and distribution of the app.</li>
 				<li><strong>Unity Technologies</strong> and its subsidiary <strong>ironSource</strong> — the advertising banner, with your consent (Unity LevelPlay, ironSource Ads, Unity Ads); their auctions may pass the ad request on to other ad buyers (see §9).</li>
-				<li><strong>Google (AdMob)</strong> — the advertising banner and its consent form, in versions of the app up to 0.1.6.</li>
+				<li><strong>Google (AdMob)</strong> — since version 1.1.7, the advertising banner with your consent and Google's consent form (see §9); likewise in versions of the app up to 0.1.6.</li>
 				<li><strong>OpenFreeMap</strong> — map tiles (OpenStreetMap data). As for any website, its servers see your phone's IP address, and only the map areas shown; no account data is sent to it.</li>
 				<li><strong>BKG</strong> (German Federal Agency for Cartography and Geodesy) — TopPlusOpen map tiles, when OpenFreeMap does not answer, and in versions of the app up to 1.0.3. Its servers also see your phone's IP address.</li>
 				<li><strong>IGN</strong> (French National Institute of Geographic and Forest Information) — address search: each search is sent to it. Map tiles of the first versions of the app. Its servers also see your phone's IP address.</li>
@@ -406,7 +409,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Account suspension</strong>: the technical identifier is kept for as long as the suspension lasts.</li>
 				<li><strong>Usage statistics</strong>: kept for <strong>24 months</strong> on our server, then erased; its encrypted backups, 30 days. Those Umami Cloud still receives from versions not yet updated are erased there after 6 months.</li>
 				<li><strong>Your choice about advertising</strong>: 6 months on your phone, then you are asked again.</li>
-				<li><strong>Advertising data</strong>: according to the rules of Unity and ironSource (see §9).</li>
+				<li><strong>Advertising data</strong>: according to the rules of Unity, ironSource and Google (see §9).</li>
 				<li><strong>Account</strong>: until you delete it.</li>
 			</ul>
 		</section>
