@@ -7,13 +7,16 @@
 //   start { session, mode, other, tally, theirs, nick }   -> { ok }   mode 'short' | 'classic'; tally { rating, games,
 //                                       wins, losses, best } of this player in that mode; theirs: the other's rating as
 //                                       read from their kit; sent as the other's kit comes (Rating.Begin)
-//   end   { session, word }             -> { ok, ruled }   word 'won' | 'lost' | 'void', as this phone ended it
+//   end   { session, word }             -> { ok, ruled }   word 'won' | 'lost' | 'void', as this phone ended it; ruled: the match is ruled,
+//                                       now or before (a repeat after a lost reply says so too)
 //   mine  {}                            -> { ratings: { short?, classic? }, pending }   the tallies the server keeps,
 //                                       and this player's matches not ruled yet
-// Each call first rules the matches due (one word alone ten minutes old, or nothing said in a day: ratedMatch.ts).
+// A call first rules the matches due (one word alone ten minutes old, or nothing said in a day: ratedMatch.ts) and writes
+// again the ranking lines Unity did not take, at most every SWEEP_MS per worker.
 //
 // Deploy:  supabase functions deploy rated-match --no-verify-jwt, on the stats server as matchmaker (Raphaël's sentence)
-// Table:   migrations/20261216090000_rated_matches.sql, applied first
+// Tables:  migrations/20261216090000_rated_matches.sql then 20261216170000_rated_harden.sql, applied first
+// Tests:   supabase/tests/rated_apply_test.sql and rated_apply_race.sh, on a throwaway Postgres
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
@@ -68,6 +71,11 @@ const must = <T>(r: { data: T; error: { message: string } | null }, what: string
 
 /** At most CALLS calls a player per WINDOW_MS, per worker: a match's start and end and a launch's read fit well under it. */
 const CALLS = 10, WINDOW_MS = 60_000;
+/** Rated matches of one player not ruled yet: a phone has one at a time, a few more while reports wait in its queue. */
+const OPEN_MAX = 5;
+/** The sweep runs at most this often per worker: a call then costs one query or two, not the sweep's. */
+const SWEEP_MS = 30_000;
+let swept = 0;
 const calls = new Map<string, { since: number; n: number }>();
 
 function tooMany(player: string, now: number): boolean {
@@ -133,6 +141,7 @@ interface Row {
 	two_nick: string;
 	two_word: Word | null;
 	two_word_at: string | null;
+	ruled_at: string | null;
 }
 
 const ms = (t: string | null): number | null => (t ? Date.parse(t) : null);
@@ -145,38 +154,81 @@ function matchOf(r: Row): Match {
 	return { startedAt: Date.parse(r.started_at), one, two, other: r.other };
 }
 
-/** Rules a match when it is due: claims it, moves the ratings the server keeps and writes the ranking lines. */
-async function rule(r: Row, now: number): Promise<boolean> {
-	const m = matchOf(r);
-	const winner = ruling(m, now);
-	if (winner === undefined) return false;
-	const claimed = must(await db.from('rated_matches').update({ winner, ruled_at: new Date(now).toISOString() })
-		.eq('session', r.session).is('ruled_at', null).select('session'), 'claim') as { session: string }[];
-	if (claimed.length === 0) return false;
-	const players = m.two ? [m.one.player, m.two.player] : [m.one.player];
-	const kept = must(await db.from('ratings').select('player, rating, games, wins, losses, best').eq('mode', r.mode)
-		.in('player', players), 'ratings') as (Tally & { player: string })[];
-	const held = new Map(kept.map((k) => [k.player, { rating: k.rating, games: k.games, wins: k.wins, losses: k.losses, best: k.best }]));
-	for (const { player, tally } of results(m, winner, held)) {
-		const nick = player === r.one_player ? r.one_nick : r.two_nick;
-		must(await db.from('ratings').upsert({ player, mode: r.mode, ...tally, nick, updated_at: new Date(now).toISOString() }), 'rating');
-		await writeLine(BOARDS[r.mode], player, tally.rating, nick);
-		await writeLine(LAST_BOARD, player, tally.rating, nick);
+const readMatch = async (session: string): Promise<Row | undefined> =>
+	(must(await db.from('rated_matches').select('*').eq('session', session), 'read') as Row[])[0];
+
+/** Rules a match when it is due, read afresh: its ruling, both ratings and the claim in one transaction (rated_apply),
+ *  tried again when a rating or the match moved meanwhile; then the ranking lines. True once it is ruled, now or before. */
+async function rule(session: string, now: number): Promise<boolean> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const r = await readMatch(session);
+		if (!r) return false;
+		if (r.ruled_at) return true;
+		const m = matchOf(r);
+		const winner = ruling(m, now);
+		if (winner === undefined) return false;
+		const players = m.two ? [m.one.player, m.two.player] : [m.one.player];
+		const kept = must(await db.from('ratings').select('player, rating, games, wins, losses, best').eq('mode', r.mode)
+			.in('player', players), 'ratings') as (Tally & { player: string })[];
+		const held = new Map(kept.map((k) => [k.player, { rating: k.rating, games: k.games, wins: k.wins, losses: k.losses, best: k.best }]));
+		const rows = results(m, winner, held).map(({ player, tally }) => ({
+			player, ...tally, nick: player === r.one_player ? r.one_nick : r.two_nick, from_games: held.get(player)?.games ?? null,
+		}));
+		const said = must(await db.rpc('rated_apply', {
+			p_session: session, p_winner: winner, p_at: new Date(now).toISOString(),
+			p_words: { one: r.one_word, two: r.two_word, two_player: r.two_player }, p_rows: rows,
+		}), 'apply') as string;
+		if (said === 'retry') continue;
+		if (said === 'ruled') {
+			for (const { player } of rows) {
+				try {
+					await syncLine(player, r.mode);
+				} catch (e) {
+					// Left unsynced: the sweep writes it again.
+					console.error('rated-match line', e instanceof Error ? e.message : e);
+				}
+			}
+		}
+		return true;
 	}
-	return true;
+	return false;
 }
 
-/** The matches due, oldest first: a word alone ten minutes old, or a day without a word. Only those, so matches still
- *  played never hold the sweep's places. */
+/** Writes a player's ranking lines from the rating the server keeps, if Unity may not show it yet: the mode's board,
+ *  and the board older versions read when this mode moved last. Marked done only for the rating written. */
+async function syncLine(player: string, mode: Mode): Promise<void> {
+	const rows = must(await db.from('ratings').select('mode, rating, games, nick, updated_at, board_synced').eq('player', player), 'line') as
+		{ mode: Mode; rating: number; games: number; nick: string; updated_at: string; board_synced: boolean }[];
+	const row = rows.find((x) => x.mode === mode);
+	if (!row || row.board_synced) return;
+	const newest = rows.every((x) => Date.parse(x.updated_at) <= Date.parse(row.updated_at));
+	const ok = await writeLine(BOARDS[mode], player, row.rating, row.nick) && (!newest || await writeLine(LAST_BOARD, player, row.rating, row.nick));
+	if (ok) must(await db.from('ratings').update({ board_synced: true }).eq('player', player).eq('mode', mode).eq('games', row.games), 'synced');
+}
+
+/** The matches due, oldest first: a word alone ten minutes old, or a day without any word. Only those, so matches still
+ *  played or still waiting for a word never hold the sweep's places. Then the ranking lines Unity did not take. */
 async function sweep(now: number): Promise<void> {
+	if (now - swept < SWEEP_MS) return;
+	swept = now;
 	const alone = new Date(now - ALONE_MS).toISOString(), stale = new Date(now - STALE_MS).toISOString();
-	const due = must(await db.from('rated_matches').select('*').is('ruled_at', null)
-		.or(`one_word_at.lt."${alone}",two_word_at.lt."${alone}",started_at.lt."${stale}"`).order('started_at').limit(20), 'sweep') as Row[];
-	for (const r of due) {
+	const due = must(await db.from('rated_matches').select('session').is('ruled_at', null)
+		.or(`one_word_at.lt."${alone}",two_word_at.lt."${alone}",and(started_at.lt."${stale}",one_word_at.is.null,two_word_at.is.null)`)
+		.order('started_at').limit(20), 'sweep') as { session: string }[];
+	for (const { session } of due) {
 		try {
-			await rule(r, now);
+			await rule(session, now);
 		} catch (e) {
 			console.error('rated-match sweep', e instanceof Error ? e.message : e);
+		}
+	}
+	const unsynced = must(await db.from('ratings').select('player, mode').eq('board_synced', false).order('updated_at').limit(10), 'unsynced') as
+		{ player: string; mode: Mode }[];
+	for (const { player, mode } of unsynced) {
+		try {
+			await syncLine(player, mode);
+		} catch (e) {
+			console.error('rated-match lines', e instanceof Error ? e.message : e);
 		}
 	}
 }
@@ -190,9 +242,11 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 		!Number.isInteger(theirs) || (theirs as number) < 0 || (theirs as number) > MAX_RATING) throw new Refused('bad start');
 	const nick = nickOf(b.nick);
 	for (let attempt = 0; attempt < 2; attempt++) {
-		const rows = must(await db.from('rated_matches').select('*').eq('session', b.session), 'read') as Row[];
-		const r = rows[0];
+		const r = await readMatch(b.session);
 		if (!r) {
+			// Ruled and purged already: a start sent again so late is no new match.
+			if (await seen(b.session)) return json({ ok: true });
+			if (await openOf(player) >= OPEN_MAX) throw new Refused('too many open matches', 429);
 			const ins = await db.from('rated_matches').insert({
 				session: b.session, mode: b.mode, one_player: player, other: b.other, one_tally: tally, one_theirs: theirs, one_nick: nick,
 			});
@@ -210,8 +264,8 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 
 async function end(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
 	if (!isSession(b.session) || !isWord(b.word)) throw new Refused('bad end');
-	const rows = must(await db.from('rated_matches').select('*').eq('session', b.session), 'read') as Row[];
-	const r = rows[0];
+	const r = await readMatch(b.session);
+	if (!r && await seen(b.session)) return json({ ok: true, ruled: true });
 	// 410, not 404: the phone keeps a report while the address itself answers 404 (the function not installed yet).
 	if (!r) throw new Refused('no such match', 410);
 	const one = r.one_player === player;
@@ -222,20 +276,32 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 		const column = one ? 'one_word' : 'two_word';
 		must(await db.from('rated_matches').update({ [column]: b.word, [column + '_at']: at }).eq('session', b.session)
 			.is(column, null), 'word');
-		if (one) [r.one_word, r.one_word_at] = [b.word, at];
-		else [r.two_word, r.two_word_at] = [b.word, at];
 	}
-	return json({ ok: true, ruled: await rule(r, now) });
+	// Ruled on the match read again: the other phone's word may have come in since this one read it.
+	return json({ ok: true, ruled: await rule(b.session, now) });
+}
+
+/** The matches of this player not ruled yet. */
+async function openOf(player: string): Promise<number> {
+	const r = await db.from('rated_matches').select('session', { count: 'exact', head: true }).is('ruled_at', null)
+		.or(`one_player.eq.${player},two_player.eq.${player}`);
+	if (r.error) throw new Error('open: ' + r.error.message);
+	return r.count ?? 0;
+}
+
+async function seen(session: string): Promise<boolean> {
+	return (must(await db.from('rated_seen').select('session').eq('session', session), 'seen') as unknown[]).length > 0;
 }
 
 async function mine(player: string): Promise<Response> {
+	// The matches waiting first: a ruling that ends between the two reads then shows in the ratings, never as none waiting
+	// beside the ratings before it.
+	const pending = await openOf(player);
 	const kept = must(await db.from('ratings').select('mode, rating, games, wins, losses, best').eq('player', player), 'mine') as
 		(Tally & { mode: Mode })[];
 	const ratings: Partial<Record<Mode, Tally>> = {};
 	for (const k of kept) ratings[k.mode] = { rating: k.rating, games: k.games, wins: k.wins, losses: k.losses, best: k.best };
-	const open = must(await db.from('rated_matches').select('session').is('ruled_at', null)
-		.or(`one_player.eq.${player},two_player.eq.${player}`), 'pending') as { session: string }[];
-	return json({ ratings, pending: open.length });
+	return json({ ratings, pending });
 }
 
 Deno.serve(async (req) => {
