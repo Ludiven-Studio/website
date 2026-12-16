@@ -80,7 +80,12 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; }
 .ak-card > header, .ak-appcard > header { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
 .ak-days { margin: 0; display: grid; gap: 0.3rem; }
-.ak-days svg { width: 100%; height: 4rem; display: block; }
+.ak-days { position: relative; container-type: inline-size; }
+/* Taller as the card widens: 30 bars across a wide card read flat at 4rem. */
+.ak-days svg { width: 100%; height: clamp(4rem, 14cqw, 9rem); display: block; transition: height 0.2s; }
+.ak-days.is-big svg { height: clamp(12rem, 40cqw, 22rem); }
+.ak-grow { position: absolute; top: -0.2rem; right: 0; z-index: 1; padding: 0.1rem 0.5rem; border: 1px solid var(--sc-line); border-radius: 999px; background: var(--sc-surface); color: var(--sc-muted); font: inherit; font-size: 0.7rem; cursor: pointer; opacity: 0.7; }
+.ak-grow:hover, .ak-grow:focus-visible, .ak-days:hover .ak-grow { opacity: 1; color: inherit; }
 .ak-days rect[fill="transparent"]:hover { fill: var(--sc-surface-2); }
 .ak-base { stroke: var(--sc-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ak-days figcaption { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.75rem; color: var(--sc-muted); }
@@ -364,7 +369,6 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .rb-days-title { margin: 0 0 0.4rem; font-size: var(--text-sm); font-weight: 600; }
 .rb-days-title small { font-weight: 400; }
 .rb-root .ak-days { margin-bottom: 1rem; }
-.rb-root .ak-days svg { height: 6rem; }
 .rb-list { list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); }
 .rb-list li { display: grid; grid-template-columns: 7.5rem 9.5rem 1fr 10rem 5rem 8rem; gap: 0.25rem 0.75rem; align-items: baseline; padding: 0.45rem 0; border-bottom: 1px solid var(--sc-line); }
 .rb-head { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--sc-muted); }

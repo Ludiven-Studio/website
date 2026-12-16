@@ -77,6 +77,7 @@ export interface DaySeries { key: string; label: string; color: string; byDay: M
 /** A bar per day, stacked by series, with its legend. Days are YYYY-MM-DD, oldest first; partial lightens the
  *  last day, still running. */
 export function DayStack({ days, series, unit, partial = false }: { days: string[]; series: DaySeries[]; unit: (n: number) => string; partial?: boolean }) {
+	const [big, setBig] = useState(false);
 	const totals = days.map((d) => series.reduce((s, x) => s + (x.byDay.get(d) ?? 0), 0));
 	const top = Math.max(0, ...totals);
 	const max = top || 1;
@@ -84,7 +85,8 @@ export function DayStack({ days, series, unit, partial = false }: { days: string
 	const W = 6, GAP = 5, H = 48;
 	const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 	return (
-		<figure className="ak-days">
+		<figure className={big ? 'ak-days is-big' : 'ak-days'}>
+			<button type="button" className="ak-grow" aria-pressed={big} onClick={() => setBig(!big)}>{big ? 'Réduire' : 'Agrandir'}</button>
 			<svg viewBox={`0 0 ${days.length * (W + GAP)} ${H}`} preserveAspectRatio="none" role="img" aria-label="Par jour">
 				<line x1="0" x2={days.length * (W + GAP)} y1={H - 0.5} y2={H - 0.5} className="ak-base" />
 				{days.map((d, i) => {
