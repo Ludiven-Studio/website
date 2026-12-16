@@ -60,33 +60,17 @@ describe('line move', () => {
 		expect(s.moves).toBe(0);
 	});
 
-	it('a full row turns, what leaves one end coming back at the other', () => {
-		const s = board(['1231231', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		expect(lineReach(s, 'left', 0, true)).toBe(6);
-		expect(lineReach(s, 'left', 0)).toBe(0);
-		slide(s, 'left', { line: 0, steps: 2, turn: true });
-		expect(row(s, 0)).toBe('3123112');
-		slide(s, 'right', { line: 0, steps: 2, turn: true });
-		expect(row(s, 0)).toBe('1231231');
-	});
-
-	it('a rock stays while the rest turns around it', () => {
-		const s = board(['12R3...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		slide(s, 'right', { line: 0, steps: 1, turn: true });
-		expect(row(s, 0)).toBe('.1R23..');
-	});
-
-	it('a full board whose lines turn is not lost', () => {
-		const rows = ['1231231', '2312312', '3123123', '1231231', '2312312', '3123123', 'C231231'];
-		const s = board(rows);
-		const steps = play(s, 'left', { line: 0, steps: 1, turn: true, fill: 'centre' });
-		expect(steps).not.toBeNull();
-		expect(s.status).toBe('playing');
-	});
-
 	it('centre fill leaves the moved line\'s holes empty', () => {
 		const s = board(['1212...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		play(s, 'right', { line: 0, steps: 1, turn: true, fill: 'centre' });
+		play(s, 'right', { line: 0, steps: 1, fill: 'centre' });
 		expect(row(s, 0)).toBe('.1212..');
+	});
+
+	it('a line move can drop several gems at the centre', () => {
+		const s = board(['1212...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
+		const steps = play(s, 'right', { line: 0, steps: 1, fill: 'centre', centre: 3 })!;
+		const arrive = steps.find((x) => x.t === 'arrive');
+		expect(arrive && arrive.t === 'arrive' ? arrive.mids?.length : 0).toBe(3);
+		expect(s.cells.filter((b) => b?.kind === 'gem').length).toBe(7);
 	});
 });

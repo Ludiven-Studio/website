@@ -86,8 +86,7 @@ const TUG_BACK_CURVE = Array.from({ length: 21 }, (_, i) => {
 /** The line test's rules, to switch between on its page. */
 const LINE_RULES = [
 	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme aujourd'hui" },
-	{ key: 'stack', label: "Ligne · s'empile", hint: "une ligne ou une colonne suit le doigt, ses gemmes s'empilent au mur" },
-	{ key: 'turn', label: 'Ligne · tourne', hint: "une ligne ou une colonne suit le doigt et tourne : ce qui sort d'un côté revient de l'autre" },
+	{ key: 'stack', label: "Ligne · s'empile", hint: "une ligne ou une colonne suit le doigt, ses gemmes s'empilent au mur · un coffre toutes les 30 gemmes · sans limite de coups" },
 ] as const;
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
@@ -510,7 +509,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [cells, setCells] = useState<(Block | null)[]>([]);
 	const [glow, setGlow] = useState<number[]>([]);
 	const [preview, setPreview] = useState<number[]>([]); // block ids the swipe being drawn would explode
-	const [enter, setEnter] = useState<{ ids: Set<number>; centre: number; dir: Dir }>({ ids: new Set(), centre: -1, dir: 'up' });
+	const [enter, setEnter] = useState<{ ids: Set<number>; centre: number; mids?: Set<number>; dir: Dir }>({ ids: new Set(), centre: -1, dir: 'up' });
 	const [fx, setFx] = useState<Fx | null>(null);
 	const [label, setLabel] = useState<{ id: number; cell: number; text: string } | null>(null);
 	const [chain, setChain] = useState<{ id: number; wave: number } | null>(null);
@@ -539,10 +538,14 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	// The line rule, on a test link only (Raphaël, 2026-12-16): one row or column follows the finger, its gems
 	// stacking at the wall, and stops where the finger lets go.
 	const [lineTest] = useState(() => new URLSearchParams(location.search).get('glisse') === 'ligne');
-	// What the line test tries, switched on the page: today's whole board, a line that stacks, a line that turns.
-	const [lineRule, setLineRule] = useState<'board' | 'stack' | 'turn'>('turn');
+	// What the line test tries, switched on the page: today's whole board or a line that stacks (Raphaël, 2026-12-16:
+	// no turning), with a chest every 30 gems, no move limit and 1 to 3 gems dropped at the centre.
+	const [lineRule, setLineRule] = useState<'board' | 'stack'>('stack');
 	const lineRuleRef = useRef(lineRule);
 	lineRuleRef.current = lineRule;
+	const [lineCentre, setLineCentre] = useState(2);
+	const lineCentreRef = useRef(lineCentre);
+	lineCentreRef.current = lineCentre;
 	const testPage = nightTest || shapeTest || lineTest;
 	const testCount = nightTest ? APP.count : eclatsLevels.count;
 
@@ -925,8 +928,9 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	/* The test boards: the app's night levels or the shape rule's, nothing saved. */
 	const testConfig = useCallback((l: number): EclatsLevelCfg => {
 		const cfg = nightTest ? appNightConfig(l) : eclatsLevels.config(l);
+		if (lineTest && lineRuleRef.current === 'stack') return { ...cfg, chestEvery: 30, limit: 0 };
 		return shapeTest ? { ...cfg, shapes: 'strict' } : cfg;
-	}, [nightTest, shapeTest]);
+	}, [nightTest, shapeTest, lineTest]);
 	const startNight = useCallback((level: number) => {
 		const l = Math.max(1, Math.min(testCount, Math.round(level) || 1));
 		setNightLevel(l);
@@ -1085,7 +1089,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				show(step.cells);
 				await wait(SLIDE_MS * pace(waves));
 			} else if (step.t === 'arrive') {
-				setEnter({ ids: new Set(step.ids), centre: step.centre, dir });
+				setEnter({ ids: new Set(step.ids), centre: step.centre, mids: step.mids && new Set(step.mids), dir });
 				show(step.cells);
 				await wait(ARRIVE_MS * pace(waves));
 			} else if (step.t === 'breath') {
@@ -1317,7 +1321,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	};
 	/* The line rule's drag: the row or column under the finger follows it along its axis. */
 	const lineDrag = useRef<{ x: number; y: number; r: number; c: number; dir: Dir | null; line: number; at: Map<number, number[]>; reach: number; cells: number } | null>(null);
-	const lineOf = (dir: Dir, line: number, steps: number): LineMove => ({ line, steps, turn: lineRuleRef.current === 'turn' });
+	const lineOf = (dir: Dir, line: number, steps: number): LineMove => ({ line, steps, centre: lineCentreRef.current });
 	/** The cell each moving block of a line stands on after 0, 1, … `reach` steps: the engine's own move. */
 	const lineStops = (st: State, dir: Dir, line: number, reach: number): Map<number, number[]> => {
 		const out = new Map<number, number[]>();
@@ -1392,7 +1396,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			clearLine(d);
 			d.dir = way;
 			d.line = flat ? d.r : d.c;
-			d.reach = lineReach(st, way, d.line, lineRuleRef.current === 'turn');
+			d.reach = lineReach(st, way, d.line);
 			d.at = lineStops(st, way, d.line, d.reach);
 		}
 		d.cells = Math.min(d.reach, Math.abs(along) / cellPx);
@@ -1668,6 +1672,14 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							))}
 						</div>
 					)}
+					{lineTest && lineRule === 'stack' && (
+						<div className="ec-pills" role="group" aria-label="Gemmes au centre à chaque coup">
+							<span className="ec-next-mid">Au centre :</span>
+							{[1, 2, 3].map((k) => (
+								<button key={k} className={`ec-pill ${lineCentre === k ? 'active' : ''}`} aria-pressed={lineCentre === k} onClick={() => { lineCentreRef.current = k; setLineCentre(k); }}>{k} gemme{k > 1 ? 's' : ''}</button>
+							))}
+						</div>
+					)}
 					<div className="ec-pills">
 						{(nightTest ? NIGHT_PICKS : SHAPE_PICKS).map((l) => (
 							<button key={l} className={`ec-pill ${nightLevel === l ? 'active' : ''}`} onClick={() => startNight(l)}>{l}</button>
@@ -1828,7 +1840,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 									<g key={`${round}-${b.id}`} className="ec-cell" style={{ transform: `translate(${cx(i)}px, ${cy(i)}px)` }}>
 										<g className="ec-tug" data-id={b.id}>
 											<g
-												className={b.id === enter.centre ? 'ec-drop' : enter.ids.has(b.id) ? 'ec-in' : undefined}
+												className={b.id === enter.centre || enter.mids?.has(b.id) ? 'ec-drop' : enter.ids.has(b.id) ? 'ec-in' : undefined}
 												style={enter.ids.has(b.id) ? { ['--fx' as string]: `${inFrom[0]}px`, ['--fy' as string]: `${inFrom[1]}px` } : undefined}
 											>
 												<g

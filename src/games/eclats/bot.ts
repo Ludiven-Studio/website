@@ -68,15 +68,14 @@ export interface LinePlay {
 	move: LineMove;
 }
 
-/** The line rule being tried: stacking or turning, and what arrives after a move. */
-export type LineRule = Pick<LineMove, 'turn' | 'fill'>;
+/** The line rule's options being tried: what arrives after a move. */
+export type LineRule = Pick<LineMove, 'fill' | 'centre'>;
 
-/** Every line move that changes the board: each line, each way, each length up to its reach (a turn one way only:
- * k to the right is the length minus k to the left). */
+/** Every line move that changes the board: each line, each way, each length up to its reach. */
 export function lineMoves(s: State, rule: LineRule = {}): LinePlay[] {
 	const out: LinePlay[] = [];
-	for (const dir of rule.turn ? (['left', 'up'] as Dir[]) : DIRS) for (let line = 0; line < N; line++) {
-		const reach = lineReach(s, dir, line, rule.turn);
+	for (const dir of DIRS) for (let line = 0; line < N; line++) {
+		const reach = lineReach(s, dir, line);
 		for (let steps = 1; steps <= reach; steps++) out.push({ dir, move: { ...rule, line, steps } });
 	}
 	return out;
