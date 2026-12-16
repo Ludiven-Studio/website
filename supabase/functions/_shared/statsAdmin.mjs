@@ -1246,7 +1246,9 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 		}
 	}
 	older.sort((a, b) => b.at.localeCompare(a.at));
-	return { ...data, from: new Date(startAt).toISOString(), purchases: recent, counted: recent.filter((p) => COUNTED.has(p.kind)).length, older, ...(kept ? { historyFrom: kept.from } : {}) };
+	const olderTx = new Set(older.filter((p) => p.tx).map((p) => `${p.app}|${p.tx}`));
+	const recentOnce = onePerTransaction(recent, olderTx);
+	return { ...data, from: new Date(startAt).toISOString(), purchases: recentOnce, counted: recentOnce.filter((p) => COUNTED.has(p.kind)).length, older, ...(kept ? { historyFrom: kept.from } : {}) };
 }
 export const PURCHASES_DAYS = 30;
 const PURCHASE_PAGE = 100;
@@ -1293,8 +1295,22 @@ export function readPurchase(entry, app) {
 		store: (props.get('store') ?? '').slice(0, 20),
 		later: props.get('asked') === 'no',
 		kind: purchaseKind(props),
+		// The store's transaction, hashed by the app (12 hex): a restore or a repeat carries the same one.
+		...(/^[0-9a-f]{12}$/.test(props.get('tx') ?? '') ? { tx: props.get('tx') } : {}),
 		props,
 	};
+}
+
+/** One purchase per (app, transaction), the earliest; a purchase without one is kept as it is. `seen` holds the
+ *  transactions already counted elsewhere (older kept days). */
+export function onePerTransaction(list, seen = new Set()) {
+	const first = new Map();
+	for (const p of list) {
+		if (!p.tx) continue;
+		const k = `${p.app}|${p.tx}`;
+		if (!seen.has(k) && (!first.has(k) || p.at < first.get(k).at)) first.set(k, p);
+	}
+	return list.filter((p) => !p.tx || first.get(`${p.app}|${p.tx}`) === p);
 }
 
 /** Every app's purchases of the last 30 days, newest first; an app that could not be read is named in errors. */
@@ -1348,7 +1364,7 @@ export async function recentPurchases(env, fetchFn, now, { since } = {}) {
 			session: sessions.get(event) ?? null,
 		}));
 	}));
-	const sorted = perSite.flat().sort((a, b) => b.at.localeCompare(a.at) || a.app.localeCompare(b.app));
+	const sorted = onePerTransaction(perSite.flat()).sort((a, b) => b.at.localeCompare(a.at) || a.app.localeCompare(b.app));
 	// Numbered in order of the newest purchase, within this answer only: the session never reaches the page.
 	// The counted purchases' buyers first, so the default view reads 1, 2, 3 without gaps.
 	const buyers = new Map();

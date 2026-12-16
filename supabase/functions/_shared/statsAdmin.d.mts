@@ -121,7 +121,8 @@ export interface Revenue {
 }
 
 export type PurchaseKind = 'real' | 'unchecked' | 'tester' | 'promo' | 'dev' | 'beta';
-export interface Purchase { at: string; app: string; item: string; store: string; later: boolean; kind: PurchaseKind; buyer: number | null }
+export interface Purchase { at: string; app: string; item: string; store: string; later: boolean; kind: PurchaseKind; buyer: number | null; tx?: string }
+export function onePerTransaction<P extends { at: string; app: string; tx?: string }>(list: P[], seen?: Set<string>): P[];
 export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean; /** Kept days before the 30 days, since historyFrom. */ older?: Purchase[]; historyFrom?: string; /** Stale copy: when it dates from (the server) or why the read failed (the page). */ stale?: string; staleWhy?: string }
 
 export interface Cache {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -985,6 +985,21 @@ describe('the purchases action', () => {
 		expect(stale.stale).toBeTruthy();
 		expect(stale.staleWhy).toBe('Umami did not answer');
 		expect(stale.purchases).toEqual(good.purchases);
+	});
+
+	it('a purchase marked test=yes is a tester\'s, one per store transaction counts, one without stays (16-12-2026)', () => {
+		const ok = { result: 'ok', item: 'coins_s', store: 'appstore' };
+		// (a) TestFlight and sandbox purchases carry test=yes: never counted.
+		expect(readPurchase(iap('2026-12-10T10:00:00Z', { ...ok, test: 'yes' }), 'Pétanque Game')?.kind).toBe('tester');
+		// The app sends the first 12 hex of SHA-256 of the transaction id; anything else is not a tx.
+		expect(readPurchase(iap('2026-12-10T10:00:00Z', { ...ok, test: 'no', tx: 'e1ea3bbf8e91' }), 'Pétanque Game')?.tx).toBe('e1ea3bbf8e91');
+		expect(readPurchase(iap('2026-12-10T10:00:00Z', { ...ok, test: 'no', tx: 'GPA.3312' }), 'Pétanque Game')?.tx).toBeUndefined();
+		const buy = (at: string, app: string, tx?: string) => ({ at, app, item: 'coins_s', store: 'appstore', later: false, kind: 'real' as const, buyer: null, ...(tx ? { tx } : {}) });
+		// (b) a restore repeats the transaction: the earliest stays, per app; (c) rows without tx are kept as today.
+		const list = [buy('2026-12-12T10:00:00Z', 'PG', 'e1ea3bbf8e91'), buy('2026-12-10T10:00:00Z', 'PG', 'e1ea3bbf8e91'), buy('2026-12-11T10:00:00Z', 'DG', 'e1ea3bbf8e91'), buy('2026-12-11T10:00:00Z', 'PG'), buy('2026-12-11T10:00:00Z', 'PG')];
+		expect(onePerTransaction(list).map((p) => `${p.app} ${p.at.slice(8, 10)} ${p.tx ?? '-'}`)).toEqual(['PG 10 e1ea3bbf8e91', 'DG 11 e1ea3bbf8e91', 'PG 11 -', 'PG 11 -']);
+		// A transaction already counted in the kept older days is not counted again.
+		expect(onePerTransaction(list, new Set(['PG|e1ea3bbf8e91'])).map((p) => p.app)).toEqual(['DG', 'PG', 'PG']);
 	});
 
 	it('keeps each past day of ad revenue, reads the gap from 1 November once, then only the report days (16-12-2026)', async () => {
