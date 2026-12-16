@@ -271,10 +271,36 @@ function lines(dir: Dir): number[][] {
 	return out;
 }
 
-/** Slide every movable block toward dir; rocks and frozen gems split a line. True if anything moved. */
-export function slide(s: State, dir: Dir): boolean {
+/**
+ * The line rules (?glisse=ligne, a test): one row (left, right) or column (up, down) moves `steps` cells toward dir,
+ * the rest of the board staying. `stack`: its blocks stack at the wall, the cells left behind filling from the far
+ * edge. `turn`: it turns, what leaves one end coming back at the other, so a full line still moves; rocks and frozen
+ * gems stay put and the rest turns around them. `fill`: what arrives after the move, the line's empty cells or
+ * only the centre gem.
+ */
+export interface LineMove {
+	line: number; // the row for left and right, the column for up and down
+	steps: number;
+	turn?: boolean;
+	fill?: 'line' | 'centre';
+}
+
+/** A line's cells whose content turns: all but its rocks and frozen gems, from the wall dir points to. */
+const turning = (s: State, dir: Dir, line: number): number[] => lines(dir)[line].filter((i) => !s.cells[i] || movable(s.cells[i]!));
+
+/** Slide every movable block toward dir, or turn a line move's line; rocks and frozen gems split a line. True if anything moved. */
+export function slide(s: State, dir: Dir, move?: LineMove): boolean {
+	if (move?.turn) {
+		const slots = turning(s, dir, move.line);
+		const was = slots.map((i) => s.cells[i]);
+		const m = slots.length;
+		slots.forEach((i, k) => (s.cells[i] = was[(((k + move.steps) % m) + m) % m]));
+		return slots.some((i, k) => s.cells[i] !== was[k]);
+	}
 	let moved = false;
-	for (const line of lines(dir)) {
+	const all = lines(dir);
+	for (const line of move ? [all[move.line]] : all) {
+		const reach = move ? move.steps : N;
 		let write = 0;
 		for (let k = 0; k < line.length; k++) {
 			const b = s.cells[line[k]];
@@ -283,18 +309,36 @@ export function slide(s: State, dir: Dir): boolean {
 				write = k + 1;
 				continue;
 			}
-			if (write !== k) {
-				s.cells[line[write]] = b;
+			const to = Math.max(write, k - reach);
+			if (to !== k) {
+				s.cells[line[to]] = b;
 				s.cells[line[k]] = null;
 				moved = true;
 			}
-			write++;
+			write = to + 1;
 		}
 	}
 	return moved;
 }
 
-export const canSlide = (s: State, dir: Dir): boolean => slide(cloneState(s), dir);
+export const canSlide = (s: State, dir: Dir, move?: LineMove): boolean => slide(cloneState(s), dir, move);
+
+/** How far a line can move: stacking, the longest way a block can go; turning, one less than its turning cells. 0 when it cannot. */
+export function lineReach(s: State, dir: Dir, line: number, turn = false): number {
+	if (turn) {
+		const m = turning(s, dir, line).length;
+		return m > 1 && canSlide(s, dir, { line, steps: 1, turn }) ? m - 1 : 0;
+	}
+	let write = 0;
+	let most = 0;
+	lines(dir)[line].forEach((i, k) => {
+		const b = s.cells[i];
+		if (!b) return;
+		if (!movable(b)) write = k + 1;
+		else most = Math.max(most, k - write++);
+	});
+	return most;
+}
 
 /** The edge new blocks enter by: the one opposite the swipe, in a fixed order. */
 export function entryEdge(dir: Dir): number[] {
@@ -305,10 +349,21 @@ export function entryEdge(dir: Dir): number[] {
 	return k.map((r) => at(r, 0));
 }
 
-/** Fill every empty cell of the entry edge from the stream, then drop the centre gem if asked. */
-function refill(s: State, dir: Dir, centre: boolean): { ids: number[]; centre: number } {
+/** The cells new blocks enter: the entry edge, or for a line move the empty end of its line, from the edge in. */
+function entryCells(s: State, dir: Dir, move?: LineMove): number[] {
+	if (!move) return entryEdge(dir);
+	if (move.fill === 'centre') return [];
+	if (move.turn) return turning(s, dir, move.line).filter((i) => !s.cells[i]);
+	const line = lines(dir)[move.line];
+	const out: number[] = [];
+	for (let k = N - 1; k >= 0 && !s.cells[line[k]]; k--) out.push(line[k]);
+	return out;
+}
+
+/** Fill every empty cell of the entry edge (a line move: its line's empty end) from the stream, then drop the centre gem if asked. */
+function refill(s: State, dir: Dir, centre: boolean, move?: LineMove): { ids: number[]; centre: number } {
 	const ids: number[] = [];
-	for (const i of entryEdge(dir)) {
+	for (const i of entryCells(s, dir, move)) {
 		if (s.cells[i]) continue;
 		const a = arrivalAt(s.cfg, s.arrivals++, fifthNow(s));
 		const b = block(s, a.kind, a.color);
@@ -403,9 +458,9 @@ export function shapeCells(group: Set<number>): Set<number> {
 }
 
 /** The groups a swipe would set off by itself, before any arrival: what the screen previews. */
-export function previewGroups(s: State, dir: Dir): number[][] {
+export function previewGroups(s: State, dir: Dir, move?: LineMove): number[][] {
 	const t = cloneState(s);
-	if (!slide(t, dir)) return [];
+	if (!slide(t, dir, move)) return [];
 	return findGroups(t, dir);
 }
 
@@ -605,8 +660,8 @@ const MAX_ROUNDS = 16;
  * every wave (burst, slide) until nothing explodes, the arrivals at the entry edge and the centre,
  * and more waves if the arrivals made a group. One centre gem per swipe, however long the cascade.
  */
-export function play(s: State, dir: Dir): Step[] | null {
-	if (s.status !== 'playing' || outOfMoves(s) || !slide(s, dir)) return null;
+export function play(s: State, dir: Dir, move?: LineMove): Step[] | null {
+	if (s.status !== 'playing' || outOfMoves(s) || !slide(s, dir, move)) return null;
 	s.moves++;
 	const steps: Step[] = [{ t: 'slide', cells: snap(s) }];
 	const won = (): boolean => s.cfg.goal > 0 && s.opened >= s.cfg.goal;
@@ -619,15 +674,17 @@ export function play(s: State, dir: Dir): Step[] | null {
 			steps.push(b);
 			s.fire = Math.min(fireFull(s.cfg), s.fire + b.popped.filter((p) => p.kind === 'gem').length);
 			if (won()) break; // the last chest ends the level at once
-			if (slide(s, dir)) steps.push({ t: 'slide', cells: snap(s) });
+			// After a wave a stacking line stacks again; a turned line stays.
+			if (!move?.turn && slide(s, dir, move && { ...move, steps: N })) steps.push({ t: 'slide', cells: snap(s) });
 		}
 		if (won() || (round > 0 && !burstNow)) break;
-		const a = refill(s, dir, round === 0);
+		const a = refill(s, dir, round === 0, move);
 		if (!a.ids.length) break;
 		steps.push({ t: 'arrive', ids: a.ids, centre: a.centre, cells: snap(s) });
 	}
 	if (won()) s.status = 'won';
-	else if ((!s.cells.some((b) => !b) || outOfMoves(s)) && !canBreathe(s)) s.status = 'lost';
+	// A full board is lost, unless its lines turn.
+	else if (((!move?.turn && !s.cells.some((b) => !b)) || outOfMoves(s)) && !canBreathe(s)) s.status = 'lost';
 	return steps;
 }
 

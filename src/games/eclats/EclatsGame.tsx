@@ -15,7 +15,9 @@ import {
 	endlessStep,
 	findGroups,
 	nextCentre,
+	lineReach,
 	play,
+	previewGroups,
 	slide,
 	upcoming,
 	type Arrival,
@@ -24,6 +26,7 @@ import {
 	type Dir,
 	type EclatsCfg,
 	type Kind,
+	type LineMove,
 	type State,
 	type Step,
 } from './engine';
@@ -80,6 +83,12 @@ const TUG_BACK_CURVE = Array.from({ length: 21 }, (_, i) => {
 	const u = i / 20 - 1, s = 2.2;
 	return -(s + 1) * u ** 3 - s * u ** 2;
 });
+/** The line test's rules, to switch between on its page. */
+const LINE_RULES = [
+	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme aujourd'hui" },
+	{ key: 'stack', label: "Ligne · s'empile", hint: "une ligne ou une colonne suit le doigt, ses gemmes s'empilent au mur" },
+	{ key: 'turn', label: 'Ligne · tourne', hint: "une ligne ou une colonne suit le doigt et tourne : ce qui sort d'un côté revient de l'autre" },
+] as const;
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
 const recordKey = (t: TierKey): string => `eclats-score-${t}`;
@@ -527,7 +536,14 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [nightLevel, setNightLevel] = useState(1);
 	// Dragon's Gems' shape rule, on a test link only (Raphaël, 2026-12-06): nothing in the page leads to it.
 	const [shapeTest] = useState(() => new URLSearchParams(location.search).get('regle') === 'formes');
-	const testPage = nightTest || shapeTest;
+	// The line rule, on a test link only (Raphaël, 2026-12-16): one row or column follows the finger, its gems
+	// stacking at the wall, and stops where the finger lets go.
+	const [lineTest] = useState(() => new URLSearchParams(location.search).get('glisse') === 'ligne');
+	// What the line test tries, switched on the page: today's whole board, a line that stacks, a line that turns.
+	const [lineRule, setLineRule] = useState<'board' | 'stack' | 'turn'>('turn');
+	const lineRuleRef = useRef(lineRule);
+	lineRuleRef.current = lineRule;
+	const testPage = nightTest || shapeTest || lineTest;
 	const testCount = nightTest ? APP.count : eclatsLevels.count;
 
 	const sRef = useRef<State | null>(null);
@@ -1210,18 +1226,18 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		boardRef.current?.querySelectorAll<SVGGElement>('.ec-tug').forEach((g) => g.getAnimations().forEach((a) => a.cancel()));
 	};
 
-	const doMove = useCallback((dir: Dir) => {
+	const doMove = useCallback((dir: Dir, move?: LineMove) => {
 		const st = sRef.current;
 		if (!st || menuRef.current || st.status !== 'playing') return;
 		// A swipe during a cascade waits for it, and hurries it meanwhile.
 		if (phaseRef.current === 'busy') {
-			queuedRef.current = dir;
+			if (!move) queuedRef.current = dir;
 			return;
 		}
 		if (phaseRef.current !== 'idle') return;
 		untug();
 		sfx.unlock();
-		const steps = play(st, dir);
+		const steps = play(st, dir, move);
 		setPreview([]);
 		if (!steps) {
 			sfx.refused();
@@ -1299,12 +1315,135 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			g.animate(keys, { duration: total, composite: 'add' });
 		});
 	};
+	/* The line rule's drag: the row or column under the finger follows it along its axis. */
+	const lineDrag = useRef<{ x: number; y: number; r: number; c: number; dir: Dir | null; line: number; at: Map<number, number[]>; reach: number; cells: number } | null>(null);
+	const lineOf = (dir: Dir, line: number, steps: number): LineMove => ({ line, steps, turn: lineRuleRef.current === 'turn' });
+	/** The cell each moving block of a line stands on after 0, 1, … `reach` steps: the engine's own move. */
+	const lineStops = (st: State, dir: Dir, line: number, reach: number): Map<number, number[]> => {
+		const out = new Map<number, number[]>();
+		for (let k = 0; k <= reach; k++) {
+			const t = cloneState(st);
+			if (k) slide(t, dir, lineOf(dir, line, k));
+			t.cells.forEach((b, i) => b && out.set(b.id, [...(out.get(b.id) ?? []), i]));
+		}
+		for (const [id, at] of out) if (at.every((i) => i === at[0])) out.delete(id);
+		return out;
+	};
+	/** Where a block is drawn `cells` steps along, in cells from its start: between two stops; one that wraps round
+	 * goes on out of its edge, then comes in from the other. */
+	const drawnAt = (at: number[], cells: number, dir: Dir): [number, number] => {
+		const lo = Math.min(Math.floor(cells), at.length - 1);
+		const f = Math.min(1, cells - lo);
+		const a = at[lo];
+		const b = at[Math.min(lo + 1, at.length - 1)];
+		const [vx, vy] = DIR_VEC[dir];
+		const [ar, ac] = [Math.floor(a / N), a % N];
+		const [br, bc] = [Math.floor(b / N), b % N];
+		const ahead = (bc - ac) * vx + (br - ar) * vy;
+		let r: number;
+		let c: number;
+		if (ahead >= 0) [r, c] = [ar + (br - ar) * f, ac + (bc - ac) * f];
+		else if (f < 0.5) [r, c] = [ar + vy * f, ac + vx * f];
+		else [r, c] = [br - vy * (1 - f), bc - vx * (1 - f)];
+		return [c - (at[0] % N), r - Math.floor(at[0] / N)];
+	};
+	const tugOf = (id: number): SVGGElement | null => boardRef.current?.querySelector<SVGGElement>(`.ec-tug[data-id="${id}"]`) ?? null;
+	/** Each moving block of the dragged line `cells` steps along (a fraction while the finger moves). */
+	const showLine = (d: NonNullable<typeof lineDrag.current>, cells: number): void => {
+		if (!d.dir) return;
+		for (const [id, at] of d.at) {
+			const [x, y] = drawnAt(at, cells, d.dir);
+			const g = tugOf(id);
+			if (g) g.style.transform = `translate(${x * U}px, ${y * U}px)`;
+		}
+	};
+	const clearLine = (d: NonNullable<typeof lineDrag.current> | null): void => {
+		if (d) for (const id of d.at.keys()) tugOf(id)?.style.removeProperty('transform');
+	};
+	const cellAt = (x: number, y: number): [number, number] | null => {
+		const svg = boardRef.current?.querySelector('svg');
+		if (!svg) return null;
+		const box = svg.getBoundingClientRect();
+		const per = box.width / (N * U + 3);
+		const c = Math.floor((x - box.left - 1.5 * per) / (U * per));
+		const r = Math.floor((y - box.top - 1.5 * per) / (U * per));
+		return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null;
+	};
+	const linePress = (x: number, y: number) => {
+		const at = phaseRef.current === 'idle' ? cellAt(x, y) : null;
+		lineDrag.current = at ? { x, y, r: at[0], c: at[1], dir: null, line: 0, at: new Map(), reach: 0, cells: 0 } : null;
+		if (phaseRef.current === 'busy') fastRef.current = true;
+	};
+	const lineMoveTo = (x: number, y: number) => {
+		const d = lineDrag.current;
+		const st = sRef.current;
+		if (!d || !st || phaseRef.current !== 'idle') return;
+		const svg = boardRef.current?.querySelector('svg');
+		if (!svg) return;
+		const cellPx = (svg.getBoundingClientRect().width / (N * U + 3)) * U;
+		const [dx, dy] = [x - d.x, y - d.y];
+		const dir = dirOf(dx, dy, TUG_START_PX);
+		if (!dir) return;
+		// The axis is the first one the finger takes; along it, the way can change while it holds.
+		const flat = !d.dir ? dir === 'left' || dir === 'right' : d.dir === 'left' || d.dir === 'right';
+		const along = flat ? dx : dy;
+		const way: Dir = flat ? (along > 0 ? 'right' : 'left') : along > 0 ? 'down' : 'up';
+		if (way !== d.dir) {
+			clearLine(d);
+			d.dir = way;
+			d.line = flat ? d.r : d.c;
+			d.reach = lineReach(st, way, d.line, lineRuleRef.current === 'turn');
+			d.at = lineStops(st, way, d.line, d.reach);
+		}
+		d.cells = Math.min(d.reach, Math.abs(along) / cellPx);
+		showLine(d, d.cells);
+		const steps = Math.round(d.cells);
+		if (!steps) return setPreview([]);
+		const t = cloneState(st);
+		slide(t, way, lineOf(way, d.line, steps));
+		setPreview(previewGroups(st, way, lineOf(way, d.line, steps)).flat().map((i) => t.cells[i]!.id));
+	};
+	const lineRelease = () => {
+		const d = lineDrag.current;
+		lineDrag.current = null;
+		fastRef.current = false;
+		setPreview([]);
+		if (!d?.dir) return;
+		const steps = Math.round(d.cells);
+		if (!steps) {
+			clearLine(d);
+			return;
+		}
+		// The blocks land from where the finger left them: each cell jumps to its new place unseen, its block kept
+		// where it was drawn, then eased home.
+		for (const [id, at] of d.at) {
+			const g = tugOf(id);
+			const cell = g?.parentElement as SVGGElement | null | undefined;
+			if (!g || !cell) continue;
+			const [x, y] = drawnAt(at, d.cells, d.dir);
+			const end = at[Math.min(steps, at.length - 1)];
+			const bx = x - ((end % N) - (at[0] % N));
+			const by = y - (Math.floor(end / N) - Math.floor(at[0] / N));
+			cell.style.transition = 'none';
+			g.style.transform = `translate(${bx * U}px, ${by * U}px)`;
+			requestAnimationFrame(() => requestAnimationFrame(() => {
+				cell.style.removeProperty('transition');
+				g.animate([{ transform: g.style.transform }, { transform: 'translate(0px, 0px)' }], { duration: 140, easing: 'ease-out' });
+				g.style.removeProperty('transform');
+			}));
+		}
+		doMove(d.dir, lineOf(d.dir, d.line, steps));
+	};
+
+	const lined = (): boolean => lineTest && lineRuleRef.current !== 'board';
 	const onPress = (x: number, y: number) => {
+		if (lined()) return linePress(x, y);
 		clearInterval(tugClock.current);
 		drag.current = { x, y, dir: null, pulled: null, tugged: new Set() };
 		if (phaseRef.current === 'busy') fastRef.current = true;
 	};
 	const onDrag = (x: number, y: number) => {
+		if (lined()) return lineMoveTo(x, y);
 		const d = drag.current;
 		if (!d || phaseRef.current !== 'idle') return;
 		const [dx, dy] = [x - d.x, y - d.y];
@@ -1326,6 +1465,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		setPreview(dir ? previewIds(dir) : []);
 	};
 	const onRelease = (x: number, y: number) => {
+		if (lined()) return lineRelease();
 		const d = drag.current;
 		drag.current = null;
 		fastRef.current = false;
@@ -1353,13 +1493,13 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				return;
 			}
 			const dir = DIR_KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-			if (!dir) return;
+			if (!dir || (lineTest && lineRuleRef.current !== 'board')) return;
 			e.preventDefault();
 			if (!e.repeat) doMove(dir);
 		};
 		window.addEventListener('keydown', onKey, { passive: false });
 		return () => window.removeEventListener('keydown', onKey);
-	}, [begin, doMove, doBreathe]);
+	}, [begin, doMove, doBreathe, lineTest]);
 
 	/* ---------- End of a run ---------- */
 
@@ -1495,6 +1635,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			<div ref={flyRef} className="ec-flylayer" aria-hidden="true" />
 
 			{shapeTest && <p className="ec-testban" role="status">Test : règle des formes · rien n'est enregistré</p>}
+			{lineTest && <p className="ec-testban" role="status">Test : façons de glisser · rien n'est enregistré</p>}
 
 			{!testPage && <ModeToggle
 				daily={mode === 'daily'}
@@ -1508,9 +1649,25 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			{mode === 'night' ? (
 				<div className="ec-nightbar">
 					<p className="ec-tag">
-						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
+						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : lineTest ? <>Niveau {nightLevel} · {LINE_RULES.find((r) => r.key === lineRule)!.hint}</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
 						{s && <span className="ec-goal">Ouvre {chestsWord(s.cfg.goal)}{s.limit > 0 ? ` en ${s.limit} coups maximum` : ''}</span>}
 					</p>
+					{lineTest && (
+						<div className="ec-pills" role="group" aria-label="Règle à essayer">
+							{LINE_RULES.map((r) => (
+								<button
+									key={r.key}
+									className={`ec-pill ${lineRule === r.key ? 'active' : ''}`}
+									aria-pressed={lineRule === r.key}
+									onClick={() => {
+										lineRuleRef.current = r.key;
+										setLineRule(r.key);
+										startNight(nightLevel);
+									}}
+								>{r.label}</button>
+							))}
+						</div>
+					)}
 					<div className="ec-pills">
 						{(nightTest ? NIGHT_PICKS : SHAPE_PICKS).map((l) => (
 							<button key={l} className={`ec-pill ${nightLevel === l ? 'active' : ''}`} onClick={() => startNight(l)}>{l}</button>

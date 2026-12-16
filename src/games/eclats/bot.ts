@@ -3,7 +3,7 @@
 // Used by the tests to prove every level winnable and by scripts/eclats-levels.ts to set each
 // level's par. `casual` mixes in random swipes to stand in for a player who is not optimising.
 
-import { DIRS, N, breathe, canBreathe, cloneState, countWaves, createGame, emptyCells, play, type Dir, type EclatsCfg, type State } from './engine';
+import { DIRS, N, breathe, canBreathe, cloneState, countWaves, createGame, emptyCells, lineReach, play, type Dir, type EclatsCfg, type LineMove, type State } from './engine';
 import { mulberry32 } from '../prng';
 
 /** Pairs of same-colour neighbours: groups in the making. */
@@ -38,6 +38,15 @@ function chestContacts(s: State): number {
 	return n;
 }
 
+/** A move's worth to the greedy player, from the board before it, the board after it and its steps. */
+function worth(s: State, t: State, steps: ReturnType<typeof play> & object): number {
+	const opened = t.opened - s.opened;
+	let v = opened * 1000 + (t.score - s.score) + countWaves(steps) * 15 + emptyCells(t) * 14 + pairs(t) * 4 + chestContacts(t) * 6 + power(t) * 6;
+	if (t.status === 'won') v += 1e6;
+	if (t.status === 'lost') v -= 1e6;
+	return v;
+}
+
 export function bestMove(s: State): Dir | null {
 	let best: Dir | null = null;
 	let bestV = -Infinity;
@@ -45,13 +54,46 @@ export function bestMove(s: State): Dir | null {
 		const t = cloneState(s);
 		const steps = play(t, d);
 		if (!steps) continue;
-		const opened = t.opened - s.opened;
-		let v = opened * 1000 + (t.score - s.score) + countWaves(steps) * 15 + emptyCells(t) * 14 + pairs(t) * 4 + chestContacts(t) * 6 + power(t) * 6;
-		if (t.status === 'won') v += 1e6;
-		if (t.status === 'lost') v -= 1e6;
+		const v = worth(s, t, steps);
 		if (v > bestV) {
 			bestV = v;
 			best = d;
+		}
+	}
+	return best;
+}
+
+export interface LinePlay {
+	dir: Dir;
+	move: LineMove;
+}
+
+/** The line rule being tried: stacking or turning, and what arrives after a move. */
+export type LineRule = Pick<LineMove, 'turn' | 'fill'>;
+
+/** Every line move that changes the board: each line, each way, each length up to its reach (a turn one way only:
+ * k to the right is the length minus k to the left). */
+export function lineMoves(s: State, rule: LineRule = {}): LinePlay[] {
+	const out: LinePlay[] = [];
+	for (const dir of rule.turn ? (['left', 'up'] as Dir[]) : DIRS) for (let line = 0; line < N; line++) {
+		const reach = lineReach(s, dir, line, rule.turn);
+		for (let steps = 1; steps <= reach; steps++) out.push({ dir, move: { ...rule, line, steps } });
+	}
+	return out;
+}
+
+/** The greedy player under the line rule (?glisse=ligne). */
+export function bestLineMove(s: State, rule: LineRule = {}): LinePlay | null {
+	let best: LinePlay | null = null;
+	let bestV = -Infinity;
+	for (const m of lineMoves(s, rule)) {
+		const t = cloneState(s);
+		const steps = play(t, m.dir, m.move);
+		if (!steps) continue;
+		const v = worth(s, t, steps);
+		if (v > bestV) {
+			bestV = v;
+			best = m;
 		}
 	}
 	return best;
@@ -66,7 +108,7 @@ export interface BotRun {
 }
 
 /** `breathe`: the dragon breathes as soon as the gauge is full, as the night run is measured (a breath is not a swipe). */
-export function playBot(cfg: EclatsCfg, opts: { casual?: number; maxMoves?: number; seed?: number; breathe?: boolean } = {}): BotRun {
+export function playBot(cfg: EclatsCfg, opts: { casual?: number; maxMoves?: number; seed?: number; breathe?: boolean; lines?: LineRule } = {}): BotRun {
 	const s = createGame(cfg);
 	const rng = mulberry32(opts.seed ?? 1);
 	const max = opts.maxMoves ?? 400;
@@ -74,6 +116,16 @@ export function playBot(cfg: EclatsCfg, opts: { casual?: number; maxMoves?: numb
 	while (s.status === 'playing' && s.moves < max) {
 		if (opts.breathe && canBreathe(s)) {
 			breathe(s);
+			continue;
+		}
+		if (opts.lines) {
+			let m = bestLineMove(s, opts.lines);
+			if (!m) break;
+			if (opts.casual && rng() >= opts.casual) {
+				const all = lineMoves(s, opts.lines);
+				m = all[Math.floor(rng() * all.length)];
+			}
+			waves.push(countWaves(play(s, m.dir, m.move)!));
 			continue;
 		}
 		let d = bestMove(s);
