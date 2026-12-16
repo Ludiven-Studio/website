@@ -95,4 +95,22 @@ describe('line move', () => {
 		slide(s, 'left', { line: 0, steps: 3 });
 		expect(row(s, 0)).toBe('123123.');
 	});
+
+	it('a path is one move: a row, then the column the held gem reached, bursting only at the end', () => {
+		const s = board(['1......', '.......', '.2.....', '.2.....', EMPTY, EMPTY, 'C......']);
+		const id = s.cells[0]!.id;
+		const steps = play(s, 'right', [
+			{ dir: 'right', line: 0, steps: 1, fill: 'centre', centre: 0 },
+			{ dir: 'down', line: 1, steps: 1, fill: 'centre', centre: 0 },
+		])!;
+		expect(s.moves).toBe(1);
+		expect(steps[0].t).toBe('slide');
+		// the held gem went right to (0, 1), then its column down by one: (1, 1)
+		expect(steps[0].cells[N + 1]?.id).toBe(id);
+	});
+
+	it('a path that ends where it began is no move', () => {
+		const s = board(['1......', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
+		expect(play(s, 'left', [{ dir: 'right', line: 0, steps: 2 }, { dir: 'left', line: 0, steps: 2 }])).toBeNull();
+	});
 });

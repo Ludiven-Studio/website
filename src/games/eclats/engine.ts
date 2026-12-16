@@ -284,6 +284,12 @@ export interface LineMove {
 	centre?: number; // gems dropped at the centre after the move: 1 unless set
 }
 
+/** One leg of a line move's path: a line moved one way. A path is one move: the finger turns, the held gem's line
+ * or column moves, and only once it lets go does anything burst or arrive. */
+export interface LineSeg extends LineMove {
+	dir: Dir;
+}
+
 /** A line move's line with no empty cell: it turns rather than stacks. */
 export const lineFull = (s: State, dir: Dir, line: number): boolean => lines(dir)[line].every((i) => s.cells[i]);
 
@@ -352,20 +358,22 @@ export function entryEdge(dir: Dir): number[] {
 	return k.map((r) => at(r, 0));
 }
 
-/** The cells new blocks enter: the entry edge, or for a line move the empty end of its line, from the edge in. */
-function entryCells(s: State, dir: Dir, move?: LineMove): number[] {
-	if (!move) return entryEdge(dir);
-	if (move.fill === 'centre') return [];
-	const line = lines(dir)[move.line];
+/** The cells new blocks enter: the entry edge, or for a line move the empty end of each line of its path, from the edge in. */
+function entryCells(s: State, dir: Dir, path?: LineSeg[]): number[] {
+	if (!path) return entryEdge(dir);
 	const out: number[] = [];
-	for (let k = N - 1; k >= 0 && !s.cells[line[k]]; k--) out.push(line[k]);
+	for (const seg of path) {
+		if (seg.fill === 'centre') continue;
+		const line = lines(seg.dir)[seg.line];
+		for (let k = N - 1; k >= 0 && !s.cells[line[k]]; k--) if (!out.includes(line[k])) out.push(line[k]);
+	}
 	return out;
 }
 
-/** Fill every empty cell of the entry edge (a line move: its line's empty end) from the stream, then drop the centre gem if asked. */
-function refill(s: State, dir: Dir, centre: boolean, move?: LineMove): { ids: number[]; centre: number; mids: number[] } {
+/** Fill every empty cell of the entry edge (a line move: its lines' empty ends) from the stream, then drop the centre gem if asked. */
+function refill(s: State, dir: Dir, centre: boolean, path?: LineSeg[]): { ids: number[]; centre: number; mids: number[] } {
 	const ids: number[] = [];
-	for (const i of entryCells(s, dir, move)) {
+	for (const i of entryCells(s, dir, path)) {
 		if (s.cells[i]) continue;
 		const a = arrivalAt(s.cfg, s.arrivals++, fifthNow(s));
 		const b = block(s, a.kind, a.color);
@@ -373,7 +381,7 @@ function refill(s: State, dir: Dir, centre: boolean, move?: LineMove): { ids: nu
 		ids.push(b.id);
 	}
 	const mids: number[] = [];
-	for (let k = centre ? (move?.centre ?? 1) : 0; k > 0; k--) {
+	for (let k = centre ? (path?.[0]?.centre ?? 1) : 0; k > 0; k--) {
 		const spot = CENTRE_ORDER.find((i) => !s.cells[i]);
 		if (spot === undefined) break;
 		const b = block(s, 'gem', centreAt(s.cfg, s.centred++, fifthNow(s)));
@@ -663,8 +671,16 @@ const MAX_ROUNDS = 16;
  * every wave (burst, slide) until nothing explodes, the arrivals at the entry edge and the centre,
  * and more waves if the arrivals made a group. One centre gem per swipe, however long the cascade.
  */
-export function play(s: State, dir: Dir, move?: LineMove): Step[] | null {
-	if (s.status !== 'playing' || outOfMoves(s) || !slide(s, dir, move)) return null;
+/** A swipe, or a line move: one line, or a path of them (`dir` is then the last leg's). */
+export function play(s: State, dir: Dir, move?: LineMove | LineSeg[]): Step[] | null {
+	const path = move && (Array.isArray(move) ? move : [{ ...move, dir }]);
+	if (path?.length) dir = path[path.length - 1].dir;
+	if (s.status !== 'playing' || outOfMoves(s)) return null;
+	if (path) {
+		const before = snap(s);
+		for (const seg of path) slide(s, seg.dir, seg);
+		if (s.cells.every((b, i) => b?.id === before[i]?.id)) return null;
+	} else if (!slide(s, dir)) return null;
 	s.moves++;
 	const steps: Step[] = [{ t: 'slide', cells: snap(s) }];
 	const won = (): boolean => s.cfg.goal > 0 && s.opened >= s.cfg.goal;
@@ -677,11 +693,14 @@ export function play(s: State, dir: Dir, move?: LineMove): Step[] | null {
 			steps.push(b);
 			s.fire = Math.min(fireFull(s.cfg), s.fire + b.popped.filter((p) => p.kind === 'gem').length);
 			if (won()) break; // the last chest ends the level at once
-			// After a wave a moved line stacks at the wall again; the rest of the board stays.
-			if (slide(s, dir, move && { ...move, steps: N })) steps.push({ t: 'slide', cells: snap(s) });
+			// After a wave a moved line stacks at the wall again (a full one stays); the rest of the board stays.
+			let again = false;
+			if (path) for (const seg of path) again = (!lineFull(s, seg.dir, seg.line) && slide(s, seg.dir, { ...seg, steps: N })) || again;
+			else again = slide(s, dir);
+			if (again) steps.push({ t: 'slide', cells: snap(s) });
 		}
 		if (won() || (round > 0 && !burstNow)) break;
-		const a = refill(s, dir, round === 0, move);
+		const a = refill(s, dir, round === 0, path);
 		if (!a.ids.length) break;
 		steps.push({ t: 'arrive', ids: a.ids, centre: a.centre, ...(a.mids.length > 1 ? { mids: a.mids } : {}), cells: snap(s) });
 	}

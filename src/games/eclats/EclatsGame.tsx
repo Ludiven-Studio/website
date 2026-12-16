@@ -27,6 +27,7 @@ import {
 	type EclatsCfg,
 	type Kind,
 	type LineMove,
+	type LineSeg,
 	type State,
 	type Step,
 } from './engine';
@@ -86,7 +87,7 @@ const TUG_BACK_CURVE = Array.from({ length: 21 }, (_, i) => {
 /** The line test's rules, to switch between on its page. */
 const LINE_RULES = [
 	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme dans la 1.4.0" },
-	{ key: 'stack', label: "Ligne · s'empile", hint: "une ligne ou une colonne suit le doigt, ses gemmes s'empilent au mur ; pleine, elle tourne · un coffre toutes les 30 gemmes · sans limite de coups" },
+	{ key: 'stack', label: "Ligne · s'empile", hint: "tiens une gemme : sa ligne suit le doigt, et en tournant sa colonne, autant de virages que tu veux ; tout éclate quand tu lâches, 1 coup · les gemmes s'empilent au mur ; pleine, une ligne tourne · un coffre toutes les 30 gemmes · sans limite de coups" },
 ] as const;
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
@@ -1231,7 +1232,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		boardRef.current?.querySelectorAll<SVGGElement>('.ec-tug').forEach((g) => g.getAnimations().forEach((a) => a.cancel()));
 	};
 
-	const doMove = useCallback((dir: Dir, move?: LineMove) => {
+	const doMove = useCallback((dir: Dir, move?: LineMove | LineSeg[]) => {
 		const st = sRef.current;
 		if (!st || menuRef.current || st.status !== 'playing') return;
 		// A swipe during a cascade waits for it, and hurries it meanwhile.
@@ -1321,7 +1322,12 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		});
 	};
 	/* The line rule's drag: the row or column under the finger follows it along its axis. */
-	const lineDrag = useRef<{ x: number; y: number; r: number; c: number; dir: Dir | null; line: number; at: Map<number, number[]>; reach: number; cells: number } | null>(null);
+	// A path (Raphaël, 2026-12-17): the finger holds the gem it pressed; it moves that gem's row, and on a turn the column
+	// the gem has reached, and so on; letting go plays the whole path as one move.
+	const lineDrag = useRef<{
+		x: number; y: number; held: number; work: State; path: LineSeg[];
+		dir: Dir | null; line: number; at: Map<number, number[]>; reach: number; cells: number;
+	} | null>(null);
 	const lineOf = (dir: Dir, line: number, steps: number): LineMove => ({ line, steps, centre: lineCentreRef.current });
 	/** The cell each moving block of a line stands on after 0, 1, … `reach` steps: the engine's own move. */
 	const lineStops = (st: State, dir: Dir, line: number, reach: number): Map<number, number[]> => {
@@ -1375,52 +1381,22 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		return r >= 0 && r < N && c >= 0 && c < N ? [r, c] : null;
 	};
 	const linePress = (x: number, y: number) => {
-		const at = phaseRef.current === 'idle' ? cellAt(x, y) : null;
-		lineDrag.current = at ? { x, y, r: at[0], c: at[1], dir: null, line: 0, at: new Map(), reach: 0, cells: 0 } : null;
+		const st = sRef.current;
+		const at = st && phaseRef.current === 'idle' ? cellAt(x, y) : null;
+		const b = at && st!.cells[at[0] * N + at[1]];
+		lineDrag.current = b
+			? { x, y, held: b.id, work: cloneState(st!), path: [], dir: null, line: 0, at: new Map(), reach: 0, cells: 0 }
+			: null;
 		if (phaseRef.current === 'busy') fastRef.current = true;
 	};
-	const lineMoveTo = (x: number, y: number) => {
-		const d = lineDrag.current;
-		const st = sRef.current;
-		if (!d || !st || phaseRef.current !== 'idle') return;
-		const svg = boardRef.current?.querySelector('svg');
-		if (!svg) return;
-		const cellPx = (svg.getBoundingClientRect().width / (N * U + 3)) * U;
-		const [dx, dy] = [x - d.x, y - d.y];
-		const dir = dirOf(dx, dy, TUG_START_PX);
-		if (!dir) return;
-		// The axis is the first one the finger takes; along it, the way can change while it holds.
-		const flat = !d.dir ? dir === 'left' || dir === 'right' : d.dir === 'left' || d.dir === 'right';
-		const along = flat ? dx : dy;
-		const way: Dir = flat ? (along > 0 ? 'right' : 'left') : along > 0 ? 'down' : 'up';
-		if (way !== d.dir) {
-			clearLine(d);
-			d.dir = way;
-			d.line = flat ? d.r : d.c;
-			d.reach = lineReach(st, way, d.line);
-			d.at = lineStops(st, way, d.line, d.reach);
-		}
-		d.cells = Math.min(d.reach, Math.abs(along) / cellPx);
-		showLine(d, d.cells);
-		const steps = Math.round(d.cells);
-		if (!steps) return setPreview([]);
-		const t = cloneState(st);
-		slide(t, way, lineOf(way, d.line, steps));
-		setPreview(previewGroups(st, way, lineOf(way, d.line, steps)).flat().map((i) => t.cells[i]!.id));
-	};
-	const lineRelease = () => {
-		const d = lineDrag.current;
-		lineDrag.current = null;
-		fastRef.current = false;
-		setPreview([]);
-		if (!d?.dir) return;
+	/** The leg under way sets: its blocks land where the finger left them, eased home, and it joins the path. */
+	const setLeg = (d: NonNullable<typeof lineDrag.current>): void => {
+		if (!d.dir) return;
 		const steps = Math.round(d.cells);
 		if (!steps) {
 			clearLine(d);
 			return;
 		}
-		// The blocks land from where the finger left them: each cell jumps to its new place unseen, its block kept
-		// where it was drawn, then eased home.
 		for (const [id, at] of d.at) {
 			const g = tugOf(id);
 			const cell = g?.parentElement as SVGGElement | null | undefined;
@@ -1437,7 +1413,63 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				g.style.removeProperty('transform');
 			}));
 		}
-		doMove(d.dir, lineOf(d.dir, d.line, steps));
+		const seg: LineSeg = { ...lineOf(d.dir, d.line, steps), dir: d.dir };
+		slide(d.work, d.dir, seg);
+		d.path.push(seg);
+	};
+	const lineMoveTo = (x: number, y: number) => {
+		const d = lineDrag.current;
+		if (!d || phaseRef.current !== 'idle') return;
+		const svg = boardRef.current?.querySelector('svg');
+		if (!svg) return;
+		const cellPx = (svg.getBoundingClientRect().width / (N * U + 3)) * U;
+		const [dx, dy] = [x - d.x, y - d.y];
+		const flatNow = d.dir === 'left' || d.dir === 'right';
+		// A turn: the finger goes half a cell across the leg's axis, more than along it since the last turn.
+		if (d.dir && Math.abs(flatNow ? dy : dx) > cellPx / 2 && Math.abs(flatNow ? dy : dx) > Math.abs(flatNow ? dx : dy) - d.cells * cellPx) {
+			setLeg(d);
+			setCells(cloneState(d.work).cells);
+			[d.x, d.y] = flatNow ? [x, d.y] : [d.x, y];
+			d.dir = null;
+			d.cells = 0;
+			d.at = new Map();
+			return lineMoveTo(x, y);
+		}
+		const dir = dirOf(dx, dy, TUG_START_PX);
+		if (!dir) return;
+		// The axis is the first one the finger takes; along it, the way can change while it holds.
+		const flat = !d.dir ? dir === 'left' || dir === 'right' : flatNow;
+		const along = flat ? dx : dy;
+		const way: Dir = flat ? (along > 0 ? 'right' : 'left') : along > 0 ? 'down' : 'up';
+		if (way !== d.dir) {
+			clearLine(d);
+			const i = d.work.cells.findIndex((b) => b?.id === d.held);
+			d.dir = way;
+			d.line = flat ? Math.floor(i / N) : i % N;
+			d.reach = lineReach(d.work, way, d.line);
+			d.at = lineStops(d.work, way, d.line, d.reach);
+		}
+		d.cells = Math.min(d.reach, Math.abs(along) / cellPx);
+		showLine(d, d.cells);
+		const steps = Math.round(d.cells);
+		const t = cloneState(d.work);
+		const seg = lineOf(way, d.line, steps);
+		if (steps) slide(t, way, seg);
+		const groups = steps ? previewGroups(d.work, way, seg) : d.path.length ? findGroups(t, way) : [];
+		setPreview(groups.flat().map((i) => t.cells[i]!.id));
+	};
+	const lineRelease = () => {
+		const d = lineDrag.current;
+		lineDrag.current = null;
+		fastRef.current = false;
+		setPreview([]);
+		const st = sRef.current;
+		if (!d || !st) return;
+		setLeg(d);
+		const moves = st.moves;
+		if (d.path.length) doMove(d.path[d.path.length - 1].dir, d.path);
+		// A path that changed nothing, or was refused: the board as it stands.
+		if (st.moves === moves) setCells(cloneState(st).cells);
 	};
 
 	const lined = (): boolean => lineTest && lineRuleRef.current !== 'board';
