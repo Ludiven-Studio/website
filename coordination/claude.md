@@ -4790,3 +4790,11 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 12:22 : commité et poussé à la demande de l'utilisateur : mon fichier (public/jeux/petanque/version.json) et cette
   section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-16 — Pétanque Game : version.json matchmaking server (session PetanqueGame)
+- Statut : en cours (2026-12-16T12:29+01:00). Demande de l'utilisateur : Raphaël, à « Veux-tu que j'allume le serveur
+  pour tes téléphones de test ? » : « Oui il faut être sûr que ça marche »
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 12:29 : commité et poussé à la demande de l'utilisateur : mon fichier (public/jeux/petanque/version.json) et cette
+  section seulement. Statut : terminé. Réservations libérées.
