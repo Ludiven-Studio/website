@@ -760,6 +760,24 @@ export const PAST_DAY_MINUTES = 24 * 60;
 // A part outlives the app's 10 minutes: the home reloads every 10, and a part gone by then made Pétanque Game start over
 // at each load (15-12-2026). Figures over 28 days hardly move in an hour.
 export const PART_MINUTES = 60;
+// Each app's parts last up to this many minutes more, so they do not all fall due at the same call (16-12-2026, 09:00:
+// every app read again at once went past 150 s).
+export const PART_SPREAD_MINUTES = 15;
+/** The extra minutes of an app's parts, 0…PART_SPREAD_MINUTES - 1, the same at each call. */
+export function partSpread(id) {
+	let h = 0;
+	for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+	return h % PART_SPREAD_MINUTES;
+}
+
+// A worker ends 150 s after it booted, taking every request it holds with it, even one that just came in (16-12-2026:
+// the purchases died with an overview). Each answer is due a margin before that, and late work stops there too.
+const BOOT = Date.now();
+export const WALL_MS = 150_000;
+export const WALL_MARGIN_MS = 20_000;
+/** Milliseconds left before the worker's answers are due. */
+export const wallLeft = (t = Date.now(), boot = BOOT) => boot + WALL_MS - WALL_MARGIN_MS - t;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 /**
  * The whole overview: every website the Umami user sees, then each one's figures. opts: fromCache(key) → a fresh copy
@@ -774,7 +792,7 @@ export async function overview(env, fetchFn, now, opts = {}) {
 	const keep = (key, body) => (save ? Promise.resolve().then(() => save(key, body)).catch(() => undefined) : Promise.resolve());
 	const partOf = (s) => async (name, run, minutes) => {
 		const key = `${PART_KEY}${s.id}:${name}`;
-		const hit = await cached(key, minutes ?? PART_MINUTES, minutes !== undefined);
+		const hit = await cached(key, minutes ?? PART_MINUTES + partSpread(s.id), minutes !== undefined);
 		if (hit && Array.isArray(hit.errors)) return hit;
 		const t0 = Date.now();
 		const r = await plainPart(name, run);
@@ -802,7 +820,7 @@ export async function overview(env, fetchFn, now, opts = {}) {
 	clearTimeout(timer);
 	const apps = read.filter((a) => a !== LATE);
 	const pending = sites.filter((_, i) => read[i] === LATE).map((s) => ({ id: String(s.id), name: String(s.name ?? s.domain ?? s.id) }));
-	if ((pending.length || lateWork.length) && defer) defer(Promise.allSettled(tasks).then(() => Promise.allSettled(lateWork)));
+	if ((pending.length || lateWork.length) && defer) defer(Promise.race([Promise.allSettled(tasks).then(() => Promise.allSettled(lateWork)), sleep(wallLeft())]));
 	apps.sort((a, b) => (b.periods.d28?.visitors ?? 0) - (a.periods.d28?.visitors ?? 0) || a.name.localeCompare(b.name));
 	return pending.length ? { generatedAt: now.toISOString(), apps, pending } : { generatedAt: now.toISOString(), apps };
 }
@@ -1515,7 +1533,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			fromCache: (key, minutes, fixed) => kept(key, minutes ?? CACHE_MINUTES, now(), !fixed && body?.refresh === true),
 			save: (key, data) => cache.put(key, data),
 			defer,
-			budgetMs: overviewBudgetMs,
+			budgetMs: Math.max(5_000, Math.min(overviewBudgetMs ?? OVERVIEW_BUDGET_MS, wallLeft())),
 			log,
 		};
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
@@ -1531,11 +1549,14 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const hit = await kept(read.key, read.minutes, at, body.refresh === true);
 		if (hit) return json({ ...hit, cached: true });
 		let data;
+		const BUSY = Symbol('busy');
 		try {
-			data = await read.load(env, fetchFn, at);
+			data = await Promise.race([read.load(env, fetchFn, at), sleep(Math.max(5_000, wallLeft())).then(() => BUSY)]);
 		} catch (e) {
 			return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
 		}
+		// Out of time on this worker: a quick refusal the page retries, rather than a 546 that also kills the others.
+		if (data === BUSY) return json({ error: 'busy, try again' }, 503);
 		// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
 		if (!data?.pending?.length && !data?.apps?.some?.((a) => a.reading)) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
 		return json({ ...data, cached: false });

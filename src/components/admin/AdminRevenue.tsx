@@ -69,8 +69,10 @@ function sourceProblem(e: unknown, notSet: string): string {
 	return statsMessage(e);
 }
 
+const clock = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+
 /** The studio's income in euros: each source this month and over 30 days, a bar per day, then per app. */
-function Income({ ads, orders, apple, seen, fx, cuts }: { ads: Revenue | null; orders: Loaded<PlayOrders>; apple: Loaded<AppStoreSales>; seen: Purchases | null; fx: Loaded<Rates>; cuts: Cuts }) {
+function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Revenue | null; orders: Loaded<PlayOrders>; apple: Loaded<AppStoreSales>; seen: Purchases | null; seenFailed: boolean; fx: Loaded<Rates>; cuts: Cuts }) {
 	const r = income({ revenue: ads, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date(), cuts });
 	const total = (period: 'month' | 'last30') => SOURCES.reduce((n, s) => n + r[period][s].net, 0);
 	const month = periodLine(r, 'month'), last30 = periodLine(r, 'last30');
@@ -78,15 +80,17 @@ function Income({ ads, orders, apple, seen, fx, cuts }: { ads: Revenue | null; o
 	const status = (s: Source): ReactNode => {
 		if (s === 'ads') return ads ? null : <Pill tone="warn">pas lu</Pill>;
 		const from = r.inAppFrom[s], problem = s === 'play' ? orders.problem : apple.problem;
+		if (from === 'apps' && seen?.stale) return <Pill tone="warn" title={`Lecture : ${seen.stale}`}>achats vus par les applis, liste du {clock(seen.generatedAt)} : lecture échouée, Actualiser</Pill>;
 		if (from === 'apps') return <Pill tone="plain" title={problem ? `Relevé du store : ${problem}` : undefined}>achats vus par les applis, pas le relevé</Pill>;
-		return from ? null : <Pill tone="warn">{problem ?? 'pas lu'}</Pill>;
+		if (from) return null;
+		return <Pill tone="warn">{seenFailed ? 'lecture échouée, Actualiser' : problem ?? 'pas lu'}</Pill>;
 	};
 	const paid30 = (s: Source): string => (s === 'ads' ? (r.adsPaid ? money(r.adsPaid.currency)(r.adsPaid.last30) : '–') : eur(r.last30[s].gross));
 	const first = r.days[0];
 	const last = r.days[r.days.length - 1];
 	return (
 		<section className="ak-income">
-			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2></header>
+			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2>{(seenFailed || seen?.stale) && <Pill tone="warn">total incomplet : achats des applis non relus</Pill>}</header>
 			<div className="ak-tiles">
 				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={eur(month.total)} sub={<>{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
 				<Tile label={`30 derniers jours · ${range(first, last)}`} value={eur(last30.total)} sub={<>{last30.sum}{last30.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
@@ -298,6 +302,7 @@ export default function AdminRevenue() {
 	const [apple, setApple] = useState<Loaded<AppStoreSales>>({ data: null, problem: null });
 	const [fx, setFx] = useState<Loaded<Rates>>({ data: null, problem: null });
 	const [seen, setSeen] = useState<Purchases | null>(null);
+	const [seenFailed, setSeenFailed] = useState(false);
 	const [stats, setStats] = useState<Overview | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
@@ -313,7 +318,7 @@ export default function AdminRevenue() {
 			settle(playOrders(refresh), setOrders, 'clé Google Play non posée'),
 			settle(appStore(refresh), setApple, 'clé App Store non posée'),
 			settle(rates(), setFx, 'pas lu'),
-			purchases(refresh).then(setSeen).catch(() => setSeen(null)),
+			purchases(refresh).then((p) => { setSeen(p); setSeenFailed(false); }).catch(() => { setSeen(null); setSeenFailed(true); }),
 			overview(refresh).then(setStats).catch(() => setStats(null)),
 		]);
 		setBusy(false);
@@ -355,7 +360,7 @@ export default function AdminRevenue() {
 			{!busy && (orders.data || apple.data || seen) && (
 				<RecentBuys sold={sold} months={inAppMonths({ orders: orders.data, apple: apple.data, rates: fx.data, cuts, now })} cuts={cuts} read={read} />
 			)}
-			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} fx={fx} cuts={cuts} />}
+			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} seenFailed={seenFailed} fx={fx} cuts={cuts} />}
 			{!busy && (orders.data || apple.data || seen) && (
 				<InAppSales sold={sold} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} />
 			)}

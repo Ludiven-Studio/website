@@ -34,9 +34,24 @@ export function overview(refresh = false): Promise<Overview> {
 }
 
 /** The purchases that went through over the last 30 days, newest first (Umami's iap_result events). */
-export function purchases(refresh = false): Promise<Purchases> {
-	return call<Purchases>({ action: 'purchases', refresh });
+export async function purchases(refresh = false): Promise<Purchases> {
+	try {
+		const p = await call<Purchases>({ action: 'purchases', refresh });
+		try {
+			localStorage.setItem(PURCHASES_KEPT, JSON.stringify(p));
+		} catch { /* full or private */ }
+		return p;
+	} catch (e) {
+		// A failed read keeps the last good list, said stale, rather than counting the apps' purchases as nothing.
+		let kept: Purchases | null = null;
+		try {
+			kept = JSON.parse(localStorage.getItem(PURCHASES_KEPT) ?? 'null') as Purchases | null;
+		} catch { /* unreadable */ }
+		if (!kept?.purchases) throw e;
+		return { ...kept, stale: e instanceof Error ? e.message : String(e) };
+	}
 }
+const PURCHASES_KEPT = 'stats-admin-purchases';
 
 /** The apps' paid products by the short id their iap_result events carry, with the catalogue price in France
  *  (the apps' Shop catalogues and docs/store.md), not what the buyer paid in their own currency. */

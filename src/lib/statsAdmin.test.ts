@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -368,12 +368,22 @@ describe('the stats-admin function', () => {
 		now = new Date(NOW.getTime() + 11 * 60_000);
 		await handle(post({ action: 'overview' }));
 		expect(dayReads(before)).toBe(0);
-		// Past the hour: today, and the base figures' 28-day total.
+		// Past the hour and this app's spread: today, and the base figures' 28-day total.
 		before = calls.length;
-		now = new Date(NOW.getTime() + 61 * 60_000);
+		now = new Date(NOW.getTime() + (61 + partSpread('w-pg')) * 60_000);
 		const body = await (await handle(post({ action: 'overview' }))).json() as Overview;
 		expect(dayReads(before)).toBe(2);
 		expect(body.apps.find((a) => a.id === 'w-pg')?.gameDays?.days).toHaveLength(GAME_DAYS);
+	});
+
+	it('spreads each app\'s part expiry and dues every answer before the worker\'s 150 s (546, 16-12-2026)', () => {
+		const spreads = ['w-pg', 'w-meet', 'w-scan', 'w-dg', 'w-nino', 'w-site'].map(partSpread);
+		expect(spreads.every((m) => m >= 0 && m < PART_SPREAD_MINUTES)).toBe(true);
+		expect(new Set(spreads).size).toBeGreaterThan(1);
+		expect(partSpread('w-pg')).toBe(partSpread('w-pg'));
+		// A request arriving 40 s after the worker booted has 90 s left, not the overview's own 100.
+		expect(wallLeft(1_040_000, 1_000_000)).toBe(WALL_MS - WALL_MARGIN_MS - 40_000);
+		expect(wallLeft(1_140_000, 1_000_000)).toBeLessThan(0);
 	});
 
 	it('logs the time of each part of each app, and no figure', async () => {

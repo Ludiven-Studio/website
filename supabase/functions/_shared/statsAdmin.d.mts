@@ -117,7 +117,7 @@ export interface Revenue {
 
 export type PurchaseKind = 'real' | 'unchecked' | 'tester' | 'promo' | 'dev' | 'beta';
 export interface Purchase { at: string; app: string; item: string; store: string; later: boolean; kind: PurchaseKind; buyer: number | null }
-export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean }
+export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean; /** The page's last good list, kept when this read failed: why it failed. */ stale?: string }
 
 export interface Cache {
 	get(key: string): Promise<{ body: unknown; fetchedAt: string } | null> | { body: unknown; fetchedAt: string } | null;
@@ -208,6 +208,11 @@ export function readOutcomeTally(
 ): Promise<OutcomeTally>;
 export function outcomesFrom(tallies: OutcomeTally[]): Outcomes;
 export const OUTCOME_DAYS: number;
+export const PART_SPREAD_MINUTES: number;
+export function partSpread(id: string): number;
+export const WALL_MS: number;
+export const WALL_MARGIN_MS: number;
+export function wallLeft(t?: number, boot?: number): number;
 export function readOutcomesByDay(
 	u: { get: (path: string) => Promise<unknown> },
 	id: string,
