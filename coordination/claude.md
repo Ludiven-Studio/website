@@ -4812,3 +4812,11 @@
   complet dans le worktree pg-privacy-1031 (écrit son dist/, .astro/, public/vendor/)…
 - 19:27 : build complet OK (279 pages, precache et liens OK) ; commité et poussé sur main à la demande de l'utilisateur
   (phrase tapée dans la session) : mes 5 pages et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-16 — Dragon Gems : version.json 1.4.1 (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-16T22:20+01:00). Demande de l'utilisateur : Producer : proposer la mise à jour de Dragon
+  Gems (latest 1.4.1, min 1.4.0)
+- Réservations actives : `public/dragons-gems/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:20 : poussé sur la décision de Raphaël relayée par le Producer (« il faut proposer la mise à jour de dragon gems
+  ») : version.json seulement et cette section. Statut : terminé. Réservations libérées.
