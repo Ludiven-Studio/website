@@ -6,7 +6,7 @@ import { formatLabel, formatRows, startsLine } from '../../lib/adFormats';
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { APP_NAMES, appColor, appKey, type AppKey } from '../../lib/appColors';
-import { networkLabel, unityShare } from '../../lib/adNetworks';
+import { networkLabel, networkSplit } from '../../lib/adNetworks';
 import {
 	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
@@ -47,10 +47,10 @@ function revenueMessage(e: unknown): string {
 	return statsMessage(e);
 }
 
-/** « dont Unity Ads x », the figure Unity's own dashboard shows; nothing for a report cached before the split. */
+/** « Unity Ads 92,34 $US (62 %) · AdMob 45,10 $US (30 %) · … »; nothing for a report cached before the split. */
 function unityPart(networks: RevenueNetwork[] | undefined, period: 'month' | 'last30', fmt: (n: number) => string): string | undefined {
-	const share = unityShare(networks, period);
-	return share === null ? undefined : `dont Unity Ads ${fmt(share)}`;
+	const parts = networkSplit(networks, period);
+	return parts?.length ? parts.map((p) => `${p.name} ${fmt(p.amount)} (${p.percent} %)`).join(' · ') : undefined;
 }
 
 const byDay = (days: RevenueDay[]) => new Map(days.map((d) => [d.date, d.revenue]));

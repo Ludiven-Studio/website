@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUnityAds, networkLabel, unityShare } from './adNetworks';
+import { isUnityAds, networkLabel, networkSplit, unityShare } from './adNetworks';
 import { revenueSummary } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const net = (network: string, month: number, last30 = month) => ({ network, name: network, month, last30 });
@@ -32,6 +32,16 @@ describe('Unity Ads in the revenue report', () => {
 		const r = revenueSummary([{ date: '2026-11-20', appName: 'Nino Rush', mediationNetwork: 'unityAds', revenue: 1 }], new Date('2026-11-23T15:00:00Z'));
 		expect(r.fields).toEqual(['appName', 'date', 'mediationNetwork', 'revenue']);
 		expect(r.total.networks).toEqual([{ network: '?', name: '?', month: 1, last30: 1 }]);
+	});
+
+	it('splits a period per network, spellings merged, largest first, with percents (16-12-2026)', () => {
+		const networks = [net('unityAds', 60, 62), net('UnityAds Bidding', 2, 2), net('googleAdMob', 30, 31), net('ironSource', 8, 0), net('?', 0, 5)];
+		expect(networkSplit(networks, 'month')).toEqual([
+			{ name: 'Unity Ads', amount: 62, percent: 62 }, { name: 'AdMob', amount: 30, percent: 30 }, { name: 'ironSource', amount: 8, percent: 8 },
+		]);
+		expect(networkSplit(networks, 'last30')?.map((p) => p.name)).toEqual(['Unity Ads', 'AdMob', 'autre']);
+		expect(networkSplit(undefined, 'month')).toBeNull();
+		expect(networkSplit([net('unityAds', 0)], 'month')).toEqual([]);
 	});
 
 	it('labels a network with its raw LevelPlay spelling', () => {
