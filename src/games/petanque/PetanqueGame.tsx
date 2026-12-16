@@ -7,7 +7,7 @@ import {
 	makeBoule, makeJack, place, stepSim, isSettled, throwVelocity, STANDARD_KIT,
 	type Sim, type Boule, type Impact, type Velocity, type Kit,
 } from './engine';
-import { breathRadius, pointIn, landingOf, aimAt, firstMet } from './breath';
+import { breathRadius, pointIn, landingOf, aimAt, struckOf } from './breath';
 import {
 	initMatch13, applyJack, applyPlacedJack, applySettled, finishEnd, jackCheck, pointHolder, endScore, other, countNow, edgeGap, TOUCH_GAP,
 	MIN_JACK, MAX_JACK, JACK_LO, JACK_HI, EDGE, BOULES_PER_SIDE, type Match13, type Side, type Played,
@@ -503,6 +503,16 @@ const killMesh = (m: THREE.Mesh | null): void => {
 	m.parent?.remove(m);
 };
 
+/** A sphere drawn from the inside only: round a body at `at`, it shows as a rim around it, whatever the view. */
+const outlineShell = (at: THREE.Vector3, r: number, opacity: number): THREE.Mesh => {
+	const m = new THREE.Mesh(
+		new THREE.SphereGeometry(r, 24, 16),
+		new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, opacity, depthWrite: false }),
+	);
+	m.position.copy(at);
+	return m;
+};
+
 const killGroup = (g: THREE.Group): void => {
 	for (const c of [...g.children]) {
 		g.remove(c);
@@ -596,8 +606,8 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 	const aimDirtyRef = useRef(false);
 	const swayRef = useRef<{ t0: number; amp: number; phase: number; turn0: number } | null>(null); // set while the pad is held
 	const breathMeshRef = useRef<THREE.Mesh[]>([]);
-	// The circle's centre and the body met, kept while the throw is the same: the circle breathes each frame, the aim holds.
-	const breathAimRef = useRef<{ key: string; land: { x: number; y: number } | null; met: { x: number; y: number; r: number } | null } | null>(null);
+	// The circle's centre and the body struck (its index), kept while the throw is the same: the circle breathes each frame, the aim holds.
+	const breathAimRef = useRef<{ key: string; land: { x: number; y: number } | null; struck: number | null } | null>(null);
 	const viewPitchRef = useRef(0.55);
 	const pinchRef = useRef(false); // a second finger voids the gesture, it never aims
 	/* Where the eye stands. `zoom` is a 0-1 dial, not metres: at 1 the eye has walked to ZOOM_DIST
@@ -2765,7 +2775,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 			const add = (mesh: THREE.Mesh) => { g.scene.add(mesh); breathMeshRef.current.push(mesh); };
 			const key = `${v.vx},${v.vy},${v.vz},${v.spin ?? 0},${s.bs.length}`;
 			let aim = breathAimRef.current;
-			if (aim?.key !== key) aim = breathAimRef.current = { key, land: landingOf(s, v, mk), met: firstMet(s, v, mk) };
+			if (aim?.key !== key) aim = breathAimRef.current = { key, land: landingOf(s, v, mk), struck: struckOf(s, v, mk) };
 			const c = aim.land;
 			if (c) {
 				const { r, pulse } = breathRadius((performance.now() - sw.t0) / 1000);
@@ -2773,12 +2783,13 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 				// At its tightest a halo runs out of it and fades: the moment to let go.
 				if (pulse != null) add(groundRing(s.t, c.x, c.y, r + 0.04 + 0.12 * pulse, 0xffffff, 0.016, 0.8 * (1 - pulse)));
 			}
-			const tg = aim.met;
-			if (tg) {
-				// Just outside the body's own halo, which keeps its size on screen: else the halo hides it.
-				const at = new THREE.Vector3(wx(tg.x), heightAt(s.t, tg.x, tg.y), wz(tg.y));
-				const rr = haloRadius(at.distanceTo(g.camera.position), g.camera.fov, HALO_PER_M, haloFloorFor(HALO_MIN_R, g.camera.fov));
-				add(groundRing(s.t, tg.x, tg.y, rr * 1.35, 0xffffff, rr * 0.2, 0.95));
+			const body = aim.struck == null ? null : g.meshes[aim.struck];
+			if (body?.visible) {
+				// The body itself lit, a white rim round it seen from any side, never a ring on the ground (Raphaël, 16/12).
+				// The rim keeps about 4 px on screen however far the body lies.
+				const r = s.bs[aim.struck!].r, rim = r + body.position.distanceTo(g.camera.position) * 0.004;
+				add(outlineShell(body.position, rim, 0.95));
+				add(outlineShell(body.position, rim + (rim - r) * 0.5, 0.35));
 			}
 		}
 	}, [aimHeading, aimLoft, aimSpeed, withSpin]);

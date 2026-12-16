@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { makeTerrain, SURFACES, PITCH_W } from './terrain';
 import { makeBoule, makeJack, place, throwVelocity, type Sim } from './engine';
-import { BREATH_PERIOD_S, BREATH_HOLD, BREATH_TIGHT_M, BREATH_WIDE_M, breathRadius, pointIn, landingOf, aimAt, firstMet } from './breath';
+import { BREATH_PERIOD_S, BREATH_HOLD, BREATH_TIGHT_M, BREATH_WIDE_M, breathRadius, pointIn, landingOf, aimAt, struckOf } from './breath';
 
 describe('the breathing circle', () => {
 	it('starts wide, is tight half a breath later and rests there, never jumping', () => {
@@ -48,20 +48,19 @@ describe('the breathing circle', () => {
 		expect(sum / n).toBeCloseTo(0.2, 1); // evenly over the area: the mean distance is two thirds of r
 	});
 
-	it('outlines the body the throw meets first, and none when it meets nothing', () => {
+	it('lights the body a throw comes down on, never one its roll meets', () => {
 		const t = makeTerrain(4242, SURFACES['terre-battue'], 0.02, { slope: 0 });
 		const from = { x: PITCH_W / 2, y: 0.6 };
 		const mk = (c: Sim) => place(c.t, makeBoule(from.x, from.y, 0));
 		const v = throwVelocity(0, 1, 8, 0.5);
 		const land = landingOf({ t, bs: [], rng: 0 }, v, mk)!;
-		// A jack 2 m past the landing, on the line: the roll meets it (it runs 4 m, the first metre in hops).
-		const jack = place(t, makeJack(land.x, land.y + 2));
-		const met = firstMet({ t, bs: [jack], rng: 0 }, v, mk);
-		expect(met).not.toBeNull();
-		expect(met!.x).toBeCloseTo(jack.x, 6);
-		expect(met!.y).toBeCloseTo(land.y + 2, 6);
-		// The same jack a metre aside: nothing met.
-		expect(firstMet({ t, bs: [place(t, makeJack(land.x + 1, land.y + 2))], rng: 0 }, v, mk)).toBeNull();
+		// A jack 2 m past the landing, on the line: the roll meets it, but a point lights nothing.
+		expect(struckOf({ t, bs: [place(t, makeJack(land.x, land.y + 2))], rng: 0 }, v, mk)).toBeNull();
+		// A boule where the throw comes down, after a jack aside: that boule, by its index.
+		const bs = [place(t, makeJack(land.x + 1, land.y + 2)), place(t, makeBoule(land.x, land.y, 1))];
+		expect(struckOf({ t, bs, rng: 0 }, v, mk)).toBe(1);
+		// The jack a metre aside: nothing.
+		expect(struckOf({ t, bs: [place(t, makeJack(land.x + 1, land.y + 2))], rng: 0 }, v, mk)).toBeNull();
 	});
 
 	it('brings the throw down at the point drawn, inside the circle as it was', () => {

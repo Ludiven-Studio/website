@@ -3,7 +3,7 @@
  * round where the throw would come down, shrinks and grows, and the throw lands at a random point inside it as it
  * is at the release: the player times the release on the tight phase rather than on the hand's sway.
  */
-import { blindSim, release, stepSim, speed2, type Boule, type Impact, type Sim, type Velocity } from './engine';
+import { blindSim, release, stepSim, type Boule, type Impact, type Sim, type Velocity } from './engine';
 
 export const BREATH_PERIOD_S = 1.3; // one breath, slow enough for a beginner
 export const BREATH_HOLD = 0.25; // share of the breath the circle rests at its tightest
@@ -50,17 +50,23 @@ export function landingOf(s: Sim, v: Velocity, mk: (c: Sim) => Boule): { x: numb
 	return null;
 }
 
-/** The body a throw would meet first, in the air or rolling, where it lies now; null when it meets none. */
-export function firstMet(s: Sim, v: Velocity, mk: (c: Sim) => Boule): { x: number; y: number; r: number } | null {
+/**
+ * The body a throw comes down on, its index in `s.bs`: met before the throw first touches the ground (a shot, or a
+ * boule dropped on the jack). Null for a throw that lands first, even when its roll then meets one: a point lights
+ * nothing (Raphaël, 16/12: the jack lit while the boule landed well short and rolled).
+ */
+export function struckOf(s: Sim, v: Velocity, mk: (c: Sim) => Boule): number | null {
 	const c = blindSim(s);
-	const at = new Map(c.bs.map((o) => [o, { x: o.x, y: o.y, r: o.r }]));
+	const at = c.bs.map((o) => ({ x: o.x, y: o.y }));
 	const b = release(c.t, mk(c), v);
 	c.bs.push(b);
+	const imp: Impact[] = [];
 	for (let k = 0; k < 900; k++) {
-		stepSim(c, 1 / 90);
-		if (!b.live) return null;
-		for (const [o, p] of at) if (o.x !== p.x || o.y !== p.y) return p;
-		if (k > 9 && speed2(b) === 0) return null;
+		imp.length = 0;
+		stepSim(c, 1 / 90, imp);
+		const hit = at.findIndex((p, i) => c.bs[i].x !== p.x || c.bs[i].y !== p.y);
+		if (hit >= 0) return hit;
+		if (!b.live || imp.some((e) => e.kind === 'ground')) return null;
 	}
 	return null;
 }
