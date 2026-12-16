@@ -8,9 +8,15 @@ export const ALONE_MS = 10 * 60_000, STALE_MS = 24 * 3600_000;
 export const MAX_RATING = 5000, MAX_GAMES = 100_000;
 /** A player's first rating on the server, taken once from their phone, stays within START ± SEED_SPAN (Raphaël's B2, 16/12). */
 export const SEED_SPAN = 300;
+/** Fair play (Raphaël, 16/12): abandons counted over a rolling week; the one left behind is paid COMP_COINS, at most
+ *  COMP_PER_DAY times a UTC day. */
+export const ABANDON_WINDOW_MS = 7 * 24 * 3600_000, COMP_COINS = 100, COMP_PER_DAY = 3;
 
 export type Mode = 'short' | 'classic';
 export type Word = 'won' | 'lost' | 'void';
+/** How the match ended as this phone saw it: played out; this player left (« Quitter quand même ») or closed the app
+ *  (said at the next launch); this phone's own connection failed; the other left or vanished. */
+export type How = 'played' | 'left' | 'closed' | 'cut' | 'gone';
 
 export interface Tally {
 	rating: number;
@@ -28,6 +34,8 @@ export interface Side {
 	theirs: number;
 	word: Word | null;
 	wordAt: number | null;
+	/** Null when the phone did not say (before fair play). */
+	how?: How | null;
 }
 
 export interface Match {
@@ -44,6 +52,7 @@ export const LAST_BOARD = 'elo';
 
 export const isMode = (v: unknown): v is Mode => v === 'short' || v === 'classic';
 export const isWord = (v: unknown): v is Word => v === 'won' || v === 'lost' || v === 'void';
+export const isHow = (v: unknown): v is How => v === 'played' || v === 'left' || v === 'closed' || v === 'cut' || v === 'gone';
 export const isSession = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(v);
 export const isPlayer = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(v);
 
@@ -133,4 +142,34 @@ export function results(m: Match, winner: string | null, held: Map<string, Tally
 		player: s.player,
 		tally: applied(now(s), now(s === m.one ? two : m.one).rating, winner === s.player),
 	}));
+}
+
+/**
+ * Who abandoned a match ruled for `winner`, or null: the loser who left it or closed the app, or who never came back while
+ * the other saw them go. Their own connection failing is no abandon (the match stays lost); nor is anything in a match
+ * counted for nobody.
+ */
+export function abandoner(m: Match, winner: string | null): string | null {
+	const two = m.two;
+	if (!winner || !two) return null;
+	const loser = winner === m.one.player ? two : m.one;
+	const stayer = loser === m.one ? two : m.one;
+	if (loser.how === 'left' || loser.how === 'closed') return loser.player;
+	return !loser.word && stayer.how === 'gone' ? loser.player : null;
+}
+
+/** How long rated play closes after the n-th abandon of a week: 30 min at the 3rd, 2 h at the 4th, 24 h from the 5th. */
+export function closesFor(n: number): number {
+	return n >= 5 ? 24 * 3600_000 : n === 4 ? 2 * 3600_000 : n === 3 ? 30 * 60_000 : 0;
+}
+
+/** A player's abandons of the last week and until when rated play stays closed (0: open), from their abandons' times. */
+export function fairPlay(times: number[], now: number): { abandons: number; closedUntil: number } {
+	const sorted = [...times].sort((a, b) => a - b);
+	let closedUntil = 0;
+	sorted.forEach((t, i) => {
+		const n = sorted.slice(0, i + 1).filter((u) => u > t - ABANDON_WINDOW_MS).length;
+		closedUntil = Math.max(closedUntil, t + closesFor(n));
+	});
+	return { abandons: sorted.filter((t) => t > now - ABANDON_WINDOW_MS).length, closedUntil: closedUntil > now ? closedUntil : 0 };
 }

@@ -1,5 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { ALONE_MS, applied, delta, disputed, type Match, parseTally, results, ruling, seeded, STALE_MS, type Tally } from './ratedMatch.ts';
+import {
+	abandoner, ALONE_MS, applied, closesFor, delta, disputed, fairPlay, type Match, parseTally, results, ruling, seeded, STALE_MS, type Tally,
+} from './ratedMatch.ts';
 
 const T = (rating: number, games = 20): Tally => ({ rating, games, wins: 0, losses: 0, best: rating });
 
@@ -95,4 +97,34 @@ Deno.test('a tally out of range is refused', () => {
 	assertEquals(parseTally({ rating: -1, games: 3, wins: 2, losses: 1, best: 1040 }), null);
 	assertEquals(parseTally({ rating: 1000, games: 1.5, wins: 2, losses: 1, best: 1040 }), null);
 	assertEquals(parseTally(null), null);
+});
+
+Deno.test('an abandon is leaving, closing the app or never coming back; a cut of its own is none', () => {
+	const m = match();
+	m.one.word = 'won';
+	m.one.how = 'gone';
+	assertEquals(abandoner(m, 'aaaaaaaa'), 'bbbbbbbb', 'never came back while the other saw them go');
+	m.two!.word = 'lost';
+	m.two!.how = 'cut';
+	assertEquals(abandoner(m, 'aaaaaaaa'), null, 'their own connection failed: lost, no abandon');
+	m.two!.how = 'left';
+	assertEquals(abandoner(m, 'aaaaaaaa'), 'bbbbbbbb', '« Quitter quand même »');
+	m.two!.how = 'closed';
+	assertEquals(abandoner(m, 'aaaaaaaa'), 'bbbbbbbb', 'the app closed, said at the next launch');
+	assertEquals(abandoner(m, null), null, 'counted for nobody: no abandon');
+	m.one.how = 'played';
+	m.two!.how = 'played';
+	assertEquals(abandoner(m, 'aaaaaaaa'), null, 'played out');
+	assertEquals(abandoner(match({ two: null }), 'aaaaaaaa'), null);
+});
+
+Deno.test('rated play closes 30 min at the 3rd abandon of a week, 2 h at the 4th, 24 h from the 5th', () => {
+	const H = 3600_000, D = 24 * H;
+	assertEquals([1, 2, 3, 4, 5, 9].map(closesFor), [0, 0, 30 * 60_000, 2 * H, D, D]);
+	assertEquals(fairPlay([], 0), { abandons: 0, closedUntil: 0 });
+	assertEquals(fairPlay([0, H], 2 * H), { abandons: 2, closedUntil: 0 }, 'two: a warning only');
+	assertEquals(fairPlay([0, H, 2 * H], 2 * H + 1), { abandons: 3, closedUntil: 2 * H + 30 * 60_000 });
+	assertEquals(fairPlay([0, H, 2 * H], 3 * H), { abandons: 3, closedUntil: 0 }, 'open again after 30 min');
+	assertEquals(fairPlay([0, H, 3 * H, 4 * H], 4 * H + 1).closedUntil, 6 * H, 'the 4th: 2 h');
+	assertEquals(fairPlay([0, 8 * D, 8 * D + H], 8 * D + H + 1), { abandons: 2, closedUntil: 0 }, 'a week rolls the first away');
 });
