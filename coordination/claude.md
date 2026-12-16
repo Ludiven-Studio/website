@@ -4798,3 +4798,17 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 12:29 : commité et poussé à la demande de l'utilisateur : mon fichier (public/jeux/petanque/version.json) et cette
   section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-16 — Pétanque Game : politique de confidentialité, serveur de rencontres et serveur des parties classées (branche pg-privacy-1031) (session PetanqueGame)
+- Statut : en cours (2026-12-16T14:16+01:00). Demande de l'utilisateur : Producer : texte de la politique pour le
+  serveur de rencontres (version A) et rated-match, 5 langues, sans pousser main
+- Réservations actives : `src/pages/petanque-game/confidentialite.astro`,
+  `src/pages/{en,es,de,it}/petanque-game/confidentialite.astro` (worktree pg-privacy-1031).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 14:23 : Commité sur la branche pg-privacy-1031 et poussé (branche seulement, pas main) ; astro check 0 erreur. Mise
+  en ligne sur la phrase de Raphaël.
+- 19:24 : Phrase de Raphaël tapée dans la session Pétanque Game : « Pousse la politique de confidentialité de Pétanque
+  Game avec le serveur de rencontres ». Branche rebasée sur main (fc53ce76). Lancement de astro check puis du build
+  complet dans le worktree pg-privacy-1031 (écrit son dist/, .astro/, public/vendor/)…
+- 19:27 : build complet OK (279 pages, precache et liens OK) ; commité et poussé sur main à la demande de l'utilisateur
+  (phrase tapée dans la session) : mes 5 pages et cette section seulement. Statut : terminé. Réservations libérées.
