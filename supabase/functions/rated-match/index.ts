@@ -15,7 +15,8 @@
 // again the ranking lines Unity did not take, at most every SWEEP_MS per worker.
 //
 // Deploy:  supabase functions deploy rated-match --no-verify-jwt, on the stats server as matchmaker (Raphaël's sentence)
-// Tables:  migrations/20261216090000_rated_matches.sql then 20261216170000_rated_harden.sql, applied first
+// Tables:  migrations/20261216090000_rated_matches.sql, 20261216170000_rated_harden.sql, 20261216180000_rated_disputes.sql,
+//          applied first
 // Tests:   supabase/tests/rated_apply_test.sql and rated_apply_race.sh, on a throwaway Postgres
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file)
 
@@ -23,7 +24,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
 import {
-	ALONE_MS, BOARDS, isMode, isPlayer, isSession, isWord, LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results,
+	ALONE_MS, BOARDS, disputed, isMode, isPlayer, isSession, isWord, LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results,
 	ruling, type Side, STALE_MS, type Tally, type Word,
 } from '../_shared/ratedMatch.ts';
 
@@ -180,6 +181,8 @@ async function rule(session: string, now: number): Promise<boolean> {
 		}), 'apply') as string;
 		if (said === 'retry') continue;
 		if (said === 'ruled') {
+			// Counted for nobody, and against both in rated_disputes, which the fair-play pass reads (Raphaël's B3, 16/12).
+			if (disputed(m)) console.warn('rated-match dispute', session);
 			for (const { player } of rows) {
 				try {
 					await syncLine(player, r.mode);
@@ -254,6 +257,8 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 			continue; // the other phone's start came in between
 		}
 		if (r.one_player === player || r.two_player === player) return json({ ok: true });
+		// Ruled already (counted for nobody: this start came too late), so no second side joins it.
+		if (r.ruled_at) return json({ ok: true });
 		if (r.two_player || r.other !== player || b.other !== r.one_player || r.mode !== b.mode) throw new Refused('not this match', 409);
 		must(await db.from('rated_matches').update({ two_player: player, two_tally: tally, two_theirs: theirs, two_nick: nick })
 			.eq('session', b.session).is('two_player', null), 'second start');

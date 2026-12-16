@@ -1,4 +1,5 @@
--- rated_apply and rated_expire on a throwaway database (migrations 20261216090000 and 20261216170000 applied):
+-- rated_apply, rated_expire and rated_disputes on a throwaway database (migrations 20261216090000, 20261216170000 and
+-- 20261216180000 applied):
 -- psql -v ON_ERROR_STOP=1 -f supabase/tests/rated_apply_test.sql. Each check raises on failure.
 
 create or replace function pg_temp.expect(got text, want text, what text) returns void language plpgsql as $$
@@ -49,6 +50,19 @@ select pg_temp.expect(public.rated_apply('s3xxxx', 'pD0000', now(), '{"one":"won
 -- Nobody won: ruled with no rating moved.
 select pg_temp.expect(public.rated_apply('s3xxxx', null, now(), '{"one":"won","two":"won","two_player":"pE0000"}', '[]'), 'ruled', 'nobody');
 select pg_temp.expect((select count(*)::text from public.ratings where player in ('pD0000', 'pE0000')), '0', 'no rating for nobody');
+
+-- Disputes (20261216180000): both said they won in s3, so D and E count one each; an agreed match counts none.
+select pg_temp.expect((select string_agg(player || ' ' || disputes || ' ' || flagged, ', ' order by player) from public.rated_disputes),
+	'pD0000 1 false, pE0000 1 false', 'one dispute each');
+insert into public.rated_matches (session, mode, one_player, other, one_tally, one_theirs, one_word, one_word_at,
+	two_player, two_tally, two_theirs, two_word, two_word_at, ruled_at)
+values ('s7xxxx', 'short', 'pD0000', 'pF0000', '{}', 1000, 'won', now(), 'pF0000', '{}', 1000, 'void', now(), now()),
+	('s8xxxx', 'short', 'pG0000', 'pD0000', '{}', 1000, 'lost', now(), 'pD0000', '{}', 1000, 'lost', now(), now()),
+	('s9xxxx', 'short', 'pD0000', 'pH0000', '{}', 1000, 'void', now(), 'pH0000', '{}', 1000, 'void', now(), now());
+select pg_temp.expect((select disputes || ' ' || flagged from public.rated_disputes where player = 'pD0000'), '3 true',
+	'a third dispute flags D; both void is no dispute');
+select pg_temp.expect((select count(*)::text from public.rated_disputes where player in ('pA0000', 'pB0000', 'pH0000')), '0',
+	'agreed matches count none');
 
 -- An unknown match: refused.
 select pg_temp.expect(public.rated_apply('nosuch', null, now(), '{}', '[]'), 'retry', 'unknown match');

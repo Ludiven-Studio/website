@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { ALONE_MS, applied, delta, type Match, parseTally, results, ruling, STALE_MS, type Tally } from './ratedMatch.ts';
+import { ALONE_MS, applied, delta, disputed, type Match, parseTally, results, ruling, seeded, STALE_MS, type Tally } from './ratedMatch.ts';
 
 const T = (rating: number, games = 20): Tally => ({ rating, games, wins: 0, losses: 0, best: rating });
 
@@ -32,9 +32,13 @@ Deno.test('both phones agreeing settle it, a disagreement counts for nobody', ()
 	assertEquals(ruling(m, 7), 'aaaaaaaa');
 	m.two!.word = 'won';
 	assertEquals(ruling(m, 7), null, 'both say they won');
+	assertEquals(disputed(m), true, 'counted against both');
 	m.one.word = 'void';
 	m.two!.word = 'void';
 	assertEquals(ruling(m, 7), null, 'a relay down: nobody');
+	assertEquals(disputed(m), false, 'both agree nobody won');
+	m.two!.word = 'won';
+	assertEquals(disputed(m), true, 'one says nobody, the other that it won');
 });
 
 Deno.test('the stayer alone wins once the leaver has been silent ten minutes', () => {
@@ -47,15 +51,15 @@ Deno.test('the stayer alone wins once the leaver has been silent ten minutes', (
 	assertEquals(ruling(m, 1000 + ALONE_MS), 'aaaaaaaa', '« Quitter » said by the leaver, the stayer silent');
 });
 
-Deno.test('a match an older phone never told the server of goes by the one word', () => {
+Deno.test('a match only one phone said it started counts for nobody (B1)', () => {
 	const m = match({ two: null });
 	assertEquals(ruling(m, 1), undefined);
 	m.one.word = 'won';
 	m.one.wordAt = 1;
-	assertEquals(ruling(m, 1), 'aaaaaaaa');
-	const r = results(m, 'aaaaaaaa', new Map());
-	assertEquals(r.length, 1, 'only the side the server knows moves');
-	assertEquals(r[0].tally.rating, 1010);
+	assertEquals(ruling(m, 1 + ALONE_MS - 1), undefined, "the other phone's start may still come");
+	assertEquals(ruling(m, 1 + ALONE_MS), null, 'an older version on the other side: nobody');
+	assertEquals(results(m, 'aaaaaaaa', new Map()), [], 'nothing moves');
+	assertEquals(disputed(m), false);
 });
 
 Deno.test('nothing said in a day: nobody', () => {
@@ -71,6 +75,19 @@ Deno.test('both move from the tallies the server keeps, else from what the phone
 	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1205);
 	assertEquals(r.find((x) => x.player === 'bbbbbbbb')!.tally.rating, 995, 'against the 1200 the server holds');
 	assertEquals(results(m, null, held), [], 'nobody won: nothing moves');
+});
+
+Deno.test("a first rating is the phone's, within 1000 ± 300, its counts kept (B2)", () => {
+	assertEquals(seeded({ rating: 1650, games: 40, wins: 30, losses: 10, best: 1700 }), { rating: 1300, games: 40, wins: 30, losses: 10, best: 1300 });
+	assertEquals(seeded({ rating: 520, games: 12, wins: 2, losses: 10, best: 1000 }), { rating: 700, games: 12, wins: 2, losses: 10, best: 1000 });
+	assertEquals(seeded(T(1100, 3)), T(1100, 3), 'within the span: as the phone said');
+	const m = match();
+	m.one.tally = T(1800, 40);
+	const r = results(m, 'aaaaaaaa', new Map());
+	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1303, 'from 1300, K 20, against 1000');
+	assertEquals(r.find((x) => x.player === 'bbbbbbbb')!.tally.rating, 997, 'against the seeded 1300, not the 1800 said');
+	const kept = results(m, 'aaaaaaaa', new Map([['aaaaaaaa', T(1800, 40)]]));
+	assertEquals(kept.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1800, "then the server's only: 1800 against 1000 moves nothing");
 });
 
 Deno.test('a tally out of range is refused', () => {

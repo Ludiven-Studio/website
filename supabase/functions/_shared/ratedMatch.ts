@@ -6,6 +6,8 @@ export const START = 1000, PROVISIONAL = 10, K_NEW = 40, K_SETTLED = 20, FLOOR =
 /** One side's word alone counts once the other has said nothing for this long; a match nobody ended is dropped. */
 export const ALONE_MS = 10 * 60_000, STALE_MS = 24 * 3600_000;
 export const MAX_RATING = 5000, MAX_GAMES = 100_000;
+/** A player's first rating on the server, taken once from their phone, stays within START ± SEED_SPAN (Raphaël's B2, 16/12). */
+export const SEED_SPAN = 300;
 
 export type Mode = 'short' | 'classic';
 export type Word = 'won' | 'lost' | 'void';
@@ -82,16 +84,29 @@ function winnerBy(side: Side, other: string): string | null {
 	return side.word === 'won' ? side.player : side.word === 'lost' ? other : null;
 }
 
+/** Both phones said, and not the same winner: counted for nobody, and counted against both (the rated_disputes view). */
+export function disputed(m: Match): boolean {
+	const { one, two } = m;
+	return !!two && !!one.word && !!two.word && winnerBy(one, two.player) !== winnerBy(two, one.player);
+}
+
+/** A first rating as the server takes it from a phone: within START ± SEED_SPAN, its counts kept (Raphaël's B2, 16/12). */
+export function seeded(t: Tally): Tally {
+	const rating = Math.min(START + SEED_SPAN, Math.max(START - SEED_SPAN, t.rating));
+	return { ...t, rating, best: Math.max(rating, Math.min(START + SEED_SPAN, t.best)) };
+}
+
 /**
  * What the match comes to at `now`: undefined while it waits, else the winner's Unity id, or null for nobody.
  * Both phones agreeing settle it; a disagreement counts for nobody; one word alone counts once the other has been silent
- * ALONE_MS (an app killed while losing); a match only one phone told the server of (an older version on the other side)
- * goes by that phone's word at once; nothing said in STALE_MS, nobody.
+ * ALONE_MS (an app killed while losing). A match only one phone said it started (an older version on the other side)
+ * counts for nobody (Raphaël's B1, 16/12), once the other's start has had ALONE_MS to come; nothing said in STALE_MS,
+ * nobody.
  */
 export function ruling(m: Match, now: number): string | null | undefined {
 	const { one, two } = m;
 	if (!two) {
-		if (one.word) return winnerBy(one, m.other);
+		if (one.word) return now - (one.wordAt ?? now) < ALONE_MS ? undefined : null;
 		return now - m.startedAt >= STALE_MS ? null : undefined;
 	}
 	if (one.word && two.word) {
@@ -107,18 +122,15 @@ export function ruling(m: Match, now: number): string | null | undefined {
 }
 
 /**
- * Each side the server knows the tally of, after the match: `held` the tallies it keeps (a player's first rated match
- * starts from what their phone said). Only the sides that told the server of the match move. Empty when nobody won.
+ * Both sides' tallies after the match: `held` the tallies the server keeps; a player's first rated match starts from what
+ * their phone said, seeded. Empty when nobody won, or when only one phone said it started.
  */
 export function results(m: Match, winner: string | null, held: Map<string, Tally>): { player: string; tally: Tally }[] {
-	if (winner === null) return [];
-	const sides = m.two ? [m.one, m.two] : [m.one];
-	const now = (s: Side): Tally => held.get(s.player) ?? s.tally;
-	const out: { player: string; tally: Tally }[] = [];
-	for (const s of sides) {
-		const other = s === m.one ? m.two : m.one;
-		const theirs = other ? now(other).rating : s.theirs;
-		out.push({ player: s.player, tally: applied(now(s), theirs, winner === s.player) });
-	}
-	return out;
+	const two = m.two;
+	if (winner === null || !two) return [];
+	const now = (s: Side): Tally => held.get(s.player) ?? seeded(s.tally);
+	return [m.one, two].map((s) => ({
+		player: s.player,
+		tally: applied(now(s), now(s === m.one ? two : m.one).rating, winner === s.player),
+	}));
 }
