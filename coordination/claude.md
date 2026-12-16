@@ -4782,3 +4782,11 @@
   Déploie stats-admin et pousse le site avec la lecture des connexions par jour ») : commit de la branche stats-days
   replacé sur main (4177cb0b), vitest src/lib 888 OK, eslint, deno check, astro check OK ; la fonction répond (OPTIONS
   204, POST sans jeton 401). Seulement ce commit et cette section. Statut : terminé. Réservations libérées.
+
+## 2026-12-16 — Pétanque Game : version.json matchmaking lobby (session PetanqueGame)
+- Statut : en cours (2026-12-16T12:22+01:00). Demande de l'utilisateur : Raphaël : « Remets "matchmaking": "lobby" dans
+  le version.json de Pétanque Game et pousse le site »
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 12:22 : commité et poussé à la demande de l'utilisateur : mon fichier (public/jeux/petanque/version.json) et cette
+  section seulement. Statut : terminé. Réservations libérées.
