@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, purchasesWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -985,6 +985,31 @@ describe('the purchases action', () => {
 		expect(stale.stale).toBeTruthy();
 		expect(stale.staleWhy).toBe('Umami did not answer');
 		expect(stale.purchases).toEqual(good.purchases);
+	});
+
+	it('keeps each past day of ad revenue, reads the gap from 1 November once, then only the report days (16-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const now = new Date('2026-12-16T10:00:00Z');
+		// One dollar a day for each app, 1 Nov - 16 Dec.
+		const every = Array.from({ length: 46 }, (_, i) => new Date(Date.parse('2026-11-01T00:00:00Z') + i * DAY).toISOString().slice(0, 10))
+			.flatMap((date) => [{ date, appName: 'Pétanque Game (Android)', platform: 'android', revenue: 1, impressions: 10 }, { date, appName: 'Pétanque Game (iOS)', platform: 'ios', revenue: 1, impressions: 10 }]);
+		const asked: (string | undefined)[] = [];
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) => {
+			asked.push(since);
+			const from = since ?? new Date(at.getTime() - 29 * DAY).toISOString().slice(0, 10);
+			return every.filter((r) => r.date >= from && r.date <= at.toISOString().slice(0, 10));
+		};
+		const cache = fakeCache();
+		const first = await revenueWithHistory(ENV, fetch, now, cache, read);
+		expect(asked).toEqual([HISTORY_FROM]);
+		// The report starts 17 Nov (29 days back): 1-16 Nov are the kept days, both platforms under one name.
+		expect(first.older).toHaveLength(16);
+		expect(first.older?.every((d) => d.name === 'Pétanque Game' && d.revenue === 2)).toBe(true);
+		expect(first.apps[0].last30).toBe(60);
+		const next = await revenueWithHistory(ENV, fetch, new Date(now.getTime() + DAY), cache, read);
+		expect(asked[1]).toBeUndefined();
+		expect(next.older).toHaveLength(17);
+		expect(next.older?.[0].date).toBe('2026-11-17');
 	});
 
 	it('keeps each past day of purchases, reads the gap from 1 November once, then only the 30 days (16-12-2026)', async () => {

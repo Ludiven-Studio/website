@@ -1073,7 +1073,7 @@ export function revenueSummary(rows, now) {
 }
 
 /** The report rows for those dates: a bearer token from the secret key and refresh token, then every page. */
-export async function levelPlayRows(env, fetchFn, now) {
+export async function levelPlayRows(env, fetchFn, now, { since } = {}) {
 	const auth = await fetchFn(`${LEVELPLAY}/partners/publisher/auth`, {
 		method: 'GET',
 		headers: { secretkey: env.LEVELPLAY_SECRET_KEY, refreshToken: env.LEVELPLAY_REFRESH_TOKEN },
@@ -1086,7 +1086,9 @@ export async function levelPlayRows(env, fetchFn, now) {
 		try { token = JSON.parse(raw).token ?? JSON.parse(raw).access_token ?? ''; } catch { token = ''; }
 	}
 	if (!token) throw new Error('LevelPlay auth: no token');
-	const { startDate, today } = revenueRange(now);
+	const range = revenueRange(now);
+	const today = range.today;
+	const startDate = since && since < range.startDate ? since : range.startDate;
 	// The ad format's breakdown name is not in the docs' examples: try both names seen, then go without the format.
 	for (const extra of [',adFormat', ',adUnits', '']) {
 		try {
@@ -1100,6 +1102,52 @@ export async function levelPlayRows(env, fetchFn, now) {
 }
 
 const PAGE_ROWS = 5000;
+
+const ADS_MONTH = 'ads-';
+const ADS_SPAN = 'ads-span';
+
+/** The revenue summary plus `older`: each app's kept days before the report's first day, since HISTORY_FROM.
+ *  Each complete past day read is kept, one row a month; a gap (none yet, or no read for a month) is read once. */
+export async function revenueWithHistory(env, fetchFn, now, cache, read = levelPlayRows) {
+	const { startDate, today } = revenueRange(now);
+	const get = async (key) => (await Promise.resolve().then(() => cache.get(key)).catch(() => null))?.body ?? null;
+	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).catch(() => undefined);
+	const span = await get(ADS_SPAN);
+	const gapFrom = !span || span.from > HISTORY_FROM ? HISTORY_FROM : span.to < startDate ? span.to : null;
+	const since = gapFrom && gapFrom < startDate ? gapFrom : undefined;
+	const rows = await read(env, fetchFn, now, { since });
+	const data = revenueSummary(rows, now);
+	const parsed = rows.map(readRevenueRow).filter(Boolean);
+	const appName = appNamer(parsed.map((x) => x.name));
+	const perDay = new Map();
+	for (const row of parsed) {
+		const day = perDay.get(row.date) ?? new Map();
+		const name = appName(row.name);
+		day.set(name, (day.get(name) ?? 0) + row.revenue);
+		perDay.set(row.date, day);
+	}
+	const months = new Map();
+	const month = async (m) => {
+		if (!months.has(m)) months.set(m, (await get(`${ADS_MONTH}${m}`)) ?? { days: {} });
+		return months.get(m);
+	};
+	const from = since ?? startDate;
+	for (let t = Date.parse(`${from}T00:00:00Z`); isoDay(t) < today; t += DAY) {
+		const d = isoDay(t);
+		if (d < HISTORY_FROM) continue;
+		(await month(d.slice(0, 7))).days[d] = [...(perDay.get(d) ?? [])].map(([name, revenue]) => ({ name, revenue: round2(revenue) }));
+	}
+	await Promise.all([...months].map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
+	const kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: isoDay(Date.parse(`${today}T00:00:00Z`) - DAY) };
+	await put(ADS_SPAN, kept);
+	const older = [];
+	for (const m of monthsBetween(kept.from, startDate)) {
+		for (const [d, list] of Object.entries((await month(m)).days))
+			if (d < startDate) for (const a of list) if (a.revenue) older.push({ date: d, ...a });
+	}
+	older.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+	return { ...data, older, historyFrom: kept.from };
+}
 
 async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 	const rows = [];
@@ -1144,6 +1192,13 @@ export const HISTORY_FROM = '2026-11-01';
 const BUYS_MONTH = 'buys-';
 const BUYS_SPAN = 'buys-span';
 const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+/** Each month from `from`'s to `to`'s (YYYY-MM), once. */
+const monthsBetween = (from, to) => {
+	const out = [];
+	for (let [y, m] = from.slice(0, 7).split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= to.slice(0, 7); m === 12 ? (y++, m = 1) : m++)
+		out.push(`${y}-${String(m).padStart(2, '0')}`);
+	return out;
+};
 
 /** The last 30 days' purchases, plus `older`: the kept days since HISTORY_FROM. Each complete past day read is kept;
  *  a gap in the kept days (none yet, or no read for a month) is read once from where it starts. A read with errors keeps
@@ -1183,8 +1238,7 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 	// The kept days before the 30 days (and the first day's hours before them), newest first.
 	const older = [];
 	if (kept) {
-		for (let t = Date.parse(`${kept.from.slice(0, 7)}-01T00:00:00Z`); dayOf(t).slice(0, 7) <= first.slice(0, 7); t += 28 * DAY) {
-			const m = dayOf(t).slice(0, 7);
+		for (const m of monthsBetween(kept.from, first)) {
 			for (const [d, list] of Object.entries((await month(m)).days)) {
 				if (d > first) continue;
 				for (const p of list) if (Date.parse(p.at) < startAt) older.push({ ...p, buyer: null });
@@ -1192,8 +1246,7 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 		}
 	}
 	older.sort((a, b) => b.at.localeCompare(a.at));
-	const unique = older.filter((p, i) => i === 0 || p.at !== older[i - 1].at || p.app !== older[i - 1].app || p.item !== older[i - 1].item);
-	return { ...data, from: new Date(startAt).toISOString(), purchases: recent, counted: recent.filter((p) => COUNTED.has(p.kind)).length, older: unique, ...(kept ? { historyFrom: kept.from } : {}) };
+	return { ...data, from: new Date(startAt).toISOString(), purchases: recent, counted: recent.filter((p) => COUNTED.has(p.kind)).length, older, ...(kept ? { historyFrom: kept.from } : {}) };
 }
 export const PURCHASES_DAYS = 30;
 const PURCHASE_PAGE = 100;
@@ -1538,7 +1591,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			if (hit) return json({ ...hit, cached: true });
 			let data;
 			try {
-				data = revenueSummary(await levelPlayRows(env, fetchFn, at), at);
+				data = await revenueWithHistory(env, fetchFn, at, cache);
 			} catch (e) {
 				return lastGood(REVENUE_KEY, json({ error: 'LevelPlay did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}

@@ -112,7 +112,12 @@ export interface Revenue {
 	to: string;
 	total: { month: number; last30: number; days: RevenueDay[]; networks?: RevenueNetwork[] };
 	apps: RevenueApp[];
+	/** Kept days before the report's first day, since historyFrom, per app. */
+	older?: { date: string; name: string; revenue: number }[];
+	historyFrom?: string;
 	cached?: boolean;
+	stale?: string;
+	staleWhy?: string;
 }
 
 export type PurchaseKind = 'real' | 'unchecked' | 'tester' | 'promo' | 'dev' | 'beta';
@@ -270,12 +275,13 @@ export function readRevenueRow(row: unknown): { date: string; key: string; name:
 export function adFormat(v: unknown): string;
 export const NETWORK_NAMES: Record<string, string>;
 export function revenueSummary(rows: unknown[], now: Date): Revenue;
-export function levelPlayRows(env: StatsEnv, fetchFn: typeof fetch, now: Date): Promise<unknown[]>;
+export function levelPlayRows(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?: { since?: string }): Promise<unknown[]>;
 export const PURCHASES_KEY: string;
 export const PURCHASES_DAYS: number;
 export const COUNTED: Set<string>;
 export function purchaseKind(props: Map<string, string>, hostname?: string): PurchaseKind;
 export function readPurchase(entry: unknown, app: string): (Omit<Purchase, 'buyer'> & { props: Map<string, string> }) | null;
+export function revenueWithHistory(env: StatsEnv, fetchFn: typeof fetch, now: Date, cache: Cache, read?: (env: StatsEnv, fetchFn: typeof fetch, now: Date, opts: { since?: string }) => Promise<unknown[]>): Promise<Revenue>;
 export function recentPurchases(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?: { since?: number }): Promise<Purchases>;
 /** One app's count of people there right now: app-presence's phones (6 min) or Umami's active visitors (5 min). */
 export interface LiveApp { name: string; live: number | null; source: 'presence' | 'umami'; minutes: number; umami?: number | null }

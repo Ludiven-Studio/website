@@ -107,6 +107,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		const app = appOf(a.name);
 		for (const d of a.days) if (d.revenue) add('ads', d.date, app, d.revenue, revenue!.currency, d.revenue, revenue!.currency);
 	}
+	for (const d of revenue?.older ?? []) add('ads', d.date, appOf(d.name), d.revenue, revenue!.currency, d.revenue, revenue!.currency);
 	for (const l of sold.lines) add(l.store, l.date, l.app, l.net, 'EUR', l.ttc, 'EUR');
 	for (const c of sold.unconverted) missing.add(c);
 
