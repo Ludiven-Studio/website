@@ -85,8 +85,8 @@ const TUG_BACK_CURVE = Array.from({ length: 21 }, (_, i) => {
 });
 /** The line test's rules, to switch between on its page. */
 const LINE_RULES = [
-	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme aujourd'hui" },
-	{ key: 'stack', label: "Ligne · s'empile", hint: "une ligne ou une colonne suit le doigt, ses gemmes s'empilent au mur · un coffre toutes les 30 gemmes · sans limite de coups" },
+	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme dans la 1.4.0" },
+	{ key: 'stack', label: "Ligne · s'empile", hint: "une ligne ou une colonne suit le doigt, ses gemmes s'empilent au mur ; pleine, elle tourne · un coffre toutes les 30 gemmes · sans limite de coups" },
 ] as const;
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
@@ -538,8 +538,8 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	// The line rule, on a test link only (Raphaël, 2026-12-16): one row or column follows the finger, its gems
 	// stacking at the wall, and stops where the finger lets go.
 	const [lineTest] = useState(() => new URLSearchParams(location.search).get('glisse') === 'ligne');
-	// What the line test tries, switched on the page: today's whole board or a line that stacks (Raphaël, 2026-12-16:
-	// no turning), with a chest every 30 gems, no move limit and 1 to 3 gems dropped at the centre.
+	// What the line test tries, switched on the page: today's whole board or a line that stacks, turning only when full
+	// (Raphaël, 2026-12-17), with 1.4.0's shapes, a chest every 30 gems, no move limit and 0 to 3 gems at the centre.
 	const [lineRule, setLineRule] = useState<'board' | 'stack'>('stack');
 	const lineRuleRef = useRef(lineRule);
 	lineRuleRef.current = lineRule;
@@ -928,7 +928,8 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	/* The test boards: the app's night levels or the shape rule's, nothing saved. */
 	const testConfig = useCallback((l: number): EclatsLevelCfg => {
 		const cfg = nightTest ? appNightConfig(l) : eclatsLevels.config(l);
-		if (lineTest && lineRuleRef.current === 'stack') return { ...cfg, chestEvery: 30, limit: 0 };
+		// The line test keeps 1.4.0's shapes (no L bursts), in both its rules.
+		if (lineTest) return { ...cfg, ...STRICT, ...(lineRuleRef.current === 'stack' ? { chestEvery: 30, limit: 0 } : {}) };
 		return shapeTest ? { ...cfg, shapes: 'strict' } : cfg;
 	}, [nightTest, shapeTest, lineTest]);
 	const startNight = useCallback((level: number) => {
@@ -1675,8 +1676,8 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 					{lineTest && lineRule === 'stack' && (
 						<div className="ec-pills" role="group" aria-label="Gemmes au centre à chaque coup">
 							<span className="ec-next-mid">Au centre :</span>
-							{[1, 2, 3].map((k) => (
-								<button key={k} className={`ec-pill ${lineCentre === k ? 'active' : ''}`} aria-pressed={lineCentre === k} onClick={() => { lineCentreRef.current = k; setLineCentre(k); }}>{k} gemme{k > 1 ? 's' : ''}</button>
+							{[0, 1, 2, 3].map((k) => (
+								<button key={k} className={`ec-pill ${lineCentre === k ? 'active' : ''}`} aria-pressed={lineCentre === k} onClick={() => { lineCentreRef.current = k; setLineCentre(k); }}>{k === 0 ? 'aucune' : `${k} gemme${k > 1 ? 's' : ''}`}</button>
 							))}
 						</div>
 					)}
@@ -1788,8 +1789,10 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							<div className="ec-next" aria-label="Prochains blocs">
 								<span>À venir</span>
 								{next.map((a, i) => <ArrivalChip key={i} a={a} />)}
-								<span className="ec-next-mid">au centre</span>
-								<ArrivalChip a={{ kind: 'gem', color: nextCentre(s) }} />
+								{!(lineTest && lineRule === 'stack' && lineCentre === 0) && <>
+									<span className="ec-next-mid">au centre</span>
+									<ArrivalChip a={{ kind: 'gem', color: nextCentre(s) }} />
+								</>}
 							</div>
 						) : (
 							// The row keeps its place once the game is decided, so nothing jumps while the last move plays.

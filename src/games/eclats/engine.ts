@@ -273,8 +273,9 @@ function lines(dir: Dir): number[][] {
 
 /**
  * The line rule (?glisse=ligne, a test): one row (left, right) or column (up, down) moves `steps` cells at most
- * toward dir, its blocks stacking at the wall, the rest of the board staying. `fill`: what arrives after the move,
- * the cells left empty at the line's far end, or only the centre gems.
+ * toward dir, its blocks stacking at the wall, the rest of the board staying. A full line turns instead, what leaves
+ * one end coming back at the other; its rocks and frozen gems stay put. `fill`: what arrives after the move, the
+ * cells left empty at the line's far end, or only the centre gems.
  */
 export interface LineMove {
 	line: number; // the row for left and right, the column for up and down
@@ -283,8 +284,21 @@ export interface LineMove {
 	centre?: number; // gems dropped at the centre after the move: 1 unless set
 }
 
-/** Slide every movable block toward dir, or only a line move's; rocks and frozen gems split a line. True if anything moved. */
+/** A line move's line with no empty cell: it turns rather than stacks. */
+export const lineFull = (s: State, dir: Dir, line: number): boolean => lines(dir)[line].every((i) => s.cells[i]);
+
+/** A full line's cells that turn: all but its rocks and frozen gems, from the wall dir points to. */
+const turning = (s: State, dir: Dir, line: number): number[] => lines(dir)[line].filter((i) => movable(s.cells[i]!));
+
+/** Slide every movable block toward dir, or only a line move's (a full one turns); rocks and frozen gems split a line.
+ * True if anything moved. */
 export function slide(s: State, dir: Dir, move?: LineMove): boolean {
+	if (move && lineFull(s, dir, move.line)) {
+		const slots = turning(s, dir, move.line);
+		const was = slots.map((i) => s.cells[i]);
+		slots.forEach((i, k) => (s.cells[i] = was[(k + move.steps) % slots.length]));
+		return slots.some((i, k) => s.cells[i] !== was[k]);
+	}
 	let moved = false;
 	const all = lines(dir);
 	for (const line of move ? [all[move.line]] : all) {
@@ -311,8 +325,13 @@ export function slide(s: State, dir: Dir, move?: LineMove): boolean {
 
 export const canSlide = (s: State, dir: Dir, move?: LineMove): boolean => slide(cloneState(s), dir, move);
 
-/** How far a line can move at most: past it, a longer drag changes nothing. 0 when it cannot move. */
+/** How far a line can move at most: past it, a longer drag changes nothing (a full line: one turn less one cell).
+ * 0 when it cannot move. */
 export function lineReach(s: State, dir: Dir, line: number): number {
+	if (lineFull(s, dir, line)) {
+		const m = turning(s, dir, line).length;
+		return m > 1 && canSlide(s, dir, { line, steps: 1 }) ? m - 1 : 0;
+	}
 	let write = 0;
 	let most = 0;
 	lines(dir)[line].forEach((i, k) => {

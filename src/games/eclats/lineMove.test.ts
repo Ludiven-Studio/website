@@ -73,4 +73,26 @@ describe('line move', () => {
 		expect(arrive && arrive.t === 'arrive' ? arrive.mids?.length : 0).toBe(3);
 		expect(s.cells.filter((b) => b?.kind === 'gem').length).toBe(7);
 	});
+
+	it('a full row turns, what leaves one end coming back at the other', () => {
+		const s = board(['1231231', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
+		expect(lineReach(s, 'left', 0)).toBe(6);
+		slide(s, 'left', { line: 0, steps: 2 });
+		expect(row(s, 0)).toBe('3123112');
+		slide(s, 'right', { line: 0, steps: 2 });
+		expect(row(s, 0)).toBe('1231231');
+	});
+
+	it('a full row turns around its rock', () => {
+		const s = board(['12R3123', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
+		slide(s, 'right', { line: 0, steps: 1 });
+		expect(row(s, 0)).toBe('31R2312');
+	});
+
+	it('a row with a hole stacks, it does not turn', () => {
+		const s = board(['123.123', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
+		expect(lineReach(s, 'left', 0)).toBe(1);
+		slide(s, 'left', { line: 0, steps: 3 });
+		expect(row(s, 0)).toBe('123123.');
+	});
 });
