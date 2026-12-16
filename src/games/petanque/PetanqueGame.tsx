@@ -7,6 +7,7 @@ import {
 	makeBoule, makeJack, place, stepSim, isSettled, throwVelocity, STANDARD_KIT,
 	type Sim, type Boule, type Impact, type Velocity, type Kit,
 } from './engine';
+import { breathRadius, pointIn, landingOf, aimAt, firstMet } from './breath';
 import {
 	initMatch13, applyJack, applyPlacedJack, applySettled, finishEnd, jackCheck, pointHolder, endScore, other, countNow, edgeGap, TOUCH_GAP,
 	MIN_JACK, MAX_JACK, JACK_LO, JACK_HI, EDGE, BOULES_PER_SIDE, type Match13, type Side, type Played,
@@ -36,7 +37,7 @@ import { loadEquipped, modelOf, kitOf, otherLook, decorOf, jackColorOf, type Equ
 import { platformOf, gameStore, gameHref, type GameAd, type Platform, type PromoSpot } from './promo';
 import { usePointerDrag } from '../usePointerDrag';
 import { isTypingTarget } from '../../lib/keyboard';
-import { trackGame, trackEvent } from '../../lib/analytics';
+import { trackGame as trackGameRaw, trackEvent as trackEventRaw } from '../../lib/analytics';
 import { withExpert } from '../../lib/difficulty';
 import { useLevels } from '../../lib/useLevels';
 import { usePlayClock } from '../../lib/usePlayClock';
@@ -53,6 +54,11 @@ import Celebration, { useCelebration } from '../../components/Celebration';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
 import ShopPanel from './ShopPanel';
+
+// Test aim (?visee=cercle): no sway, a breathing circle times the release (breath.ts); nothing saved, ranked or counted.
+const VISEE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('visee') === 'cercle';
+const trackGame: typeof trackGameRaw = (...a) => { if (!VISEE) trackGameRaw(...a); };
+const trackEvent: typeof trackEventRaw = (...a) => { if (!VISEE) trackEventRaw(...a); };
 
 /* =====================================================
    PETANQUE — React island, 3D pitch (three.js).
@@ -589,6 +595,9 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 	const aimLoftRef = useRef(LOFT_0);
 	const aimDirtyRef = useRef(false);
 	const swayRef = useRef<{ t0: number; amp: number; phase: number; turn0: number } | null>(null); // set while the pad is held
+	const breathMeshRef = useRef<THREE.Mesh[]>([]);
+	// The circle's centre and the body met, kept while the throw is the same: the circle breathes each frame, the aim holds.
+	const breathAimRef = useRef<{ key: string; land: { x: number; y: number } | null; met: { x: number; y: number; r: number } | null } | null>(null);
 	const viewPitchRef = useRef(0.55);
 	const pinchRef = useRef(false); // a second finger voids the gesture, it never aims
 	/* Where the eye stands. `zoom` is a 0-1 dial, not metres: at 1 the eye has walked to ZOOM_DIST
@@ -911,6 +920,8 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 		killMesh(g.arcAir); killMesh(g.arcRoll);
 		g.arcAir = g.arcRoll = null;
 		g.marker.visible = false;
+		for (const k of breathMeshRef.current) killMesh(k);
+		breathMeshRef.current = [];
 	}, []);
 
 	/** Back to the throwing view, feet at the circle, aim straight. Every mode entry runs this: a
@@ -1336,8 +1347,23 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 
 	const throwFromAim = useCallback(() => {
 		const m = matchRef.current;
-		const h = aimHeading();
-		const v = withSpin(throwVelocity(h.x, h.y, aimSpeed(), aimLoft()));
+		let h = aimHeading(), speed = aimSpeed();
+		const sw = swayRef.current, s = simRef.current;
+		if (VISEE && sw && s) {
+			// Lands at a random point of the breathing circle as it is now: tight is precise.
+			const from = m.circle, loft = aimLoft(), asJack = m.phase === 'throw-jack';
+			const mk = (c: Sim) => place(c.t, asJack ? makeJack(from.x, from.y) : makeBoule(from.x, from.y, m.turn, c.kits?.[m.turn]));
+			const fly = (yaw: number, sp: number) =>
+				landingOf(s, withSpin(throwVelocity(Math.sin(yaw) * m.dir, Math.cos(yaw) * m.dir, sp, loft)), mk);
+			const centre = fly(aimYawRef.current, speed);
+			if (centre) {
+				const o = pointIn(breathRadius((performance.now() - sw.t0) / 1000).r, Math.random(), Math.random());
+				const a = aimAt(from, aimYawRef.current, speed, m.dir, { x: centre.x + o.dx, y: centre.y + o.dy }, fly);
+				h = { x: Math.sin(a.yaw) * m.dir, y: Math.cos(a.yaw) * m.dir };
+				speed = a.speed;
+			}
+		}
+		const v = withSpin(throwVelocity(h.x, h.y, speed, aimLoft()));
 		swayRef.current = null;
 		spinRef.current = 0;
 		setSpin(0);
@@ -1657,7 +1683,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 			// A level is a match against the AI; an online win must never bank one.
 			if (lvActiveRef.current && !onlineRef.current) {
 				const conceded = done.scores[other(me)];
-				lvFinishRef.current({ won: win, score: targetRef.current - conceded, stat: conceded });
+				if (!VISEE) lvFinishRef.current({ won: win, score: targetRef.current - conceded, stat: conceded });
 			}
 			trackGame(gameId, win ? 'game_won' : 'game_over',
 				onlineRef.current ? { mode: 'en-ligne' }
@@ -1966,7 +1992,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 
 	const startOnlineMatch = useCallback((resume?: OnlineResume) => {
 		const net = netRef.current;
-		if (!net || startedOnlineRef.current) return;
+		if (!net || startedOnlineRef.current || VISEE) return;
 		startedOnlineRef.current = true;
 		onlineRef.current = true;
 		// Host is side 0, which is also the side initMatch13 gives the first jack to.
@@ -2355,7 +2381,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 				: lvActiveRef.current ? levelSkillRef.current : DIFFS[diffRef.current].skill;
 			// A heavy or big boule is harder to hold steady: the make widens the hand's sway.
 			const hand = simRef.current?.kits?.[mySideRef.current].aim ?? 1;
-			swayRef.current = { t0: performance.now(), amp: swayAmp(skill) * hand, phase: Math.random() * Math.PI * 2, turn0: Math.random() * Math.PI * 2 };
+			swayRef.current = { t0: performance.now(), amp: VISEE ? 0 : swayAmp(skill) * hand, phase: Math.random() * Math.PI * 2, turn0: Math.random() * Math.PI * 2 };
 			setArmed(true);
 			aimDirtyRef.current = true;
 			return;
@@ -2704,6 +2730,8 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 		killMesh(g.arcAir); killMesh(g.arcRoll);
 		g.arcAir = g.arcRoll = null;
 		g.marker.visible = false;
+		for (const k of breathMeshRef.current) killMesh(k);
+		breathMeshRef.current = [];
 		const m = matchRef.current;
 		if (statusRef.current !== 'aim' || m.turn !== mySideRef.current || viewRef.current !== 'jeu'
 			|| powerRef.current < 0.06) return;
@@ -2712,8 +2740,8 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 		const h = aimHeading();
 		const v = withSpin(throwVelocity(h.x, h.y, aimSpeed(), aimLoft()));
 		const from = m.circle;
-		const pred = predictThrow(s, from, v, (c) =>
-			place(c.t, asJack ? makeJack(from.x, from.y) : makeBoule(from.x, from.y, m.turn, c.kits?.[m.turn])));
+		const mk = (c: Sim) => place(c.t, asJack ? makeJack(from.x, from.y) : makeBoule(from.x, from.y, m.turn, c.kits?.[m.turn]));
+		const pred = predictThrow(s, from, v, mk);
 
 		// What it meets first in the air colours the path (Pétanque Game): the player lets go as it shows.
 		const tint = pathTint(pred, m.turn);
@@ -2728,6 +2756,30 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 			g.marker.position.y += 0.012;
 			(g.marker.material as THREE.MeshBasicMaterial).color.setHex(tint);
 			g.marker.visible = true;
+		}
+		const sw = swayRef.current;
+		if (!sw) breathAimRef.current = null;
+		if (VISEE && sw) {
+			// The circle is white, never the path's tint: the path says what it meets, the circle how precise.
+			g.marker.visible = false;
+			const add = (mesh: THREE.Mesh) => { g.scene.add(mesh); breathMeshRef.current.push(mesh); };
+			const key = `${v.vx},${v.vy},${v.vz},${v.spin ?? 0},${s.bs.length}`;
+			let aim = breathAimRef.current;
+			if (aim?.key !== key) aim = breathAimRef.current = { key, land: landingOf(s, v, mk), met: firstMet(s, v, mk) };
+			const c = aim.land;
+			if (c) {
+				const { r, pulse } = breathRadius((performance.now() - sw.t0) / 1000);
+				add(groundRing(s.t, c.x, c.y, r, 0xffffff, 0.012, 0.95));
+				// At its tightest a halo runs out of it and fades: the moment to let go.
+				if (pulse != null) add(groundRing(s.t, c.x, c.y, r + 0.04 + 0.12 * pulse, 0xffffff, 0.016, 0.8 * (1 - pulse)));
+			}
+			const tg = aim.met;
+			if (tg) {
+				// Just outside the body's own halo, which keeps its size on screen: else the halo hides it.
+				const at = new THREE.Vector3(wx(tg.x), heightAt(s.t, tg.x, tg.y), wz(tg.y));
+				const rr = haloRadius(at.distanceTo(g.camera.position), g.camera.fov, HALO_PER_M, haloFloorFor(HALO_MIN_R, g.camera.fov));
+				add(groundRing(s.t, tg.x, tg.y, rr * 1.35, 0xffffff, rr * 0.2, 0.95));
+			}
 		}
 	}, [aimHeading, aimLoft, aimSpeed, withSpin]);
 
@@ -3134,7 +3186,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 		if (!event && (params.has('defi') || params.get('mode') === 'defi' || params.get('mode') === 'daily')) return;
 		layPreview(); // the place, alive, while the ladder answers (see PREVIEW_SEED)
 		const saved = loadResume(resumeKey);
-		if (saved) { void resumeOnline(saved); return; }
+		if (saved && !VISEE) { void resumeOnline(saved); return; }
 		// An event page has no ladder: straight into a free game.
 		if (event) { newGame('moyen'); return; }
 		void lv.resume().then((next) => { if (next != null) startLevel(next); else newGame('moyen'); });
@@ -3605,7 +3657,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 								levelsFromRef.current = daily ? 'daily' : mpPhase !== 'off' ? 'online' : 'free';
 								setDaily(false); dailyRef.current = null; resetOnline(); lv.enter();
 							}}
-							showOnline={multiplayerAvailable()}
+							showOnline={multiplayerAvailable() && !VISEE}
 							onlineActive={mpPhase !== 'off'}
 							onOnline={enterOnline}
 							lang={lang}
@@ -3621,6 +3673,7 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 						) : (
 							lv.active && !lv.menu && <span className="pe-stat">🎯 {t.level} {lv.level}</span>
 						)}
+						{VISEE && <span className="pe-stat pe-teststat" role="status">Test : visée au cercle · rien n’est enregistré</span>}
 					</div>
 					<div className="pe-hud-actions">
 						{/* Only what a match in progress needs: opponent and ground live on the card that
@@ -4103,14 +4156,14 @@ export default function PetanqueGame({ gameId, event, gameAd }: { gameId: string
 			    away from a free match too. Laid inline, it took a band of the screen under the pitch. */}
 			{!event && (
 				<LeaderboardCorner game={LB_ID(gameId)} metric="time" format={fmtPacked} side="right" lang={lang} actions
-					submitValue={daily && dailyDone && dailyScore != null ? dailyScore : undefined} />
+					submitValue={daily && dailyDone && dailyScore != null && !VISEE ? dailyScore : undefined} />
 			)}
 
 			{event && (
 				<LeaderboardCorner game={eventLbId} metric="time" format={fmtEvent} side="right" lang={lang}
 					source={eventSource}
 					event={eventBoard}
-					submitValue={daily && dailyDone && dailyScore != null ? dailyScore : undefined} />
+					submitValue={daily && dailyDone && dailyScore != null && !VISEE ? dailyScore : undefined} />
 			)}
 
 			<p className="pe-help">{t.help(daily, STATIONS, match.target)}</p>
@@ -4152,6 +4205,7 @@ const CSS = `
 .pe-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; background: #7fb4dd; }
 
 /* Fullscreen means the PITCH is fullscreen: the HUD floats over it and costs no pixel of ground. */
+.pe-teststat { max-width: 150px; font-size: 12px; line-height: 1.25; border-radius: 10px; }
 .game-page.gf-full:has(.pe-root) { padding: 0; }
 .game-page.gf-full .pe-root { max-width: none; width: 100%; height: 100%; }
 .game-page.gf-full .pe-help { display: none; }
