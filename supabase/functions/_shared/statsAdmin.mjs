@@ -1139,6 +1139,62 @@ async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 // properties through Umami's event-data list (Umami 3, newest first). The buyer is the Umami session (one device,
 // salted anew each month), read from the events list and turned into « 1, 2, 3… » here: no id leaves the function.
 export const PURCHASES_KEY = 'purchases';
+// Purchases older than the 30 days read each time: every past UTC day is kept once, a row a month, from this day on.
+export const HISTORY_FROM = '2026-11-01';
+const BUYS_MONTH = 'buys-';
+const BUYS_SPAN = 'buys-span';
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+
+/** The last 30 days' purchases, plus `older`: the kept days since HISTORY_FROM. Each complete past day read is kept;
+ *  a gap in the kept days (none yet, or no read for a month) is read once from where it starts. A read with errors keeps
+ *  nothing. */
+export async function purchasesWithHistory(env, fetchFn, now, cache, read = recentPurchases) {
+	const end = now.getTime();
+	const startAt = end - PURCHASES_DAYS * DAY;
+	const today = dayOf(end), first = dayOf(startAt);
+	const get = async (key) => (await Promise.resolve().then(() => cache.get(key)).catch(() => null))?.body ?? null;
+	const span = await get(BUYS_SPAN);
+	const gapFrom = !span || span.from > HISTORY_FROM ? HISTORY_FROM : span.to < first ? span.to : null;
+	const since = gapFrom && gapFrom < first ? Date.parse(`${gapFrom}T00:00:00Z`) : undefined;
+	const data = await read(env, fetchFn, now, { since });
+	const all = data.purchases ?? [];
+	const recent = all.filter((p) => Date.parse(p.at) >= startAt);
+	const months = new Map();
+	const month = async (m) => {
+		if (!months.has(m)) months.set(m, (await get(`${BUYS_MONTH}${m}`)) ?? { days: {} });
+		return months.get(m);
+	};
+	let kept = span;
+	if (!data.errors?.length) {
+		// Every complete day this read covered, those without a purchase too.
+		const from = since !== undefined ? gapFrom : dayOf(startAt + DAY);
+		const byDay = new Map();
+		for (const { buyer: _buyer, ...p } of all) byDay.set(p.at.slice(0, 10), [...(byDay.get(p.at.slice(0, 10)) ?? []), p]);
+		for (let t = Date.parse(`${from}T00:00:00Z`); dayOf(t) < today; t += DAY) {
+			const d = dayOf(t);
+			if (d < HISTORY_FROM) continue;
+			(await month(d.slice(0, 7))).days[d] = byDay.get(d) ?? [];
+		}
+		await Promise.all([...months].map(([m, body]) => Promise.resolve().then(() => cache.put(`${BUYS_MONTH}${m}`, body)).catch(() => undefined)));
+		const yesterday = dayOf(Date.parse(`${today}T00:00:00Z`) - DAY);
+		kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: yesterday };
+		await Promise.resolve().then(() => cache.put(BUYS_SPAN, kept)).catch(() => undefined);
+	}
+	// The kept days before the 30 days (and the first day's hours before them), newest first.
+	const older = [];
+	if (kept) {
+		for (let t = Date.parse(`${kept.from.slice(0, 7)}-01T00:00:00Z`); dayOf(t).slice(0, 7) <= first.slice(0, 7); t += 28 * DAY) {
+			const m = dayOf(t).slice(0, 7);
+			for (const [d, list] of Object.entries((await month(m)).days)) {
+				if (d > first) continue;
+				for (const p of list) if (Date.parse(p.at) < startAt) older.push({ ...p, buyer: null });
+			}
+		}
+	}
+	older.sort((a, b) => b.at.localeCompare(a.at));
+	const unique = older.filter((p, i) => i === 0 || p.at !== older[i - 1].at || p.app !== older[i - 1].app || p.item !== older[i - 1].item);
+	return { ...data, from: new Date(startAt).toISOString(), purchases: recent, counted: recent.filter((p) => COUNTED.has(p.kind)).length, older: unique, ...(kept ? { historyFrom: kept.from } : {}) };
+}
 export const PURCHASES_DAYS = 30;
 const PURCHASE_PAGE = 100;
 const PURCHASE_PAGES = 5;
@@ -1189,10 +1245,10 @@ export function readPurchase(entry, app) {
 }
 
 /** Every app's purchases of the last 30 days, newest first; an app that could not be read is named in errors. */
-export async function recentPurchases(env, fetchFn, now) {
+export async function recentPurchases(env, fetchFn, now, { since } = {}) {
 	const { u, sites } = await umamiSites(env, fetchFn);
 	const end = now.getTime();
-	const startAt = end - PURCHASES_DAYS * DAY;
+	const startAt = since ?? end - PURCHASES_DAYS * DAY;
 	const errors = [];
 	const perSite = await Promise.all(sites.map(async (site) => {
 		const name = String(site.name ?? site.domain ?? site.id);
@@ -1358,6 +1414,13 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 	};
 	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
 	// reading, so a burst of clicks never reaches a source.
+	// A read that failed serves the last good copy whatever its age, dated: no page drops to nothing (16-12-2026).
+	const lastGood = async (key, failed) => {
+		const hit = await Promise.resolve().then(() => cache.get(key)).catch(() => null);
+		if (!hit?.body) return failed;
+		const why = await failed.clone().json().then((b) => String(b?.error ?? 'read failed')).catch(() => 'read failed');
+		return json({ ...hit.body, cached: true, stale: hit.fetchedAt, staleWhy: why });
+	};
 	const kept = async (key, minutes, at, refresh) => {
 		const hit = await Promise.resolve().then(() => cache.get(key)).catch(() => null);
 		if (!hit) return null;
@@ -1400,7 +1463,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			try {
 				data = apple ? await appStoreSales(env, fetchFn, at) : await ecbRates(fetchFn, at);
 			} catch (e) {
-				return json({ error: apple ? 'App Store Connect did not answer' : 'ECB did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+				return lastGood(key, json({ error: apple ? 'App Store Connect did not answer' : 'ECB did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}
 			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
@@ -1440,7 +1503,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			try {
 				data = await storeReviews(env, fetchFn, at);
 			} catch (e) {
-				return json({ error: 'the stores did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+				return lastGood(REVIEWS_KEY, json({ error: 'the stores did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}
 			await Promise.resolve().then(() => cache.put(REVIEWS_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
@@ -1454,7 +1517,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			try {
 				data = await playOrders(env, fetchFn, at);
 			} catch (e) {
-				return json({ error: 'Google Play did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+				return lastGood(ORDERS_KEY, json({ error: 'Google Play did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}
 			await Promise.resolve().then(() => cache.put(ORDERS_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
@@ -1477,7 +1540,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			try {
 				data = revenueSummary(await levelPlayRows(env, fetchFn, at), at);
 			} catch (e) {
-				return json({ error: 'LevelPlay did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+				return lastGood(REVENUE_KEY, json({ error: 'LevelPlay did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}
 			await Promise.resolve().then(() => cache.put(REVENUE_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
@@ -1537,7 +1600,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			log,
 		};
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
-			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: recentPurchases, minutes: CACHE_MINUTES }
+			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: CACHE_MINUTES }
 			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: campaignStats, minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
 			: null;
@@ -1553,10 +1616,12 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		try {
 			data = await Promise.race([read.load(env, fetchFn, at), sleep(Math.max(5_000, wallLeft())).then(() => BUSY)]);
 		} catch (e) {
-			return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
+			return lastGood(read.key, json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 		}
-		// Out of time on this worker: a quick refusal the page retries, rather than a 546 that also kills the others.
-		if (data === BUSY) return json({ error: 'busy, try again' }, 503);
+		// Out of time on this worker: the last good copy, else a quick refusal the page retries, rather than a 546.
+		if (data === BUSY) return lastGood(read.key, json({ error: 'busy, try again' }, 503));
+		// Every app failed: nothing read is not « no purchase ».
+		if (read.key === PURCHASES_KEY && data.errors?.length && !data.purchases?.length) return lastGood(read.key, json({ error: 'Umami did not answer', detail: data.errors.join(' | ').slice(0, 200) }, 502));
 		// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
 		if (!data?.pending?.length && !data?.apps?.some?.((a) => a.reading)) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
 		return json({ ...data, cached: false });

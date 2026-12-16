@@ -117,7 +117,7 @@ export interface Revenue {
 
 export type PurchaseKind = 'real' | 'unchecked' | 'tester' | 'promo' | 'dev' | 'beta';
 export interface Purchase { at: string; app: string; item: string; store: string; later: boolean; kind: PurchaseKind; buyer: number | null }
-export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean; /** The page's last good list, kept when this read failed: why it failed. */ stale?: string }
+export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean; /** Kept days before the 30 days, since historyFrom. */ older?: Purchase[]; historyFrom?: string; /** Stale copy: when it dates from (the server) or why the read failed (the page). */ stale?: string; staleWhy?: string }
 
 export interface Cache {
 	get(key: string): Promise<{ body: unknown; fetchedAt: string } | null> | { body: unknown; fetchedAt: string } | null;
@@ -208,6 +208,8 @@ export function readOutcomeTally(
 ): Promise<OutcomeTally>;
 export function outcomesFrom(tallies: OutcomeTally[]): Outcomes;
 export const OUTCOME_DAYS: number;
+export const HISTORY_FROM: string;
+export function purchasesWithHistory(env: StatsEnv, fetchFn: typeof fetch, now: Date, cache: Cache, read?: (env: StatsEnv, fetchFn: typeof fetch, now: Date, opts: { since?: number }) => Promise<Purchases>): Promise<Purchases>;
 export const PART_SPREAD_MINUTES: number;
 export function partSpread(id: string): number;
 export const WALL_MS: number;
@@ -274,7 +276,7 @@ export const PURCHASES_DAYS: number;
 export const COUNTED: Set<string>;
 export function purchaseKind(props: Map<string, string>, hostname?: string): PurchaseKind;
 export function readPurchase(entry: unknown, app: string): (Omit<Purchase, 'buyer'> & { props: Map<string, string> }) | null;
-export function recentPurchases(env: StatsEnv, fetchFn: typeof fetch, now: Date): Promise<Purchases>;
+export function recentPurchases(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?: { since?: number }): Promise<Purchases>;
 /** One app's count of people there right now: app-presence's phones (6 min) or Umami's active visitors (5 min). */
 export interface LiveApp { name: string; live: number | null; source: 'presence' | 'umami'; minutes: number; umami?: number | null }
 export interface Live { generatedAt: string; apps: LiveApp[]; errors: string[]; cached?: boolean }

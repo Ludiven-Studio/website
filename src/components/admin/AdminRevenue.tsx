@@ -69,6 +69,11 @@ function sourceProblem(e: unknown, notSet: string): string {
 	return statsMessage(e);
 }
 
+/** « chiffres du … » when a source's copy is an old one, its read having failed. */
+const staleOf = (...xs: unknown[]): string | null => {
+	const at = xs.map((x) => (x as { stale?: string } | null)?.stale).find(Boolean);
+	return at ? `chiffres du ${clock(at)}, lecture échouée` : null;
+};
 const clock = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
 /** The studio's income in euros: each source this month and over 30 days, a bar per day, then per app. */
@@ -90,7 +95,7 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 	const last = r.days[r.days.length - 1];
 	return (
 		<section className="ak-income">
-			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2>{(seenFailed || seen?.stale) && <Pill tone="warn">total incomplet : achats des applis non relus</Pill>}</header>
+			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2>{(seenFailed || seen?.stale) && <Pill tone="warn">total incomplet : achats des applis non relus</Pill>}{staleOf(ads, orders.data, apple.data) && <Pill tone="warn">{staleOf(ads, orders.data, apple.data)}</Pill>}</header>
 			<div className="ak-tiles">
 				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={eur(month.total)} sub={<>{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
 				<Tile label={`30 derniers jours · ${range(first, last)}`} value={eur(last30.total)} sub={<>{last30.sum}{last30.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />

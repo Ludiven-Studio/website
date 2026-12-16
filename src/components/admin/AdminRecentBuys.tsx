@@ -46,7 +46,8 @@ export function cutLine(store: Store, cut: number, read: StoreCut | null): strin
 
 export function RecentBuys({ sold, months, cuts, read }: { sold: Lines; months: Months; cuts: Cuts; read: Record<Store, StoreCut | null> }) {
 	const [all, setAll] = useState(false);
-	const lines = sold.lines;
+	// The list stays on the last 30 days; the kept older days only feed the months.
+	const lines = sold.lines.filter((l) => Date.parse(`${l.date}T12:00:00Z`) > Date.now() - DAYS * DAY);
 	const shown = all ? lines : lines.slice(0, SHOWN);
 	const newest = lines.length ? Date.parse(lines[0].date) : 0;
 	const week = sumChain(lines.filter((l) => Date.parse(l.date) > newest - 7 * DAY));

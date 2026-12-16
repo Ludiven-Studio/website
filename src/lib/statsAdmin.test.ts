@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, purchasesWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -973,9 +973,44 @@ describe('the purchases action', () => {
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;
 		expect(body.purchases.map((p) => p.app)).toEqual(['Pétanque Game', 'Pétanque Game', 'Pétanque Game', 'Pétanque Game']);
 		expect(body.errors).toEqual(['Pétanque Meet : Umami GET /websites/w-meet/event-data: 500']);
-		const v2 = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fakeUmami(2).fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;
-		expect(v2.purchases).toEqual([]);
-		expect(v2.errors).toHaveLength(2);
+		// Every app failed: not « no purchase » but a failed read, served from the last good copy when there is one.
+		const cache = fakeCache();
+		const v2handle = (fetchFn: typeof fetch, at: Date) => statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => at });
+		const failed = await v2handle(fakeUmami(2).fetchFn, NOW)(post({ action: 'purchases' }));
+		expect(failed.status).toBe(502);
+		const good = await (await v2handle(fakeUmami(3).fetchFn, NOW)(post({ action: 'purchases' }))).json() as Purchases;
+		expect(good.purchases.length).toBeGreaterThan(0);
+		const later = new Date(NOW.getTime() + 3 * 3_600_000);
+		const stale = await (await v2handle(fakeUmami(2).fetchFn, later)(post({ action: 'purchases' }))).json() as Purchases;
+		expect(stale.stale).toBeTruthy();
+		expect(stale.staleWhy).toBe('Umami did not answer');
+		expect(stale.purchases).toEqual(good.purchases);
+	});
+
+	it('keeps each past day of purchases, reads the gap from 1 November once, then only the 30 days (16-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const now = new Date('2026-12-16T10:00:00Z');
+		// One purchase a day at noon, 1 Nov - 16 Dec.
+		const every = Array.from({ length: 46 }, (_, i) => ({ at: new Date(Date.parse('2026-11-01T12:00:00Z') + i * DAY).toISOString(), app: 'Pétanque Game', item: 'coins1', store: 'appstore', later: false, kind: 'real', buyer: 1 }))
+			.reverse() as Purchases['purchases'];
+		const asked: (number | undefined)[] = [];
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: number }) => {
+			asked.push(since);
+			const from = since ?? at.getTime() - 30 * DAY;
+			const purchases = every.filter((p) => Date.parse(p.at) >= from && Date.parse(p.at) <= at.getTime());
+			return { generatedAt: at.toISOString(), from: new Date(from).toISOString(), purchases, counted: purchases.length, buyers: 1, errors: [] };
+		};
+		const cache = fakeCache();
+		const first = await purchasesWithHistory(ENV, fetch, now, cache, read);
+		expect(asked).toEqual([Date.parse(`${HISTORY_FROM}T00:00:00Z`)]);
+		expect(first.purchases).toHaveLength(30);
+		expect(first.purchases.length + (first.older?.length ?? 0)).toBe(45);
+		expect(first.historyFrom).toBe(HISTORY_FROM);
+		// The next day: the 30 days only, the older ones from the kept days.
+		const next = await purchasesWithHistory(ENV, fetch, new Date(now.getTime() + DAY), cache, read);
+		expect(asked[1]).toBeUndefined();
+		expect(next.purchases.length + (next.older?.length ?? 0)).toBe(46);
+		expect(next.older?.every((p) => p.buyer === null)).toBe(true);
 	});
 
 	it('keeps the purchases without a buyer when the events list fails, and asks it nothing without a purchase', async () => {

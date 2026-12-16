@@ -106,7 +106,7 @@ export function inAppLines({ orders, apple, seen, rates, cuts = DEFAULT_CUTS }: 
 			product: s.product || 'Achats intégrés', from: 'report', vatFrom: vat === undefined ? 'estimate' : 'country', commissionFrom: 'report', country: s.country || null,
 		});
 	}
-	for (const b of seen?.purchases ?? []) {
+	for (const b of [...(seen?.purchases ?? []), ...(seen?.older ?? [])]) {
 		const store: Store = b.store === 'appstore' ? 'appstore' : 'play';
 		if (from[store] !== 'apps' || !COUNTED_KINDS.includes(b.kind)) continue;
 		const price = cataloguePrice(b.item);
