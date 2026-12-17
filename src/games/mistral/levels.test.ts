@@ -96,6 +96,13 @@ describe('Mistral levels', () => {
 				for (const [c, d] of s!.path) chain += play(g, b.W, b.H, c, d, undefined, r)!.chain;
 				expect(count(g)).toBe(0);
 				if (r !== 'classique') expect(chain).toBe(lv.chain);
+				// The stored solution, shown step by step on the page, clears the picture in par moves.
+				const steps = lv.sol.match(/[a-z][<>]/g) ?? [];
+				expect(steps.join('')).toBe(lv.sol);
+				expect(steps.length).toBe(lv.par);
+				const h = b.cells.slice();
+				for (const m of steps) expect(play(h, b.W, b.H, b.chars.indexOf(m[0]), m[1] === '<' ? -1 : 1, undefined, r), `${lv.title}: ${m}`).not.toBeNull();
+				expect(count(h)).toBe(0);
 			}, 120_000);
 		}
 

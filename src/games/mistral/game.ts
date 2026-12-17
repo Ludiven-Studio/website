@@ -143,6 +143,10 @@ export function start(root: HTMLElement): void {
 	const cntR = $('.ms-right .ms-count');
 	const win = $('.ms-win');
 	const mute = $<HTMLButtonElement>('.ms-mute');
+	const solbar = $('.ms-solbar');
+	const solText = $('.ms-sol-text');
+	const solPrev = $<HTMLButtonElement>('.ms-sol-prev');
+	const solNext = $<HTMLButtonElement>('.ms-sol-next');
 
 	const saved = load();
 	sfx.on = !saved.mute;
@@ -164,6 +168,10 @@ export function start(root: HTMLElement): void {
 	let flyers: Flyer[] = [];
 	let won = false;
 	let bestChain = 0;
+	// The solution walk-through: the next move to show (-1 when closed), and whether this attempt used it (no stars).
+	let solStep = -1;
+	let solUsed = false;
+	let solMoves: [number, Dir][] = [];
 	const rule = RULE;
 	let s = 30;
 	let cssW = 0;
@@ -176,21 +184,17 @@ export function start(root: HTMLElement): void {
 	const dark = () => document.documentElement.classList.contains('theme-dark');
 
 	// ---------- level list ----------
-	function unlocked(i: number): boolean {
-		return i === 0 || !!saved.done[i - 1] || !!saved.done[i];
-	}
-
+	// Every level is open while the game is tested (Raphaël, 2026-12-17).
 	function renderList(): void {
 		grid.innerHTML = '';
 		LEVELS.forEach((lv, i) => {
 			const d = saved.done[i];
 			const b = document.createElement('button');
 			b.className = 'ms-tile';
-			b.disabled = !unlocked(i);
 			b.dataset.level = String(i + 1);
 			const stars = d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : '';
-			b.innerHTML = `<span class="ms-tile-n">${i + 1}</span><span class="ms-tile-t">${lv.title}</span><span class="ms-tile-s" aria-hidden="true">${stars}</span><span class="ms-tile-b">${d ? `${d.best} coups · par ${lv.par}` : b.disabled ? 'à venir' : `par ${lv.par}`}</span>`;
-			b.setAttribute('aria-label', `Niveau ${i + 1}, ${lv.title}${d ? `, ${d.stars} étoiles, meilleur ${d.best} coups` : ''}${b.disabled ? ', verrouillé' : ''}`);
+			b.innerHTML = `<span class="ms-tile-n">${i + 1}</span><span class="ms-tile-t">${lv.title}</span><span class="ms-tile-s" aria-hidden="true">${stars}</span><span class="ms-tile-b">${d ? `${d.best} coups · par ${lv.par}` : `par ${lv.par}`}</span>`;
+			b.setAttribute('aria-label', `Niveau ${i + 1}, ${lv.title}${d ? `, ${d.stars} étoiles, meilleur ${d.best} coups` : ''}`);
 			b.addEventListener('click', () => open(i));
 			grid.appendChild(b);
 		});
@@ -224,6 +228,8 @@ export function start(root: HTMLElement): void {
 		idColor = Array.from(cells, (c) => (c >= 0 ? PALETTE[chars[c]][0] : ''));
 		hist = [];
 		bestChain = 0;
+		closeSolution();
+		solUsed = false;
 		moves = 0;
 		undos = 0;
 		anim = null;
@@ -297,12 +303,13 @@ export function start(root: HTMLElement): void {
 		anim = null;
 	}
 
-	function gust(d: Dir): void {
-		if (won) return;
+	function gust(d: Dir, fromSol = false): boolean {
+		if (won) return false;
+		if (!fromSol && solStep >= 0) closeSolution();
 		if (sel < 0) {
 			sfx.bonk();
 			say('Choisissez d’abord une couleur.');
-			return;
+			return false;
 		}
 		if (anim) finishAnim();
 		const g = cells.slice();
@@ -315,7 +322,7 @@ export function start(root: HTMLElement): void {
 			shakeDir = d;
 			say(`Rien ne bouge vers la ${d < 0 ? 'gauche' : 'droite'} : cette couleur est calée.`);
 			kick();
-			return;
+			return false;
 		}
 		const mid = cellsOf(nid);
 		const trace: Trace = { frames: [], exits: [], bursts: [] };
@@ -374,6 +381,66 @@ export function start(root: HTMLElement): void {
 			setTimeout(showWin, reduced ? 200 : (animDur * 1000 + 700) / pace);
 		}
 		kick();
+		return true;
+	}
+
+	// ---------- the solution, step by step ----------
+	function openSolution(): void {
+		if (won) return;
+		// It walks from the level's start: a position already changed is set back first.
+		const restarted = moves > 0;
+		if (restarted) reset();
+		solMoves = (LEVELS[li].sol.match(/[a-z][<>]/g) ?? []).map((m) => [chars.indexOf(m[0]), m[1] === '<' ? -1 : 1]);
+		solStep = 0;
+		solUsed = true;
+		trackEvent('mistral:solution', { level: li + 1, rule, restarted });
+		showStep(restarted ? 'La solution repart du début du niveau.' : '');
+	}
+
+	function showStep(lead = ''): void {
+		const n = solMoves.length;
+		solbar.hidden = false;
+		btnL.classList.remove('ms-hint');
+		btnR.classList.remove('ms-hint');
+		if (solStep < n) {
+			const [c, d] = solMoves[solStep];
+			sel = c;
+			chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === c)));
+			(d < 0 ? btnL : btnR).classList.add('ms-hint');
+			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${PALETTE[chars[c]][1]} ${d < 0 ? '← gauche' : '→ droite'}`;
+			hud();
+			draw();
+		} else solText.textContent = `Image défaite en ${n} coups : c'est la par.`;
+		solPrev.disabled = solStep <= 0 || won;
+		solNext.disabled = solStep >= n || won;
+	}
+
+	function solForward(): void {
+		if (solStep < 0 || solStep >= solMoves.length || won) return;
+		sel = solMoves[solStep][0];
+		if (!gust(solMoves[solStep][1], true)) return;
+		solStep++;
+		showStep();
+	}
+
+	function solBack(): void {
+		if (solStep <= 0 || won || !hist.length) return;
+		const h = hist.pop()!;
+		finishAnim();
+		cells = h.cells;
+		ids = h.ids;
+		moves--;
+		solStep--;
+		renderChips();
+		say('Coup repris.');
+		showStep();
+	}
+
+	function closeSolution(): void {
+		solStep = -1;
+		solbar.hidden = true;
+		btnL.classList.remove('ms-hint');
+		btnR.classList.remove('ms-hint');
 	}
 
 	function cellsOf(g: Int16Array): Map<number, number> {
@@ -406,6 +473,7 @@ export function start(root: HTMLElement): void {
 
 	function undo(): void {
 		if (won || !hist.length) return;
+		closeSolution();
 		const h = hist.pop()!;
 		finishAnim();
 		cells = h.cells;
@@ -425,16 +493,23 @@ export function start(root: HTMLElement): void {
 
 	function showWin(): void {
 		const par = LEVELS[li].par;
-		const st = starsFor(moves, par);
-		const prev = saved.done[li];
-		saved.done[li] = { best: prev ? Math.min(prev.best, moves) : moves, stars: Math.max(prev?.stars ?? 0, st) };
-		save(saved);
-		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st, rule });
+		// A level finished with the solution shown earns no star and leaves the saved best alone.
+		const st = solUsed ? 0 : starsFor(moves, par);
+		if (!solUsed) {
+			const prev = saved.done[li];
+			saved.done[li] = { best: prev ? Math.min(prev.best, moves) : moves, stars: Math.max(prev?.stars ?? 0, st) };
+			save(saved);
+		}
+		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st, rule, solution: solUsed });
 		sfx.win();
 		$('.ms-win-stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
-		$('.ms-win-stars').setAttribute('aria-label', `${st} étoile${st > 1 ? 's' : ''} sur 3`);
+		$('.ms-win-stars').setAttribute('aria-label', solUsed ? 'Pas d’étoile avec la solution' : `${st} étoile${st > 1 ? 's' : ''} sur 3`);
 		$('.ms-win-text').textContent =
-			(st === 3 ? `${moves} coups : à la par. Parfait.` : `${moves} coups. La par est de ${par} : il y a plus court.`) +
+			(solUsed
+				? `Défait avec la solution, en ${moves} coups. Rejouez-le sans pour gagner les étoiles.`
+				: st === 3
+					? `${moves} coups : à la par. Parfait.`
+					: `${moves} coups. La par est de ${par} : il y a plus court.`) +
 			(bestChain ? ` Plus longue chaîne : ${bestChain} cube${bestChain > 1 ? 's' : ''}.` : '');
 		const next = $<HTMLButtonElement>('.ms-next');
 		next.hidden = li + 1 >= LEVELS.length;
@@ -610,6 +685,10 @@ export function start(root: HTMLElement): void {
 	btnR.addEventListener('click', () => gust(1));
 	$('.ms-undo').addEventListener('click', undo);
 	$('.ms-restart').addEventListener('click', restart);
+	$('.ms-sol').addEventListener('click', openSolution);
+	solNext.addEventListener('click', solForward);
+	solPrev.addEventListener('click', solBack);
+	$('.ms-sol-close').addEventListener('click', closeSolution);
 	$('.ms-back').addEventListener('click', showList);
 	$('.ms-back-win').addEventListener('click', showList);
 	$('.ms-next').addEventListener('click', () => open(li + 1));
@@ -665,5 +744,5 @@ export function start(root: HTMLElement): void {
 	$('.ms-rule-note').textContent = RULES[rule];
 	renderList();
 	const q = Number(new URLSearchParams(location.search).get('niveau'));
-	if (q >= 1 && q <= LEVELS.length && unlocked(q - 1)) open(q - 1);
+	if (q >= 1 && q <= LEVELS.length) open(q - 1);
 }

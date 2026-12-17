@@ -20,6 +20,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<li>Les cubes de cette couleur glissent jusqu'à buter. Ceux qui passent le bord s'envolent.</li>
 				<li>Ce qui n'a plus d'appui tombe. Défaites toute l'image.</li>
 				<li>3 étoiles seulement à la par, le minimum de coups. Annuler remet l'image, mais le coup reste compté.</li>
+				<li>Bloqué ? « Solution » montre les coups un par un ; le niveau ne donne alors pas d'étoile.</li>
 			</ul>
 			<nav class="ms-rule" aria-label="Règle">
 				<span>Règle :</span>
@@ -53,11 +54,20 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				</button>
 			</div>
 			<div class="ms-chips" role="group" aria-label="Couleurs"></div>
+			<div class="ms-solbar" hidden>
+				<p class="ms-sol-text" aria-live="polite"></p>
+				<div class="ms-actions">
+					<button class="ms-btn ms-sol-prev" type="button">Précédent</button>
+					<button class="ms-btn ms-primary ms-sol-next" type="button">Suivant</button>
+					<button class="ms-btn ms-sol-close" type="button">Fermer</button>
+				</div>
+			</div>
 			<p class="ms-msg" aria-live="polite"></p>
 			<p class="ms-why"></p>
 			<div class="ms-actions">
 				<button class="ms-btn ms-undo" type="button">Annuler</button>
 				<button class="ms-btn ms-restart" type="button">Recommencer</button>
+				<button class="ms-btn ms-sol" type="button">Solution</button>
 			</div>
 
 			<div class="ms-win" hidden role="dialog" aria-label="Niveau réussi">
@@ -211,10 +221,6 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		text-align: left;
 		cursor: pointer;
 	}
-	.ms-levels :global(.ms-tile:disabled) {
-		opacity: 0.45;
-		cursor: default;
-	}
 	.ms-levels :global(.ms-tile-n) {
 		font-size: 1.3rem;
 		font-weight: 700;
@@ -294,6 +300,37 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	}
 	.ms-wind.ms-dead {
 		opacity: 0.45;
+	}
+	.ms-wind.ms-hint {
+		opacity: 1;
+		outline: 3px solid var(--ms-gold);
+		outline-offset: 2px;
+		animation: ms-pulse 0.9s ease-in-out infinite alternate;
+	}
+	@keyframes ms-pulse {
+		to {
+			transform: scale(1.08);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ms-wind.ms-hint {
+			animation: none;
+		}
+	}
+	.ms-solbar {
+		margin: 0.5rem 0;
+		padding: 0.6rem 0.75rem 0.75rem;
+		border: 1px dashed var(--ms-gold);
+		border-radius: 0.8rem;
+		text-align: center;
+	}
+	.ms-sol-text {
+		margin: 0 0 0.5rem;
+		font-weight: 700;
+	}
+	.ms-solbar .ms-btn:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 	.ms-chips {
 		display: flex;
