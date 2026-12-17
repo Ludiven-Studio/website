@@ -6,7 +6,8 @@ export const START = 1000, PROVISIONAL = 10, K_NEW = 40, K_SETTLED = 20, FLOOR =
 /** One side's word alone counts once the other has said nothing for this long; a match nobody ended is dropped. */
 export const ALONE_MS = 10 * 60_000, STALE_MS = 24 * 3600_000;
 export const MAX_RATING = 5000, MAX_GAMES = 100_000;
-/** A player's first rating on the server, taken once from their phone, stays within START ± SEED_SPAN (Raphaël's B2, 16/12). */
+/** A player's first rating on the server, taken once from their phone, is at least START - SEED_SPAN (Raphaël's B2, 16/12);
+ *  no ceiling since 17/12 (Raphaël: the 1300 cap cut a player's rating by 202, the phone and the ranking disagreeing). */
 export const SEED_SPAN = 300;
 /** Fair play (Raphaël, 16/12): abandons counted over a rolling week; the one left behind is paid COMP_COINS, at most
  *  COMP_PER_DAY times a UTC day. */
@@ -99,10 +100,10 @@ export function disputed(m: Match): boolean {
 	return !!two && !!one.word && !!two.word && winnerBy(one, two.player) !== winnerBy(two, one.player);
 }
 
-/** A first rating as the server takes it from a phone: within START ± SEED_SPAN, its counts kept (Raphaël's B2, 16/12). */
+/** A first rating as the server takes it from a phone: at least START - SEED_SPAN, its counts and best kept (B2, 17/12). */
 export function seeded(t: Tally): Tally {
-	const rating = Math.min(START + SEED_SPAN, Math.max(START - SEED_SPAN, t.rating));
-	return { ...t, rating, best: Math.max(rating, Math.min(START + SEED_SPAN, t.best)) };
+	const rating = Math.max(START - SEED_SPAN, t.rating);
+	return { ...t, rating, best: Math.max(rating, t.best) };
 }
 
 /**

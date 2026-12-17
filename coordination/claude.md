@@ -4496,3 +4496,13 @@
 - 22:26 : Fonction rated-match (start, end, mine), règles dans _shared/ratedMatch.ts (7 tests Deno), migration
   rated_matches + ratings ; deno check OK. Commité sur la branche pg-rated-match, poussée sans fusion : déploiement et
   migration sur la phrase de Raphaël.
+
+## 2026-12-17 — Pétanque Game : rated-match sans plafond de départ et notes coupées corrigées (session PetanqueGame)
+- Statut : en cours (2026-12-17T13:51+01:00). Demande de l'utilisateur : Raphaël, tapé : « Déploie rated-match sans
+  plafond de départ et corrige sur le serveur les notes coupées à 1300 »
+- Réservations actives : `supabase/functions/_shared/ratedMatch*.ts`, `supabase/migrations/20261217*_rated_uncap.sql`,
+  `supabase/tests/rated_uncap_test.sql` (branche hetzner-c).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:54 : seeded() sans plafond (plancher 700 gardé), test Deno qui échoue sur l'ancien code ; migration 20261217160000
+  (rating_fixes, une fois par joueur et mode) ; rated_uncap_test, rated_apply_test et rated_fairplay_test verts sur
+  Postgres jetable ; deno check OK

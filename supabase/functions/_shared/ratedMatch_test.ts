@@ -79,17 +79,19 @@ Deno.test('both move from the tallies the server keeps, else from what the phone
 	assertEquals(results(m, null, held), [], 'nobody won: nothing moves');
 });
 
-Deno.test("a first rating is the phone's, within 1000 ± 300, its counts kept (B2)", () => {
-	assertEquals(seeded({ rating: 1650, games: 40, wins: 30, losses: 10, best: 1700 }), { rating: 1300, games: 40, wins: 30, losses: 10, best: 1300 });
+Deno.test("a first rating is the phone's, at least 700, no ceiling, its counts kept (B2; 17/12)", () => {
+	assertEquals(seeded({ rating: 1650, games: 40, wins: 30, losses: 10, best: 1700 }), { rating: 1650, games: 40, wins: 30, losses: 10, best: 1700 });
 	assertEquals(seeded({ rating: 520, games: 12, wins: 2, losses: 10, best: 1000 }), { rating: 700, games: 12, wins: 2, losses: 10, best: 1000 });
 	assertEquals(seeded(T(1100, 3)), T(1100, 3), 'within the span: as the phone said');
 	const m = match();
 	m.one.tally = T(1800, 40);
 	const r = results(m, 'aaaaaaaa', new Map());
-	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1303, 'from 1300, K 20, against 1000');
-	assertEquals(r.find((x) => x.player === 'bbbbbbbb')!.tally.rating, 997, 'against the seeded 1300, not the 1800 said');
+	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1800, 'from the 1800 said: against 1000 it moves nothing');
+	assertEquals(r.find((x) => x.player === 'bbbbbbbb')!.tally.rating, 1000, 'against the 1800 said');
 	const kept = results(m, 'aaaaaaaa', new Map([['aaaaaaaa', T(1800, 40)]]));
-	assertEquals(kept.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1800, "then the server's only: 1800 against 1000 moves nothing");
+	assertEquals(kept.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1800, "then the server's only");
+	const held = results(m, 'aaaaaaaa', new Map([['aaaaaaaa', T(1300, 40)]]));
+	assertEquals(held.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1303, 'a rating the server holds wins over what the phone says');
 });
 
 Deno.test('a tally out of range is refused', () => {
