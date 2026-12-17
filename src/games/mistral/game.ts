@@ -1,7 +1,8 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Rule, type Trace } from './engine';
-import { PALETTE, RULES, SETS, starsFor } from './levels';
+import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
+import { bigLevels } from './big';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
 
@@ -10,8 +11,10 @@ const RULE: Rule = (() => {
 	const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('regle');
 	return q === 'roule' || q === 'rassemble' ? q : 'classique';
 })();
-const STORE = `mistral:v2:${RULE}`;
-const LEVELS = SETS[RULE];
+// ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
+const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
+const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
+const LEVELS: (Level & { bound?: number })[] = GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
 
 interface Flyer {
@@ -65,9 +68,22 @@ function save(s: Saved): void {
 	}
 }
 
+const lums = new Map<string, number>();
 function lum(hex: string): number {
+	const hit = lums.get(hex);
+	if (hit !== undefined) return hit;
 	const n = parseInt(hex.slice(1), 16);
-	return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+	const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+	lums.set(hex, l);
+	return l;
+}
+
+const shades = new Map<string, string>();
+function shadeOf(hex: string, k: number): string {
+	const key = `${hex}${k}`;
+	let v = shades.get(key);
+	if (v === undefined) shades.set(key, (v = shade(hex, k)));
+	return v;
 }
 
 function shade(hex: string, k: number): string {
@@ -88,16 +104,21 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 /** One cube centred on (cx, cy), side s. */
 function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, hex: string, dark: boolean, id: number, rot = 0, ring = false): void {
-	const gap = Math.max(1, s * 0.08);
+	// Small cubes touch: a pixel of gap is a fifth of a 5 px cube, and the picture turns into a grid.
+	const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
 	const sz = s - gap;
 	const r = Math.min(4, sz * 0.14);
 	const j = ((((id * 2654435761) >>> 0) % 5) - 2) * 0.025;
 	ctx.save();
 	ctx.translate(cx, cy);
 	if (rot) ctx.rotate(rot);
-	ctx.fillStyle = j ? shade(hex, j) : hex;
-	roundRect(ctx, -sz / 2, -sz / 2, sz, sz, r);
-	ctx.fill();
+	ctx.fillStyle = j ? shadeOf(hex, j) : hex;
+	// Under a pixel and a half the rounding does not show: a plain square is far cheaper for a 48-cube picture.
+	if (r < 1.5) ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+	else {
+		roundRect(ctx, -sz / 2, -sz / 2, sz, sz, r);
+		ctx.fill();
+	}
 	if (sz > 8) {
 		ctx.fillStyle = 'rgba(255,255,255,0.16)';
 		ctx.fillRect(-sz / 2 + 2, -sz / 2 + 1.5, sz - 4, Math.max(1.5, sz * 0.1));
@@ -122,6 +143,7 @@ function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: numb
 
 export function start(root: HTMLElement): void {
 	const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+	root.classList.toggle('ms-grand', GRAND);
 	const listView = $('.ms-list');
 	const playView = $('.ms-play');
 	const grid = $('.ms-levels');
@@ -280,7 +302,9 @@ export function start(root: HTMLElement): void {
 	function hud(): void {
 		const lv = LEVELS[li];
 		movesEl.textContent = `Coups : ${moves} · par : ${lv.par}${undos ? ` · annulés : ${undos}` : ''}`;
-		$('.ms-why').textContent = `Pourquoi c'est dur : par ${lv.par}, le joueur glouton (toujours le plus de cubes) en fait ${lv.greedy}${lv.chain ? `, la meilleure solution fait tomber ${lv.chain} cube${lv.chain > 1 ? 's' : ''} en chaîne` : ''}.`;
+		$('.ms-why').textContent = lv.bound !== undefined
+			? `Mode test : par ${lv.par} = la meilleure solution trouvée${lv.par === lv.bound ? ', et c\'est le minimum' : `, impossible en moins de ${lv.bound}`} ; le joueur glouton en fait ${lv.greedy}.`
+			: `Pourquoi c'est dur : par ${lv.par}, le joueur glouton (toujours le plus de cubes) en fait ${lv.greedy}${lv.chain ? `, la meilleure solution fait tomber ${lv.chain} cube${lv.chain > 1 ? 's' : ''} en chaîne` : ''}.`;
 		for (const [btn, cnt, d] of [[btnL, cntL, -1], [btnR, cntR, 1]] as const) {
 			const n = exitCount(d);
 			cnt.textContent = n < 0 ? '–' : String(n);
@@ -587,8 +611,8 @@ export function start(root: HTMLElement): void {
 		canvas.style.width = '0px';
 		canvas.style.height = '0px';
 		const avail = wrap.clientWidth;
-		const maxH = Math.max(220, Math.min(window.innerHeight * 0.52, 520));
-		s = Math.max(14, Math.floor(Math.min(avail / W, maxH / H, 44)));
+		const maxH = GRAND ? 512 : Math.max(220, Math.min(window.innerHeight * 0.52, 520));
+		s = Math.max(GRAND ? 3 : 14, Math.floor(Math.min(avail / W, maxH / H, 44)));
 		cssW = W * s;
 		cssH = H * s;
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -814,7 +838,9 @@ export function start(root: HTMLElement): void {
 
 	root.querySelectorAll<HTMLAnchorElement>('.ms-rule a').forEach((a) => {
 		if (a.dataset.rule === rule) a.setAttribute('aria-current', 'true');
+		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
+	if (GRAND) $('.ms-note').textContent = 'Mode test : de grandes images de 24, 32 et 48 cubes de côté, pour voir si le jeu tient à cette taille.';
 	$('.ms-rule-note').textContent = RULES[rule];
 	renderList();
 	window.addEventListener('storage', (e) => {

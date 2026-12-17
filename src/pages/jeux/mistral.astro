@@ -298,6 +298,26 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		font-size: 0.85rem;
 		color: var(--ms-soft);
 	}
+	/* Test mode (?grand): room for a 512 px board on desk, and on a phone the arrows go under it. */
+	.ms-root.ms-grand {
+		max-width: 44rem;
+	}
+	@media (max-width: 36rem) {
+		.ms-grand .ms-stage {
+			flex-wrap: wrap;
+		}
+		.ms-grand .ms-board-wrap {
+			flex-basis: 100%;
+			order: -1;
+		}
+		.ms-grand .ms-wind {
+			flex: 1;
+			flex-direction: row;
+			justify-content: center;
+			gap: 0.6rem;
+			width: auto;
+		}
+	}
 	.ms-wind.ms-dead {
 		opacity: 0.45;
 	}

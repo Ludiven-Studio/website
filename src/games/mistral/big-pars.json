@@ -1,0 +1,191 @@
+{
+	"maison-24-classique": {
+		"par": 14,
+		"greedy": 18,
+		"chain": 0,
+		"sol": "g<c<t<w<y<c>b<w<m<w>b>c<k>w<",
+		"bound": 8
+	},
+	"maison-24-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 480,
+		"sol": "g<",
+		"bound": 1
+	},
+	"maison-24-rassemble": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 480,
+		"sol": "g<",
+		"bound": 1
+	},
+	"pomme-24-classique": {
+		"par": 10,
+		"greedy": 11,
+		"chain": 0,
+		"sol": "y<y>r>r<p<a>e>g>a<m<",
+		"bound": 7
+	},
+	"pomme-24-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 475,
+		"sol": "a<",
+		"bound": 1
+	},
+	"pomme-24-rassemble": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 356,
+		"sol": "y<",
+		"bound": 1
+	},
+	"chat-24-classique": {
+		"par": 14,
+		"greedy": 20,
+		"chain": 0,
+		"sol": "l>o>l>o>l<k>y>o<m<w<m>w>p<m<",
+		"bound": 7
+	},
+	"chat-24-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 520,
+		"sol": "m<",
+		"bound": 1
+	},
+	"chat-24-rassemble": {
+		"par": 7,
+		"greedy": 8,
+		"chain": 353,
+		"sol": "l<y<k<p<l>k<y<",
+		"bound": 1
+	},
+	"maison-32-classique": {
+		"par": 14,
+		"greedy": 20,
+		"chain": 0,
+		"sol": "c<t<c<c>g<y>w<b<w<m<w>b>k>w<",
+		"bound": 8
+	},
+	"maison-32-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 864,
+		"sol": "g<",
+		"bound": 1
+	},
+	"maison-32-rassemble": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 864,
+		"sol": "g<",
+		"bound": 1
+	},
+	"pomme-32-classique": {
+		"par": 11,
+		"greedy": 16,
+		"chain": 0,
+		"sol": "y>g>y<r>r<a<e<p<m<y<a<",
+		"bound": 7
+	},
+	"pomme-32-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 856,
+		"sol": "a<",
+		"bound": 1
+	},
+	"pomme-32-rassemble": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 666,
+		"sol": "y<",
+		"bound": 1
+	},
+	"chat-32-classique": {
+		"par": 16,
+		"greedy": 21,
+		"chain": 0,
+		"sol": "l>o>l>o>y>l<l>k>p>m>w>o<m<w<o<m<",
+		"bound": 7
+	},
+	"chat-32-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 917,
+		"sol": "m<",
+		"bound": 1
+	},
+	"chat-32-rassemble": {
+		"par": 8,
+		"greedy": 8,
+		"chain": 651,
+		"sol": "l<k<y<o<p<y<k<l<",
+		"bound": 1
+	},
+	"maison-48-classique": {
+		"par": 14,
+		"greedy": 16,
+		"chain": 0,
+		"sol": "g<c<t<w<y<b<w<m<c>c<w>b>k>w<",
+		"bound": 8
+	},
+	"maison-48-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 1920,
+		"sol": "g<",
+		"bound": 1
+	},
+	"maison-48-rassemble": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 1613,
+		"sol": "c<",
+		"bound": 1
+	},
+	"pomme-48-classique": {
+		"par": 11,
+		"greedy": 14,
+		"chain": 0,
+		"sol": "y>a<a>g>y<r>e>r<p<m<y<",
+		"bound": 7
+	},
+	"pomme-48-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 1927,
+		"sol": "a<",
+		"bound": 1
+	},
+	"pomme-48-rassemble": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 1492,
+		"sol": "y<",
+		"bound": 1
+	},
+	"chat-48-classique": {
+		"par": 16,
+		"greedy": 28,
+		"chain": 0,
+		"sol": "l>o>l>o>l<y>k>y>m>w>p>o<m<w<m<o<",
+		"bound": 7
+	},
+	"chat-48-roule": {
+		"par": 1,
+		"greedy": 1,
+		"chain": 2079,
+		"sol": "m<",
+		"bound": 1
+	},
+	"chat-48-rassemble": {
+		"par": 4,
+		"greedy": 4,
+		"chain": 2075,
+		"sol": "m>y<o<y<",
+		"bound": 1
+	}
+}
