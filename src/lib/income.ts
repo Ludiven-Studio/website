@@ -183,7 +183,8 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 	const storeLine = (s: 'play' | 'appstore', label: string) => {
 		const f = r.inAppFrom[s];
 		if (!f) return `${label} : non relevé`;
-		return p[s].gross ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${source[s][f]})` : `${label} : aucun achat (${source[s][f]})`;
+		// Nothing paid can also be a sale and its refund: the figure, not « no purchase ».
+		return p[s].gross || p[s].net ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${source[s][f]})` : `${label} : ${eur(0)} (${source[s][f]})`;
 	};
 	const paid = [
 		ads && `Pubs : ${usdOf(ads[period])} versés par LevelPlay jusqu'à hier${ads.today ? ` · aujourd'hui, chiffres partiels LevelPlay : ${usdOf(ads.today)}` : ''}`,
