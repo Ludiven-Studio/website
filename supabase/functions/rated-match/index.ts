@@ -17,12 +17,13 @@
 //                                       showed « à confirmer ») was ruled for this player, 'won' | 'lost' | 'void'; a session
 //                                       ruled without them, or not ruled yet, is left out
 //   claim { session }                   -> { ok }   the coins owed for that match credited by the phone: never owed again
-//   forget {}                           -> { ok, hidden }   the account is being deleted: its ratings and lines to write again
+//   forget {}                           -> { ok, hidden, finishes }   the account is being deleted: its ratings and lines to write again
 //                                       deleted, its id and nick out of the matches kept (rated_forget), its ranking lines
 //                                       made nameless and marked gone, as the phone's own deletion writes them; hidden false
 //                                       when Unity did not take one (the phone writes them too). Safe to ask again. The
 //                                       request is filed (account_erase_ask): 15 min on, the sweep deletes what Unity and
-//                                       our tables still keep of the player, should the phone stop (_shared/accountErase.ts)
+//                                       our tables still keep of the player, should the phone stop (_shared/accountErase.ts):
+//                                       finishes true says so, and the phone may then forget the account at once
 // POST header x-cron-key, body { action: 'sweep' }   -> { ok, finished }   pg_cron, every 10 minutes: the matches due and
 //                                       up to three deletions due
 // While rated play is closed to a player (fair play), their start answers 409 and the match counts for nobody. A deleted
@@ -442,7 +443,7 @@ async function forget(player: string): Promise<Response> {
 	if (boards.length > 0) boards.push(LAST_BOARD);
 	let hidden = true;
 	for (const board of boards) hidden = await writeLine(board, player, 0, '', true) && hidden;
-	return json({ ok: true, hidden });
+	return json({ ok: true, hidden, finishes: true });
 }
 
 /** The matches of this player not ruled yet. */
