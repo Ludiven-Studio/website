@@ -85,7 +85,8 @@ export interface BoardRow { app: string; data: unknown; updated_at: string }
 /** pending: the apps still being read when the overview answered, left out of apps. */
 export interface Overview { generatedAt: string; apps: AppStats[]; pending?: { id: string; name: string }[]; cached?: boolean }
 
-export interface RevenueDay { date: string; revenue: number }
+/** networks: that day's revenue per LevelPlay network key; missing on days read before the split. */
+export interface RevenueDay { date: string; revenue: number; networks?: Record<string, number> }
 /** One ad network's share: network is LevelPlay's networkName (unityAds…), « ? » when the row has none. */
 export interface RevenueNetwork { network: string; name: string; month: number; last30: number }
 export interface RevenueApp {
@@ -113,7 +114,7 @@ export interface Revenue {
 	total: { month: number; last30: number; days: RevenueDay[]; networks?: RevenueNetwork[] };
 	apps: RevenueApp[];
 	/** Kept days before the report's first day, since historyFrom, per app. */
-	older?: { date: string; name: string; revenue: number }[];
+	older?: { date: string; name: string; revenue: number; networks?: Record<string, number> }[];
 	historyFrom?: string;
 	cached?: boolean;
 	stale?: string;

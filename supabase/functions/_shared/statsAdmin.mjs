@@ -996,6 +996,16 @@ function addNetwork(map, network, month, last30) {
 	n.last30 += last30;
 	map.set(key, n);
 }
+/** A day's revenue per network key ('?' when the row named none). */
+function addNetDay(map, date, network, revenue) {
+	const day = map.get(date) ?? new Map();
+	const key = network || '?';
+	day.set(key, (day.get(key) ?? 0) + revenue);
+	map.set(date, day);
+}
+/** `{ networks }` for a day that has rows, nothing for an empty day. */
+const netsOf = (day) => (day?.size ? { networks: Object.fromEntries([...day].map(([k, v]) => [k, round2(v)])) } : {});
+
 const networkList = (map) => [...map.values()]
 	.map((n) => ({ ...n, month: round2(n.month), last30: round2(n.last30) }))
 	.sort((a, b) => b.last30 - a.last30 || b.month - a.month || a.name.localeCompare(b.name));
@@ -1008,14 +1018,14 @@ export function revenueSummary(rows, now) {
 	const days = [];
 	for (let t = new Date(`${r.from30}T00:00:00Z`).getTime(); isoDay(t) <= r.today; t += DAY) days.push(isoDay(t));
 	const apps = new Map();
-	const total = { month: 0, last30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map() };
+	const total = { month: 0, last30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), netDay: new Map() };
 	const read = rows.map(readRevenueRow).filter(Boolean);
 	const appName = appNamer(read.map((x) => x.name));
 	for (const row of read) {
 		const id = plainKey(appName(row.name));
 		let app = apps.get(id);
 		if (!app) {
-			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), formats: new Map() };
+			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), netDay: new Map(), formats: new Map() };
 			apps.set(id, app);
 		}
 		if (row.key) app.keys.add(row.key);
@@ -1033,6 +1043,8 @@ export function revenueSummary(rows, now) {
 		if (in30) {
 			app.byDay.set(row.date, app.byDay.get(row.date) + row.revenue);
 			total.byDay.set(row.date, total.byDay.get(row.date) + row.revenue);
+			addNetDay(app.netDay, row.date, row.network, row.revenue);
+			addNetDay(total.netDay, row.date, row.network, row.revenue);
 			app.last30 += row.revenue;
 			app.impressions30 += row.impressions;
 			if (row.format) {
@@ -1045,7 +1057,7 @@ export function revenueSummary(rows, now) {
 			total.last30 += row.revenue;
 		}
 	}
-	const series = (m) => days.map((date) => ({ date, revenue: round2(m.get(date)) }));
+	const series = (m, net) => days.map((date) => ({ date, revenue: round2(m.get(date)), ...netsOf(net.get(date)) }));
 	return {
 		generatedAt: now.toISOString(),
 		currency: 'USD',
@@ -1054,7 +1066,7 @@ export function revenueSummary(rows, now) {
 		monthStart: r.monthStart,
 		from: r.from30,
 		to: r.today,
-		total: { month: round2(total.month), last30: round2(total.last30), days: series(total.byDay), networks: networkList(total.networks) },
+		total: { month: round2(total.month), last30: round2(total.last30), days: series(total.byDay, total.netDay), networks: networkList(total.networks) },
 		apps: [...apps.values()]
 			.map((a) => ({
 				name: a.name,
@@ -1063,7 +1075,7 @@ export function revenueSummary(rows, now) {
 				month: round2(a.month),
 				last30: round2(a.last30),
 				impressions30: Math.round(a.impressions30),
-				days: series(a.byDay),
+				days: series(a.byDay, a.netDay),
 				networks: networkList(a.networks),
 				// Only when LevelPlay gave the format: the page then shows impressions per format and network.
 				...(a.formats.size ? { formats: [...a.formats.values()].map((f) => ({ ...f, impressions: Math.round(f.impressions), revenue: round2(f.revenue) })).sort((x, y) => FORMAT_ORDER.indexOf(x.format) - FORMAT_ORDER.indexOf(y.format) || y.impressions - x.impressions) } : {}),
@@ -1123,7 +1135,11 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 	for (const row of parsed) {
 		const day = perDay.get(row.date) ?? new Map();
 		const name = appName(row.name);
-		day.set(name, (day.get(name) ?? 0) + row.revenue);
+		const a = day.get(name) ?? { revenue: 0, nets: new Map() };
+		a.revenue += row.revenue;
+		const key = row.network || '?';
+		a.nets.set(key, (a.nets.get(key) ?? 0) + row.revenue);
+		day.set(name, a);
 		perDay.set(row.date, day);
 	}
 	const months = new Map();
@@ -1135,7 +1151,7 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 	for (let t = Date.parse(`${from}T00:00:00Z`); isoDay(t) < today; t += DAY) {
 		const d = isoDay(t);
 		if (d < HISTORY_FROM) continue;
-		(await month(d.slice(0, 7))).days[d] = [...(perDay.get(d) ?? [])].map(([name, revenue]) => ({ name, revenue: round2(revenue) }));
+		(await month(d.slice(0, 7))).days[d] = [...(perDay.get(d) ?? [])].map(([name, a]) => ({ name, revenue: round2(a.revenue), ...netsOf(a.nets) }));
 	}
 	await Promise.all([...months].map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
 	const kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: isoDay(Date.parse(`${today}T00:00:00Z`) - DAY) };

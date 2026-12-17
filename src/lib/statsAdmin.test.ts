@@ -1020,6 +1020,8 @@ describe('the purchases action', () => {
 		// The report starts 17 Nov (29 days back): 1-16 Nov are the kept days, both platforms under one name.
 		expect(first.older).toHaveLength(16);
 		expect(first.older?.every((d) => d.name === 'Pétanque Game' && d.revenue === 2)).toBe(true);
+		// The rows name no network: the kept days still carry the split, under '?'.
+		expect(first.older?.[0].networks).toEqual({ '?': 2 });
 		expect(first.apps[0].last30).toBe(60);
 		const next = await revenueWithHistory(ENV, fetch, new Date(now.getTime() + DAY), cache, read);
 		expect(asked[1]).toBeUndefined();

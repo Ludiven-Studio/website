@@ -38,3 +38,29 @@ export function networkSplit(networks: RevenueNetwork[] | undefined, period: 'mo
 export function networkLabel(n: Pick<RevenueNetwork, 'network'>): string {
 	return n.network === '?' ? 'sans régie dans le relevé' : n.network;
 }
+
+/** The group a LevelPlay network key is shown under, its spellings merged like networkSplit. */
+export function networkGroup(key: string): string {
+	const n = { network: key, name: key };
+	if (isUnityAds(n)) return 'Unity Ads';
+	if (isAdMob(n)) return 'AdMob';
+	if (key === '?') return 'autre';
+	if (/^ironsource/i.test(key)) return 'ironSource Ads';
+	return key;
+}
+
+/** Each network group's revenue per day, largest first; null when no day carries the split. */
+export function dailyByNetwork(days: { date: string; networks?: Record<string, number> }[]): { name: string; byDay: Map<string, number>; total: number }[] | null {
+	if (!days.some((d) => d.networks)) return null;
+	const groups = new Map<string, { name: string; byDay: Map<string, number>; total: number }>();
+	for (const d of days)
+		for (const [key, v] of Object.entries(d.networks ?? {})) {
+			if (!v) continue;
+			const name = networkGroup(key);
+			const g = groups.get(name) ?? { name, byDay: new Map(), total: 0 };
+			g.byDay.set(d.date, Math.round(((g.byDay.get(d.date) ?? 0) + v) * 100) / 100);
+			g.total += v;
+			groups.set(name, g);
+		}
+	return [...groups.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}

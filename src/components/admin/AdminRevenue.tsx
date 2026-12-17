@@ -6,7 +6,7 @@ import { formatLabel, formatRows, startsLine } from '../../lib/adFormats';
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { APP_NAMES, appColor, appKey, type AppKey } from '../../lib/appColors';
-import { networkLabel, networkSplit } from '../../lib/adNetworks';
+import { dailyByNetwork, networkLabel, networkSplit } from '../../lib/adNetworks';
 import {
 	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
@@ -17,7 +17,7 @@ import { inAppMonths } from '../../lib/inAppMonths';
 import { RecentBuys } from './AdminRecentBuys';
 import { InAppSales } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, appStyle } from './AdminParts';
+import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, appStyle, type DaySeries } from './AdminParts';
 
 const PLATFORMS: Record<string, string> = { android: 'Android', ios: 'iOS' };
 const int = new Intl.NumberFormat('fr-FR');
@@ -54,6 +54,18 @@ function unityPart(networks: RevenueNetwork[] | undefined, period: 'month' | 'la
 }
 
 const byDay = (days: RevenueDay[]) => new Map(days.map((d) => [d.date, d.revenue]));
+
+/** Fixed colours per ad network, so a network keeps its colour from one card to the next. */
+const NETWORK_COLORS: Record<string, string> = { AdMob: '#3f7fd0', 'Unity Ads': '#8a8f99', 'ironSource Ads': '#e08a3c', autre: '#a98bd6' };
+const SPARE_COLORS = ['#4fa38a', '#d06a8a', '#c9a227'];
+
+/** One bar part per ad network when the report splits each day, else the app's single series. */
+function appSeries(app: RevenueApp): DaySeries[] {
+	const split = dailyByNetwork(app.days);
+	if (!split?.length) return [{ key: app.name, label: app.name, color: appColor(app.name), byDay: byDay(app.days) }];
+	let spare = 0;
+	return split.map((g) => ({ key: g.name, label: g.name, color: NETWORK_COLORS[g.name] ?? SPARE_COLORS[spare++ % SPARE_COLORS.length], byDay: g.byDay }));
+}
 
 const SOURCE_NAMES: Record<Source, string> = { ads: 'Publicité', play: 'Google Play', appstore: 'App Store' };
 const SOURCE_COLORS: Record<Source, string> = { ads: 'var(--src-ads)', play: 'var(--src-play)', appstore: 'var(--src-appstore)' };
@@ -177,7 +189,7 @@ export function AppCard({ app, fmt, monthStart, starts, title = app.name }: { ap
 				<div><span>30 derniers jours</span><strong>{fmt(app.last30)}</strong><small>{unityPart(app.networks, 'last30', fmt)}</small></div>
 				<div><span>Affichages</span><strong>{int.format(app.impressions30)}</strong><small>sur les 30 derniers jours</small></div>
 			</div>
-			<DayStack days={app.days.map((d) => d.date)} series={[{ key: app.name, label: app.name, color: appColor(app.name), byDay: byDay(app.days) }]} unit={fmt} partial />
+			<DayStack days={app.days.map((d) => d.date)} series={appSeries(app)} unit={fmt} partial />
 			{!!app.formats?.length && (
 				<div className="as-scroll">
 					<table className="ak-table ak-num ak-formats">

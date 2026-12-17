@@ -78,6 +78,8 @@ export interface DaySeries { key: string; label: string; color: string; byDay: M
  *  last day, still running. */
 export function DayStack({ days, series, unit, partial = false }: { days: string[]; series: DaySeries[]; unit: (n: number) => string; partial?: boolean }) {
 	const [big, setBig] = useState(false);
+	// The day tapped or hovered: its values show under the chart, since a phone shows no tooltip.
+	const [pick, setPick] = useState<number | null>(null);
 	const totals = days.map((d) => series.reduce((s, x) => s + (x.byDay.get(d) ?? 0), 0));
 	const top = Math.max(0, ...totals);
 	const max = top || 1;
@@ -87,12 +89,13 @@ export function DayStack({ days, series, unit, partial = false }: { days: string
 	return (
 		<figure className={big ? 'ak-days is-big' : 'ak-days'}>
 			<button type="button" className="ak-grow" aria-pressed={big} onClick={() => setBig(!big)}>{big ? 'Réduire' : 'Agrandir'}</button>
-			<svg viewBox={`0 0 ${days.length * (W + GAP)} ${H}`} preserveAspectRatio="none" role="img" aria-label="Par jour">
+			<svg onMouseLeave={() => setPick(null)} viewBox={`0 0 ${days.length * (W + GAP)} ${H}`} preserveAspectRatio="none" role="img" aria-label="Par jour">
 				<line x1="0" x2={days.length * (W + GAP)} y1={H - 0.5} y2={H - 0.5} className="ak-base" />
 				{days.map((d, i) => {
 					let y = H;
 					return (
-						<g key={d} className={partial && i === last ? 'ak-partial' : undefined}>
+						<g key={d} className={[partial && i === last ? 'ak-partial' : '', pick === i ? 'is-pick' : ''].join(' ').trim() || undefined}
+							onClick={() => setPick(pick === i ? null : i)} onMouseEnter={() => setPick(i)}>
 							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ' (journée en cours)' : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${s.label} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
 							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
 							{series.map((s) => {
@@ -106,6 +109,14 @@ export function DayStack({ days, series, unit, partial = false }: { days: string
 					);
 				})}
 			</svg>
+			{pick !== null && days[pick] && (
+				<p className="ak-pick" aria-live="polite">
+					<strong>{day(days[pick])} : {unit(totals[pick])}</strong>{partial && pick === last ? ' (journée en cours)' : ''}
+					{series.length > 1 && series.filter((s) => s.byDay.get(days[pick])).map((s) => (
+						<span key={s.key}> · <i style={{ background: s.color } as CSSProperties} />{s.label} {unit(s.byDay.get(days[pick]) ?? 0)}</span>
+					))}
+				</p>
+			)}
 			<figcaption>
 				<span>{day(days[0])}</span>
 				{series.length > 1 ? (
