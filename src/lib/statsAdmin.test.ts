@@ -812,7 +812,8 @@ describe('the revenue action', () => {
 		const [dg, pg] = r.apps;
 		expect([dg.name, dg.month, dg.last30, dg.impressions30]).toEqual(['Dragon Gems Swipe', 0, 4, 300]);
 		expect([pg.name, pg.month, pg.last30, pg.keys]).toEqual(['Pétanque Game', 3.75, 3.75, ['k-pg-a', 'k-pg-i']]);
-		expect(pg.platforms).toEqual([{ platform: 'android', month: 3.5 }, { platform: 'ios', month: 0.25 }]);
+		// The platforms stop at yesterday (the 20th is LevelPlay's today, still partial).
+		expect(pg.platforms).toEqual([{ platform: 'android', month: 2 }]);
 		expect(pg.days.find((d) => d.date === '2026-11-20')?.revenue).toBe(1.75);
 		expect(dg.days[0]).toEqual({ date: '2026-10-22', revenue: 0 });
 		// Rows without a network fall under « ? ».
@@ -851,7 +852,7 @@ describe('the revenue action', () => {
 		];
 		const r = revenueSummary(rows, NOW);
 		expect(r.apps.map((a) => [a.name, a.month])).toEqual([['Pétanque Game', 3], ["Dragon's Gems", 2], ['Dragon Gems Swipe', 0.75]]);
-		expect(r.apps[2].platforms.map((p) => p.platform).sort()).toEqual(['android', 'ios']);
+		expect(revenueSummary(rows, new Date('2026-11-21T12:00:00Z')).apps[2].platforms.map((p) => p.platform).sort()).toEqual(['android', 'ios']);
 	});
 
 	it('keeps apart two apps that only share the part before a colon', () => {
@@ -1067,6 +1068,36 @@ describe('the purchases action', () => {
 		// 18 Nov left the 30 days on the 18th: it comes from the kept days, as read on the 16th.
 		expect(third.older?.find((d) => d.date === '2026-11-18')?.revenue).toBe(1);
 		expect(third.older).toHaveLength(18);
+	});
+
+	it('takes a kept day back to nothing when a report with other rows has none for it (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		let drop = '';
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) => {
+			const from = since ?? day(at.getTime() - 29 * DAY);
+			return every.filter((r) => r.date >= from && r.date <= day(at.getTime()) && r.date !== drop);
+		};
+		const cache = fakeCache();
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-16T10:00:00Z'), cache, read);
+		// LevelPlay takes back 18 Nov's payment: its rows go, the others stay.
+		drop = '2026-11-18';
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
+		const third = await revenueWithHistory(ENV, fetch, new Date('2026-12-18T10:00:00Z'), cache, read);
+		expect(third.older?.find((d) => d.date === '2026-11-18')).toBeUndefined();
+		expect(third.older).toHaveLength(17);
+	});
+
+	it('counts each platform up to yesterday, like the month the page shows (17-12-2026)', () => {
+		const rows = [
+			{ date: '2026-12-16', appName: 'Nino Rush (Android)', platform: 'android', revenue: 3 },
+			{ date: '2026-12-17', appName: 'Nino Rush (iOS)', platform: 'ios', revenue: 2 },
+		];
+		const app = revenueSummary(rows, new Date('2026-12-17T10:00:00Z')).apps[0];
+		expect(app.platforms).toEqual([{ platform: 'android', month: 3 }]);
+		expect(app.month).toBe(5);
 	});
 
 	it('keeps the 1st as a kept day on the 31st, when the report starts on the 1st and the 30 days on the 2nd (17-12-2026)', async () => {

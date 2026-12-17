@@ -1040,7 +1040,8 @@ export function revenueSummary(rows, now) {
 		if (inMonth) {
 			app.month += row.revenue;
 			total.month += row.revenue;
-			if (row.platform) app.platforms.set(row.platform, (app.platforms.get(row.platform) ?? 0) + row.revenue);
+			// Up to yesterday, like the month the page shows: LevelPlay's today is partial.
+			if (row.platform && row.date < r.today) app.platforms.set(row.platform, (app.platforms.get(row.platform) ?? 0) + row.revenue);
 		}
 		if (in30) {
 			app.byDay.set(row.date, app.byDay.get(row.date) + row.revenue);
@@ -1155,8 +1156,9 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 		if (d < HISTORY_FROM) continue;
 		const store = await month(d.slice(0, 7));
 		const list = [...(perDay.get(d) ?? [])].map(([name, a]) => ({ name, revenue: round2(a.revenue), ...netsOf(a.nets) }));
-		// A read with no row for a day that had some is a gap in LevelPlay's answer, not the day's figures: keep them.
-		if (!list.length && store.days[d]?.length) continue;
+		// A report with no row at all is a gap in LevelPlay's answer, not the figures: the days keep what they had. A day
+		// alone without rows in a report that has others is the day's own answer (a payment taken back), so it is kept.
+		if (!parsed.length && store.days[d]?.length) continue;
 		store.days[d] = list;
 	}
 	await Promise.all([...months].map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
