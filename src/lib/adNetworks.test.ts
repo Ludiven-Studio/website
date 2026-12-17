@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyByNetwork, isUnityAds, networkColor, networkGroup, networkLabel, networkSplit, settledRevenue, unityShare } from './adNetworks';
+import { dailyByNetwork, extraAdDay, isUnityAds, networkColor, networkGroup, networkLabel, networkSplit, settledRevenue, unityShare } from './adNetworks';
 import { revenueSummary } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const net = (network: string, month: number, last30 = month) => ({ network, name: network, month, last30 });
@@ -109,5 +109,31 @@ describe('ad revenue edge cases (17-12-2026)', () => {
 		expect(nino.days.at(-1)).toMatchObject({ date: '2026-12-17', revenue: 3 });
 		// An app with nothing today is left as it is.
 		expect(r.apps.find((a) => a.name === 'Dragon Gems')?.last30).toBe(2);
+	});
+
+	it('makes the 30 days whole: the kept day before the report comes in, today goes out', () => {
+		const NOW = new Date('2026-12-17T10:00:00Z');
+		const rows = [
+			{ date: '2026-11-18', appName: 'Nino Rush', adNetwork: 'unityAds', revenue: 1 },
+			{ date: '2026-12-16', appName: 'Nino Rush', adNetwork: 'unityAds', revenue: 10 },
+			{ date: '2026-12-17', appName: 'Nino Rush', adNetwork: 'unityAds', revenue: 3 },
+		];
+		const rev = { ...revenueSummary(rows, NOW), older: [{ date: '2026-11-17', name: 'Nino Rush', revenue: 2, networks: { AdMob: 2 } }], historyFrom: '2026-11-01' };
+		expect(extraAdDay(rev)).toBe('2026-11-17');
+		const r = settledRevenue(rev);
+		expect(r.from).toBe('2026-11-17');
+		expect([r.total.last30, r.apps[0].last30, r.total.month]).toEqual([13, 13, 10]);
+		expect(r.total.networks?.map((n) => [n.network, n.last30])).toEqual([['unityAds', 11], ['AdMob', 2]]);
+		// Kept days that do not reach that far: 29 whole days, and `from` says so.
+		const short = settledRevenue({ ...rev, historyFrom: '2026-11-18' });
+		expect([short.from, short.total.last30]).toEqual(['2026-11-18', 11]);
+	});
+
+	it('shows no network split when today was paid without one (a copy cached before the split)', () => {
+		const NOW = new Date('2026-12-17T10:00:00Z');
+		const rev = revenueSummary([{ date: '2026-12-17', appName: 'Nino Rush', adNetwork: 'AdMob', revenue: 4 }, { date: '2026-12-16', appName: 'Nino Rush', adNetwork: 'AdMob', revenue: 6 }], NOW);
+		const old = { ...rev, total: { ...rev.total, days: rev.total.days.map(({ networks: _n, ...d }) => d) } };
+		expect(settledRevenue(old).total.networks).toBeUndefined();
+		expect(settledRevenue(old).total.last30).toBe(6);
 	});
 });

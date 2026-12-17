@@ -57,6 +57,18 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(nbsp(periodLine(r, 'month').paid[0])).toBe("Pubs : 2,06 $US versés par LevelPlay jusqu'à hier · aujourd'hui, chiffres partiels LevelPlay : 0,50 $US");
 	});
 
+	it('counts the ads over 7 and 30 whole days before LevelPlay’s today, the 30th from the kept days (17-12-2026)', () => {
+		// One dollar every day, 0,50 so far today; the kept day before the report's first is a dollar too.
+		const every = days().map((d) => ({ ...d, revenue: d.date === '2026-11-24' ? 0.5 : 1 }));
+		const rev = { ...MONEY, total: { month: 23.5, last30: 29.5, days: every }, apps: [{ ...MONEY.apps[0], month: 23.5, last30: 29.5, days: every }],
+			older: [{ date: '2026-10-25', name: MONEY.apps[0].name, revenue: 1 }], historyFrom: '2026-11-01' } as Revenue;
+		// The kept days start on 1 November: 25 October is not there, so the ads count 29 whole days.
+		expect(income({ revenue: rev, orders: null, apple: null, seen: null, rates: RATES, now: NOW }).adsPaid).toMatchObject({ last30: 29, last7: 7, today: 0.5 });
+		const r = income({ revenue: { ...rev, historyFrom: '2026-10-01' }, orders: null, apple: null, seen: null, rates: RATES, now: NOW });
+		expect(r.adsPaid).toMatchObject({ month: 23, last30: 30, last7: 7 });
+		expect(r.apps[0].ads).toBeCloseTo(30 / 1.0957, 1);
+	});
+
 	it('counts net from the apps as paid less 20 % VAT then the store’s 15 %', () => {
 		// The 7 days Raphaël saw on 26 Nov: 14,98 € paid, 10,61 € net.
 		expect(Math.round(14.98 * NET_SHARE * 100) / 100).toBe(10.61);

@@ -238,7 +238,8 @@ export function InAppCard({ name, app, days, monthStart, shows }: { name: string
 
 function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 	// The sums stop at yesterday, like the summary above: LevelPlay's today is only the chart's partial bar.
-	const { total, apps } = settledRevenue(data);
+	const settled = settledRevenue(data);
+	const { total, apps } = settled;
 	const days = total.days.map((d) => d.date);
 	const yesterday = total.days[total.days.length - 2];
 	const until = yesterday?.date ?? data.to;
@@ -251,7 +252,7 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 		<>
 			<div className="ak-tiles">
 				<Tile label={`${Since(data.monthStart)}${until >= data.monthStart ? ` · ${range(data.monthStart, until)}` : ''}`} value={fmt(total.month)} sub={unityPart(total.networks, 'month', fmt)} />
-				<Tile label={`30 derniers jours · ${range(data.from, until)}`} value={fmt(total.last30)} sub={unityPart(total.networks, 'last30', fmt)} />
+				<Tile label={`30 derniers jours · ${range(settled.from, until)}`} value={fmt(total.last30)} sub={unityPart(total.networks, 'last30', fmt)} />
 				{yesterday && <Tile label={`Hier · ${dayLabel(yesterday.date)}`} value={fmt(yesterday.revenue)} sub={`${fmt(week.reduce((s, d) => s + d.revenue, 0) / Math.max(1, week.length))} par jour sur 7 jours`} />}
 				<Tile label="Affichages · 30 derniers jours" value={int.format(shows)} sub={`${apps.length} ${apps.length > 1 ? 'applis' : 'appli'}`} />
 			</div>

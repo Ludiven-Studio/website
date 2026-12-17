@@ -78,25 +78,43 @@ export function networkColor(name: string): string {
 }
 
 interface AdPart {
+	name?: string;
 	month: number;
 	last30: number;
 	days: { date: string; revenue: number; networks?: Record<string, number> }[];
 	networks?: RevenueNetwork[];
 }
+interface KeptDay { date: string; name: string; revenue: number; networks?: Record<string, number> }
+
+const DAY = 86_400_000;
+const dayBefore = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
+
+/** The day before the report's first, when the kept days reach it: with it, the 30 days that end yesterday are whole. */
+export function extraAdDay(rev: { from: string; older?: KeptDay[]; historyFrom?: string }): string | null {
+	const d = dayBefore(rev.from);
+	return rev.older && rev.historyFrom && rev.historyFrom <= d ? d : null;
+}
 
 /** The ad totals without LevelPlay's day still running (the report's last day), like the summary's « jusqu'à hier »:
- *  the month, the 30 days and their split by network. The days stay: the chart shows that one as partial. */
-export function settledRevenue<P extends AdPart, T extends { to: string; monthStart: string; total: P; apps: P[] }>(rev: T): T {
+ *  the month, and 30 whole days ending yesterday (the day before the report's first comes from the kept days), with
+ *  their split by network. `from` is then that day. The days stay: the chart shows today as partial. */
+export function settledRevenue<P extends AdPart, T extends { to: string; from: string; monthStart: string; total: P; apps: P[]; older?: KeptDay[]; historyFrom?: string }>(rev: T): T {
 	const r2 = (n: number) => Math.round(n * 100) / 100;
 	const inMonth = rev.to >= rev.monthStart;
-	const cut = (p: P): P => {
+	const extra = extraAdDay(rev);
+	const cut = (p: P, kept: KeptDay[]): P => {
 		const today = p.days.find((d) => d.date === rev.to);
-		if (!today) return p;
-		const networks = p.networks?.map((n) => {
-			const v = today.networks?.[n.network] ?? 0;
-			return { ...n, month: r2(n.month - (inMonth ? v : 0)), last30: r2(n.last30 - v) };
+		const t = today?.revenue ?? 0;
+		const add = new Map<string, number>();
+		for (const d of kept) for (const [k, v] of Object.entries(d.networks ?? (d.revenue ? { '?': d.revenue } : {}))) add.set(k, (add.get(k) ?? 0) + v);
+		// Today paid without its split (a copy cached before the split): the split can't stop at yesterday, so none.
+		const networks = today && t && !today.networks ? undefined : p.networks?.map((n) => {
+			const v = today?.networks?.[n.network] ?? 0;
+			return { ...n, month: r2(n.month - (inMonth ? v : 0)), last30: r2(n.last30 - v + (add.get(n.network) ?? 0)) };
 		});
-		return { ...p, month: r2(p.month - (inMonth ? today.revenue : 0)), last30: r2(p.last30 - today.revenue), ...(networks ? { networks } : {}) };
+		if (networks) for (const [k, v] of add) if (!networks.some((n) => n.network === k)) networks.push({ network: k, name: k, month: 0, last30: r2(v) });
+		return { ...p, month: r2(p.month - (inMonth ? t : 0)), last30: r2(p.last30 - t + kept.reduce((n, d) => n + d.revenue, 0)), networks };
 	};
-	return { ...rev, total: cut(rev.total), apps: rev.apps.map(cut) };
+	const kept = extra ? (rev.older ?? []).filter((d) => d.date === extra) : [];
+	return { ...rev, from: extra ?? rev.from, total: cut(rev.total, kept), apps: rev.apps.map((a) => cut(a, kept.filter((d) => d.name === a.name))) };
 }

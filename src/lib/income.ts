@@ -4,6 +4,7 @@
 // and for Google Play an estimate, the price before tax less Google's commission. Each store's own report is used when
 // it answers; without it, the purchases its apps saw, at the French catalogue price less 20 % VAT then the store's
 // commission (`inAppFrom` says which). The in-app figures are inAppChain's lines, the ones /admin/revenus/ lists.
+import { extraAdDay, settledRevenue } from './adNetworks';
 import { DEFAULT_CUTS, appOf, inAppLines, toEur, type Cuts } from './inAppChain';
 import type { AppStoreSales, PlayOrders, Purchases, Rates, Revenue } from './statsAdmin';
 
@@ -26,7 +27,7 @@ export interface Income {
 	byDay: Record<Source, Map<string, number>>;
 	month: Record<Source, Amount>;
 	last30: Record<Source, Amount>;
-	/** The last 7 of the 30 days, today included. */
+	/** The last 7 of the 30 days, today included; for the ads, the 7 whole days before LevelPlay's today. */
 	last7: Record<Source, Amount>;
 	/** Net over 30 days, largest first. */
 	apps: IncomeApp[];
@@ -55,6 +56,10 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 	for (let t = Date.parse(`${from}T00:00:00Z`); isoDay(t) <= to; t += DAY) days.push(isoDay(t));
 	const in30 = new Set(days);
 	const in7 = new Set(days.slice(-7));
+	// The ads' periods end yesterday (LevelPlay's today is partial): 7 whole days, and 30 with the kept day before.
+	const extra = revenue ? extraAdDay(revenue) : null;
+	const ads30 = new Set([...(extra ? [extra] : []), ...days.slice(0, -1)]);
+	const ads7 = new Set(days.slice(-8, -1));
 	const zero = (): Amount => ({ net: 0, gross: 0 });
 	const sold = inAppLines({ orders, apple, seen, rates, cuts });
 	const out: Income = {
@@ -91,10 +96,10 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 			out.month[source].gross += g;
 			if (store) a.inApp.month += n;
 		}
-		if (!in30.has(date)) return;
+		if (!(source === 'ads' ? ads30 : in30).has(date)) return;
 		out.last30[source].net += n;
 		out.last30[source].gross += g;
-		if (in7.has(date)) {
+		if ((source === 'ads' ? ads7 : in7).has(date)) {
 			out.last7[source].net += n;
 			out.last7[source].gross += g;
 		}
@@ -131,9 +136,8 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 	   to the cent, and their sum drifted a few cents from it. The days still draw the bars and the apps. */
 	if (revenue) {
 		const today = revenue.total.days.find((d) => d.date === revenue.to)?.revenue ?? 0;
-		const last7 = round(revenue.total.days.filter((d) => in7.has(d.date) && d.date !== revenue.to).reduce((n, d) => n + d.revenue, 0));
-		const month = round(revenue.total.month - (revenue.to >= revenue.monthStart ? today : 0));
-		const last30 = round(revenue.total.last30 - today);
+		const last7 = round(revenue.total.days.filter((d) => ads7.has(d.date)).reduce((n, d) => n + d.revenue, 0));
+		const { month, last30 } = settledRevenue(revenue).total;
 		out.adsPaid = { currency: revenue.currency, month, last30, last7, today };
 		for (const [period, usd] of [['month', month], ['last30', last30], ['last7', last7]] as const) {
 			const e = toEur(usd, revenue.currency, rates);
