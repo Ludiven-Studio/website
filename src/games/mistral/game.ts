@@ -2,6 +2,7 @@ import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Rule, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor } from './levels';
+import { levelParam, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
 
 // ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
@@ -13,15 +14,9 @@ const STORE = `mistral:v2:${RULE}`;
 const LEVELS = SETS[RULE];
 const RATE_AFTER = 5;
 
-interface Saved {
-	done: Record<number, { best: number; stars: number }>;
-	rated?: boolean;
-	mute?: boolean;
-}
-
 interface Flyer {
 	color: string;
-	/** Page coordinates of the cube's top-left corner, px. */
+	/** The cube's top-left corner in cells from the board's, so a resize or a scroll carries it along. */
 	x: number;
 	y: number;
 	vx: number;
@@ -53,12 +48,11 @@ const TICK = 0.055; // s per cell of fall or roll
 
 function load(): Saved {
 	try {
-		const s = JSON.parse(localStorage.getItem(STORE) ?? '') as Saved;
-		if (s && typeof s.done === 'object') return s;
+		return readSaved(localStorage.getItem(STORE), LEVELS.length);
 	} catch {
-		/* first visit */
+		// Storage blocked (private mode, cookies off).
+		return { done: {} };
 	}
-	return { done: {} };
 }
 
 function save(s: Saved): void {
@@ -157,16 +151,23 @@ export function start(root: HTMLElement): void {
 	let cells: Int8Array = new Int8Array(0);
 	let ids: Int16Array = new Int16Array(0);
 	let idColor: string[] = [];
+	/** Each cube's colour index, by id (an id is the cube's cell at the level's start). */
+	let idC: Int8Array = new Int8Array(0);
 	let chars: string[] = [];
-	let hist: { cells: Int8Array; ids: Int16Array }[] = [];
+	let hist: { cells: Int8Array; ids: Int16Array; chain: number }[] = [];
 	let moves = 0;
 	let undos = 0;
 	let sel = -1;
+	// The colour was picked by the game (the chosen one has gone): a second tap while the gust still plays is
+	// ignored, so a double tap never blows a colour the player has not seen chosen.
+	let autoSel = false;
+	let busyUntil = 0;
 	let anim: Anim | null = null;
 	let shake = 0;
 	let shakeDir: Dir = 1;
 	let flyers: Flyer[] = [];
 	let won = false;
+	let winTimer = 0;
 	let bestChain = 0;
 	// The solution walk-through: the next move to show (-1 when closed), and whether this attempt used it (no stars).
 	let solStep = -1;
@@ -203,6 +204,9 @@ export function start(root: HTMLElement): void {
 	}
 
 	function showList(): void {
+		clearTimeout(winTimer);
+		cancelAnim();
+		urlLevel(null);
 		playView.hidden = true;
 		listView.hidden = false;
 		renderList();
@@ -211,6 +215,7 @@ export function start(root: HTMLElement): void {
 	// ---------- a level ----------
 	function open(i: number): void {
 		li = i;
+		urlLevel(i + 1);
 		listView.hidden = true;
 		playView.hidden = false;
 		reset();
@@ -225,6 +230,7 @@ export function start(root: HTMLElement): void {
 		chars = b.chars;
 		cells = b.cells;
 		ids = new Int16Array(cells.length).map((_, i) => (cells[i] >= 0 ? i : -1));
+		idC = cells.slice();
 		idColor = Array.from(cells, (c) => (c >= 0 ? PALETTE[chars[c]][0] : ''));
 		hist = [];
 		bestChain = 0;
@@ -232,16 +238,30 @@ export function start(root: HTMLElement): void {
 		solUsed = false;
 		moves = 0;
 		undos = 0;
-		anim = null;
+		cancelAnim();
 		won = false;
+		clearTimeout(winTimer);
 		win.hidden = true;
 		sel = firstColor();
+		autoSel = false;
 		head.textContent = `Niveau ${li + 1} · ${LEVELS[li].title}`;
 		say('Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
 		renderChips();
 		layout();
 		hud();
 		draw();
+	}
+
+	/** ?niveau= follows the level shown, so a reload or a shared link opens it again. */
+	function urlLevel(n: number | null): void {
+		const u = new URL(location.href);
+		if (n === null) u.searchParams.delete('niveau');
+		else u.searchParams.set('niveau', String(n));
+		try {
+			history.replaceState(history.state, '', u);
+		} catch {
+			/* sandboxed frame */
+		}
 	}
 
 	function firstColor(): number {
@@ -274,7 +294,10 @@ export function start(root: HTMLElement): void {
 	function renderChips(): void {
 		chips.innerHTML = '';
 		const pr = colorsPresent(cells, chars.length);
-		if (sel >= 0 && !pr[sel]) sel = firstColor();
+		if (sel >= 0 && !pr[sel]) {
+			sel = firstColor();
+			autoSel = true;
+		}
 		chars.forEach((ch, c) => {
 			if (!pr[c]) return;
 			const b = document.createElement('button');
@@ -290,7 +313,9 @@ export function start(root: HTMLElement): void {
 
 	function select(c: number): void {
 		if (won) return;
+		if (solStep >= 0 && solStep < solMoves.length && c !== solMoves[solStep][0]) closeSolution();
 		sel = c;
+		autoSel = false;
 		sfx.pick();
 		chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === c)));
 		say(`Couleur : ${PALETTE[chars[c]][1]}. Soufflez à gauche ou à droite.`);
@@ -303,8 +328,17 @@ export function start(root: HTMLElement): void {
 		anim = null;
 	}
 
+	/** Stops a move's animation and its flying cubes: the board is about to show another position. */
+	function cancelAnim(): void {
+		anim = null;
+		flyers = [];
+		shake = 0;
+		fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+	}
+
 	function gust(d: Dir, fromSol = false): boolean {
 		if (won) return false;
+		if (!fromSol && autoSel && performance.now() < busyUntil) return false;
 		if (!fromSol && solStep >= 0) closeSolution();
 		if (sel < 0) {
 			sfx.bonk();
@@ -318,7 +352,7 @@ export function start(root: HTMLElement): void {
 		const st = slide(g, W, H, sel, d, nid);
 		if (!st) {
 			sfx.bonk();
-			shake = 0.3;
+			if (!reduced) shake = 0.3;
 			shakeDir = d;
 			say(`Rien ne bouge vers la ${d < 0 ? 'gauche' : 'droite'} : cette couleur est calée.`);
 			kick();
@@ -328,8 +362,8 @@ export function start(root: HTMLElement): void {
 		const trace: Trace = { frames: [], exits: [], bursts: [] };
 		st.chain = after(g, W, H, d, rule, nid, trace);
 		st.gone += st.chain;
+		hist.push({ cells, ids, chain: bestChain });
 		bestChain = Math.max(bestChain, st.chain);
-		hist.push({ cells, ids });
 		cells = g;
 		ids = nid;
 		moves++;
@@ -350,6 +384,7 @@ export function start(root: HTMLElement): void {
 		const pending = [...trace.exits.map((e) => ({ ...e, burst: false })), ...trace.bursts.map((e) => ({ ...e, burst: true }))];
 		anim = { t: 0, slideDur, start: before, frames, ids: moving, pending, dir: d };
 		const animDur = slideDur + trace.frames.length * TICK;
+		busyUntil = performance.now() + Math.max(250, reduced ? 0 : (animDur * 1000) / pace);
 		if (reduced) {
 			anim = null;
 			for (const e of pending) launch(e.id, e.from, d, e.burst, 0);
@@ -364,8 +399,9 @@ export function start(root: HTMLElement): void {
 			const t0 = sfx.now() + 0.07;
 			for (let k = 0; k < n; k++) sfx.box(note(sel + k), t0 + k * 0.06, 0.05);
 		} else sfx.slide();
-		if (trace.frames.length) sfx.thud((slideDur + trace.frames.length * TICK) / pace, 0.1);
-		if (trace.bursts.length) sfx.box(note(sel + 7), sfx.now() + slideDur / pace + 0.1, 0.07);
+		// Under reduced motion the board jumps to its end: its sounds come at once.
+		if (trace.frames.length) sfx.thud(reduced ? 0.05 : animDur / pace, 0.1);
+		if (trace.bursts.length) sfx.box(note(sel + 7), sfx.now() + (reduced ? 0 : slideDur / pace) + 0.1, 0.07);
 
 		const left = count(cells);
 		const chainWord = st.chain ? ` (dont ${st.chain} en chaîne)` : '';
@@ -378,7 +414,8 @@ export function start(root: HTMLElement): void {
 		hud();
 		if (!left) {
 			won = true;
-			setTimeout(showWin, reduced ? 200 : (animDur * 1000 + 700) / pace);
+			const stars = recordWin();
+			winTimer = window.setTimeout(() => showWin(stars), reduced ? 200 : (animDur * 1000 + 700) / pace);
 		}
 		kick();
 		return true;
@@ -405,6 +442,7 @@ export function start(root: HTMLElement): void {
 		if (solStep < n) {
 			const [c, d] = solMoves[solStep];
 			sel = c;
+			autoSel = false;
 			chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === c)));
 			(d < 0 ? btnL : btnR).classList.add('ms-hint');
 			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${PALETTE[chars[c]][1]} ${d < 0 ? '← gauche' : '→ droite'}`;
@@ -426,9 +464,10 @@ export function start(root: HTMLElement): void {
 	function solBack(): void {
 		if (solStep <= 0 || won || !hist.length) return;
 		const h = hist.pop()!;
-		finishAnim();
+		cancelAnim();
 		cells = h.cells;
 		ids = h.ids;
+		bestChain = h.chain;
 		moves--;
 		solStep--;
 		renderChips();
@@ -451,18 +490,15 @@ export function start(root: HTMLElement): void {
 
 	/** A cube leaving the board: blown or rolled off an edge (it tumbles away), or burst (it pops). */
 	function launch(id: number, from: number, d: Dir, burst: boolean, delay: number): void {
-		const rect = canvas.getBoundingClientRect();
-		const bx = rect.left;
-		const by = rect.top;
-		const x = from % W;
-		const y = (from / W) | 0;
+		// Reduced motion: a leaving cube just goes.
+		if (reduced) return;
 		flyers.push({
 			color: idColor[id],
-			x: bx + x * s,
-			y: by + y * s,
-			vx: burst ? (Math.random() - 0.5) * s * 6 : d * SLIDE_SPEED * s * (0.9 + Math.random() * 0.25),
-			vy: burst ? -s * (4 + Math.random() * 4) : 0,
-			edge: d < 0 ? bx - s * 0.5 : bx + W * s - s * 0.5,
+			x: from % W,
+			y: (from / W) | 0,
+			vx: burst ? (Math.random() - 0.5) * 6 : d * SLIDE_SPEED * (0.9 + Math.random() * 0.25),
+			vy: burst ? -(4 + Math.random() * 4) : 0,
+			edge: d < 0 ? -0.5 : W - 0.5,
 			dir: d,
 			rot: 0,
 			spin: burst ? (Math.random() - 0.5) * 14 : 0,
@@ -472,12 +508,21 @@ export function start(root: HTMLElement): void {
 	}
 
 	function undo(): void {
-		if (won || !hist.length) return;
+		if (won) return;
+		if (!hist.length) {
+			// Solution opened at the start: Annuler leaves it.
+			if (solStep >= 0) {
+				closeSolution();
+				say('Solution fermée.');
+			}
+			return;
+		}
 		closeSolution();
 		const h = hist.pop()!;
-		finishAnim();
+		cancelAnim();
 		cells = h.cells;
 		ids = h.ids;
+		bestChain = h.chain;
 		undos++;
 		trackEvent('mistral:undo', { level: li + 1, moves, rule });
 		renderChips();
@@ -491,7 +536,8 @@ export function start(root: HTMLElement): void {
 		reset();
 	}
 
-	function showWin(): void {
+	/** Keeps the result the moment the last cube leaves: a restart or a back before the card shows can't change it. */
+	function recordWin(): number {
 		const par = LEVELS[li].par;
 		// A level finished with the solution shown earns no star and leaves the saved best alone.
 		const st = solUsed ? 0 : starsFor(moves, par);
@@ -501,6 +547,11 @@ export function start(root: HTMLElement): void {
 			save(saved);
 		}
 		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st, rule, solution: solUsed });
+		return st;
+	}
+
+	function showWin(st: number): void {
+		const par = LEVELS[li].par;
 		sfx.win();
 		$('.ms-win-stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
 		$('.ms-win-stars').setAttribute('aria-label', solUsed ? 'Pas d’étoile avec la solution' : `${st} étoile${st > 1 ? 's' : ''} sur 3`);
@@ -558,41 +609,40 @@ export function start(root: HTMLElement): void {
 			const y = (i / W) | 0;
 			drawCube(ctx, (x + 0.5) * s + (c === sel ? ox : 0), (y + 0.5) * s, s, idColor[ids[i]], dk, ids[i], 0, c === sel && !won);
 		}
-		if (a) {
-			let fx: number;
-			let k = 0;
-			if (a.t < a.slideDur) fx = 1 - Math.pow(1 - a.t / a.slideDur, 3);
-			else {
-				fx = 1;
-				k = (a.t - a.slideDur) / TICK;
-			}
-			const i0 = Math.min(a.frames.length - 1, Math.floor(k));
-			const u = Math.min(1, k - i0);
+		if (a)
 			for (const id of a.ids) {
-				let p0: number | undefined;
-				let p1: number | undefined;
-				let e = u;
-				if (a.t < a.slideDur) {
-					p0 = a.start.get(id);
-					p1 = a.frames[0].get(id);
-					e = fx;
-				} else {
-					p0 = a.frames[i0].get(id);
-					p1 = i0 + 1 < a.frames.length ? a.frames[i0 + 1].get(id) : p0;
-				}
-				if (p0 === undefined) continue;
-				if (p1 === undefined) p1 = p0;
-				const x = (p0 % W) + ((p1 % W) - (p0 % W)) * e;
-				const y = ((p0 / W) | 0) + (((p1 / W) | 0) - ((p0 / W) | 0)) * e;
-				drawCube(ctx, (x + 0.5) * s, (y + 0.5) * s, s, idColor[id], dk, id, 0, false);
+				const at = animAt(a, id);
+				if (at) drawCube(ctx, (at[0] + 0.5) * s, (at[1] + 0.5) * s, s, idColor[id], dk, id, 0, false);
 			}
+	}
+
+	/** Where a moving cube is drawn now, in cells; null once it has left the board. */
+	function animAt(a: Anim, id: number): [number, number] | null {
+		let p0: number | undefined;
+		let p1: number | undefined;
+		let e: number;
+		if (a.t < a.slideDur) {
+			p0 = a.start.get(id);
+			p1 = a.frames[0].get(id);
+			// Blown off by the slide: it already flies as an effect from the start.
+			if (p1 === undefined) return null;
+			e = 1 - Math.pow(1 - a.t / a.slideDur, 3);
+		} else {
+			const k = (a.t - a.slideDur) / TICK;
+			const i0 = Math.min(a.frames.length - 1, Math.floor(k));
+			e = Math.min(1, k - i0);
+			p0 = a.frames[i0].get(id);
+			p1 = i0 + 1 < a.frames.length ? a.frames[i0 + 1].get(id) : p0;
 		}
+		if (p0 === undefined) return null;
+		if (p1 === undefined) p1 = p0;
+		return [(p0 % W) + ((p1 % W) - (p0 % W)) * e, ((p0 / W) | 0) + (((p1 / W) | 0) - ((p0 / W) | 0)) * e];
 	}
 
 	function drawFx(dt: number): void {
 		fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 		const dk = dark();
-		const g = GRAV * s;
+		const r = canvas.getBoundingClientRect();
 		for (const f of flyers) {
 			if (f.delay > 0) {
 				f.delay -= dt;
@@ -603,18 +653,18 @@ export function start(root: HTMLElement): void {
 				if ((f.dir < 0 && f.x < f.edge) || (f.dir > 0 && f.x > f.edge)) {
 					f.falling = true;
 					f.vx *= 0.35;
-					f.vy = -s * 3 * Math.random();
+					f.vy = -3 * Math.random();
 					f.spin = f.dir * (5 + Math.random() * 4);
 				}
 			} else {
-				f.vy += g * dt;
+				f.vy += GRAV * dt;
 				f.x += f.vx * dt;
 				f.y += f.vy * dt;
 				f.rot += f.spin * dt;
 			}
-			drawCube(fxCtx, f.x + s / 2, f.y + s / 2, s, f.color, dk, 0, f.rot, false);
+			drawCube(fxCtx, r.left + (f.x + 0.5) * s, r.top + (f.y + 0.5) * s, s, f.color, dk, 0, f.rot, false);
 		}
-		flyers = flyers.filter((f) => f.y < window.innerHeight + s * 2 && f.x > -s * 3 && f.x < window.innerWidth + s * 3);
+		flyers = flyers.filter((f) => r.top + f.y * s < window.innerHeight + s * 2 && r.left + f.x * s > -s * 3 && r.left + f.x * s < window.innerWidth + s * 3);
 	}
 
 	function frame(t: number): void {
@@ -649,12 +699,20 @@ export function start(root: HTMLElement): void {
 
 	// ---------- input ----------
 	let down: { x: number; y: number; id: number; color: number } | null = null;
+	/** The colour of the cube drawn under the point: during a move, where the cubes are shown, not where they end. */
 	function colorAt(px: number, py: number): number {
 		const r = canvas.getBoundingClientRect();
-		const gx = Math.floor((px - r.left) / s);
-		const gy = Math.floor((py - r.top) / s);
-		if (gx < 0 || gy < 0 || gx >= W || gy >= H) return -1;
-		return cells[gy * W + gx];
+		const fx = (px - r.left) / s;
+		const fy = (py - r.top) / s;
+		if (fx < 0 || fy < 0 || fx >= W || fy >= H) return -1;
+		const a = anim;
+		if (a)
+			for (const id of a.ids) {
+				const at = animAt(a, id);
+				if (at && fx >= at[0] && fx < at[0] + 1 && fy >= at[1] && fy < at[1] + 1) return idC[id];
+			}
+		const i = Math.floor(fy) * W + Math.floor(fx);
+		return cells[i] >= 0 && !(a && a.ids.has(ids[i])) ? cells[i] : -1;
 	}
 	canvas.addEventListener('pointerdown', (e) => {
 		down = { x: e.clientX, y: e.clientY, id: e.pointerId, color: colorAt(e.clientX, e.clientY) };
@@ -667,6 +725,7 @@ export function start(root: HTMLElement): void {
 		down = null;
 		if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
 			// A swipe that starts on a cube blows that cube's colour; elsewhere, the chosen one.
+			if (start >= 0 && !won) autoSel = false;
 			if (start >= 0 && start !== sel && !won) {
 				sel = start;
 				chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === start)));
@@ -715,7 +774,9 @@ export function start(root: HTMLElement): void {
 
 	window.addEventListener('keydown', (e) => {
 		if (isTypingTarget(e.target) || playView.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
-		if (e.key === 'ArrowLeft') gust(-1);
+		// A held arrow repeats: one gust per press.
+		if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.repeat) e.preventDefault();
+		else if (e.key === 'ArrowLeft') gust(-1);
 		else if (e.key === 'ArrowRight') gust(1);
 		else if (e.key === 'u' || e.key === 'U') undo();
 		else if (e.key === 'r' || e.key === 'R') restart();
@@ -731,8 +792,10 @@ export function start(root: HTMLElement): void {
 	['pointerdown', 'keydown', 'touchend'].forEach((ev) => document.addEventListener(ev, () => sfx.init(), { capture: true, passive: true }));
 	window.addEventListener('resize', () => {
 		if (playView.hidden) return;
+		// layout() clears the effects layer: the cubes in flight are drawn again at once.
 		layout();
 		draw();
+		drawFx(0);
 	});
 	new MutationObserver(() => {
 		if (!playView.hidden) draw();
@@ -743,6 +806,6 @@ export function start(root: HTMLElement): void {
 	});
 	$('.ms-rule-note').textContent = RULES[rule];
 	renderList();
-	const q = Number(new URLSearchParams(location.search).get('niveau'));
-	if (q >= 1 && q <= LEVELS.length) open(q - 1);
+	const q = levelParam(location.search, LEVELS.length);
+	if (q >= 0) open(q);
 }
