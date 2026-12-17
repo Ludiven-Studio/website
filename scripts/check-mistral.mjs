@@ -372,6 +372,33 @@ try {
 		check('no page error in the solution cases', p.errors.length === 0, p.errors.join(' | '));
 		await p.context().close();
 	}
+	// Gravité and Filtre: a move while the board turns or the last cubes fall, on a paused clock.
+	{
+		const p = await page(browser, '?regle=gravite&niveau=1', { clock: true });
+		await p.clock.pauseAt(Date.now() + 1000);
+		await p.locator(`.ms-chip[aria-label="${GREEN}"]`).click();
+		await p.clock.runFor(2000);
+		await p.locator(`.ms-chip[aria-label="${YELLOW}"]`).click();
+		await p.clock.runFor(30);
+		await p.locator('.ms-left').click();
+		await p.clock.runFor(3000);
+		const best = await p.evaluate(() => JSON.parse(localStorage.getItem('mistral:v2:gravite') ?? 'null')?.done?.[0]?.best);
+		check('Gravité: an arrow while the last cubes fall is no move, the win is at par', (await moves(p)).startsWith('Coups : 2') && best === 2 && (await p.locator('.ms-win').isVisible()), `${await moves(p)}, best ${best}`);
+		check('no page error in the Gravité last-fall case', p.errors.length === 0, p.errors.join(' | '));
+		await p.context().close();
+	}
+	{
+		const p = await page(browser, '?regle=gravite&niveau=1', { clock: true });
+		await p.clock.pauseAt(Date.now() + 1000);
+		await p.locator('.ms-left').click();
+		await p.clock.runFor(100);
+		const b = await p.locator('.ms-board').boundingBox();
+		// The board's bottom row holds green cubes before the turn and after it: a tap there mid-turn picks nothing.
+		await p.mouse.click(b.x + b.width / 2, b.y + b.height - 4);
+		await p.clock.runFor(2000);
+		check('Gravité: a tap on the board while it turns is no move', (await moves(p)).startsWith('Coups : 1'), await moves(p));
+		await p.context().close();
+	}
 	await browser.close();
 } finally {
 	server.stop();

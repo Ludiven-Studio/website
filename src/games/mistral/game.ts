@@ -1,16 +1,8 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { after, colorsPresent, count, drain, drop, parseRows, play, roll, settleRoll, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
-import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
-import { bigLevels } from './big';
-import BILLES_GRAND from './billes-grand.json';
-import BILLES_LEVELS from './billes.json';
-import FILT_GRAND from './filt-grand.json';
-import FILT_LEVELS from './filt.json';
-import GRAV_GRAND from './grav-grand.json';
-import GRAV_LEVELS from './grav.json';
-import TOUR_GRAND from './tour-grand.json';
-import TOUR_LEVELS from './tour.json';
+import { PALETTE, RULES, starsFor } from './levels';
+import { levelsFor, readTest, TEST_KEY, testUrl, writeTest, type TestPrefs } from './variants';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
 
@@ -37,11 +29,10 @@ const params = new URLSearchParams(typeof location === 'undefined' ? '' : locati
 const NOBAC = GRAVITE && params.has('sansbac');
 // ?test: a panel to switch rule, marbles, tray and board on the same level; the choices are kept in this browser.
 const TEST = params.has('test');
-const TEST_KEY = 'mistral:test';
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
 const STORE = `mistral:v2:${RULE}${BILLES ? ':billes' : ''}${GRAND ? ':grand' : ''}`;
-const LEVELS: (Level & { bound?: number; marb?: string })[] = BILLES ? (GRAND ? BILLES_GRAND : BILLES_LEVELS) : FILTRE ? (GRAND ? FILT_GRAND : FILT_LEVELS) : GRAVITE ? (GRAND ? GRAV_GRAND : GRAV_LEVELS) : TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
+const LEVELS = levelsFor(RULE, GRAND, BILLES);
 const RATE_AFTER = 5;
 
 /** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
@@ -116,39 +107,6 @@ interface Dropper {
 	y0: number;
 	tx: number;
 	ty: number;
-}
-
-interface TestPrefs {
-	regle: string;
-	grand: boolean;
-	billes: boolean;
-	bac: boolean;
-	niveau: number;
-}
-
-function readTest(): TestPrefs | null {
-	try {
-		return JSON.parse(localStorage.getItem(TEST_KEY) ?? 'null') as TestPrefs | null;
-	} catch {
-		return null;
-	}
-}
-
-function writeTest(p: TestPrefs): void {
-	try {
-		localStorage.setItem(TEST_KEY, JSON.stringify(p));
-	} catch {
-		/* private mode */
-	}
-}
-
-function testUrl(p: TestPrefs): string {
-	const q = ['test', `regle=${p.regle}`];
-	if (p.grand) q.push('grand');
-	if (p.billes && p.regle === 'filtre') q.push('billes');
-	if (!p.bac) q.push('sansbac');
-	if (p.niveau >= 0) q.push(`niveau=${p.niveau + 1}`);
-	return `${location.pathname}?${q.join('&')}`;
 }
 
 function load(): Saved {
@@ -913,6 +871,7 @@ export function start(root: HTMLElement): void {
 	function tapMove(c: number, fromSol = false): boolean {
 		if (won || (!fromSol && solStep >= 0)) return false;
 		finishGrav();
+		if (won) return false;
 		if (loose === 1 << c) {
 			sfx.pick();
 			say(`La couleur ${PALETTE[chars[c]][1]} est déjà décollée : tournez le cadre pour qu’elle continue de couler.`);
@@ -943,6 +902,7 @@ export function start(root: HTMLElement): void {
 	function turnMove(d: Dir, fromSol = false): boolean {
 		if (won || (!fromSol && solStep >= 0)) return false;
 		finishGrav();
+		if (won) return false;
 		hist.push(gravSnap());
 		moves++;
 		const g0 = cells;
@@ -957,6 +917,7 @@ export function start(root: HTMLElement): void {
 		ids = nid;
 		say(st?.gone ? `Tourné : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : loose ? 'Tourné : rien ne tombe de ce côté.' : 'Tourné. Touchez une couleur pour la décoller.');
 		sfx.slide();
+		renderChips();
 		if (reduced) startDrops(idsT, st);
 		else {
 			gturn = { t: 0, d, g0, ids0, then: () => startDrops(idsT, st) };
@@ -970,10 +931,10 @@ export function start(root: HTMLElement): void {
 
 	/** The loose cubes that moved fall from where they were (in `before`) to where they rest, or into the tray. */
 	function startDrops(before: Int16Array, st: Step | null): void {
-		if (st) {
+		{
 			const now = cellsOf(ids);
 			// Where each cube left through the grille: a marble may roll to another column first.
-			const out = new Map(st.exits.map((e) => [e.id, e.from % W]));
+			const out = new Map((st?.exits ?? []).map((e) => [e.id, e.from % W]));
 			for (const [id, i] of cellsOf(before)) {
 				const to = now.get(id);
 				if (to === i) continue;
@@ -985,13 +946,15 @@ export function start(root: HTMLElement): void {
 				drops.push({ id, x: x0, y: y0, v: 0, to: to === undefined ? null : ty, col, x0, y0, tx: (col + 0.5) * s, ty });
 				if (to !== undefined) moving.add(id);
 			}
-			if (st.gone) {
+			if (st?.gone) {
 				sfx.whoosh();
 				const t0 = sfx.now() + 0.15;
 				for (let k = 0; k < Math.min(7, 2 + Math.ceil(st.gone / 6)); k++) sfx.box(note(sel + k), t0 + k * 0.06, 0.05);
 			}
 		}
 		if (reduced) finishGrav();
+		renderChips();
+		hud();
 		draw();
 		kick();
 		checkGravWin();
@@ -1107,6 +1070,7 @@ export function start(root: HTMLElement): void {
 		moving.clear();
 		drawTray();
 		draw();
+		checkGravWin();
 	}
 
 	/** Undo, restart, leaving: what falls is dropped (the caller sets the position and the tray). */
@@ -1439,6 +1403,8 @@ export function start(root: HTMLElement): void {
 		const fx = (px - r.left) / s;
 		const fy = (py - r.top) / s;
 		if (fx < 0 || fy < 0 || fx >= W || fy >= H) return -1;
+		// Gravité, Filtre: during a turn or a fall the cells already hold the end position, not what is drawn.
+		if (gturn || drops.length) return -1;
 		const a = anim;
 		// A cube still drawn whose colour the move has already cleared is no colour to choose.
 		const present = colorsPresent(cells, chars.length);
@@ -1568,18 +1534,26 @@ export function start(root: HTMLElement): void {
 			location.replace(testUrl(saved));
 			return;
 		}
-		const cur: TestPrefs = { regle: RULE, grand: GRAND, billes: BILLES, bac: !NOBAC, niveau: levelParam(location.search, LEVELS.length) };
+		const at = levelParam(location.search, LEVELS.length);
+		const cur: TestPrefs = { regle: RULE, grand: GRAND, billes: BILLES, bac: !NOBAC, niveau: at, titre: LEVELS[at]?.title };
 		writeTest(cur);
 		const panel = $<HTMLDetailsElement>('.ms-test');
 		panel.hidden = false;
 		try {
 			panel.open = localStorage.getItem(`${TEST_KEY}:open`) !== '0';
-			panel.addEventListener('toggle', () => localStorage.setItem(`${TEST_KEY}:open`, panel.open ? '1' : '0'));
 		} catch {
 			panel.open = true;
 		}
+		panel.addEventListener('toggle', () => {
+			try {
+				localStorage.setItem(`${TEST_KEY}:open`, panel.open ? '1' : '0');
+			} catch {
+				/* storage full or blocked */
+			}
+		});
 		const go = (p: Partial<TestPrefs>) => {
-			const next = { ...cur, ...p };
+			const now = readTest();
+			const next = { ...cur, niveau: now?.niveau ?? cur.niveau, titre: now?.titre ?? cur.titre, ...p };
 			writeTest(next);
 			location.assign(testUrl(next));
 		};
@@ -1619,7 +1593,7 @@ export function start(root: HTMLElement): void {
 			? 'Choisissez un niveau.'
 			: `Par ${lv.par}${lv.bound !== undefined ? ' (meilleure trouvée)' : ''} · glouton ${lv.greedy ?? 'non mesuré'}${lv.bound !== undefined ? ` · plancher ${lv.bound}` : ''}${lv.marb ? ` · billes : ${PALETTE[lv.marb][1]}` : ''}`;
 		const t = readTest();
-		if (t) writeTest({ ...t, niveau: n });
+		if (t) writeTest({ ...t, niveau: n, titre: lv?.title });
 	}
 
 	// Back or forward within the page (an anchor in between) brings another ?niveau=: show that one.
