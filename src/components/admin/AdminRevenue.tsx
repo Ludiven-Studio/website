@@ -189,7 +189,7 @@ export function AppCard({ app, fmt, monthStart, starts, title = app.name }: { ap
 				<div><span>30 derniers jours</span><strong>{fmt(app.last30)}</strong><small>{unityPart(app.networks, 'last30', fmt)}</small></div>
 				<div><span>Affichages</span><strong>{int.format(app.impressions30)}</strong><small>sur les 30 derniers jours</small></div>
 			</div>
-			<DayStack days={app.days.map((d) => d.date)} series={appSeries(app)} unit={fmt} partial />
+			<DayStack days={app.days.map((d) => d.date)} series={appSeries(app)} unit={fmt} partial partialNote="chiffres partiels LevelPlay" />
 			{!!app.formats?.length && (
 				<div className="as-scroll">
 					<table className="ak-table ak-num ak-formats">
@@ -266,7 +266,7 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 			)}
 			<section className="pa-card ak-card">
 				<header><h2>Par jour <small>en dollars US, jours UTC</small></h2></header>
-				<DayStack days={days} unit={fmt} partial
+				<DayStack days={days} unit={fmt} partial partialNote="chiffres partiels LevelPlay"
 					series={apps.map((a) => ({ key: a.name, label: a.name, color: appColor(a.name), byDay: byDay(a.days) }))} />
 				{apps.length > 0 && (
 					<Help label="Jour par jour">

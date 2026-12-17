@@ -76,7 +76,7 @@ export interface DaySeries { key: string; label: string; color: string; byDay: M
 
 /** A bar per day, stacked by series, with its legend. Days are YYYY-MM-DD, oldest first; partial lightens the
  *  last day, still running. */
-export function DayStack({ days, series, unit, partial = false }: { days: string[]; series: DaySeries[]; unit: (n: number) => string; partial?: boolean }) {
+export function DayStack({ days, series, unit, partial = false, partialNote = 'journée en cours' }: { days: string[]; series: DaySeries[]; unit: (n: number) => string; partial?: boolean; partialNote?: string }) {
 	const [big, setBig] = useState(false);
 	// The day tapped or hovered: its values show under the chart, since a phone shows no tooltip.
 	const [pick, setPick] = useState<number | null>(null);
@@ -96,7 +96,7 @@ export function DayStack({ days, series, unit, partial = false }: { days: string
 					return (
 						<g key={d} className={[partial && i === last ? 'ak-partial' : '', pick === i ? 'is-pick' : ''].join(' ').trim() || undefined}
 							onClick={() => setPick(pick === i ? null : i)} onMouseEnter={() => setPick(i)}>
-							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ' (journée en cours)' : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${s.label} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
+							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ` (${partialNote})` : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${s.label} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
 							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
 							{series.map((s) => {
 								const v = s.byDay.get(d) ?? 0;
@@ -111,7 +111,7 @@ export function DayStack({ days, series, unit, partial = false }: { days: string
 			</svg>
 			{pick !== null && days[pick] && (
 				<p className="ak-pick" aria-live="polite">
-					<strong>{day(days[pick])} : {unit(totals[pick])}</strong>{partial && pick === last ? ' (journée en cours)' : ''}
+					<strong>{day(days[pick])} : {unit(totals[pick])}</strong>{partial && pick === last ? ` (${partialNote})` : ''}
 					{series.length > 1 && series.filter((s) => s.byDay.get(days[pick])).map((s) => (
 						<span key={s.key}> · <i style={{ background: s.color } as CSSProperties} />{s.label} {unit(s.byDay.get(days[pick]) ?? 0)}</span>
 					))}

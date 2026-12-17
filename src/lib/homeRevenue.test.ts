@@ -41,10 +41,20 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(page.total).toBe(14.25);
 		expect(nbsp(home.figure)).toBe('14,25 €');
 		expect(nbsp(page.sum)).toBe('Pubs 1,88 € + Achats 12,37 € = 14,25 € net');
-		expect(page.paid.map(nbsp)).toEqual(['Pubs : 2,06 $US versés par LevelPlay', "Achats : 17,47 € payés, d'après les achats vus par les applis, pas les relevés Google/Apple"]);
+		expect(page.paid.map(nbsp)).toEqual(["Pubs : 2,06 $US versés par LevelPlay jusqu'à hier", "Achats : 17,47 € payés, d'après les achats vus par les applis, pas les relevés Google/Apple"]);
 		expect(nbsp(page.net)).toBe('net = payé − TVA (20 %) − commission du store (15 %) ; les pubs sont nettes telles quelles (ni TVA ni commission)');
 		expect(home.lines.map(nbsp)).toEqual(['net depuis le 1er novembre', nbsp(page.sum), ...page.paid.map(nbsp), nbsp(page.net)]);
 		expect(nbsp(weekLine(homeIncome(NOVEMBER), ''))).toBe('Achats intégrés des 7 derniers jours : 12,37 € net (17,47 € payés)');
+	});
+
+	it('keeps LevelPlay’s current day out of the periods and names it partial', () => {
+		const today = { ...MONEY, total: { month: 2.56, last30: 2.56, days: [{ date: '2026-11-24', revenue: 0.5 }] },
+			apps: [{ ...MONEY.apps[0], month: 2.56, last30: 2.56, days: days().map((d) => (d.date === '2026-11-24' ? { ...d, revenue: 0.5 } : d)) }] } as Revenue;
+		const r = income({ revenue: today, orders: null, apple: null, seen: null, rates: RATES, now: NOW });
+		expect(r.adsPaid).toMatchObject({ month: 2.06, last30: 2.06, today: 0.5 });
+		expect(r.byDay.ads.get('2026-11-24')).toBeGreaterThan(0);
+		expect(r.apps[0].ads).toBe(r.month.ads.net);
+		expect(nbsp(periodLine(r, 'month').paid[0])).toBe("Pubs : 2,06 $US versés par LevelPlay jusqu'à hier · aujourd'hui, chiffres partiels LevelPlay : 0,50 $US");
 	});
 
 	it('counts net from the apps as paid less 20 % VAT then the store’s 15 %', () => {
