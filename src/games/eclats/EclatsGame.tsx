@@ -1,10 +1,12 @@
-import { createContext, useContext, useState, useEffect, useRef, useCallback, type KeyboardEvent as KeyEvent, type RefObject } from 'react';
+import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, useCallback, type KeyboardEvent as KeyEvent, type RefObject } from 'react';
 import {
 	CENTRE_ORDER,
 	FIRE_FULL,
 	fireFull,
 	MAX_RANK,
 	N,
+	PUSH_LEAST,
+	PUSH_SCATTER,
 	STEP_MOVES,
 	breathe,
 	canBreathe,
@@ -18,6 +20,7 @@ import {
 	lineReach,
 	play,
 	previewGroups,
+	pushLine,
 	pushStep,
 	slide,
 	upcoming,
@@ -30,6 +33,8 @@ import {
 	type LineMove,
 	type LineSeg,
 	type PushMove,
+	type PushFill,
+	type PushRule,
 	type State,
 	type Step,
 } from './engine';
@@ -69,6 +74,8 @@ type Phase = 'ready' | 'idle' | 'busy' | 'over';
 
 const U = 10; // SVG units per cell
 const SLIDE_MS = 140;
+const PORTAL_MS = 170; // a gem pushed off one edge sinks out past it and rises in at the other
+const PORTAL_OUT = 0.6 * U;
 const ARRIVE_MS = 150;
 const GLOW_MS = 120;
 const POP_MS = 300;
@@ -91,7 +98,45 @@ const LINE_RULES = [
 	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme dans la 1.4.0" },
 	{ key: 'stack', label: "Ligne · s'empile", hint: "tiens une gemme : sa ligne suit le doigt, et en tournant sa colonne, autant de virages que tu veux ; tout éclate quand tu lâches, 1 coup · les gemmes s'empilent au mur ; pleine, une ligne tourne · un coffre toutes les 30 gemmes · sans limite de coups" },
 ] as const;
-const PUSH_HINT = "tiens une gemme et fais-la glisser sur sa ligne ou sa colonne, jusqu'au bord : elle pousse les gemmes devant elle, et celles qui sortent d'un côté reviennent de l'autre · au lâcher tout éclate, puis la ligne se remplit, 1 coup · rien d'autre n'arrive · un coffre toutes les 30 gemmes · sans limite de coups";
+/** The push test's rules, to switch between on its page (Raphaël, 2026-12-17). */
+const pushTail = (fill: PushFill): string =>
+	` · au lâcher tout éclate, puis ${fill === 'random' ? `${PUSH_SCATTER} gemmes tombent au hasard sur le plateau` : fill === 'lineThenRandom' ? `la ligne se remplit, et s'il y arrive moins de ${PUSH_LEAST} gemmes, les autres tombent au hasard` : 'la ligne se remplit'}, 1 coup · reviens sur la case en pointillés pour annuler · rien d'autre n'arrive · un coffre toutes les 30 gemmes · sans limite de coups`;
+/** Where the push test's new gems arrive, switched on its page (Raphaël, 2026-12-17). */
+const PUSH_FILLS: { key: PushFill; slug: string; label: string }[] = [
+	{ key: 'line', slug: 'ligne', label: 'sur la ligne bougée' },
+	{ key: 'random', slug: 'hasard', label: `${PUSH_SCATTER} au hasard sur le plateau` },
+	{ key: 'lineThenRandom', slug: 'ligne-hasard', label: `sur la ligne, complétées au hasard jusqu'à ${PUSH_LEAST}` },
+];
+const PUSH_RULES: { key: PushRule; slug: string; label: string; hint: string }[] = [
+	{ key: 'stack', slug: 'empile', label: "S'empile au bord", hint: "tiens une gemme et fais-la glisser sur sa ligne ou sa colonne : elle pousse les gemmes devant elle, qui s'empilent contre le bord" },
+	{ key: 'stackTurn', slug: 'empile-tourne', label: "S'empile, ligne pleine tourne", hint: "tiens une gemme et fais-la glisser sur sa ligne ou sa colonne : elle pousse les gemmes devant elle, qui s'empilent contre le bord ; une ligne pleine tourne avec le doigt, ce qui sort d'un côté revient de l'autre · rochers et glace restent en place" },
+	{ key: 'turn', slug: 'tourne', label: 'Toute la ligne tourne', hint: "tiens une gemme : toute sa ligne ou sa colonne tourne avec le doigt, cases vides comprises, et s'arrête où tu lâches ; ce qui sort d'un côté revient de l'autre · rochers et glace restent en place" },
+	{ key: 'wrap', slug: 'ressort', label: "Ressort de l'autre côté", hint: "tiens une gemme et fais-la glisser sur sa ligne ou sa colonne, jusqu'au bord : elle pousse les gemmes devant elle, et celles qui sortent d'un côté reviennent de l'autre" },
+];
+/** The board's blocks with their cells, in a fixed order by id: a gem moved by hand keeps its place among the nodes, so
+ * its glide is never cut (a node moved in the DOM drops its transition, and the gems going one way jumped). */
+const byId = (cells: (Block | null)[]): [Block, number][] =>
+	cells.flatMap((b, i): [Block, number][] => (b ? [[b, i]] : [])).sort((a, b) => a[0].id - b[0].id);
+/** The push test's drag: `base` the board at press, `offset` the cells the finger is from the start, signed; `work`,
+ * `held` and `steps` the push that far from `base`. */
+type PushDrag = {
+	x: number; y: number; start: number; flat: boolean | null; rule: PushRule; turns: boolean;
+	base: State; offset: number; work: State; held: number; steps: Dir[];
+};
+/** The push `offset` cells from the start, replayed from the board at press: the same offset, the same board. */
+function pushAt(d: PushDrag, offset: number): { work: State; held: number; steps: Dir[] } {
+	const work = cloneState(d.base);
+	let held = d.start;
+	const steps: Dir[] = [];
+	const dir: Dir = d.flat ? (offset > 0 ? 'right' : 'left') : offset > 0 ? 'down' : 'up';
+	for (let k = 0; k < Math.abs(offset); k++) {
+		const to = pushStep(work, held, dir, d.rule);
+		if (to < 0) break; // a wall ahead, or a run packed at the edge: the gem waits there
+		held = to;
+		steps.push(dir);
+	}
+	return { work, held, steps };
+}
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
 const recordKey = (t: TierKey): string => `eclats-score-${t}`;
@@ -550,13 +595,34 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [lineCentre, setLineCentre] = useState(2);
 	const lineCentreRef = useRef(lineCentre);
 	lineCentreRef.current = lineCentre;
-	// The push rule, on a test link only (Raphaël, 2026-12-17): the held gem slides along its row or column to the edge,
-	// pushing the gems ahead round the line; on release bursts resolve and that line fills. No other arrival.
+	// The push rule, on a test link only (Raphaël, 2026-12-17): the held gem slides along its row or column, pushing the
+	// gems ahead, which stack at the edge, come back at the other end, or the whole line turns, switched on the page; on
+	// release bursts resolve and that line fills. No other arrival.
 	const [pushTest] = useState(() => new URLSearchParams(location.search).get('glisse') === 'pousse');
+	// A link can fix the rule, the arrivals and the levels to play, for a tester (Raphaël, 2026-12-17):
+	// ?glisse=pousse&pousse=ressort&gemmes=ligne-hasard&niveaux=1,11,21. What it fixes is not offered on the page.
+	const [pushLink] = useState(() => {
+		const q = new URLSearchParams(location.search);
+		const picks = (q.get('niveaux') ?? '').split(',').map(Number).filter((l) => Number.isInteger(l) && l >= 1 && l <= eclatsLevels.count);
+		return {
+			rule: PUSH_RULES.find((r) => r.slug === q.get('pousse'))?.key,
+			fill: PUSH_FILLS.find((f) => f.slug === q.get('gemmes'))?.key,
+			picks: pushTest && picks.length ? picks : null,
+		};
+	});
+	const [pushRule, setPushRule] = useState<PushRule>(pushLink.rule ?? 'stack');
+	const pushRuleRef = useRef(pushRule);
+	pushRuleRef.current = pushRule;
+	const [pushFill, setPushFill] = useState<PushFill>(pushLink.fill ?? 'line');
+	const pushFillRef = useRef(pushFill);
+	pushFillRef.current = pushFill;
 	const [heldId, setHeldId] = useState(0); // the gem the finger holds, ringed
+	const [pushStart, setPushStart] = useState(-1); // the cell it was taken from, dashed: back there cancels
 	const [jumped, setJumped] = useState<Set<number>>(() => new Set()); // pushed off one edge, drawn at the other at once
 	const testPage = nightTest || shapeTest || lineTest || pushTest;
 	const testCount = nightTest ? APP.count : eclatsLevels.count;
+	// The level after this one: the link's next, or the next number.
+	const nextTest = pushLink.picks ? pushLink.picks[pushLink.picks.indexOf(nightLevel) + 1] : nightLevel < testCount ? nightLevel + 1 : undefined;
 
 	const sRef = useRef<State | null>(null);
 	const phaseRef = useRef<Phase>('idle');
@@ -953,9 +1019,9 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	}, [deal, testConfig, testCount]);
 
 	useEffect(() => {
-		if (testPage) startNight(1);
+		if (testPage) startNight(pushLink.picks?.[0] ?? 1);
 		else newFree('facile');
-	}, [testPage, newFree, startNight]);
+	}, [testPage, newFree, startNight, pushLink.picks]);
 
 	/* Levels */
 	const startLevel = useCallback((level: number) => {
@@ -1482,17 +1548,59 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	};
 
 	const lined = (): boolean => lineTest && lineRuleRef.current !== 'board';
-	/* The push rule's drag: the gem pressed follows the finger cell by cell along the axis it first takes, both ways, as
-	 * far as the edge; each cell pushes the gems ahead round the line. The board shows it live; letting go plays it. */
-	const pushDrag = useRef<{ x: number; y: number; start: number; held: number; flat: boolean | null; work: State; steps: Dir[] } | null>(null);
+	/* The push rule's drag: the gem pressed follows the finger cell by cell along the axis it first takes, both ways;
+	 * each cell pushes the gems ahead, or turns the whole line, as the rule picked says. The board shows it live;
+	 * letting go plays it. */
+	const pushDrag = useRef<PushDrag | null>(null);
+	const ghostRef = useRef<SVGGElement>(null); // copies of the gems leaving through the portal; React leaves it empty
+	const portalRef = useRef<{ id: number; dx: number; dy: number }[]>([]); // gems to rise in once drawn at their new cell
+	/** A copy of the gem as it stood sinks out past the edge it was pushed off. */
+	const sinkOut = (id: number, from: number, dx: number, dy: number): void => {
+		const node = boardRef.current?.querySelector(`.ec-tug[data-id="${id}"]`)?.parentElement;
+		const layer = ghostRef.current;
+		if (!node || !layer) return;
+		const ghost = node.cloneNode(true) as SVGGElement;
+		ghost.removeAttribute('class');
+		ghost.style.transition = 'none';
+		ghost.style.transform = `translate(${cx(from)}px, ${cy(from)}px)`;
+		// Not a gem to the rest of the page: a release cancels every gem's animation, which left copies standing.
+		const body = ghost.firstElementChild as SVGGElement | null;
+		body?.removeAttribute('class');
+		body?.removeAttribute('data-id');
+		ghost.querySelectorAll('.ec-in, .ec-drop, .ec-grow, .ec-glow').forEach((e) => e.classList.remove('ec-in', 'ec-drop', 'ec-grow', 'ec-glow'));
+		layer.appendChild(ghost);
+		const out = body?.animate(
+			[{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${dx * PORTAL_OUT}px, ${dy * PORTAL_OUT}px) scale(0.2)`, opacity: 0 }],
+			{ duration: PORTAL_MS, easing: 'ease-in', fill: 'forwards' },
+		);
+		if (out) out.onfinish = out.oncancel = () => ghost.remove();
+		else ghost.remove();
+	};
+	// A new deal starts with no copy in the portal.
+	useEffect(() => ghostRef.current?.replaceChildren(), [round]);
+	// ...and the gem itself, drawn at once at the far end, rises in from past the other edge.
+	useLayoutEffect(() => {
+		const list = portalRef.current;
+		if (!list.length) return;
+		portalRef.current = [];
+		for (const { id, dx, dy } of list) {
+			boardRef.current?.querySelector(`.ec-tug[data-id="${id}"]`)?.animate(
+				[{ transform: `translate(${-dx * PORTAL_OUT}px, ${-dy * PORTAL_OUT}px) scale(0.2)`, opacity: 0 }, { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }],
+				{ duration: PORTAL_MS, easing: 'ease-out' },
+			);
+		}
+	}, [cells]);
 	const pushPress = (x: number, y: number) => {
 		const st = sRef.current;
 		const at = st && phaseRef.current === 'idle' ? cellAt(x, y) : null;
 		const cell = at ? at[0] * N + at[1] : -1;
 		const b = at ? st!.cells[cell] : null;
 		const holdable = !!b && b.kind !== 'rock' && !b.ice && !(b.kind === 'chest' && b.lock);
-		pushDrag.current = holdable ? { x, y, start: cell, held: cell, flat: null, work: cloneState(st!), steps: [] } : null;
+		pushDrag.current = holdable
+			? { x, y, start: cell, flat: null, rule: pushRuleRef.current, turns: false, base: cloneState(st!), offset: 0, work: cloneState(st!), held: cell, steps: [] }
+			: null;
 		setHeldId(holdable ? b!.id : 0);
+		setPushStart(holdable ? cell : -1);
 		if (phaseRef.current === 'busy') fastRef.current = true;
 	};
 	const pushMoveTo = (x: number, y: number) => {
@@ -1506,34 +1614,43 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			const dir = dirOf(dx, dy, TUG_START_PX);
 			if (!dir) return;
 			d.flat = dir === 'left' || dir === 'right';
+			// The line turns with the finger under 'turn', and under 'stackTurn' when it is full (no gem joins it while held).
+			d.turns = d.rule === 'turn' || (d.rule === 'stackTurn' && pushLine(dir, d.start).every((i) => d.base.cells[i]));
 		}
-		const [r, c] = [Math.floor(d.start / N), d.start % N];
-		const from = d.flat ? c : r;
-		const want = Math.max(0, Math.min(N - 1, from + Math.round((d.flat ? dx : dy) / cellPx)));
-		const before = d.work.cells.map((b) => b?.id ?? 0);
-		let moved = false;
-		for (let guard = 0; guard < 2 * N; guard++) {
-			const now = d.flat ? d.held % N : Math.floor(d.held / N);
-			if (now === want) break;
-			const dir: Dir = d.flat ? (want > now ? 'right' : 'left') : want > now ? 'down' : 'up';
-			const to = pushStep(d.work, d.held, dir);
-			if (to < 0) break; // a wall ahead: the gem waits there
-			d.held = to;
-			d.steps.push(dir);
-			moved = true;
-		}
-		if (!moved) return;
-		// A gem that went out of one edge and came in at the other is drawn there at once, not across the board.
+		const axis = (i: number): number => (d.flat ? i % N : Math.floor(i / N));
+		const cells = Math.round((d.flat ? dx : dy) / cellPx);
+		// Only how far the finger is from the start counts, so back on the start cell the board is as it was. A turning
+		// line turns that far; otherwise the held gem goes that far, up to the edge.
+		const offset = d.turns ? cells : Math.max(0, Math.min(N - 1, axis(d.start) + cells)) - axis(d.start);
+		if (offset === d.offset) return;
 		const jump = new Set<number>();
-		d.work.cells.forEach((b, i) => {
-			if (!b) return;
-			const was = before.indexOf(b.id);
-			if (was >= 0 && Math.abs(d.flat ? (was % N) - (i % N) : Math.floor(was / N) - Math.floor(i / N)) > 1) jump.add(b.id);
-		});
+		const wraps: { id: number; from: number; dx: number; dy: number }[] = [];
+		// One cell at a time from the board shown, so a gem going out of one edge and in at the other is seen to: it goes
+		// through a portal, not across the board. `way`: where the gems go, out as the push grows, back as it shrinks.
+		for (let a = d.offset; a !== offset; ) {
+			const b = a + Math.sign(offset - a);
+			const next = pushAt(d, b);
+			const way = Math.abs(b) > Math.abs(a) ? Math.sign(b) : -Math.sign(a);
+			const was = new Map<number, number>();
+			d.work.cells.forEach((blk, i) => blk && was.set(blk.id, i));
+			next.work.cells.forEach((blk, i) => {
+				const from = blk ? was.get(blk.id) : undefined;
+				if (from === undefined || (axis(i) - axis(from)) * way >= 0) return;
+				jump.add(blk!.id);
+				wraps.push({ id: blk!.id, from, dx: d.flat ? way : 0, dy: d.flat ? 0 : way });
+			});
+			[d.work, d.held, d.steps] = [next.work, next.held, next.steps];
+			a = b;
+		}
+		d.offset = offset;
+		if (wraps.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			for (const w of wraps) sinkOut(w.id, w.from, w.dx, w.dy);
+			portalRef.current.push(...wraps);
+		}
 		setJumped(jump);
 		setCells(cloneState(d.work).cells);
 		const t = cloneState(d.work);
-		setPreview(findGroups(t, d.steps[d.steps.length - 1]).flat().map((i) => t.cells[i]!.id));
+		setPreview(d.steps.length ? findGroups(t, d.steps[d.steps.length - 1]).flat().map((i) => t.cells[i]!.id) : []);
 	};
 	const pushRelease = () => {
 		const d = pushDrag.current;
@@ -1541,11 +1658,12 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		fastRef.current = false;
 		setPreview([]);
 		setHeldId(0);
+		setPushStart(-1);
 		setJumped(new Set());
 		const st = sRef.current;
 		if (!d || !st) return;
 		const moves = st.moves;
-		if (d.steps.length && !st.cells.every((b, i) => b?.id === d.work.cells[i]?.id)) doMove(d.steps[d.steps.length - 1], { cell: d.start, steps: d.steps });
+		if (d.steps.length && !st.cells.every((b, i) => b?.id === d.work.cells[i]?.id)) doMove(d.steps[d.steps.length - 1], { cell: d.start, steps: d.steps, rule: d.rule, fill: pushFillRef.current });
 		// Back where it started, or refused: the board as it stands.
 		if (st.moves === moves) setCells(cloneState(st).cells);
 	};
@@ -1748,6 +1866,8 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		<ArtCtx.Provider value={sprites}>
 		<div className="ec-root" ref={rootRef}>
 			<style>{CSS}</style>
+			{/* The site's help card and rules teach the whole-board swipe: the push test's own line says its rule. */}
+			{pushTest && <style>{'.tuto-overlay, .tuto-open { display: none !important; }'}</style>}
 			<div ref={flyRef} className="ec-flylayer" aria-hidden="true" />
 
 			{shapeTest && <p className="ec-testban" role="status">Test : règle des formes · rien n'est enregistré</p>}
@@ -1766,7 +1886,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			{mode === 'night' ? (
 				<div className="ec-nightbar">
 					<p className="ec-tag">
-						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : lineTest ? <>Niveau {nightLevel} · {LINE_RULES.find((r) => r.key === lineRule)!.hint}</> : pushTest ? <>Niveau {nightLevel} · {PUSH_HINT}</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
+						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : lineTest ? <>Niveau {nightLevel} · {LINE_RULES.find((r) => r.key === lineRule)!.hint}</> : pushTest ? <>Niveau {nightLevel} · {PUSH_RULES.find((r) => r.key === pushRule)!.hint}{pushTail(pushFill)}</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
 						{s && <span className="ec-goal">Ouvre {chestsWord(s.cfg.goal)}{s.limit > 0 ? ` en ${s.limit} coups maximum` : ''}</span>}
 					</p>
 					{lineTest && (
@@ -1785,6 +1905,30 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							))}
 						</div>
 					)}
+					{pushTest && !pushLink.rule && (
+						<div className="ec-pills" role="group" aria-label="Façon de pousser">
+							{PUSH_RULES.map((r) => (
+								<button
+									key={r.key}
+									className={`ec-pill ${pushRule === r.key ? 'active' : ''}`}
+									aria-pressed={pushRule === r.key}
+									onClick={() => {
+										pushRuleRef.current = r.key;
+										setPushRule(r.key);
+										startNight(nightLevel);
+									}}
+								>{r.label}</button>
+							))}
+						</div>
+					)}
+					{pushTest && !pushLink.fill && (
+						<div className="ec-pills" role="group" aria-label="Où arrivent les nouvelles gemmes">
+							<span className="ec-next-mid">Nouvelles gemmes :</span>
+							{PUSH_FILLS.map((f) => (
+								<button key={f.key} className={`ec-pill ${pushFill === f.key ? 'active' : ''}`} aria-pressed={pushFill === f.key} onClick={() => { pushFillRef.current = f.key; setPushFill(f.key); }}>{f.label}</button>
+							))}
+						</div>
+					)}
 					{lineTest && lineRule === 'stack' && (
 						<div className="ec-pills" role="group" aria-label="Gemmes au centre à chaque coup">
 							<span className="ec-next-mid">Au centre :</span>
@@ -1794,10 +1938,10 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 						</div>
 					)}
 					<div className="ec-pills">
-						{(nightTest ? NIGHT_PICKS : SHAPE_PICKS).map((l) => (
+						{(nightTest ? NIGHT_PICKS : pushLink.picks ?? SHAPE_PICKS).map((l) => (
 							<button key={l} className={`ec-pill ${nightLevel === l ? 'active' : ''}`} onClick={() => startNight(l)}>{l}</button>
 						))}
-						<input
+						{!pushLink.picks && <input
 							className="ec-pill ec-nightnum"
 							type="number"
 							min={1}
@@ -1807,7 +1951,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							key={nightLevel}
 							onKeyDown={(e) => { if (e.key === 'Enter') startNight(Number(e.currentTarget.value)); }}
 							onBlur={(e) => { if (Number(e.currentTarget.value) !== nightLevel) startNight(Number(e.currentTarget.value)); }}
-						/>
+						/>}
 					</div>
 					<div className="ec-pills">
 						<button className="ec-pill" onClick={() => startNight(nightLevel)}>Nouvelle partie</button>
@@ -1948,10 +2092,11 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							<rect key={`s${i}`} x={(i % N) * U + 0.5} y={Math.floor(i / N) * U + 0.5} width={U - 1} height={U - 1} rx={1.8} className="ec-slot" />
 						))}
 						{!pushTest && <circle cx={cx(CENTRE)} cy={cy(CENTRE)} r={3.2} className="ec-centre-mark" />}
+						{pushStart >= 0 && <rect x={(pushStart % N) * U + 1} y={Math.floor(pushStart / N) * U + 1} width={U - 2} height={U - 2} rx={1.6} className="ec-from" />}
 
 						<g key={nudge?.id ?? 0} className={nudge ? 'ec-nudge' : undefined} style={{ ['--nx' as string]: `${nudgeDir[0]}px`, ['--ny' as string]: `${nudgeDir[1]}px` }}>
-							{cells.map((b, i) =>
-								b ? (
+							{(pushTest ? byId(cells) : cells.flatMap((b, i): [Block, number][] => (b ? [[b, i]] : []))).map(([b, i]) =>
+								(
 									<g key={`${round}-${b.id}`} className="ec-cell" style={{ transform: `translate(${cx(i)}px, ${cy(i)}px)`, ...(jumped.has(b.id) ? { transition: 'none' } : {}) }}>
 										<g className="ec-tug" data-id={b.id}>
 											<g
@@ -1970,8 +2115,9 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 											{b.id === heldId && <rect x={-4.6} y={-4.6} width={9.2} height={9.2} rx={2.2} className="ec-held" />}
 										</g>
 									</g>
-								) : null,
+								),
 							)}
+							<g ref={ghostRef} aria-hidden="true" />
 						</g>
 
 						{fx && (
@@ -2132,8 +2278,9 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							<p className="ec-sub">{s.moves} coups · {s.opened} {s.opened > 1 ? 'coffres' : 'coffre'} sur {s.cfg.goal}{won ? ` · ★★★ ≤ ${testConfig(nightLevel).three}` : ''}</p>
 							<div className="ec-pills">
 								<button className="ec-start sm" onClick={() => startNight(nightLevel)}>Rejouer</button>
-								{nightLevel < testCount && <button className="ec-start sm" onClick={() => startNight(nightLevel + 1)}>{nightTest ? 'Nuit' : 'Niveau'} {nightLevel + 1} →</button>}
+								{nextTest !== undefined && <button className="ec-start sm" onClick={() => startNight(nextTest)}>{nightTest ? 'Nuit' : 'Niveau'} {nextTest} →</button>}
 							</div>
+							{won && pushLink.picks && nextTest === undefined && <p className="ec-sub">C'était le dernier niveau de l'essai : merci !</p>}
 						</div>
 					</div>
 				)}
@@ -2186,27 +2333,29 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				<GiveUp onGiveUp={giveUp} warn="Le défi du jour sera terminé, sans score classé." />
 			)}
 
-			<details className="ec-help">
-				<summary>
-					<span>Glisse : tout le plateau suit. 3 gemmes de même couleur qui se touchent explosent ; 4 ou plus fusionnent. Une explosion près d'un coffre l'ouvre.</span>
-					<strong>Toutes les règles</strong>
-				</summary>
-				<p>
-					Glisse le doigt sur le plateau (ou les flèches du clavier) : tous les blocs glissent jusqu'au bout.
-					3 gemmes de la même couleur qui se touchent explosent ; 4 ou plus fusionnent en une gemme plus forte
-					(chargée, joyau, couronne) qui explose plus fort quand elle saute avec sa couleur : 3×3, 5×5, puis
-					toute sa couleur. Un carré de 4 lance une comète vers un coffre. Après chaque coup, de nouveaux blocs
-					entrent par le bord opposé et une gemme tombe au centre : les explosions s'enchaînent. Une explosion
-					à côté d'un coffre l'ouvre : ses pièces vont au butin, d'autant plus nombreuses que la chaîne est
-					longue (le double pour un coffre cadenassé). En fin de partie, le butin rejoint le trésor de Bijou, le
-					bébé dragon ; un niveau perdu le perd. Chaque gemme détruite remplit la jauge de souffle de Bijou :
-					pleine, touche Bijou (ou la barre d'espace) et il crache trois boules de feu, d'abord sur les coffres,
-					sinon là où les gemmes s'entassent. Ça ne compte pas comme un coup, et tant que la jauge est pleine,
-					un plateau plein n'est pas perdu. En mode Niveaux, les coups sont comptés : sans coup avant le dernier
-					coffre, le niveau est perdu (un niveau sur dix, marqué 🔥, est plus serré). Garde le doigt appuyé pour
-					accélérer une longue chaîne.
-				</p>
-			</details>
+			{!pushTest && (
+				<details className="ec-help">
+					<summary>
+						<span>Glisse : tout le plateau suit. 3 gemmes de même couleur qui se touchent explosent ; 4 ou plus fusionnent. Une explosion près d'un coffre l'ouvre.</span>
+						<strong>Toutes les règles</strong>
+					</summary>
+					<p>
+						Glisse le doigt sur le plateau (ou les flèches du clavier) : tous les blocs glissent jusqu'au bout.
+						3 gemmes de la même couleur qui se touchent explosent ; 4 ou plus fusionnent en une gemme plus forte
+						(chargée, joyau, couronne) qui explose plus fort quand elle saute avec sa couleur : 3×3, 5×5, puis
+						toute sa couleur. Un carré de 4 lance une comète vers un coffre. Après chaque coup, de nouveaux blocs
+						entrent par le bord opposé et une gemme tombe au centre : les explosions s'enchaînent. Une explosion
+						à côté d'un coffre l'ouvre : ses pièces vont au butin, d'autant plus nombreuses que la chaîne est
+						longue (le double pour un coffre cadenassé). En fin de partie, le butin rejoint le trésor de Bijou, le
+						bébé dragon ; un niveau perdu le perd. Chaque gemme détruite remplit la jauge de souffle de Bijou :
+						pleine, touche Bijou (ou la barre d'espace) et il crache trois boules de feu, d'abord sur les coffres,
+						sinon là où les gemmes s'entassent. Ça ne compte pas comme un coup, et tant que la jauge est pleine,
+						un plateau plein n'est pas perdu. En mode Niveaux, les coups sont comptés : sans coup avant le dernier
+						coffre, le niveau est perdu (un niveau sur dix, marqué 🔥, est plus serré). Garde le doigt appuyé pour
+						accélérer une longue chaîne.
+					</p>
+				</details>
+			)}
 
 			{lv.active && lv.menu && (
 				<LevelSelect
@@ -2387,6 +2536,7 @@ span.ec-ember { border-radius: 50%; background: radial-gradient(circle, #fff6c8 
 .ec-svg.blurred { filter: blur(4px); opacity: 0.55; }
 .ec-svg.dimmed { filter: brightness(0.55) saturate(0.8); }
 .ec-loading { padding: 4rem 0; color: var(--gray-300); font-weight: 600; text-align: center; }
+.ec-from { fill: rgba(255, 211, 77, 0.1); stroke: #ffd34d; stroke-width: 0.5; stroke-dasharray: 1.4 1; pointer-events: none; }
 .ec-held { fill: none; stroke: #ffd34d; stroke-width: 0.9; pointer-events: none; filter: drop-shadow(0 0 1.2px #ffb000); }
 .ec-tray { fill: #1b2337; stroke: #2c3854; stroke-width: 0.4; }
 .ec-slot { fill: #232d45; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { N, createGame, play, pushAll, pushStep, type EclatsCfg, type State } from './engine';
+import { N, PUSH_LEAST, PUSH_SCATTER, createGame, play, pushAll, pushStep, type EclatsCfg, type State } from './engine';
 
 // The push rule (?glisse=pousse): the held gem moves along its line to the edge, cell by cell, pushing the gems ahead
 // round the line as a ring; on release bursts resolve and the moved line's empty cells fill.
@@ -93,6 +93,81 @@ describe('push move', () => {
 	});
 });
 
+describe('push rules: stack and turn', () => {
+	it('stack: the run packs against the edge, then stops, the held gem with it', () => {
+		const s = board(['.0.12..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const { held, done } = pushAll(s, { cell: 1, steps: ['right', 'right', 'right', 'right', 'right'], rule: 'stack' });
+		expect(row(s, 0)).toBe('....012');
+		expect(held).toBe(4);
+		expect(done).toEqual(['right', 'right', 'right']);
+		expect(pushStep(s, 4, 'right', 'stack')).toBe(-1);
+	});
+
+	it('stack: going back leaves the stacked gems at the edge', () => {
+		const s = board(['....012', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 4, 'left', 'stack')).toBe(3);
+		expect(row(s, 0)).toBe('...0.12');
+	});
+
+	it('stack: a wall stops the run as it does round the ring', () => {
+		const s = board(['1.2R3..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 2, 'right', 'stack')).toBe(-1);
+		expect(row(s, 0)).toBe('1.2R3..');
+	});
+
+	it('turn: the whole line turns, empty cells too, and the held gem goes round', () => {
+		const s = board(['..1.2..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		let held = 2;
+		const seen: string[] = [];
+		for (let k = 0; k < 5; k++) {
+			held = pushStep(s, held, 'right', 'turn');
+			seen.push(row(s, 0));
+		}
+		expect(seen).toEqual(['...1.2.', '....1.2', '2....1.', '.2....1', '1.2....']);
+		expect(held).toBe(0);
+	});
+
+	it('turn: rocks stay put and the rest turns round them', () => {
+		const s = board(['1.R2...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 0, 'right', 'turn')).toBe(1);
+		expect(row(s, 0)).toBe('.1R.2..');
+		expect(pushStep(s, 1, 'right', 'turn')).toBe(3);
+		expect(row(s, 0)).toBe('..R1.2.');
+	});
+
+	it('turn: a whole turn changes nothing and counts nothing', () => {
+		const s = board(['..1.2..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(play(s, 'left', { cell: 2, steps: Array(N).fill('left'), rule: 'turn' })).toBeNull();
+		expect(s.moves).toBe(0);
+	});
+
+	it('stackTurn: stacks while the line has an empty cell', () => {
+		const s = board(['.0.12..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const { held } = pushAll(s, { cell: 1, steps: ['right', 'right', 'right', 'right'], rule: 'stackTurn' });
+		expect(row(s, 0)).toBe('....012');
+		expect(held).toBe(4);
+	});
+
+	it('stackTurn: a full line turns, the held gem round the edge too', () => {
+		const s = board(['0123401', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 2, 'right', 'stackTurn')).toBe(3);
+		expect(row(s, 0)).toBe('1012340');
+		expect(pushStep(s, 6, 'right', 'stackTurn')).toBe(0);
+		expect(row(s, 0)).toBe('0101234');
+		const t = board(['R123401', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(t, 1, 'right', 'stackTurn')).toBe(2);
+		expect(row(t, 0)).toBe('R112340');
+	});
+
+	it('turn and stack fill the moved line on release', () => {
+		for (const rule of ['turn', 'stack', 'stackTurn'] as const) {
+			const s = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+			expect(play(s, 'right', { cell: 3, steps: ['right'], rule })).not.toBeNull();
+			expect(row(s, 0).includes('.')).toBe(false);
+		}
+	});
+});
+
 describe('push on release', () => {
 	it('fills exactly the empty cells of the moved line, nothing elsewhere', () => {
 		const s = board(['0..1..2', EMPTY, '3.....4', EMPTY, EMPTY, EMPTY, CHEST]);
@@ -127,6 +202,66 @@ describe('push on release', () => {
 		expect(steps.some((t) => t.t === 'burst')).toBe(true);
 		expect(row(s, 0).includes('.')).toBe(false);
 		expect(row(s, 0).includes('C')).toBe(true);
+	});
+
+	it('random: PUSH_SCATTER gems drop on empty cells apart from each other, the moved line keeps its gaps, nothing more after', () => {
+		const s = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const steps = play(s, 'right', { cell: 3, steps: ['right'], fill: 'random' })!;
+		const arrives = steps.filter((t) => t.t === 'arrive');
+		expect(arrives).toHaveLength(1);
+		const a = arrives[0] as Extract<(typeof steps)[number], { t: 'arrive' }>;
+		expect(a.ids).toHaveLength(PUSH_SCATTER);
+		expect(a.mids).toEqual(a.ids);
+		const at = a.ids.map((id) => a.cells.findIndex((b) => b?.id === id));
+		for (const i of at) for (const j of at) {
+			if (i !== j) expect(Math.max(Math.abs(Math.floor(i / N) - Math.floor(j / N)), Math.abs((i % N) - (j % N)))).toBeGreaterThan(1);
+		}
+		expect(row({ ...s, cells: a.cells }, 0).replace(/[^.]/g, '').length).toBe(4 - at.filter((i) => i < N).length);
+	});
+
+	it('random: fewer empty cells than PUSH_SCATTER take what is left, and the same seed lands them the same', () => {
+		const full = ['0123401', '1230412', '2301234', '3012340', '0123401', '1230412', '230124.'];
+		const s = board(full);
+		s.cells[0] = null;
+		const steps = play(s, 'right', { cell: 1, steps: ['left'], rule: 'stack', fill: 'random' })!;
+		const a = steps.find((t) => t.t === 'arrive') as Extract<(typeof steps)[number], { t: 'arrive' }> | undefined;
+		expect(steps.some((t) => t.t === 'burst')).toBe(false);
+		expect(a!.ids).toHaveLength(2);
+		expect(s.cells.every((b) => b)).toBe(true);
+		const one = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const two = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		play(one, 'right', { cell: 3, steps: ['right'], fill: 'random' });
+		play(two, 'right', { cell: 3, steps: ['right'], fill: 'random' });
+		expect(one.cells.map(code)).toEqual(two.cells.map(code));
+	});
+
+	it('lineThenRandom: a line with one gap takes one gem, the rest up to PUSH_LEAST drop elsewhere', () => {
+		const s = board(['0.12340', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const steps = play(s, 'right', { cell: 0, steps: ['right'], rule: 'stack', fill: 'lineThenRandom' })!;
+		const a = steps.find((t) => t.t === 'arrive') as Extract<(typeof steps)[number], { t: 'arrive' }>;
+		expect(a.ids).toHaveLength(PUSH_LEAST);
+		const at = a.ids.map((id) => a.cells.findIndex((b) => b?.id === id));
+		expect(at.filter((i) => i < N)).toEqual([0]);
+		expect(a.mids).toEqual(a.ids.slice(1));
+	});
+
+	it('lineThenRandom: a line with PUSH_LEAST gaps or more takes them all and nothing drops elsewhere', () => {
+		const s = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const steps = play(s, 'right', { cell: 3, steps: ['right'], fill: 'lineThenRandom' })!;
+		const a = steps.find((t) => t.t === 'arrive') as Extract<(typeof steps)[number], { t: 'arrive' }>;
+		expect(a.ids).toHaveLength(4);
+		expect(a.ids.every((id) => a.cells.findIndex((b) => b?.id === id) < N)).toBe(true);
+		expect(a.centre).toBe(-1);
+		expect(a.mids).toBeUndefined();
+	});
+
+	it('lineThenRandom: tops up only as far as the board has room', () => {
+		const s = board(['0123401', '1230412', '2301234', '3012340', '0123401', '1230412', '230124.']);
+		s.cells[0] = null;
+		const steps = play(s, 'left', { cell: 1, steps: ['left'], rule: 'stack', fill: 'lineThenRandom' })!;
+		const a = steps.find((t) => t.t === 'arrive') as Extract<(typeof steps)[number], { t: 'arrive' }>;
+		expect(a.ids).toHaveLength(2);
+		expect(s.cells.every((b) => b)).toBe(true);
 	});
 
 	it('the same seed and moves give the same board', () => {

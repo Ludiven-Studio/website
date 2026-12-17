@@ -351,15 +351,28 @@ export function lineReach(s: State, dir: Dir, line: number): number {
 
 /**
  * The push rule (?glisse=pousse, a test, Raphaël 2026-12-17): the held gem moves along its row (left, right) or column
- * (up, down), cell by cell, as far as the edge, and never leaves the board. Each cell it advances pushes the gems ahead
- * of it, the line taken as a ring: the run of gems ahead, going on past the edge from the far end, moves one cell up to
- * the first empty cell, so gaps ahead close first and a gem pushed off the edge comes back at the other end. The cell the
- * held gem leaves is free, so the run can always end there. Rocks, frozen gems and padlocked chests are walls: a run
- * reaching one cannot move, nor the held gem. On release, bursts resolve, then the moved line's empty cells fill.
+ * (up, down), cell by cell. Each cell it advances pushes the gems ahead of it, one of three ways:
+ * - 'stack': the run of gems ahead moves one cell up to the first empty cell; a run packed against the edge stops, and
+ *   the held gem with it.
+ * - 'wrap': the line is a ring: the run goes on past the edge from the far end, so a gem pushed off the edge comes back
+ *   at the other end. The cell the held gem leaves is free, so the run can always end there; the held gem stops at the edge.
+ * - 'turn': the whole line turns one cell, empty cells too, as if it were full; the held gem goes round with it.
+ * - 'stackTurn': 'stack', but a full line turns as under 'turn'.
+ * Rocks, frozen gems and padlocked chests are walls: a run reaching one cannot move, nor the held gem ('turn': they stay
+ * put and the rest turns round them). On release, bursts resolve, then new gems arrive: 'line', the moved line's empty
+ * cells fill; 'random', PUSH_SCATTER gems land on empty cells anywhere, apart from each other; 'lineThenRandom', the
+ * line fills, and when fewer than PUSH_LEAST gems came that way, the rest up to it land anywhere, room allowing.
  */
+export type PushRule = 'stack' | 'stackTurn' | 'wrap' | 'turn';
+export type PushFill = 'line' | 'random' | 'lineThenRandom';
+export const PUSH_SCATTER = 5;
+export const PUSH_LEAST = 3;
+
 export interface PushMove {
 	cell: number; // where the held gem starts
 	steps: Dir[]; // one per cell it moved, all along one axis
+	rule?: PushRule; // 'wrap' unless set
+	fill?: PushFill; // 'line' unless set
 }
 
 const pushable = (b: Block | null): boolean => movable(b) && !(b!.kind === 'chest' && b!.lock);
@@ -371,20 +384,30 @@ export const pushLine = (dir: Dir, cell: number): number[] => {
 };
 
 /** One cell of a push: the held gem at `held` moves one cell toward dir, pushing the run ahead. The cell it reaches, or
- * -1 when it cannot move (at the edge, or a wall ahead). */
-export function pushStep(s: State, held: number, dir: Dir): number {
+ * -1 when it cannot move (at the edge, a wall ahead, or under 'stack' a run packed against the edge). */
+export function pushStep(s: State, held: number, dir: Dir, rule: PushRule = 'wrap'): number {
 	if (!pushable(s.cells[held])) return -1;
 	const line = pushLine(dir, held);
 	const d = dir === 'right' || dir === 'down' ? 1 : -1;
+	if (rule === 'stackTurn') rule = line.every((i) => s.cells[i]) ? 'turn' : 'stack';
+	if (rule === 'turn') {
+		const slots = line.filter((i) => !s.cells[i] || pushable(s.cells[i]));
+		const m = slots.length;
+		if (m < 2) return -1;
+		const was = slots.map((i) => s.cells[i]);
+		slots.forEach((i, j) => (s.cells[i] = was[(j - d + m) % m]));
+		return slots[(slots.indexOf(held) + d + m) % m];
+	}
 	const h = line.indexOf(held);
 	const next = h + d;
 	if (next < 0 || next >= N) return -1;
-	// The run ahead, round the ring, up to the first empty cell, or the held gem's own cell, free once it moves.
+	// The run ahead up to the first empty cell; 'wrap' goes on round the ring, up to the held gem's own cell, free once it moves.
 	const run: number[] = [];
 	let k = next;
 	while (k !== h && s.cells[line[k]]) {
 		if (!pushable(s.cells[line[k]])) return -1;
 		run.push(k);
+		if (rule === 'stack' && (k + d < 0 || k + d >= N)) return -1;
 		k = (k + d + N) % N;
 	}
 	const gem = s.cells[held];
@@ -400,12 +423,27 @@ export function pushAll(s: State, move: PushMove): { held: number; done: Dir[] }
 	let held = move.cell;
 	const done: Dir[] = [];
 	for (const dir of move.steps) {
-		const to = pushStep(s, held, dir);
+		const to = pushStep(s, held, dir, move.rule);
 		if (to < 0) continue;
 		held = to;
 		done.push(dir);
 	}
 	return { held, done };
+}
+
+/** Where a push's scattered gems land: `count` empty cells picked from the move's own seed, none touching another when
+ * the board leaves room. */
+function scatterCells(s: State, count: number): number[] {
+	const rng = mulberry32(hash2(s.cfg.seed ^ 0x2f6b9d13, s.moves));
+	const out: number[] = [];
+	for (let k = 0; k < count; k++) {
+		const free = s.cells.map((b, i) => (b || out.includes(i) ? -1 : i)).filter((i) => i >= 0);
+		if (!free.length) break;
+		const apart = free.filter((i) => out.every((j) => Math.max(Math.abs(rc(i)[0] - rc(j)[0]), Math.abs(rc(i)[1] - rc(j)[1])) > 1));
+		const pool = apart.length ? apart : free;
+		out.push(pool[Math.floor(rng() * pool.length)]);
+	}
+	return out;
 }
 
 const isPush = (move: unknown): move is PushMove => !!move && !Array.isArray(move) && 'cell' in (move as object);
@@ -772,9 +810,10 @@ export function play(s: State, dir: Dir, move?: LineMove | LineSeg[] | PushMove)
 }
 
 
-/** A push (the push rule's test): the held gem's steps, then every wave, nothing sliding after one, then the moved
- * line's empty cells from the stream, again while that makes a group. No other arrival, no wind. A full board is no
- * loss: the held gem can always push. */
+/** A push (the push rule's test): the held gem's steps, then every wave, nothing sliding after one, then the new gems
+ * from the stream: the moved line's empty cells, again while that makes a group (topped up anywhere to PUSH_LEAST the
+ * first time under 'lineThenRandom'), or PUSH_SCATTER on empty cells anywhere, once. No other arrival, no wind. A full
+ * board is no loss. */
 function playPush(s: State, dir: Dir, move: PushMove): Step[] | null {
 	if (s.status !== 'playing' || outOfMoves(s) || !move.steps.length) return null;
 	const before = snap(s);
@@ -795,16 +834,25 @@ function playPush(s: State, dir: Dir, move: PushMove): Step[] | null {
 			if (won()) break;
 		}
 		if (won() || (round > 0 && !burstNow)) break;
+		const scatter = move.fill === 'random';
+		if (scatter && round > 0) break;
 		const ids: number[] = [];
-		for (const i of line) {
-			if (s.cells[i]) continue;
+		const drops: number[] = [];
+		const put = (i: number, drop: boolean): void => {
 			const a = arrivalAt(s.cfg, s.arrivals++, fifthNow(s));
 			const b = block(s, a.kind, a.color);
 			s.cells[i] = b;
 			ids.push(b.id);
+			if (drop) drops.push(b.id);
+		};
+		if (scatter) for (const i of scatterCells(s, PUSH_SCATTER)) put(i, true);
+		else {
+			for (const i of line) if (!s.cells[i]) put(i, false);
+			if (move.fill === 'lineThenRandom' && round === 0) for (const i of scatterCells(s, PUSH_LEAST - ids.length)) put(i, true);
 		}
 		if (!ids.length) break;
-		steps.push({ t: 'arrive', ids, centre: -1, cells: snap(s) });
+		// Scattered gems drop in where they land, as the centre gems do; a line's slide in from the edge.
+		steps.push({ t: 'arrive', ids, centre: drops[0] ?? -1, ...(drops.length > 1 ? { mids: drops } : {}), cells: snap(s) });
 	}
 	if (won()) s.status = 'won';
 	else if (outOfMoves(s) && !canBreathe(s)) s.status = 'lost';
