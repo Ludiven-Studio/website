@@ -1,8 +1,10 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { after, colorsPresent, count, drop, parseRows, play, roll, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
+import { after, colorsPresent, count, drain, drop, parseRows, play, roll, settle, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
 import { bigLevels } from './big';
+import FILT_GRAND from './filt-grand.json';
+import FILT_LEVELS from './filt.json';
 import GRAV_GRAND from './grav-grand.json';
 import GRAV_LEVELS from './grav.json';
 import TOUR_GRAND from './tour-grand.json';
@@ -13,18 +15,22 @@ import { note, sfx } from './sound';
 // ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
 // ?regle=tour: « Tour complet », a test where the board rolls a quarter turn onto the chosen side (engine.ts roll).
 // ?regle=gravite: « Gravité », a test where everything is glued and a tapped colour comes loose and falls.
-const RULE: Rule | 'tour' | 'gravite' = (() => {
+// ?regle=filtre: « Filtre », everything falls, and only the chosen colour passes the grille at the bottom.
+const RULE: Rule | 'tour' | 'gravite' | 'filtre' = (() => {
 	const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('regle');
-	return q === 'roule' || q === 'rassemble' || q === 'tour' || q === 'gravite' ? q : 'classique';
+	return q === 'roule' || q === 'rassemble' || q === 'tour' || q === 'gravite' || q === 'filtre' ? q : 'classique';
 })();
 const TOUR = RULE === 'tour';
-const GRAVITE = RULE === 'gravite';
+/** Gravité and Filtre share their play: taps, quarter turns, the square frame and the tray. */
+const GRAVITE = RULE === 'gravite' || RULE === 'filtre';
+const FILTRE = RULE === 'filtre';
+const FILT_NOTE = 'Filtre (test) : tout tombe, comme un tas. Le bas du cadre est une grille : seule la couleur choisie la traverse et tombe dans le bac, là où elle touche la grille ; le reste s’y pose. Touchez une couleur pour la choisir ; tournez le cadre d’un quart de tour (← →) : tout retombe vers le nouveau bas. Chaque toucher et chaque tour compte un coup.';
 const GRAV_NOTE = 'Gravité (test) : tout est collé. Touchez une couleur : elle seule se décolle et tombe par le bas du cadre, qui est ouvert, ou se pose sur ce qui la retient. Tournez le cadre d’un quart de tour (← →) : la couleur décollée coule vers le nouveau bas. Toucher une autre couleur recolle la précédente. Chaque toucher et chaque tour compte un coup. Ce qui tombe remplit le bac.';
 const TOUR_NOTE = 'Tour complet (test) : le cadre bascule d’un quart de tour du côté choisi. La couleur choisie glisse et tombe de ce côté, puis le reste retombe sur le nouveau sol. On peut basculer même si rien ne tombe : ça compte un coup.';
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
 const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
-const LEVELS: (Level & { bound?: number })[] = GRAVITE ? (GRAND ? GRAV_GRAND : GRAV_LEVELS) : TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
+const LEVELS: (Level & { bound?: number })[] = FILTRE ? (GRAND ? FILT_GRAND : FILT_LEVELS) : GRAVITE ? (GRAND ? GRAV_GRAND : GRAV_LEVELS) : TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
 
 /** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
@@ -410,7 +416,7 @@ export function start(root: HTMLElement): void {
 		loose = 0;
 		tray = Array.from({ length: W }, () => []);
 		head.textContent = `Niveau ${li + 1} · ${LEVELS[li].title}`;
-		say(GRAVITE ? 'Touchez une couleur : elle se décolle et tombe. Tournez le cadre (← →) pour qu’elle continue de couler.' : TOUR ? 'Glissez un cube à gauche ou à droite : l’image roule de ce côté.' : 'Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
+		say(FILTRE ? 'Touchez une couleur : seule celle-là traverse la grille du bas. Tournez le cadre (← →) : tout retombe vers le nouveau bas.' : GRAVITE ? 'Touchez une couleur : elle se décolle et tombe. Tournez le cadre (← →) pour qu’elle continue de couler.' : TOUR ? 'Glissez un cube à gauche ou à droite : l’image roule de ce côté.' : 'Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
 		renderChips();
 		layout();
 		hud();
@@ -455,7 +461,11 @@ export function start(root: HTMLElement): void {
 	function exitCount(d: Dir): number {
 		if (GRAVITE) {
 			if (won || gturn) return -1;
-			return loose ? (drop(turnGrid(cells, W, H, d), W, H, loose)?.gone ?? 0) : 0;
+			if (!loose) return 0;
+			const t = turnGrid(cells, W, H, d);
+			if (!FILTRE) return drop(t, W, H, loose)?.gone ?? 0;
+			settle(t, W, H);
+			return drain(t, W, H, 31 - Math.clz32(loose)).gone;
 		}
 		if (sel < 0 || won) return -1;
 		if (TOUR) return rolling ? -1 : roll(cells, W, H, sel, d).step.gone;
@@ -817,11 +827,13 @@ export function start(root: HTMLElement): void {
 		const before = ids;
 		const g = cells.slice();
 		const nid = ids.slice();
-		const st = drop(g, W, H, loose, nid);
+		const st = FILTRE ? drain(g, W, H, c, nid) : drop(g, W, H, loose, nid);
 		cells = g;
 		ids = nid;
-		say(st?.gone ? `Couleur ${PALETTE[chars[c]][1]} décollée : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : `Couleur ${PALETTE[chars[c]][1]} décollée, mais rien ne peut tomber par ce bas-là.`);
+		if (FILTRE) say(st?.gone ? `Seule la couleur ${PALETTE[chars[c]][1]} passe la grille : ${st.gone} cube${st.gone > 1 ? 's' : ''} dans le bac.` : `Couleur ${PALETTE[chars[c]][1]} choisie, mais elle ne touche pas la grille.`);
+		else say(st?.gone ? `Couleur ${PALETTE[chars[c]][1]} décollée : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : `Couleur ${PALETTE[chars[c]][1]} décollée, mais rien ne peut tomber par ce bas-là.`);
 		startDrops(before, st);
+		drawTray();
 		renderChips();
 		hud();
 		draw();
@@ -840,7 +852,8 @@ export function start(root: HTMLElement): void {
 		const idsT = turnGrid(ids, W, H, d);
 		const g = gT.slice();
 		const nid = idsT.slice();
-		const st = loose ? drop(g, W, H, loose, nid) : null;
+		if (FILTRE) settle(g, W, H, nid);
+		const st = !loose ? null : FILTRE ? drain(g, W, H, 31 - Math.clz32(loose), nid) : drop(g, W, H, loose, nid);
 		cells = g;
 		ids = nid;
 		say(st?.gone ? `Tourné : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : loose ? 'Tourné : rien ne tombe de ce côté.' : 'Tourné. Touchez une couleur pour la décoller.');
@@ -926,6 +939,13 @@ export function start(root: HTMLElement): void {
 	function drawTray(): void {
 		if (!GRAVITE) return;
 		tctx.clearRect(0, 0, cssW, trayH);
+		if (FILTRE) {
+			const pass = loose ? PALETTE[chars[31 - Math.clz32(loose)]][0] : 'rgba(90,80,70,0.6)';
+			tctx.fillStyle = 'rgba(60,52,44,0.55)';
+			tctx.fillRect(0, 0, cssW, 2);
+			tctx.fillStyle = pass;
+			for (let x = 0; x < W; x++) tctx.fillRect(x * s + s * 0.15, 2, s * 0.7, 4);
+		}
 		const lh = trayLayer();
 		const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
 		for (let x = 0; x < tray.length; x++)
@@ -1020,7 +1040,7 @@ export function start(root: HTMLElement): void {
 		if (solStep < n && GRAVITE) {
 			const [c, d] = solMoves[solStep];
 			if (d) (d < 0 ? btnL : btnR).classList.add('ms-hint');
-			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${d ? `tourner ${d < 0 ? '← à gauche' : '→ à droite'}` : `décoller la couleur ${PALETTE[chars[c]][1]}`}`;
+			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${d ? `tourner ${d < 0 ? '← à gauche' : '→ à droite'}` : `${FILTRE ? 'choisir' : 'décoller'} la couleur ${PALETTE[chars[c]][1]}`}`;
 			hud();
 			draw();
 		} else if (solStep < n) {
@@ -1421,7 +1441,7 @@ export function start(root: HTMLElement): void {
 		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
 	if (GRAND) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
-	$('.ms-rule-note').textContent = GRAVITE ? GRAV_NOTE : TOUR ? TOUR_NOTE : RULES[rule];
+	$('.ms-rule-note').textContent = FILTRE ? FILT_NOTE : GRAVITE ? GRAV_NOTE : TOUR ? TOUR_NOTE : RULES[rule];
 	renderList();
 	window.addEventListener('storage', (e) => {
 		if (e.key !== STORE) return;

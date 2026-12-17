@@ -539,19 +539,30 @@ export function gravMove(s: Grav, c: number | null, dir: Dir | 0, keep = false):
 
 const gravKey = (s: Grav) => `${s.W}:${s.loose}:${keyOf(s.g)}`;
 
-function* gravNext(s: Grav, nc: number, keep: boolean): Generator<[Grav, string]> {
+type GMove = (s: Grav, c: number | null, dir: Dir | 0) => Grav | null;
+
+function* gravNext(s: Grav, nc: number, move: GMove): Generator<[Grav, string]> {
 	const pr = colorsPresent(s.g, nc);
 	for (let c = 0; c < nc; c++) {
 		if (!pr[c]) continue;
-		const t = gravMove(s, c, 0, keep);
+		const t = move(s, c, 0);
 		if (t) yield [t, String.fromCharCode(97 + c)];
 	}
-	for (const d of [-1, 1] as Dir[]) yield [gravMove(s, null, d, keep)!, d < 0 ? '<' : '>'];
+	for (const d of [-1, 1] as Dir[]) yield [move(s, null, d)!, d < 0 ? '<' : '>'];
 }
 
 /** Fewest moves (taps and turns) to clear the board, by BFS. The solution reads a letter per tap (a = colour 0) and
  *  < or > per turn. Each move clears at most one colour, hence the bound. */
 export function solveGrav(b: Board, limit = 3_000_000, keep = false): { par: number; sol: string } | null {
+	return solveMoves(b, limit, (s, c, d) => gravMove(s, c, d, keep));
+}
+
+/** The same for Filtre (filterMove). */
+export function solveFilt(b: Board, limit = 3_000_000): { par: number; sol: string } | null {
+	return solveMoves(b, limit, filterMove);
+}
+
+function solveMoves(b: Board, limit: number, move: GMove): { par: number; sol: string } | null {
 	const nc = b.chars.length;
 	const s0: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
 	let explored = 0;
@@ -562,7 +573,7 @@ export function solveGrav(b: Board, limit = 3_000_000, keep = false): { par: num
 			const next: Grav[] = [];
 			for (const s of layer) {
 				const k0 = gravKey(s);
-				for (const [t, m] of gravNext(s, nc, keep)) {
+				for (const [t, m] of gravNext(s, nc, move)) {
 					if (depth + 1 + colorsLeft(t.g, nc) > bound) continue;
 					const k = gravKey(t);
 					if (parent.has(k)) continue;
@@ -584,17 +595,67 @@ export function solveGrav(b: Board, limit = 3_000_000, keep = false): { par: num
 
 /** Moves for a player who always takes the move that drops the most, never back to a board seen before. */
 export function greedyGrav(b: Board, keep = false): number {
+	return greedyMoves(b, (s, c, d) => gravMove(s, c, d, keep));
+}
+
+export function greedyFilt(b: Board): number {
+	return greedyMoves(b, filterMove);
+}
+
+function greedyMoves(b: Board, move: GMove): number {
 	const nc = b.chars.length;
 	let s: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
 	const seen = new Set([gravKey(s)]);
 	let n = 0;
 	while (count(s.g) && n < 400) {
 		let best: Grav | null = null;
-		for (const [t] of gravNext(s, nc, keep)) if (!seen.has(gravKey(t)) && (!best || t.gone > best.gone)) best = t;
+		for (const [t] of gravNext(s, nc, move)) if (!seen.has(gravKey(t)) && (!best || t.gone > best.gone)) best = t;
 		if (!best) return 400;
 		seen.add(gravKey(best));
 		s = best;
 		n++;
 	}
 	return n;
+}
+
+// ---------- Filtre (test): everything is under gravity; only the chosen colour passes the grille at the bottom ----------
+
+/** In each column (settled), the run of colour c lying on the bottom grille passes through; the rest falls onto it. */
+export function drain(g: Int8Array, W: number, H: number, c: number, ids?: Int16Array): Step {
+	let gone = 0;
+	const exits: Exit[] = [];
+	for (let x = 0; x < W; x++) {
+		let y = H - 1;
+		while (y >= 0 && g[y * W + x] === c) {
+			const i = y * W + x;
+			g[i] = -1;
+			gone++;
+			if (ids) {
+				exits.push({ id: ids[i], from: i });
+				ids[i] = -1;
+			}
+			y--;
+		}
+	}
+	if (gone) settle(g, W, H, ids);
+	return { gone, moved: gone > 0, exits, chain: 0 };
+}
+
+/** A Filtre move: tap colour c (it becomes the one the grille lets through, at once), or a quarter turn (everything
+ *  falls to the new bottom, then the chosen colour passes). The chosen colour is kept as a bit in `loose`. */
+export function filterMove(s: Grav, c: number | null, dir: Dir | 0): Grav | null {
+	let { W, H } = s;
+	let g: Int8Array;
+	let sel = s.loose;
+	if (c !== null) {
+		if (sel === 1 << c) return null;
+		sel = 1 << c;
+		g = s.g.slice();
+	} else {
+		g = turnGrid(s.g, W, H, dir as Dir);
+		[W, H] = [H, W];
+		settle(g, W, H);
+	}
+	const st = sel ? drain(g, W, H, 31 - Math.clz32(sel)) : null;
+	return { g, W, H, loose: sel, gone: st?.gone ?? 0 };
 }

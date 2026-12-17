@@ -4,11 +4,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { colorsPresent, count, gravMove, greedyGrav, parseRows, solveGrav, squareBoard, type Board, type Dir, type Grav } from '../src/games/mistral/engine';
+import { colorsPresent, count, filterMove, gravMove, greedyFilt, greedyGrav, parseRows, solveFilt, solveGrav, squareBoard, type Board, type Dir, type Grav } from '../src/games/mistral/engine';
 import { bigLevels } from '../src/games/mistral/big';
 import { SETS } from '../src/games/mistral/levels';
 
 const BEAM = Number(process.env.BEAM ?? 1000);
+// RULE=filtre: the Filtre rule (filterMove), written to filt.json / filt-grand.json.
+const FILT = process.env.RULE === 'filtre';
+const move = FILT ? filterMove : (s: Grav, c: number | null, d: Dir | 0) => gravMove(s, c, d);
+const NAME = FILT ? 'filt' : 'grav';
 const keyOf = (s: Grav) => `${s.W}:${s.loose}:${String.fromCharCode(...Array.from(s.g, (v) => v + 2))}`;
 const colorsLeft = (g: Int8Array, nc: number) => colorsPresent(g, nc).filter(Boolean).length;
 
@@ -22,8 +26,8 @@ function beamGrav(b: Board): { par: number; sol: string } {
 		for (const n of layer) {
 			const moves: [Grav | null, string][] = [];
 			const pr = colorsPresent(n.s.g, nc);
-			for (let c = 0; c < nc; c++) if (pr[c]) moves.push([gravMove(n.s, c, 0), String.fromCharCode(97 + c)]);
-			for (const d of [-1, 1] as Dir[]) moves.push([gravMove(n.s, null, d), d < 0 ? '<' : '>']);
+			for (let c = 0; c < nc; c++) if (pr[c]) moves.push([move(n.s, c, 0), String.fromCharCode(97 + c)]);
+			for (const d of [-1, 1] as Dir[]) moves.push([move(n.s, null, d), d < 0 ? '<' : '>']);
 			for (const [t, m] of moves) {
 				if (!t) continue;
 				const sol = n.sol + m;
@@ -52,25 +56,25 @@ if (arg[0] === '--grand') {
 			const b = squareBoard(parseRows(lv.rows));
 			const t0 = Date.now();
 			const { par, sol } = beamGrav(b);
-			const greedy = greedyGrav(b);
-			console.log(`${lv.title.padEnd(18)} grav ${String(par).padStart(3)} greedy ${String(greedy).padStart(3)} | tilt ${lv.par} / ${lv.greedy} | floor ${b.chars.length} | ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+			const greedy = FILT ? greedyFilt(b) : greedyGrav(b);
+			console.log(`${lv.title.padEnd(18)} ${NAME} ${String(par).padStart(3)} greedy ${String(greedy).padStart(3)} | tilt ${lv.par} / ${lv.greedy} | floor ${b.chars.length} | ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 			return { title: lv.title, rows: lv.rows, par, greedy, chain: 0, sol: lettered(sol, b.chars), bound: b.chars.length, tiltPar: lv.par, tiltGreedy: lv.greedy };
 		});
-	writeFileSync(join(tmpdir(), `mistral-grav-grand-${part}.json`), JSON.stringify(out));
+	writeFileSync(join(tmpdir(), `mistral-${NAME}-grand-${part}.json`), JSON.stringify(out));
 } else if (arg[0] === '--merge') {
-	const all = Array.from({ length: Number(arg[1]) }, (_, i) => JSON.parse(readFileSync(join(tmpdir(), `mistral-grav-grand-${i}.json`), 'utf8'))).flat();
+	const all = Array.from({ length: Number(arg[1]) }, (_, i) => JSON.parse(readFileSync(join(tmpdir(), `mistral-${NAME}-grand-${i}.json`), 'utf8'))).flat();
 	all.sort((a, b) => a.greedy - a.par - (b.greedy - b.par) || a.par - b.par);
 	for (const p of all) console.log(`${p.title.padEnd(24)} | ${String(p.tiltPar).padStart(3)} ${String(p.tiltGreedy).padStart(4)} | ${String(p.par).padStart(3)} ${String(p.greedy).padStart(4)} | ${p.bound}`);
-	writeFileSync('src/games/mistral/grav-grand.json', `${JSON.stringify(all.map(({ tiltPar, tiltGreedy, ...p }) => (void tiltPar, void tiltGreedy, p)))}\n`);
+	writeFileSync(`src/games/mistral/${NAME}-grand.json`, `${JSON.stringify(all.map(({ tiltPar, tiltGreedy, ...p }) => (void tiltPar, void tiltGreedy, p)))}\n`);
 } else {
 	const out = SETS.classique.map((lv) => {
 		const b = parseRows(lv.rows);
-		const a = solveGrav(b, 5_000_000);
-		const k = solveGrav(b, 5_000_000, true);
+		const a = FILT ? solveFilt(b, 5_000_000) : solveGrav(b, 5_000_000);
 		if (!a) throw new Error(`${lv.title}: no proof`);
-		const greedy = greedyGrav(b);
-		console.log(`${lv.title.padEnd(16)} grav ${String(a.par).padStart(2)} greedy ${String(greedy).padStart(2)} | stays loose ${String(k?.par ?? '?').padStart(2)} greedy ${String(greedyGrav(b, true)).padStart(2)} | tilt ${String(lv.par).padStart(2)} | floor ${b.chars.length}`);
+		const greedy = FILT ? greedyFilt(b) : greedyGrav(b);
+		const gv = FILT ? solveGrav(b, 5_000_000)?.par : null;
+		console.log(`${lv.title.padEnd(16)} ${NAME} ${String(a.par).padStart(2)} greedy ${String(greedy).padStart(2)}${FILT ? ` | gravite ${gv}` : ''} | tilt ${String(lv.par).padStart(2)} | floor ${b.chars.length}`);
 		return { title: lv.title, rows: lv.rows, par: a.par, greedy, chain: 0, sol: lettered(a.sol, b.chars) };
 	});
-	writeFileSync('src/games/mistral/grav.json', `${JSON.stringify(out)}\n`);
+	writeFileSync(`src/games/mistral/${NAME}.json`, `${JSON.stringify(out)}\n`);
 }
