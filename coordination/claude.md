@@ -4910,3 +4910,17 @@
   build complet dans le worktree eclats-modes (écrit dist/, .astro/, public/vendor/)
 - 13:16 : commité (49c967fe) et poussé à la demande de l'utilisateur (un lien en ligne pour faire tester sa mère) : mes
   3 fichiers et cette section seulement. Réservations libérées.. Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Admin pubs : régies par jour, journée LevelPlay partielle, Dragon Gems (session website)
+- Statut : en cours (2026-12-17T14:09+01:00). Demande de l'utilisateur : barres par régie et par jour sur le graphe
+  Publicité LevelPlay, option (a) pour la journée en cours, écrire Dragon Gems ; push : « oui tu peux pousser la page
+  admin » (Raphaël, relais Producer, 17-12)
+- Réservations actives : `src/components/admin/*`, `src/lib/adNetworks.ts`, `src/lib/appColors.ts`,
+  `src/lib/income.ts`, `src/lib/adminHome.ts`, `supabase/functions/_shared/statsAdmin.*`, `scripts/snap-admin.mjs`.
+- Ressources : serveur de dev sur le port 4485 ; eslint, `astro check`. Build annoncé ici avant.
+- 14:09 : branche ad-daily-split (worktree website-worktrees/ad-daily) ; stats-admin déployé le 17-12 sur la parole de
+  Raphaël ; eslint, astro check 0, vitest src/lib 899 OK ; lancement du build complet du worktree (écrit son dist/,
+  .astro/, public/vendor/)
+- 14:11 : build complet OK (astro check 0, precache, liens) ; commité et poussé sur la parole de Raphaël relayée par le
+  Producer (« oui tu peux pousser la page admin ») : la branche ad-daily-split (6 commits) et cette section seulement.
+  Statut : terminé. Réservations libérées.
