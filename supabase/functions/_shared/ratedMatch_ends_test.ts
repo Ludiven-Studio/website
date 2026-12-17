@@ -2,7 +2,7 @@
 // PetanqueGame's docs/classement-fins.md, lines M01 to M25). Side one is the host, side two the guest. A line whose
 // phones are wrong today is tested with the words the phone will send once fixed: the server must rule right with them.
 import { assertEquals } from 'jsr:@std/assert@1';
-import { abandoner, AHEAD_MS, ALONE_MS, type How, type Match, ruling, type Tally, type Word } from './ratedMatch.ts';
+import { abandoner, AHEAD_MS, againLines, ALONE_MS, type How, type Match, ruling, type Tally, type Word } from './ratedMatch.ts';
 
 const T = (rating: number): Tally => ({ rating, games: 20, wins: 0, losses: 0, best: rating });
 const HOST = 'hosthost', GUEST = 'guestgst';
@@ -163,4 +163,12 @@ Deno.test('a win late after a void never stands by time: the late phone is the o
 Deno.test('a result played out is never overruled by time', () => {
 	assertEquals(settle(ended(['won', 'gone'], ['won', 'played'], 1000, 1000 + 120_000)), [null, null]);
 	assertEquals(settle(ended(['won', 'gone'], ['lost', 'played'], 1000, 1000 + 120_000)), [HOST, null]);
+});
+
+Deno.test('M28 each line written again after the ruling: the rating kept, else the phone\'s at the start, seeded', () => {
+	const m = ended(['won', 'gone'], ['won', 'gone']);
+	m.two!.tally = T(600);
+	assertEquals(againLines(m, new Set([HOST])), [{ player: HOST, rating: null }, { player: GUEST, rating: 700 }]);
+	m.two = null;
+	assertEquals(againLines(m, new Set()), [{ player: HOST, rating: 1000 }], 'a match only one phone started');
 });

@@ -16,11 +16,14 @@
 //   claim { session }                   -> { ok }   the coins owed for that match credited by the phone: never owed again
 // While rated play is closed to a player (fair play), their start answers 409 and the match counts for nobody.
 // A call first rules the matches due (one word alone ten minutes old, or nothing said in a day: ratedMatch.ts) and writes
-// again the ranking lines Unity did not take, at most every SWEEP_MS per worker.
+// again the ranking lines Unity did not take, and those of matches ruled AGAIN_MS ago over the figure each phone wrote at
+// its end (rated_board_again), at most every SWEEP_MS per worker.
 //
 // Deploy:  supabase functions deploy rated-match --no-verify-jwt, on the stats server as matchmaker (Raphaël's sentence)
 // Tables:  migrations/20261216090000_rated_matches.sql, 20261216170000_rated_harden.sql, 20261216180000_rated_disputes.sql,
-//          20261216190000_rated_fairplay.sql, applied first
+//          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
+//          20261217180000_rated_void_yields.sql, 20261217190000_rated_ahead.sql, 20261217200000_rated_board_again.sql,
+//          applied first
 // Tests:   supabase/tests/rated_apply_test.sql and rated_apply_race.sh, on a throwaway Postgres
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file)
 
@@ -28,7 +31,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
 import {
-	ABANDON_WINDOW_MS, abandoner, ALONE_MS, BOARDS, COMP_COINS, disputed, fairPlay, type How, isHow, isMode, isPlayer, isSession, isWord,
+	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, BOARDS, COMP_COINS, disputed, fairPlay, type How, isHow, isMode, isPlayer, isSession, isWord,
 	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results, ruling, type Side, STALE_MS, type Tally, type Word,
 } from '../_shared/ratedMatch.ts';
 
@@ -194,6 +197,8 @@ async function rule(session: string, now: number): Promise<boolean> {
 		if (said === 'ruled') {
 			// Counted for nobody, and against both in rated_disputes, which the fair-play pass reads (Raphaël's B3, 16/12).
 			if (disputed(m)) console.warn('rated-match dispute', session);
+			const held = new Set([...kept.map((k) => k.player), ...rows.map((x) => x.player)]);
+			await again(r.mode, againLines(m, held).map((a) => ({ ...a, nick: a.player === r.one_player ? r.one_nick : r.two_nick })), now);
 			for (const { player } of rows) {
 				try {
 					await syncLine(player, r.mode);
@@ -220,6 +225,34 @@ async function syncLine(player: string, mode: Mode): Promise<void> {
 	if (ok) must(await db.from('ratings').update({ board_synced: true }).eq('player', player).eq('mode', mode).eq('games', row.games), 'synced');
 }
 
+/** Lines to write again AGAIN_MS from now (rated_board_again); a failure only leaves the phone's figure up longer. */
+async function again(mode: Mode, lines: { player: string; rating: number | null; nick: string }[], now: number): Promise<void> {
+	if (lines.length === 0) return;
+	const due_at = new Date(now + AGAIN_MS).toISOString();
+	const r = await db.from('rated_board_again').upsert(lines.map((l) => ({ ...l, mode, due_at, tries: 0 })), { onConflict: 'player,mode' });
+	if (r.error) console.error('rated-match again', r.error.message);
+}
+
+/** Writes a line again as the server keeps it (or as the phone said it at the start, for a player it keeps none of); done
+ *  once Unity took it, else tried again five minutes on, five times at most. */
+async function writeAgain(e: { player: string; mode: Mode; rating: number | null; nick: string; tries: number }, now: number): Promise<void> {
+	const rows = must(await db.from('ratings').select('mode, rating, nick, updated_at').eq('player', e.player), 'again line') as
+		{ mode: Mode; rating: number; nick: string; updated_at: string }[];
+	const row = rows.find((x) => x.mode === e.mode);
+	const rating = row?.rating ?? e.rating;
+	const done = () => db.from('rated_board_again').delete().eq('player', e.player).eq('mode', e.mode);
+	if (rating === null) {
+		must(await done(), 'again none');
+		return;
+	}
+	const nick = row?.nick ?? e.nick;
+	const newest = !row || rows.every((x) => Date.parse(x.updated_at) <= Date.parse(row.updated_at));
+	const ok = await writeLine(BOARDS[e.mode], e.player, rating, nick) && (!newest || await writeLine(LAST_BOARD, e.player, rating, nick));
+	if (ok || e.tries + 1 >= 5) must(await done(), 'again done');
+	else must(await db.from('rated_board_again').update({ tries: e.tries + 1, due_at: new Date(now + 5 * 60_000).toISOString() })
+		.eq('player', e.player).eq('mode', e.mode), 'again retry');
+}
+
 /** The matches due, oldest first: a word alone ten minutes old, or a day without any word. Only those, so matches still
  *  played or still waiting for a word never hold the sweep's places. Then the ranking lines Unity did not take. */
 async function sweep(now: number): Promise<void> {
@@ -243,6 +276,15 @@ async function sweep(now: number): Promise<void> {
 			await syncLine(player, mode);
 		} catch (e) {
 			console.error('rated-match lines', e instanceof Error ? e.message : e);
+		}
+	}
+	const lines = must(await db.from('rated_board_again').select('player, mode, rating, nick, tries').lte('due_at', new Date(now).toISOString())
+		.order('due_at').limit(10), 'again due') as { player: string; mode: Mode; rating: number | null; nick: string; tries: number }[];
+	for (const e of lines) {
+		try {
+			await writeAgain(e, now);
+		} catch (x) {
+			console.error('rated-match again', x instanceof Error ? x.message : x);
 		}
 	}
 }
@@ -296,6 +338,8 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 			.eq('session', b.session)
 			.is(column, null), 'word');
 	}
+	// A word on a match ruled already: its phone wrote its own figure as it said it, written over a while later.
+	if (r.ruled_at) await again(r.mode, [{ player, rating: null, nick: one ? r.one_nick : r.two_nick }], now);
 	// Ruled on the match read again: the other phone's word may have come in since this one read it.
 	return json({ ok: true, ruled: await rule(b.session, now) });
 }

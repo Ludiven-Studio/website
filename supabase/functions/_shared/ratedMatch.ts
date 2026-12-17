@@ -9,6 +9,8 @@ export const ALONE_MS = 10 * 60_000, STALE_MS = 24 * 3600_000;
  *  that dropped says its word only once back, and its win then came of the other's leave; the side that stayed says its
  *  own at its verdict, some 30 to 55 s after the drop, so the dropped phone's word is never this far ahead of it. */
 export const AHEAD_MS = 60_000;
+/** A ruled match's ranking lines are written again this long after, over the figure each phone wrote at its end. */
+export const AGAIN_MS = 3 * 60_000;
 export const MAX_RATING = 5000, MAX_GAMES = 100_000;
 /** A player's first rating on the server, taken once from their phone, is at least START - SEED_SPAN (Raphaël's B2, 16/12);
  *  no ceiling since 17/12 (Raphaël: the 1300 cap cut a player's rating by 202, the phone and the ranking disagreeing). */
@@ -151,6 +153,16 @@ export function ruling(m: Match, now: number): string | null | undefined {
 		return winnerBy(said, said === one ? two.player : one.player);
 	}
 	return now - m.startedAt >= STALE_MS ? null : undefined;
+}
+
+/**
+ * The ranking lines to write again AGAIN_MS after a match is ruled (docs/classement-fins.md M28): a phone writes its own
+ * figure at its end, even for a match the server counted otherwise. Each player's rating the server keeps (null: read it
+ * when written), else, for a player it keeps none of in that mode, their phone's at the start, as the server would seed it.
+ */
+export function againLines(m: Match, held: Set<string>): { player: string; rating: number | null }[] {
+	const sides = m.two ? [m.one, m.two] : [m.one];
+	return sides.map((s) => ({ player: s.player, rating: held.has(s.player) ? null : seeded(s.tally).rating }));
 }
 
 /**
