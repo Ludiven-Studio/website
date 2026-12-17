@@ -303,7 +303,7 @@ export function start(root: HTMLElement): void {
 		const lv = LEVELS[li];
 		movesEl.textContent = `Coups : ${moves} · par : ${lv.par}${undos ? ` · annulés : ${undos}` : ''}`;
 		$('.ms-why').textContent = lv.bound !== undefined
-			? `Mode test : par ${lv.par} = la meilleure solution trouvée${lv.par === lv.bound ? ', et c\'est le minimum' : `, impossible en moins de ${lv.bound}`} ; le joueur glouton en fait ${lv.greedy}.`
+			? `Mode test : par ${lv.par} = la meilleure solution trouvée${lv.par === lv.bound ? ', et c\'est le minimum' : lv.bound > 1 ? `, impossible en moins de ${lv.bound}` : ''} ; le joueur glouton en fait ${lv.greedy}.`
 			: `Pourquoi c'est dur : par ${lv.par}, le joueur glouton (toujours le plus de cubes) en fait ${lv.greedy}${lv.chain ? `, la meilleure solution fait tomber ${lv.chain} cube${lv.chain > 1 ? 's' : ''} en chaîne` : ''}.`;
 		for (const [btn, cnt, d] of [[btnL, cntL, -1], [btnR, cntR, 1]] as const) {
 			const n = exitCount(d);
@@ -840,7 +840,7 @@ export function start(root: HTMLElement): void {
 		if (a.dataset.rule === rule) a.setAttribute('aria-current', 'true');
 		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
-	if (GRAND) $('.ms-note').textContent = 'Mode test : de grandes images de 24, 32 et 48 cubes de côté, pour voir si le jeu tient à cette taille.';
+	if (GRAND) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
 	$('.ms-rule-note').textContent = RULES[rule];
 	renderList();
 	window.addEventListener('storage', (e) => {
