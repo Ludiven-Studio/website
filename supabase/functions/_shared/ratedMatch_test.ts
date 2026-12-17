@@ -99,6 +99,20 @@ Deno.test('a first match counted for nobody keeps the player where they started 
 	assertEquals(seeds(match({ two: null }), new Map()).map((s) => s.player), ['aaaaaaaa'], 'only one phone said it started');
 });
 
+Deno.test('a first rating starts from the first start in the mode, whatever order the matches are ruled in', () => {
+	// A's first match, started at 1000, waits for the other's word; the second, started at 1020 since the phone counted the
+	// first, is ruled before it (Codex's review, 17/12).
+	const second = match();
+	second.one.tally = T(1020, 1);
+	second.two!.tally = T(1100, 4);
+	const firsts = new Map([['aaaaaaaa', T(1000, 0)]]);
+	const r = results(second, 'aaaaaaaa', new Map([['bbbbbbbb', T(1150, 9)]]), firsts);
+	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally, applied(T(1000, 0), 1150, true), 'from its first start');
+	assertEquals(seeds(second, new Map(), firsts).find((x) => x.player === 'aaaaaaaa')!.tally, T(1000, 0), 'counted for nobody too');
+	assertEquals(results(second, 'aaaaaaaa', new Map([['bbbbbbbb', T(1150, 9)]])).find((x) => x.player === 'aaaaaaaa')!.tally,
+		applied(T(1020, 1), 1150, true), "no first start known: the match's own");
+});
+
 Deno.test("a first rating is the phone's, at least 700, no ceiling, its counts kept (B2; 17/12)", () => {
 	assertEquals(seeded({ rating: 1650, games: 40, wins: 30, losses: 10, best: 1700 }), { rating: 1650, games: 40, wins: 30, losses: 10, best: 1700 });
 	assertEquals(seeded({ rating: 520, games: 12, wins: 2, losses: 10, best: 1000 }), { rating: 700, games: 12, wins: 2, losses: 10, best: 1000 });

@@ -35,7 +35,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
 import {
-	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, BOARDS, COMP_COINS, disputed, fairPlay, type How, isHow, isMode, isPlayer, isSession, isWord,
+	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
 	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
 } from '../_shared/ratedMatch.ts';
 
@@ -191,7 +191,8 @@ async function rule(session: string, now: number): Promise<boolean> {
 		const kept = must(await db.from('ratings').select('player, rating, games, wins, losses, best').eq('mode', r.mode)
 			.in('player', players), 'ratings') as (Tally & { player: string })[];
 		const held = new Map(kept.map((k) => [k.player, { rating: k.rating, games: k.games, wins: k.wins, losses: k.losses, best: k.best }]));
-		const rows = (winner !== null && m.two ? results(m, winner, held) : seeds(m, held)).map(({ player, tally }) => ({
+		const firsts = await firstStarts(r.mode, players.filter((p) => !held.has(p) && !isGone(p)));
+		const rows = (winner !== null && m.two ? results(m, winner, held, firsts) : seeds(m, held, firsts)).map(({ player, tally }) => ({
 			player, ...tally, nick: player === r.one_player ? r.one_nick : r.two_nick, from_games: held.get(player)?.games ?? null,
 		}));
 		const said = must(await db.rpc('rated_apply', {
@@ -348,6 +349,20 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	if (r.ruled_at) await again(r.mode, [{ player, rating: null, nick: one ? r.one_nick : r.two_nick }], now);
 	// Ruled on the match read again: the other phone's word may have come in since this one read it.
 	return json({ ok: true, ruled: await rule(b.session, now) });
+}
+
+/** Each player's tally at their first start in `mode`, the oldest match kept: where a player the server keeps nothing of
+ *  starts, whatever order their matches are ruled in. */
+async function firstStarts(mode: string, players: string[]): Promise<Map<string, Tally>> {
+	const firsts = new Map<string, Tally>();
+	for (const player of players) {
+		const rows = must(await db.from('rated_matches').select('one_player, one_tally, two_tally').eq('mode', mode)
+			.or(`one_player.eq.${player},two_player.eq.${player}`).order('started_at', { ascending: true }).limit(1), 'first start') as
+			{ one_player: string; one_tally: Tally | null; two_tally: Tally | null }[];
+		const t = rows[0] ? (rows[0].one_player === player ? rows[0].one_tally : rows[0].two_tally) : null;
+		if (t) firsts.set(player, t);
+	}
+	return firsts;
 }
 
 /** Whether the player is in a match kept: a deleted account's id is in none (rated_forget). */

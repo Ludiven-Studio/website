@@ -171,12 +171,16 @@ export function againLines(m: Match, held: Set<string>): { player: string; ratin
 /**
  * Both sides' tallies after the match: `held` the tallies the server keeps; a player's first rated match starts from what
  * their phone said, seeded. Empty when nobody won, or when only one phone said it started. A deleted account's side gets
- * none: the other side's moves against the rating it had.
+ * none: the other side's moves against the rating it had. `firsts` holds a new player's tally at their first start in the
+ * mode: a match ruled after a later one (its other word awaited) would seed them on a figure their phone had already moved
+ * (Codex's review, 17/12).
  */
-export function results(m: Match, winner: string | null, held: Map<string, Tally>): { player: string; tally: Tally }[] {
+export function results(
+	m: Match, winner: string | null, held: Map<string, Tally>, firsts: Map<string, Tally> = new Map(),
+): { player: string; tally: Tally }[] {
 	const two = m.two;
 	if (winner === null || !two) return [];
-	const now = (s: Side): Tally => held.get(s.player) ?? seeded(s.tally);
+	const now = (s: Side): Tally => held.get(s.player) ?? seeded(firsts.get(s.player) ?? s.tally);
 	return [m.one, two].filter((s) => !isGone(s.player)).map((s) => ({
 		player: s.player,
 		tally: applied(now(s), now(s === m.one ? two : m.one).rating, winner === s.player),
@@ -186,11 +190,12 @@ export function results(m: Match, winner: string | null, held: Map<string, Tally
 /**
  * A match counted for nobody (results empty): each player the server keeps nothing of in that mode is kept as their phone
  * said at the start, seeded, so their next match starts there. Their phone had already counted it: its next start said
- * the moved figure, and the server took that for a first rating (docs/classement-fins.md M34).
+ * the moved figure, and the server took that for a first rating (docs/classement-fins.md M34). `firsts` as for results.
  */
-export function seeds(m: Match, held: Map<string, Tally>): { player: string; tally: Tally }[] {
+export function seeds(m: Match, held: Map<string, Tally>, firsts: Map<string, Tally> = new Map()): { player: string; tally: Tally }[] {
 	const sides = m.two ? [m.one, m.two] : [m.one];
-	return sides.filter((s) => !isGone(s.player) && !held.has(s.player)).map((s) => ({ player: s.player, tally: seeded(s.tally) }));
+	return sides.filter((s) => !isGone(s.player) && !held.has(s.player))
+		.map((s) => ({ player: s.player, tally: seeded(firsts.get(s.player) ?? s.tally) }));
 }
 
 /**
