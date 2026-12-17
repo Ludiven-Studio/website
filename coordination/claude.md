@@ -4820,3 +4820,16 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 22:20 : poussé sur la décision de Raphaël relayée par le Producer (« il faut proposer la mise à jour de dragon gems
   ») : version.json seulement et cette section. Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Dragon Gems : test pousser (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-17T10:04+01:00). Demande de l'utilisateur : Raphaël : « on touche un gem et on le pousse
+  dans un sens, cela fait pousser les autres gems plutôt que bouger toute la ligne et il y a la rotation même si la
+  ligne n'est pas complète »
+- Réservations actives : `src/games/eclats/engine.ts`, `src/games/eclats/EclatsGame.tsx`,
+  `src/games/eclats/pushMove.test.ts` (worktree eclats-push).
+- Ressources : serveur de dev sur le port 4337 ; eslint, `astro check`. Build annoncé ici avant.
+- 10:11 : moteur : pousser d'une case, case libérée, ligne remplie puis qui tourne (tests) ; page ?glisse=pousse ;
+  lancement du build complet dans mon worktree (écrit dist/, .astro/, public/vendor/ du worktree)
+- 10:14 : moteur et page ?glisse=pousse prêts sur la branche eclats-push (worktree, pas poussée) ; 2378 tests et build
+  complet passés ; en attente du « Ok » de Raphaël pour pousser
+- 10:20 : poussé à la demande de Raphaël (« oui ») : 49fddb1c, ?glisse=pousse. Statut : terminé. Réservations libérées.
