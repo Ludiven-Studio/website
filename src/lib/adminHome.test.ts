@@ -35,21 +35,21 @@ describe('admin home lines', () => {
 
 	it('lists the first three waits with their app, then how many more', () => {
 		const row = (name: string, waits: string[]) => ({ name, waits }) as BoardApp;
-		const board: Board = { generatedAt: '', apps: [row('Pétanque Game', ['Soumettre la 1.0.19 à Apple']), row('Nino Rush', []), row("Dragon's Gems", ['Data safety', 'Fiche App Store', 'Prix'])] };
-		expect(waitLines(board)).toEqual(["Pétanque Game : Soumettre la 1.0.19 à Apple", "Dragon's Gems : Data safety", "Dragon's Gems : Fiche App Store", 'et 1 autre']);
+		const board: Board = { generatedAt: '', apps: [row('Pétanque Game', ['Soumettre la 1.0.19 à Apple']), row('Nino Rush', []), row('Dragon Gems', ['Data safety', 'Fiche App Store', 'Prix'])] };
+		expect(waitLines(board)).toEqual(["Pétanque Game : Soumettre la 1.0.19 à Apple", "Dragon Gems : Data safety", "Dragon Gems : Fiche App Store", 'et 1 autre']);
 		expect(waitLines({ generatedAt: '', apps: [] })).toEqual([]);
 	});
 
 	it('lists the two newest test builds', () => {
 		const b = (name: string, version: string, at: string | null) => ({ name, version, date: at ? new Date(at) : null });
-		expect(testLines([b('Dominoland', '0.4.0', '2026-11-20T10:00:00Z'), b('Pétanque Game', '1.0.19', '2026-11-25T18:00:00Z'), b('Drone Battle', '0.2', null), b("Dragon's Gems", '1.1.9', '2026-11-24T09:00:00Z')]))
-			.toEqual(['Pétanque Game 1.0.19, le 25 nov.', "Dragon's Gems 1.1.9, le 24 nov."]);
+		expect(testLines([b('Dominoland', '0.4.0', '2026-11-20T10:00:00Z'), b('Pétanque Game', '1.0.19', '2026-11-25T18:00:00Z'), b('Drone Battle', '0.2', null), b('Dragon Gems', '1.1.9', '2026-11-24T09:00:00Z')]))
+			.toEqual(['Pétanque Game 1.0.19, le 25 nov.', "Dragon Gems 1.1.9, le 24 nov."]);
 	});
 
 	it('sums the house ads over every app and names the one tapped most', () => {
 		expect(houseAdLines(OVERVIEW).map(nbsp)).toEqual([
 			'10 830 affichages, 1,4 % de clics sur les 28 derniers jours',
-			"La plus cliquée : Dragon's Gems (70 clics)",
+			"La plus cliquée : Dragon Gems (70 clics)",
 		]);
 		expect(houseAdLines({ generatedAt: '', apps: [] } as unknown as Overview)).toEqual([]);
 	});

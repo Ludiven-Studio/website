@@ -11,7 +11,7 @@ export const APP_NAMES: Record<string, string> = {
 	'com.ludivenstudio.petanquegame': 'Pétanque Game',
 	'com.ludivenstudio.petanquemeet': 'Pétanque Meet',
 	'com.raphbenpro.petanquear': 'Pétanque Scan',
-	'com.ludivenstudio.dragonsgems': "Dragon's Gems",
+	'com.ludivenstudio.dragonsgems': 'Dragon Gems',
 	'com.ludivenstudio.ninorush': 'Nino Rush',
 	'com.ludivenstudio.dominoland': 'Dominoland',
 };

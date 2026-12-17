@@ -5,7 +5,7 @@ export type AppKey = (typeof APP_KEYS)[number];
 
 /** Each studio app's name as the admin pages write it. */
 export const APP_NAMES: Record<AppKey, string> = {
-	'petanque-game': 'Pétanque Game', 'dragon-gems': "Dragon's Gems", 'petanque-meet': 'Pétanque Meet', 'nino-rush': 'Nino Rush', 'petanque-scan': 'Pétanque Scan',
+	'petanque-game': 'Pétanque Game', 'dragon-gems': 'Dragon Gems', 'petanque-meet': 'Pétanque Meet', 'nino-rush': 'Nino Rush', 'petanque-scan': 'Pétanque Scan',
 };
 
 const MATCH: [RegExp, AppKey][] = [
