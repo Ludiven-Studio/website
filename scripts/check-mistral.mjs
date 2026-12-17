@@ -163,6 +163,53 @@ try {
 		check('gust, Annuler, ← at once: the second gust plays', (await moves(p)).startsWith('Coups : 2'), await moves(p));
 		await p.context().close();
 	}
+	// A swipe begun on yellow while ← clears yellow: it must not pick yellow back (no chip, dead arrows).
+	{
+		const p = await page(browser, '?niveau=1');
+		await p.locator(`.ms-chip[aria-label="${YELLOW}"]`).click();
+		const box = await p.locator('.ms-board').boundingBox();
+		const y = await p.locator(`.ms-chip[aria-label="${YELLOW}"]`).evaluate((b) => getComputedStyle(b).backgroundColor.match(/\d+/g).map(Number));
+		const px = (await pixels(p, '.ms-board', 3)).find((q) => near(q, y, 12));
+		await p.mouse.move(box.x + px[0], box.y + px[1]);
+		await p.mouse.down();
+		await p.keyboard.press('ArrowLeft');
+		await p.mouse.move(box.x + px[0] - 80, box.y + px[1], { steps: 4 });
+		await p.mouse.up();
+		await p.waitForTimeout(900);
+		await p.keyboard.press('ArrowLeft');
+		await p.waitForTimeout(1600);
+		check('a swipe begun on a colour a key just cleared leaves the next arrow working', await p.locator('.ms-win').isVisible(), await moves(p));
+		await p.context().close();
+	}
+	// A finger kept down while another taps « Niveaux »: its swipe must not play the level now hidden.
+	{
+		const p = await page(browser, '?niveau=1');
+		await p.evaluate((k) => localStorage.removeItem(k), KEY);
+		await blow(p, YELLOW);
+		await p.waitForTimeout(600);
+		await p.locator('.ms-board').evaluate((c) => {
+			const r = c.getBoundingClientRect();
+			window.__y = r.bottom - 5;
+			c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: window.__y }));
+		});
+		await p.locator('.ms-back').click();
+		await p.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, clientX: 0, clientY: window.__y })));
+		await p.waitForTimeout(1500);
+		const s = await saved(p);
+		check('a swipe ended after « Niveaux » plays nothing in the hidden level', !s?.done?.[0], JSON.stringify(s));
+		await p.context().close();
+	}
+	// Back within the page (an anchor in between) to an earlier ?niveau=: that level shows.
+	{
+		const p = await page(browser, '?niveau=1');
+		await p.evaluate(() => history.pushState(null, '', `${location.search}#x`));
+		await p.locator('.ms-back').click();
+		await p.locator('.ms-tile[data-level="2"]').click();
+		await p.evaluate(() => history.back());
+		await p.waitForTimeout(400);
+		check('browser back to ?niveau=1 shows level 1', (await p.textContent('.ms-head-level')).startsWith('Niveau 1') && new URL(p.url()).searchParams.get('niveau') === '1', `${await p.textContent('.ms-head-level')} · ${p.url()}`);
+		await p.context().close();
+	}
 	// A held arrow key: one gust, however long it is held.
 	{
 		const p = await page(browser, '?niveau=1');

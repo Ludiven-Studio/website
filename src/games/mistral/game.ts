@@ -162,6 +162,8 @@ export function start(root: HTMLElement): void {
 	// ignored, so a double tap never blows a colour the player has not seen chosen.
 	let autoSel = false;
 	let busyUntil = 0;
+	/** The finger or button down on the board: where, and the colour under it then. */
+	let down: { x: number; y: number; id: number; color: number } | null = null;
 	let anim: Anim | null = null;
 	let shake = 0;
 	let shakeDir: Dir = 1;
@@ -333,6 +335,8 @@ export function start(root: HTMLElement): void {
 		anim = null;
 		autoSel = false;
 		busyUntil = 0;
+		// A finger still down belongs to the position that is going away.
+		down = null;
 		flyers = [];
 		shake = 0;
 		fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -700,7 +704,6 @@ export function start(root: HTMLElement): void {
 	}
 
 	// ---------- input ----------
-	let down: { x: number; y: number; id: number; color: number } | null = null;
 	/** The colour of the cube drawn under the point: during a move, where the cubes are shown, not where they end. */
 	function colorAt(px: number, py: number): number {
 		const r = canvas.getBoundingClientRect();
@@ -725,8 +728,10 @@ export function start(root: HTMLElement): void {
 		if (!down || e.pointerId !== down.id) return;
 		const dx = e.clientX - down.x;
 		const dy = e.clientY - down.y;
-		const start = down.color;
+		// The colour it started on may have left since (a key, another finger): then it is no colour.
+		const start = down.color >= 0 && colorsPresent(cells, chars.length)[down.color] ? down.color : -1;
 		down = null;
+		if (playView.hidden) return;
 		if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
 			// A swipe that starts on a cube blows that cube's colour; elsewhere, the chosen one.
 			if (start >= 0 && !won) autoSel = false;
@@ -812,4 +817,10 @@ export function start(root: HTMLElement): void {
 	renderList();
 	const q = levelParam(location.search, LEVELS.length);
 	if (q >= 0) open(q);
+	// Back or forward within the page (an anchor in between) brings another ?niveau=: show that one.
+	window.addEventListener('popstate', () => {
+		const n = levelParam(location.search, LEVELS.length);
+		if (n < 0 && !playView.hidden) showList();
+		else if (n >= 0 && (playView.hidden || n !== li)) open(n);
+	});
 }
