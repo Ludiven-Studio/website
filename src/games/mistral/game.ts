@@ -226,7 +226,7 @@ export function start(root: HTMLElement): void {
 		win.hidden = true;
 		sel = firstColor();
 		head.textContent = `Niveau ${li + 1} · ${LEVELS[li].title}`;
-		say('Choisissez une couleur, puis soufflez à gauche ou à droite.');
+		say('Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
 		renderChips();
 		layout();
 		hud();
@@ -533,25 +533,34 @@ export function start(root: HTMLElement): void {
 	}
 
 	// ---------- input ----------
-	let down: { x: number; y: number; id: number } | null = null;
+	let down: { x: number; y: number; id: number; color: number } | null = null;
+	function colorAt(px: number, py: number): number {
+		const r = canvas.getBoundingClientRect();
+		const gx = Math.floor((px - r.left) / s);
+		const gy = Math.floor((py - r.top) / s);
+		if (gx < 0 || gy < 0 || gx >= W || gy >= H) return -1;
+		return cells[gy * W + gx];
+	}
 	canvas.addEventListener('pointerdown', (e) => {
-		down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+		down = { x: e.clientX, y: e.clientY, id: e.pointerId, color: colorAt(e.clientX, e.clientY) };
 	});
 	window.addEventListener('pointerup', (e) => {
 		if (!down || e.pointerId !== down.id) return;
 		const dx = e.clientX - down.x;
 		const dy = e.clientY - down.y;
+		const start = down.color;
 		down = null;
 		if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
+			// A swipe that starts on a cube blows that cube's colour; elsewhere, the chosen one.
+			if (start >= 0 && start !== sel && !won) {
+				sel = start;
+				chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === start)));
+			}
 			gust(dx < 0 ? -1 : 1);
 			return;
 		}
 		if (Math.hypot(dx, dy) > 12) return;
-		const r = canvas.getBoundingClientRect();
-		const gx = Math.floor((e.clientX - r.left) / s);
-		const gy = Math.floor((e.clientY - r.top) / s);
-		if (gx < 0 || gy < 0 || gx >= W || gy >= H) return;
-		const c = cells[gy * W + gx];
+		const c = colorAt(e.clientX, e.clientY);
 		if (c >= 0) select(c);
 	});
 	window.addEventListener('pointercancel', () => {

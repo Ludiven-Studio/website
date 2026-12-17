@@ -16,7 +16,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<button class="ms-mute ms-round" type="button">🔊</button>
 			</header>
 			<ul class="ms-rules">
-				<li>Choisissez une couleur, puis soufflez à gauche ou à droite.</li>
+				<li>Glissez un cube à gauche ou à droite : toute sa couleur souffle dans ce sens. Vous pouvez aussi choisir une couleur en bas, puis toucher une flèche.</li>
 				<li>Les cubes de cette couleur glissent jusqu'à buter. Ceux qui passent le bord s'envolent.</li>
 				<li>Ce qui n'a plus d'appui tombe. Défaites toute l'image.</li>
 				<li>3 étoiles seulement à la par, le minimum de coups. Annuler remet l'image, mais le coup reste compté.</li>
@@ -39,7 +39,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 					<span aria-hidden="true">←</span><span class="ms-count"></span>
 				</button>
 				<div class="ms-board-wrap">
-					<canvas class="ms-board" aria-label="L'image : touchez un cube pour choisir sa couleur, glissez à gauche ou à droite pour souffler"></canvas>
+					<canvas class="ms-board" aria-label="L'image : glissez un cube à gauche ou à droite pour souffler sa couleur, ou touchez-le pour la choisir"></canvas>
 				</div>
 				<button class="ms-wind ms-right" type="button" aria-label="Souffler vers la droite">
 					<span aria-hidden="true">→</span><span class="ms-count"></span>
@@ -227,7 +227,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	}
 	.ms-board {
 		display: block;
-		touch-action: none;
+		touch-action: pan-y;
 		border-radius: 0.5rem;
 		background: color-mix(in srgb, var(--ms-line) 45%, transparent);
 	}
