@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { count, greedy, groups, isSettled, parseRows, play, type Rule } from './engine';
-import { PICTURES, SIZE, bigLevels, parKey, raster, type Found } from './big';
+import { CODEX_PICTURES, PICTURES, SIZE, bigLevels, parKey, raster, type Found } from './big';
 import PARS from './big-pars.json';
 import { PALETTE } from './levels';
 
@@ -43,11 +43,27 @@ describe('Le Mistral test mode: 32×32 pictures (17-12-2026)', () => {
 	it('lists each rule\'s pictures, easiest first (gap to the greedy player, then par)', () => {
 		for (const rule of RULES) {
 			const lv = bigLevels(rule);
-			expect(lv.length).toBe(PICTURES.filter((p) => p.rules.includes(rule)).length);
+			expect(lv.length).toBe(PICTURES.filter((p) => p.rules.includes(rule)).length + (rule === 'classique' ? CODEX_PICTURES.length : 0));
 			expect(lv.every((l) => l.par > 0 && l.sol)).toBe(true);
 			const keys = lv.map((l) => [l.greedy - l.par, l.par]);
 			expect(keys).toEqual([...keys].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
 		}
 		expect(bigLevels('classique').length).toBeGreaterThanOrEqual(10);
+	});
+
+	it('replays each Codex picture\'s solution: a full 32×32 picture in palette colours, cleared in par moves', () => {
+		for (const lv of CODEX_PICTURES) {
+			expect(lv.rows.length).toBe(SIZE);
+			expect(lv.rows.every((r) => r.length === SIZE && [...r].every((ch) => ch in PALETTE))).toBe(true);
+			const b = parseRows(lv.rows);
+			expect(isSettled(b.cells, b.W, b.H)).toBe(true);
+			const g = b.cells.slice();
+			const moves = lv.sol.match(/[a-z][<>]/g) ?? [];
+			for (const m of moves) expect(play(g, b.W, b.H, b.chars.indexOf(m[0]), m[1] === '<' ? -1 : 1)).not.toBeNull();
+			expect(count(g)).toBe(0);
+			expect(moves.length).toBe(lv.par);
+			expect(greedy(b)).toBe(lv.greedy);
+			expect(lv.greedy - lv.par).toBeGreaterThanOrEqual(3);
+		}
 	});
 });

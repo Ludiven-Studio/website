@@ -1,6 +1,7 @@
 import type { Rule } from './engine';
 import type { Level } from './levels';
 import PARS from './big-pars.json';
+import CODEX from './images-codex.json';
 
 // Pixel pictures of 32×32 cubes for the test mode (?grand). Raphaël, 17-12-2026, after trying 24, 32 and 48: « 32x32
 // est déjà pas mal ». Each picture is drawn from shapes. A full picture (every cell a cube) is for classique; one with
@@ -291,11 +292,13 @@ export const parKey = (p: Picture, rule: Rule) => `${p.key}-${rule}`;
 
 /** The test mode's levels under a rule: the pictures built for it, easiest first. Difficulty is the gap between the
  *  greedy player and the best solution found, then the par. */
+/** Pixel art drawn by Codex and converted by scripts/mistral-pictures.py (ticket 0064): classique only. */
+export const CODEX_PICTURES: (Level & { key: string; bound: number })[] = CODEX.map((c) => ({ ...c, chain: 0 }));
+
 export function bigLevels(rule: Rule): (Level & { bound: number })[] {
-	return PICTURES.filter((p) => p.rules.includes(rule))
-		.map((p) => {
-			const f = (PARS as Record<string, Found>)[parKey(p, rule)];
-			return { title: p.title, rows: raster(p), par: f?.par ?? 0, greedy: f?.greedy ?? 0, chain: f?.chain ?? 0, sol: f?.sol ?? '', bound: f?.bound ?? 0 };
-		})
-		.sort((a, b) => a.greedy - a.par - (b.greedy - b.par) || a.par - b.par);
+	const drawn = PICTURES.filter((p) => p.rules.includes(rule)).map((p) => {
+		const f = (PARS as Record<string, Found>)[parKey(p, rule)];
+		return { title: p.title, rows: raster(p), par: f?.par ?? 0, greedy: f?.greedy ?? 0, chain: f?.chain ?? 0, sol: f?.sol ?? '', bound: f?.bound ?? 0 };
+	});
+	return [...drawn, ...(rule === 'classique' ? CODEX_PICTURES : [])].sort((a, b) => a.greedy - a.par - (b.greedy - b.par) || a.par - b.par);
 }

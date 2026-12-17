@@ -16,23 +16,25 @@ export interface Level {
 }
 
 /** Pixel letter → colour and its French name. */
+// Spread apart on 17-12-2026: within any picture, two colours are at least 20 apart (CIEDE2000) for normal vision and
+// 12 for red-green colour blindness (scripts/mistral-pictures.py --check).
 export const PALETTE: Record<string, [string, string]> = {
-	r: ['#8f2d2a', 'rouge garance'],
-	t: ['#b9583a', 'terre cuite'],
-	o: ['#df8d3a', 'orange'],
-	a: ['#b08a3e', 'ocre'],
-	y: ['#ecd06c', 'jaune de Naples'],
-	s: ['#a9b97f', 'sauge'],
-	g: ['#5b7c4a', 'vert olive'],
-	c: ['#a3c7d6', 'bleu ciel'],
-	b: ['#365f86', 'bleu de Prusse'],
+	r: ['#7b0c03', 'rouge garance'],
+	t: ['#c1542e', 'terre cuite'],
+	o: ['#e6933d', 'orange'],
+	a: ['#94780a', 'ocre'],
+	y: ['#fada68', 'jaune de Naples'],
+	s: ['#abcb97', 'sauge'],
+	g: ['#638862', 'vert olive'],
+	c: ['#a0c8da', 'bleu ciel'],
+	b: ['#355f86', 'bleu de Prusse'],
 	l: ['#8f84bf', 'lavande'],
-	p: ['#d495a0', 'vieux rose'],
-	w: ['#f4efe4', 'blanc de chaux'],
-	e: ['#a39d91', 'pierre'],
-	k: ['#3b3a42', 'ardoise'],
-	m: ['#7a5a40', 'noyer'],
-	d: ['#2f4a3a', 'cyprès'],
+	p: ['#dfa2b3', 'vieux rose'],
+	w: ['#f8f4e8', 'blanc de chaux'],
+	e: ['#898488', 'pierre'],
+	k: ['#2c2a3e', 'ardoise'],
+	m: ['#6a5544', 'noyer'],
+	d: ['#23372d', 'cyprès'],
 };
 
 /** The rule each set plays with, as the page explains it. */
