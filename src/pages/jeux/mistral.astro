@@ -1,0 +1,371 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+	title="Le Mistral | Ludiven Studio"
+	description="Le Mistral : choisissez une couleur, soufflez à gauche ou à droite, et défaites l'image en le moins de coups possible."
+	noindex
+>
+	<div class="ms-root" id="mistral">
+		<canvas class="ms-fx" aria-hidden="true"></canvas>
+
+		<section class="ms-list">
+			<header class="ms-top">
+				<h1>Le Mistral</h1>
+				<button class="ms-mute ms-round" type="button">🔊</button>
+			</header>
+			<ul class="ms-rules">
+				<li>Choisissez une couleur, puis soufflez à gauche ou à droite.</li>
+				<li>Les cubes de cette couleur glissent jusqu'à buter. Ceux qui passent le bord s'envolent.</li>
+				<li>Ce qui n'a plus d'appui tombe. Défaites toute l'image.</li>
+				<li>3 étoiles seulement à la par, le minimum de coups. Annuler remet l'image, mais le coup reste compté.</li>
+			</ul>
+			<p class="ms-progress" aria-live="polite"></p>
+			<div class="ms-levels" role="list"></div>
+			<p class="ms-note">Un prototype de Ludiven Studio, à essayer avant tout le monde.</p>
+		</section>
+
+		<section class="ms-play" hidden>
+			<header class="ms-top">
+				<button class="ms-back ms-round" type="button" aria-label="Retour aux niveaux">←</button>
+				<div class="ms-head">
+					<p class="ms-head-level"></p>
+					<p class="ms-moves" aria-live="polite"></p>
+				</div>
+			</header>
+			<div class="ms-stage">
+				<button class="ms-wind ms-left" type="button" aria-label="Souffler vers la gauche">
+					<span aria-hidden="true">←</span><span class="ms-count"></span>
+				</button>
+				<div class="ms-board-wrap">
+					<canvas class="ms-board" aria-label="L'image : touchez un cube pour choisir sa couleur, glissez à gauche ou à droite pour souffler"></canvas>
+				</div>
+				<button class="ms-wind ms-right" type="button" aria-label="Souffler vers la droite">
+					<span aria-hidden="true">→</span><span class="ms-count"></span>
+				</button>
+			</div>
+			<div class="ms-chips" role="group" aria-label="Couleurs"></div>
+			<p class="ms-msg" aria-live="polite"></p>
+			<div class="ms-actions">
+				<button class="ms-btn ms-undo" type="button">Annuler</button>
+				<button class="ms-btn ms-restart" type="button">Recommencer</button>
+			</div>
+
+			<div class="ms-win" hidden role="dialog" aria-label="Niveau réussi">
+				<div class="ms-win-card">
+					<p class="ms-win-stars"></p>
+					<p class="ms-win-text"></p>
+					<p class="ms-win-end" hidden>C'était le dernier niveau. Merci d'avoir joué !</p>
+					<div class="ms-rate" hidden>
+						<p>Vous aimez ce jeu ?</p>
+						<div class="ms-rate-row">
+							<button type="button" data-score="1" aria-label="1 sur 5">1</button>
+							<button type="button" data-score="2" aria-label="2 sur 5">2</button>
+							<button type="button" data-score="3" aria-label="3 sur 5">3</button>
+							<button type="button" data-score="4" aria-label="4 sur 5">4</button>
+							<button type="button" data-score="5" aria-label="5 sur 5">5</button>
+						</div>
+						<p class="ms-rate-hint"><span>pas du tout</span><span>beaucoup</span></p>
+					</div>
+					<div class="ms-actions">
+						<button class="ms-btn ms-back-win" type="button">Niveaux</button>
+						<button class="ms-btn ms-primary ms-next" type="button">Niveau suivant</button>
+					</div>
+				</div>
+			</div>
+		</section>
+	</div>
+</BaseLayout>
+
+<script>
+	import { start } from '../../games/mistral/game';
+	const root = document.getElementById('mistral');
+	if (root) start(root);
+</script>
+
+<style>
+	.ms-root {
+		--ms-paper: #f8f4ec;
+		--ms-ink: #26221d;
+		--ms-soft: #6b6255;
+		--ms-line: #ddd3c2;
+		--ms-btn: #ece4d6;
+		--ms-tile: #fffdf8;
+		--ms-gold: #b9852a;
+		max-width: 34rem;
+		margin: 0 auto;
+		padding: 1rem 1rem 3rem;
+		color: var(--ms-ink);
+		background: var(--ms-paper);
+		border-radius: 1.25rem;
+		font-family: Georgia, 'Times New Roman', serif;
+	}
+	:global(:root.theme-dark) .ms-root {
+		--ms-paper: #1f1c18;
+		--ms-ink: #f1ebe0;
+		--ms-soft: #b4aa9a;
+		--ms-line: #3a342c;
+		--ms-btn: #2e2923;
+		--ms-tile: #27231e;
+		--ms-gold: #e2b450;
+	}
+	.ms-fx {
+		position: fixed;
+		inset: 0;
+		width: 100vw;
+		height: 100vh;
+		pointer-events: none;
+		z-index: 50;
+	}
+	.ms-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-bottom: 0.75rem;
+	}
+	.ms-top h1 {
+		font-size: 2rem;
+		margin: 0;
+	}
+	.ms-round {
+		flex: none;
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 50%;
+		border: 1px solid var(--ms-line);
+		background: var(--ms-btn);
+		color: var(--ms-ink);
+		font-size: 1.2rem;
+		cursor: pointer;
+	}
+	.ms-rules {
+		margin: 0 0 1rem;
+		padding-left: 1.2rem;
+		color: var(--ms-soft);
+		line-height: 1.45;
+		font-size: 0.98rem;
+	}
+	.ms-progress {
+		margin: 0 0 0.5rem;
+		font-weight: 600;
+		min-height: 1.2em;
+	}
+	.ms-levels {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
+		gap: 0.6rem;
+	}
+	.ms-levels :global(.ms-tile) {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.15rem;
+		padding: 0.6rem 0.65rem;
+		border: 1px solid var(--ms-line);
+		border-radius: 0.8rem;
+		background: var(--ms-tile);
+		color: var(--ms-ink);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.ms-levels :global(.ms-tile:disabled) {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.ms-levels :global(.ms-tile-n) {
+		font-size: 1.3rem;
+		font-weight: 700;
+	}
+	.ms-levels :global(.ms-tile-t) {
+		font-size: 0.85rem;
+		line-height: 1.2;
+	}
+	.ms-levels :global(.ms-tile-s) {
+		color: var(--ms-gold);
+		letter-spacing: 0.05em;
+		min-height: 1.1em;
+	}
+	.ms-levels :global(.ms-tile-b) {
+		font-size: 0.75rem;
+		color: var(--ms-soft);
+	}
+	.ms-note {
+		margin-top: 1.5rem;
+		font-size: 0.85rem;
+		font-style: italic;
+		color: var(--ms-soft);
+	}
+	.ms-head {
+		flex: 1;
+		text-align: right;
+	}
+	.ms-head p {
+		margin: 0;
+	}
+	.ms-head-level {
+		font-weight: 700;
+		font-size: 1.1rem;
+	}
+	.ms-moves {
+		color: var(--ms-soft);
+		font-size: 0.95rem;
+	}
+	.ms-stage {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.ms-board-wrap {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		justify-content: center;
+		padding: 0.6rem 0;
+	}
+	.ms-board {
+		display: block;
+		touch-action: none;
+		border-radius: 0.5rem;
+		background: color-mix(in srgb, var(--ms-line) 45%, transparent);
+	}
+	.ms-wind {
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.1rem;
+		width: 2.9rem;
+		padding: 0.55rem 0;
+		border: 1px solid var(--ms-line);
+		border-radius: 0.8rem;
+		background: var(--ms-btn);
+		color: var(--ms-ink);
+		font: inherit;
+		font-size: 1.3rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.ms-wind .ms-count {
+		font-size: 0.85rem;
+		color: var(--ms-soft);
+	}
+	.ms-wind.ms-dead {
+		opacity: 0.45;
+	}
+	.ms-chips {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+		margin: 0.4rem 0;
+	}
+	.ms-chips :global(.ms-chip) {
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 0.6rem;
+		border: 1px solid rgba(70, 58, 44, 0.35);
+		cursor: pointer;
+	}
+	.ms-chips :global(.ms-chip[aria-pressed='true']) {
+		outline: 3px solid var(--ms-ink);
+		outline-offset: 2px;
+	}
+	.ms-msg {
+		text-align: center;
+		min-height: 2.6em;
+		margin: 0.3rem 0;
+		font-weight: 600;
+	}
+	.ms-actions {
+		display: flex;
+		justify-content: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+	}
+	.ms-btn {
+		min-height: 2.75rem;
+		padding: 0 1.1rem;
+		border: 1px solid var(--ms-line);
+		border-radius: 0.8rem;
+		background: var(--ms-btn);
+		color: var(--ms-ink);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.ms-primary {
+		background: var(--ms-ink);
+		color: var(--ms-paper);
+		border-color: var(--ms-ink);
+	}
+	.ms-win {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		background: rgba(20, 16, 12, 0.35);
+	}
+	.ms-win[hidden] {
+		display: none;
+	}
+	.ms-win-card {
+		width: min(22rem, 100%);
+		padding: 1.4rem 1.2rem;
+		border-radius: 1.1rem;
+		background: var(--ms-paper);
+		border: 1px solid var(--ms-line);
+		text-align: center;
+		box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+	}
+	.ms-win-stars {
+		font-size: 2.4rem;
+		color: var(--ms-gold);
+		margin: 0;
+		letter-spacing: 0.1em;
+	}
+	.ms-win-text {
+		font-weight: 600;
+	}
+	.ms-rate {
+		margin: 0.4rem 0 1rem;
+		padding: 0.8rem;
+		border-radius: 0.8rem;
+		background: var(--ms-btn);
+	}
+	.ms-rate p {
+		margin: 0 0 0.5rem;
+		font-weight: 600;
+	}
+	.ms-rate-row {
+		display: flex;
+		justify-content: center;
+		gap: 0.4rem;
+	}
+	.ms-rate-row button {
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 50%;
+		border: 1px solid var(--ms-line);
+		background: var(--ms-tile);
+		color: var(--ms-ink);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.ms-rate .ms-rate-hint {
+		display: flex;
+		justify-content: space-between;
+		margin: 0.3rem 0.2rem 0;
+		font-size: 0.75rem;
+		font-weight: 400;
+		color: var(--ms-soft);
+	}
+	.ms-rate :global(.ms-thanks) {
+		margin: 0;
+	}
+</style>

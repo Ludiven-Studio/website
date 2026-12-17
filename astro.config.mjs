@@ -61,6 +61,7 @@ export default defineConfig({
                 !page.includes('/petanque-meet/test') &&
                 !page.includes('/petanque-scanner/test') &&
                 !page.includes('/prototypes') &&
+                !page.includes('/jeux/mistral') &&
                 !page.includes('/tests/') &&
                 !page.includes('/jeux/petanque/test') &&
                 !page.includes('/jeux/eclats/test') &&
@@ -117,6 +118,8 @@ export default defineConfig({
                     'cap-etoile/test-*/**',
                     // Unlisted work-in-progress games: their own three.js copy stays off every visitor's precache.
                     'prototypes/**',
+                    // Le Mistral: shared by link only while it is tested.
+                    'jeux/mistral/**',
                 ],
                 // A page's entry must be the URL the site links to: "jeux/sudoku/", not the
                 // integration's "jeux/sudoku", which no navigation matches since links end with a
