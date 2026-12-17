@@ -331,6 +331,8 @@ export function start(root: HTMLElement): void {
 	/** Stops a move's animation and its flying cubes: the board is about to show another position. */
 	function cancelAnim(): void {
 		anim = null;
+		autoSel = false;
+		busyUntil = 0;
 		flyers = [];
 		shake = 0;
 		fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
@@ -338,7 +340,7 @@ export function start(root: HTMLElement): void {
 
 	function gust(d: Dir, fromSol = false): boolean {
 		if (won) return false;
-		if (!fromSol && autoSel && performance.now() < busyUntil) return false;
+		if (!fromSol && autoSel && (anim || performance.now() < busyUntil)) return false;
 		if (!fromSol && solStep >= 0) closeSolution();
 		if (sel < 0) {
 			sfx.bonk();
@@ -706,10 +708,12 @@ export function start(root: HTMLElement): void {
 		const fy = (py - r.top) / s;
 		if (fx < 0 || fy < 0 || fx >= W || fy >= H) return -1;
 		const a = anim;
+		// A cube still drawn whose colour the move has already cleared is no colour to choose.
+		const present = colorsPresent(cells, chars.length);
 		if (a)
 			for (const id of a.ids) {
 				const at = animAt(a, id);
-				if (at && fx >= at[0] && fx < at[0] + 1 && fy >= at[1] && fy < at[1] + 1) return idC[id];
+				if (at && fx >= at[0] && fx < at[0] + 1 && fy >= at[1] && fy < at[1] + 1) return present[idC[id]] ? idC[id] : -1;
 			}
 		const i = Math.floor(fy) * W + Math.floor(fx);
 		return cells[i] >= 0 && !(a && a.ids.has(ids[i])) ? cells[i] : -1;

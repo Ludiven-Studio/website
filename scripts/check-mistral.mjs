@@ -152,6 +152,17 @@ try {
 		}
 		await p.context().close();
 	}
+	// Annuler right after a gust that changed the colour: the next arrow plays at once.
+	{
+		const p = await page(browser, '?niveau=1');
+		await p.locator(`.ms-chip[aria-label="${YELLOW}"]`).click();
+		await p.keyboard.press('ArrowLeft');
+		await p.keyboard.press('u');
+		await p.keyboard.press('ArrowLeft');
+		await p.waitForTimeout(200);
+		check('gust, Annuler, ← at once: the second gust plays', (await moves(p)).startsWith('Coups : 2'), await moves(p));
+		await p.context().close();
+	}
 	// A held arrow key: one gust, however long it is held.
 	{
 		const p = await page(browser, '?niveau=1');
@@ -224,6 +235,36 @@ try {
 			const pressed = await p.getAttribute('.ms-chip[aria-pressed="true"]', 'aria-label');
 			check('a tap on a cube still falling picks its colour', pressed === found.c, `after ${found.name} ${found.dir}: tapped ${found.c}, chosen ${pressed}`);
 		}
+		await p.context().close();
+	}
+	// A tap on a cube still drawn whose colour the move has cleared (roulé: it rolls off over several ticks).
+	{
+		const p = await page(browser, '?regle=roule&niveau=2', { clock: true });
+		await p.clock.pauseAt(Date.now() + 1000);
+		const chips = await p.locator('.ms-chip').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), getComputedStyle(b).backgroundColor.match(/\d+/g).map(Number)]));
+		const box = await p.locator('.ms-board').boundingBox();
+		let tried = null;
+		for (const [name, rgb] of chips) {
+			for (const dir of ['.ms-left', '.ms-right']) {
+				await blow(p, name, dir);
+				const gone = (await p.locator(`.ms-chip[aria-label="${name}"]`).count()) === 0;
+				let px = null;
+				for (let t = 0; gone && !px && t < 12; t++) {
+					await p.clock.runFor(30);
+					px = (await pixels(p, '.ms-board', 3)).find((q) => near(q, rgb, 12));
+				}
+				if (px) {
+					await p.mouse.click(box.x + px[0], box.y + px[1]);
+					tried = { name, dir, pressed: await p.locator('.ms-chip[aria-pressed="true"]').count() };
+					break;
+				}
+				await p.locator('.ms-undo').click();
+				await p.clock.runFor(100);
+			}
+			if (tried) break;
+		}
+		if (!tried) check('tap on a cleared colour still drawn', false, 'no gust in roulé 2 clears a colour that is still drawn');
+		else check('a tap on a cube whose colour is cleared keeps a chosen chip', tried.pressed === 1, `${tried.name} ${tried.dir}: ${tried.pressed} chip chosen`);
 		await p.context().close();
 	}
 	// Reduced motion: the board jumps, nothing flies.

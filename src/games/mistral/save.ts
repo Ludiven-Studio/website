@@ -20,7 +20,7 @@ export function readSaved(raw: string | null, levels: number): Saved {
 	if (o.done && typeof o.done === 'object') {
 		for (const [k, v] of Object.entries(o.done as Record<string, unknown>)) {
 			const i = Number(k);
-			if (!Number.isInteger(i) || i < 0 || i >= levels || !v || typeof v !== 'object') continue;
+			if (!Number.isInteger(i) || String(i) !== k || i < 0 || i >= levels || !v || typeof v !== 'object') continue;
 			const { best, stars } = v as { best?: unknown; stars?: unknown };
 			if (typeof best !== 'number' || !Number.isInteger(best) || best < 1) continue;
 			if (typeof stars !== 'number' || !Number.isInteger(stars) || stars < 1 || stars > 3) continue;

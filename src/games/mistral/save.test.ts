@@ -32,6 +32,11 @@ describe('Mistral saved progress', () => {
 		});
 		expect(readSaved(raw, 20)).toEqual({ done: { 7: { best: 4, stars: 2 } } });
 	});
+
+	it('takes only plain level keys: "", " 0", "0x0" or "00" never overwrite level 1', () => {
+		const raw = '{"done":{"0":{"best":2,"stars":3},"":{"best":9,"stars":1}," 0":{"best":8,"stars":1},"0x0":{"best":7,"stars":1},"00":{"best":6,"stars":1},"1.5":{"best":5,"stars":1}}}';
+		expect(readSaved(raw, 20)).toEqual({ done: { 0: { best: 2, stars: 3 } } });
+	});
 });
 
 describe('Mistral ?niveau=', () => {
