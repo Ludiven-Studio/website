@@ -31,11 +31,15 @@ export function Pill({ tone, children, title }: { tone: Tone; children: ReactNod
 	);
 }
 
+/** « 186,50 $US » with a plain space before its unit: on a narrow phone tile the unit goes under the figure instead of
+ *  running out of the tile. The no-break spaces inside the number stay. */
+export const breakableUnit = (s: string): string => s.replace(/[\u00a0\u202f](?=[^\s\d\u00a0\u202f]+$)/u, ' ');
+
 export function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
 	return (
 		<div className="ak-tile">
 			<span>{label}</span>
-			<strong>{value}</strong>
+			<strong>{typeof value === 'string' ? breakableUnit(value) : value}</strong>
 			{sub && <small>{sub}</small>}
 		</div>
 	);
