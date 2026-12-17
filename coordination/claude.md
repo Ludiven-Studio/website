@@ -4506,3 +4506,13 @@
 - 13:54 : seeded() sans plafond (plancher 700 gardé), test Deno qui échoue sur l'ancien code ; migration 20261217160000
   (rating_fixes, une fois par joueur et mode) ; rated_uncap_test, rated_apply_test et rated_fairplay_test verts sur
   Postgres jetable ; deno check OK
+
+## 2026-12-17 — Pétanque Game : les coupures ne comptent plus comme litiges (session PetanqueGame)
+- Statut : en cours (2026-12-17T13:58+01:00). Demande de l'utilisateur : Raphaël, tapé : « Ne compte plus les coupures
+  comme litiges dans le fair-play de Pétanque Game »
+- Réservations actives : `supabase/migrations/20261217170000_rated_disputes_cuts.sql`,
+  `supabase/tests/rated_disputes_cuts_test.sql` (branche hetzner-c).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:59 : migration 20261217170000 (vue rated_disputes : un côté « gone » ou « cut » ne compte plus) ; test qui échoue
+  sur l'ancienne vue (5 litiges chacun) et passe sur la nouvelle (2) ; rated_apply, fair-play, uncap verts sur Postgres
+  neuf
