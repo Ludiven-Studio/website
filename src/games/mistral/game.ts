@@ -1,20 +1,24 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Rule, type Trace } from './engine';
+import { after, colorsPresent, count, parseRows, play, roll, slide, type Dir, type Rolled, type Rule, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
 import { bigLevels } from './big';
+import TOUR_LEVELS from './tour.json';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
 
 // ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
-const RULE: Rule = (() => {
+// ?regle=tour: « Tour complet », a test where the board rolls a quarter turn onto the chosen side (engine.ts roll).
+const RULE: Rule | 'tour' = (() => {
 	const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('regle');
-	return q === 'roule' || q === 'rassemble' ? q : 'classique';
+	return q === 'roule' || q === 'rassemble' || q === 'tour' ? q : 'classique';
 })();
+const TOUR = RULE === 'tour';
+const TOUR_NOTE = 'Tour complet (test) : l’image roule d’un quart de tour du côté choisi. La couleur tombe de ce côté, puis tout tombe vers le nouveau sol.';
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
 const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
-const LEVELS: (Level & { bound?: number })[] = GRAND ? bigLevels(RULE) : SETS[RULE];
+const LEVELS: (Level & { bound?: number })[] = TOUR ? TOUR_LEVELS : GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
 
 interface Flyer {
@@ -48,6 +52,7 @@ interface Anim {
 const GRAV = 60; // cells / s²
 const SLIDE_SPEED = 30; // cells / s
 const TICK = 0.055; // s per cell of fall or roll
+const TURN = 0.36; // s for the board's quarter turn (Tour complet)
 
 function load(): Saved {
 	try {
@@ -178,7 +183,9 @@ export function start(root: HTMLElement): void {
 	/** Each cube's colour index, by id (an id is the cube's cell at the level's start). */
 	let idC: Int8Array = new Int8Array(0);
 	let chars: string[] = [];
-	let hist: { cells: Int8Array; ids: Int16Array; chain: number }[] = [];
+	let hist: { cells: Int8Array; ids: Int16Array; chain: number; W: number; H: number }[] = [];
+	/** Tour complet: the roll being shown (the board turns, then everything falls to the new floor). */
+	let rolling: { r: Rolled; d: Dir; timer: number; slid: Map<number, number> } | null = null;
 	let moves = 0;
 	let undos = 0;
 	let sel = -1;
@@ -199,7 +206,7 @@ export function start(root: HTMLElement): void {
 	let solStep = -1;
 	let solUsed = false;
 	let solMoves: [number, Dir][] = [];
-	const rule = RULE;
+	const rule: Rule = TOUR ? 'classique' : RULE;
 	let s = 30;
 	let cssW = 0;
 	let cssH = 0;
@@ -245,7 +252,7 @@ export function start(root: HTMLElement): void {
 		listView.hidden = true;
 		playView.hidden = false;
 		reset();
-		trackEvent('mistral:level_start', { level: i + 1, rule });
+		trackEvent('mistral:level_start', { level: i + 1, rule: RULE });
 		window.scrollTo({ top: 0 });
 	}
 
@@ -271,7 +278,7 @@ export function start(root: HTMLElement): void {
 		sel = firstColor();
 		autoSel = false;
 		head.textContent = `Niveau ${li + 1} · ${LEVELS[li].title}`;
-		say('Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
+		say(TOUR ? 'Glissez un cube à gauche ou à droite : l’image roule de ce côté.' : 'Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
 		renderChips();
 		layout();
 		hud();
@@ -314,6 +321,7 @@ export function start(root: HTMLElement): void {
 
 	function exitCount(d: Dir): number {
 		if (sel < 0 || won) return -1;
+		if (TOUR) return rolling ? -1 : (roll(cells, W, H, sel, d)?.step.gone ?? -1);
 		const g = cells.slice();
 		const st = play(g, W, H, sel, d, undefined, rule);
 		return st ? st.gone : -1;
@@ -358,6 +366,7 @@ export function start(root: HTMLElement): void {
 
 	/** Stops a move's animation and its flying cubes: the board is about to show another position. */
 	function cancelAnim(): void {
+		dropRoll();
 		anim = null;
 		autoSel = false;
 		busyUntil = 0;
@@ -378,6 +387,7 @@ export function start(root: HTMLElement): void {
 			return false;
 		}
 		if (anim) finishAnim();
+		if (TOUR) return rollMove(d);
 		const g = cells.slice();
 		const nid = ids.slice();
 		const before = cellsOf(nid);
@@ -394,7 +404,7 @@ export function start(root: HTMLElement): void {
 		const trace: Trace = { frames: [], exits: [], bursts: [] };
 		st.chain = after(g, W, H, d, rule, nid, trace);
 		st.gone += st.chain;
-		hist.push({ cells, ids, chain: bestChain });
+		hist.push({ cells, ids, chain: bestChain, W, H });
 		bestChain = Math.max(bestChain, st.chain);
 		cells = g;
 		ids = nid;
@@ -453,6 +463,128 @@ export function start(root: HTMLElement): void {
 		return true;
 	}
 
+	function restore(h: (typeof hist)[number]): void {
+		const resized = h.W !== W || h.H !== H;
+		cells = h.cells;
+		ids = h.ids;
+		bestChain = h.chain;
+		W = h.W;
+		H = h.H;
+		if (resized) layout();
+	}
+
+	// ---------- Tour complet: slide, quarter turn, fall ----------
+	function rollMove(d: Dir): boolean {
+		completeRoll();
+		const r = roll(cells, W, H, sel, d, ids);
+		if (!r) {
+			sfx.bonk();
+			if (!reduced) shake = 0.3;
+			shakeDir = d;
+			say(`Rien ne bouge vers la ${d < 0 ? 'gauche' : 'droite'} : cette couleur est calée.`);
+			kick();
+			return false;
+		}
+		hist.push({ cells, ids, chain: bestChain, W, H });
+		moves++;
+		const before = cellsOf(ids);
+		const slid = cellsOf(r.slid!);
+		const moving = new Set<number>();
+		let maxSlide = 0;
+		for (const [id, at] of before) {
+			const m = slid.get(id);
+			if (m !== at) moving.add(id);
+			if (m !== undefined && m !== at) maxSlide = Math.max(maxSlide, Math.abs((m % W) - (at % W)));
+		}
+		// The colour slides in the board as it is; what leaves flies off that side.
+		const slideDur = maxSlide ? Math.min(0.32, Math.max(0.12, maxSlide / SLIDE_SPEED)) : 0.1;
+		anim = { t: 0, slideDur, start: before, frames: [slid], ids: moving, pending: [], dir: d };
+		cells = Int8Array.from(r.slid!, (id) => (id >= 0 ? idC[id] : -1));
+		ids = r.slid!;
+		for (const e of r.step.exits) launch(e.id, e.from, d, false, 0);
+		if (r.step.gone) {
+			sfx.whoosh();
+			const t0 = sfx.now() + 0.07;
+			for (let k = 0; k < Math.min(7, 2 + Math.ceil(r.step.gone / 6)); k++) sfx.box(note(sel + k), t0 + k * 0.06, 0.05);
+		} else sfx.slide();
+		rolling = { r, d, slid, timer: 0 };
+		if (reduced) completeRoll();
+		else {
+			rolling.timer = window.setTimeout(turnBoard, (slideDur * 1000) / pace);
+			busyUntil = performance.now() + ((slideDur + TURN + 0.25) * 1000) / pace;
+		}
+		const left = count(r.g);
+		say(r.step.gone ? `${r.step.gone} cube${r.step.gone > 1 ? 's' : ''} tombé${r.step.gone > 1 ? 's' : ''}${left ? '' : ' : l’image est défaite !'}` : 'Rien n’est tombé, mais l’image a roulé.');
+		hud();
+		kick();
+		return true;
+	}
+
+	/** The board rolls a quarter turn onto side d (a CSS turn of the canvas); then the new frame is drawn upright. */
+	function turnBoard(): void {
+		if (!rolling) return;
+		const ro = rolling;
+		canvas.style.transition = `transform ${TURN / pace}s ease-in-out`;
+		canvas.style.transform = `rotate(${ro.d < 0 ? -90 : 90}deg)`;
+		ro.timer = window.setTimeout(() => {
+			if (rolling !== ro) return;
+			// Where each cube now is, turned with the board, before it falls to the new floor.
+			const turned = new Map<number, number>();
+			for (const [id, i] of ro.slid) {
+				const x = i % W;
+				const y = (i / W) | 0;
+				turned.set(id, ro.d < 0 ? (W - 1 - x) * H + y : x * H + (H - 1 - y));
+			}
+			landRoll();
+			const fall = cellsOf(ids);
+			const moving = new Set<number>();
+			for (const [id, at] of fall) if (turned.get(id) !== at) moving.add(id);
+			if (moving.size) {
+				anim = { t: 0, slideDur: 0.22, start: turned, frames: [fall], ids: moving, pending: [], dir: 1 };
+				sfx.thud(0.2 / pace, 0.1);
+			}
+			kick();
+		}, (TURN * 1000) / pace);
+	}
+
+	/** The roll's end state, drawn upright: width and height swap. */
+	function landRoll(): void {
+		if (!rolling) return;
+		const { r } = rolling;
+		clearTimeout(rolling.timer);
+		rolling = null;
+		canvas.style.transition = 'none';
+		canvas.style.transform = '';
+		W = r.W;
+		H = r.H;
+		cells = r.g;
+		ids = r.ids!;
+		anim = null;
+		layout();
+		renderChips();
+		hud();
+		draw();
+		if (!count(cells) && !won) {
+			won = true;
+			const stars = recordWin();
+			winTimer = window.setTimeout(() => showWin(stars), reduced ? 200 : 800 / pace);
+		}
+	}
+
+	/** A new move or the solution's next step: the roll in progress ends at once. */
+	function completeRoll(): void {
+		if (rolling) landRoll();
+	}
+
+	/** Undo, restart, leaving: the roll in progress is dropped (the caller sets the position). */
+	function dropRoll(): void {
+		if (!rolling) return;
+		clearTimeout(rolling.timer);
+		rolling = null;
+		canvas.style.transition = 'none';
+		canvas.style.transform = '';
+	}
+
 	// ---------- the solution, step by step ----------
 	function openSolution(): void {
 		if (won) return;
@@ -462,7 +594,7 @@ export function start(root: HTMLElement): void {
 		solMoves = (LEVELS[li].sol.match(/[a-z][<>]/g) ?? []).map((m) => [chars.indexOf(m[0]), m[1] === '<' ? -1 : 1]);
 		solStep = 0;
 		solUsed = true;
-		trackEvent('mistral:solution', { level: li + 1, rule, restarted });
+		trackEvent('mistral:solution', { level: li + 1, rule: RULE, restarted });
 		showStep(restarted ? 'La solution repart du début du niveau.' : '');
 	}
 
@@ -497,9 +629,7 @@ export function start(root: HTMLElement): void {
 		if (solStep <= 0 || won || !hist.length) return;
 		const h = hist.pop()!;
 		cancelAnim();
-		cells = h.cells;
-		ids = h.ids;
-		bestChain = h.chain;
+		restore(h);
 		moves--;
 		solStep--;
 		renderChips();
@@ -552,11 +682,9 @@ export function start(root: HTMLElement): void {
 		closeSolution();
 		const h = hist.pop()!;
 		cancelAnim();
-		cells = h.cells;
-		ids = h.ids;
-		bestChain = h.chain;
+		restore(h);
 		undos++;
-		trackEvent('mistral:undo', { level: li + 1, moves, rule });
+		trackEvent('mistral:undo', { level: li + 1, moves, rule: RULE });
 		renderChips();
 		hud();
 		draw();
@@ -564,7 +692,7 @@ export function start(root: HTMLElement): void {
 	}
 
 	function restart(): void {
-		trackEvent('mistral:restart', { level: li + 1, moves, rule });
+		trackEvent('mistral:restart', { level: li + 1, moves, rule: RULE });
 		reset();
 	}
 
@@ -578,7 +706,7 @@ export function start(root: HTMLElement): void {
 			saved.done[li] = { best: prev ? Math.min(prev.best, moves) : moves, stars: Math.max(prev?.stars ?? 0, st) };
 			save(saved);
 		}
-		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st, rule, solution: solUsed });
+		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st, rule: RULE, solution: solUsed });
 		return st;
 	}
 
@@ -612,7 +740,10 @@ export function start(root: HTMLElement): void {
 		canvas.style.height = '0px';
 		const avail = wrap.clientWidth;
 		const maxH = GRAND ? 512 : Math.max(220, Math.min(window.innerHeight * 0.52, 520));
-		s = Math.max(GRAND ? 3 : 14, Math.floor(Math.min(avail / W, maxH / H, 44)));
+		// Tour complet: sized for the longer side, so the board keeps its cube size and fits when it turns.
+		const fw = TOUR ? Math.max(W, H) : W;
+		const fh = TOUR ? Math.max(W, H) : H;
+		s = Math.max(GRAND ? 3 : 14, Math.floor(Math.min(avail / fw, maxH / fh, 44)));
 		cssW = W * s;
 		cssH = H * s;
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -788,7 +919,7 @@ export function start(root: HTMLElement): void {
 	$('.ms-next').addEventListener('click', () => open(li + 1));
 	root.querySelectorAll<HTMLButtonElement>('.ms-rate [data-score]').forEach((b) =>
 		b.addEventListener('click', () => {
-			trackEvent('mistral:rating', { score: Number(b.dataset.score), level: li + 1, rule });
+			trackEvent('mistral:rating', { score: Number(b.dataset.score), level: li + 1, rule: RULE });
 			saved.rated = true;
 			save(saved);
 			$('.ms-rate').innerHTML = '<p class="ms-thanks">Merci !</p>';
@@ -837,11 +968,11 @@ export function start(root: HTMLElement): void {
 	}).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
 	root.querySelectorAll<HTMLAnchorElement>('.ms-rule a').forEach((a) => {
-		if (a.dataset.rule === rule) a.setAttribute('aria-current', 'true');
+		if (a.dataset.rule === RULE) a.setAttribute('aria-current', 'true');
 		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
 	if (GRAND) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
-	$('.ms-rule-note').textContent = RULES[rule];
+	$('.ms-rule-note').textContent = TOUR ? TOUR_NOTE : RULES[rule];
 	renderList();
 	window.addEventListener('storage', (e) => {
 		if (e.key !== STORE) return;

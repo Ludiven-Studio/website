@@ -323,3 +323,120 @@ export function greedy(b: Board, rule: Rule = 'classique'): number {
 	}
 	return n;
 }
+
+/** « Tour complet » (test): the board rolls a quarter turn onto its side dir. The chosen colour slides that way (a clear
+ *  path: it falls out), the board lands on that side, everything packs toward it, then the grid turns so that side is
+ *  the floor: width and height swap. ids (optional) follow their cubes. Null when the colour does not move that way. */
+export interface Rolled {
+	g: Int8Array;
+	W: number;
+	H: number;
+	ids?: Int16Array;
+	step: Step;
+	/** Cells after the slide and after the pack, in the frame before the turn, for the animation. */
+	slid?: Int16Array;
+	packed?: Int16Array;
+}
+
+export function roll(g0: Int8Array, W: number, H: number, c: number, dir: Dir, ids0?: Int16Array): Rolled | null {
+	const g = g0.slice();
+	const ids = ids0?.slice();
+	const step = slide(g, W, H, c, dir, ids);
+	if (!step) return null;
+	const slid = ids?.slice();
+	for (let y = 0; y < H; y++) {
+		let w = dir < 0 ? 0 : W - 1;
+		for (let k = 0; k < W; k++) {
+			const x = dir < 0 ? k : W - 1 - k;
+			const i = y * W + x;
+			if (g[i] < 0) continue;
+			const t = y * W + w;
+			if (t !== i) {
+				g[t] = g[i];
+				g[i] = -1;
+				if (ids) {
+					ids[t] = ids[i];
+					ids[i] = -1;
+				}
+			}
+			w -= dir;
+		}
+	}
+	const packed = ids?.slice();
+	// Left: a quarter turn counter-clockwise, (x, y) -> (y, W-1-x). Right: clockwise, (x, y) -> (H-1-y, x).
+	const n = new Int8Array(W * H);
+	const nid = ids ? new Int16Array(W * H) : undefined;
+	for (let y = 0; y < H; y++)
+		for (let x = 0; x < W; x++) {
+			const j = (dir < 0 ? W - 1 - x : x) * H + (dir < 0 ? y : H - 1 - y);
+			n[j] = g[y * W + x];
+			if (nid && ids) nid[j] = ids[y * W + x];
+		}
+	return { g: n, W: H, H: W, ids: nid, step, slid, packed };
+}
+
+/** Fewest rolls to clear the board, by BFS (same bound as solve: one roll clears at most one colour). */
+export function solveTour(b: Board, limit = 2_000_000): Solution | null {
+	const nc = b.chars.length;
+	const k = (g: Int8Array, w: number) => `${w}:${keyOf(g)}`;
+	let explored = 0;
+	for (let bound = colorsLeft(b.cells, nc); bound < 60; bound++) {
+		const parent = new Map<string, [string, number, Dir] | null>();
+		const k0 = k(b.cells, b.W);
+		parent.set(k0, null);
+		let layer: [string, Int8Array, number, number][] = [[k0, b.cells, b.W, b.H]];
+		for (let depth = 0; depth < bound && layer.length; depth++) {
+			const next: typeof layer = [];
+			for (const [key0, g0, W, H] of layer) {
+				const pr = colorsPresent(g0, nc);
+				for (let c = 0; c < nc; c++) {
+					if (!pr[c]) continue;
+					for (const d of [-1, 1] as Dir[]) {
+						const r = roll(g0, W, H, c, d);
+						if (!r) continue;
+						const left = colorsLeft(r.g, nc);
+						if (depth + 1 + left > bound) continue;
+						const key = k(r.g, r.W);
+						if (parent.has(key)) continue;
+						parent.set(key, [key0, c, d]);
+						explored++;
+						if (left === 0) {
+							const path: [number, Dir][] = [];
+							let cur: string = key;
+							for (let p = parent.get(cur); p; p = parent.get(cur)) {
+								path.unshift([p[1], p[2]]);
+								cur = p[0];
+							}
+							return { par: path.length, path, explored };
+						}
+						next.push([key, r.g, r.W, r.H]);
+					}
+				}
+			}
+			if (explored > limit) return null;
+			layer = next;
+		}
+	}
+	return null;
+}
+
+/** Rolls a player who always takes the roll that removes the most cubes needs. */
+export function greedyTour(b: Board): number {
+	const nc = b.chars.length;
+	let g: Int8Array = b.cells.slice();
+	let W = b.W;
+	let H = b.H;
+	let n = 0;
+	while (count(g) > 0 && n < 300) {
+		let best: Rolled | null = null;
+		for (let c = 0; c < nc; c++)
+			for (const d of [-1, 1] as Dir[]) {
+				const r = roll(g, W, H, c, d);
+				if (r && (!best || r.step.gone > best.step.gone)) best = r;
+			}
+		if (!best) break;
+		({ g, W, H } = best);
+		n++;
+	}
+	return n;
+}
