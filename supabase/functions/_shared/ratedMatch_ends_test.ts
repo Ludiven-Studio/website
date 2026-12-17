@@ -36,8 +36,7 @@ Deno.test('M04 the host taps « Quitter » mid-match: the guest wins, the host a
 	assertEquals(settle(ended(['lost', 'left'], ['won', 'gone'])), [GUEST, HOST]);
 });
 
-// Red on the ruling of 17/12: a void overrules any other word (fix to come).
-Deno.test.ignore('M05 the host taps « Quitter » near the end, the guest unsure the match was over: the guest wins', () => {
+Deno.test('M05 the host taps « Quitter » near the end, the guest unsure the match was over: the guest wins', () => {
 	// The guest's board could not tell whether the host's had ended the match (LinkRules.GuestStop): it says void. The
 	// host's own word says it left, so it lost.
 	assertEquals(settle(ended(['lost', 'left'], ['void', null])), [GUEST, HOST]);
@@ -59,8 +58,7 @@ Deno.test('M09 the host closes the app: the guest wins, the host abandoned', () 
 	assertEquals(settle(ended(['lost', 'closed'], ['won', 'gone'], 4000, 1000)), [GUEST, HOST]);
 });
 
-// Red on the ruling of 17/12: a void overrules any other word (fix to come).
-Deno.test.ignore('M09b the host closes the app near the end, the guest unsure, the host comes back: the guest wins', () => {
+Deno.test('M09b the host closes the app near the end, the guest unsure, the host comes back: the guest wins', () => {
 	assertEquals(settle(ended(['lost', 'closed'], ['void', null], 4000, 1000)), [GUEST, HOST]);
 });
 
@@ -90,13 +88,11 @@ Deno.test('M16 the guest cut, its internet back, the wire not, the host saw it g
 	assertEquals(settle(ended(['won', 'gone'], ['lost', 'cut'])), [HOST, null]);
 });
 
-// Red on the ruling of 17/12: a void overrules any other word (fix to come).
-Deno.test.ignore('M16b the same, the host seeing the guest still in the game: the host wins', () => {
+Deno.test('M16b the same, the host seeing the guest still in the game: the host wins', () => {
 	assertEquals(settle(ended(['void', null], ['lost', 'cut'])), [HOST, null]);
 });
 
-// Red on the ruling of 17/12: a void overrules any other word (fix to come).
-Deno.test.ignore('M17 the host cut, its internet back, the wire not: the guest wins', () => {
+Deno.test('M17 the host cut, its internet back, the wire not: the guest wins', () => {
 	assertEquals(settle(ended(['lost', 'cut'], ['won', 'gone'])), [GUEST, null]);
 	assertEquals(settle(ended(['lost', 'cut'], ['void', null])), [GUEST, null], 'the guest seeing the host still in the game');
 });
@@ -118,14 +114,12 @@ Deno.test('M21 the guest cut on the last throw, the host wrote the end: the end 
 	assertEquals(settle(ended(['won', 'played'], ['lost', 'played'])), [HOST, null]);
 });
 
-// Red on the ruling of 17/12: a void overrules any other word (fix to come).
-Deno.test.ignore('M22 the guest cut on the last throw, the end not written: the host played it to its end, the host wins', () => {
+Deno.test('M22 the guest cut on the last throw, the end not written: the host played it to its end, the host wins', () => {
 	assertEquals(settle(ended(['won', 'played'], ['void', null])), [HOST, null]);
 	assertEquals(settle(ended(['lost', 'played'], ['void', null])), [GUEST, null], 'the host lost it');
 });
 
-// Red on the ruling of 17/12: a void overrules any other word (fix to come).
-Deno.test.ignore('M23 the host cut on its own last throw, its board over, the guest unsure: the host board\'s result', () => {
+Deno.test('M23 the host cut on its own last throw, its board over, the guest unsure: the host board\'s result', () => {
 	assertEquals(settle(ended(['won', 'played'], ['void', null], 9000, 1000)), [HOST, null]);
 });
 

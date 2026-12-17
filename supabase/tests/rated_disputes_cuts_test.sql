@@ -15,8 +15,9 @@ insert into public.rated_matches (session, mode, one_player, other, one_tally, o
 	('qc4xxx', 'short', 'qA0000', 'qB0000', '{}', 1000, 'won', now(), 'played', 'qB0000', '{}', 1000, 'won', now(), 'played', now()),
 	('qc5xxx', 'short', 'qA0000', 'qB0000', '{}', 1000, 'won', now(), 'played', 'qB0000', '{}', 1000, 'void', now(), null, now());
 select pg_temp.expect((select string_agg(player || ' ' || disputes || ' ' || flagged, ', ' order by player) from public.rated_disputes
-	where player in ('qA0000', 'qB0000')), 'qA0000 2 false, qB0000 2 false',
-	'both won as the other left, a win against a void after a cut, a cut against a void: none; played out: still disputes');
+	where player in ('qA0000', 'qB0000')), 'qA0000 1 false, qB0000 1 false',
+	'both won as the other left, a win against a void after a cut, a cut against a void: none; both won played out: a dispute;
+	a win played out against a void: none since 20261217180000');
 
 delete from public.rated_matches where session like 'qc_xxx';
 select 'rated_disputes_cuts_test ok';

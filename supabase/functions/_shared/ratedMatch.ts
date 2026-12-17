@@ -94,10 +94,23 @@ function winnerBy(side: Side, other: string): string | null {
 	return side.word === 'won' ? side.player : side.word === 'lost' ? other : null;
 }
 
-/** Both phones said, and not the same winner: counted for nobody, and counted against both (the rated_disputes view). */
+/** A word a void cannot overrule: a result played to its end, or a loss its loser said itself (Pétanque Game's
+ *  docs/classement-fins.md, M05, M22; 17/12). A void says only that its phone could not tell who won. */
+const stands = (s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.how === 'played';
+
+/** Both phones' words, as one winner: the same winner, or a void against a word that stands; else undefined. */
+function agreed(one: Side, two: Side): string | null | undefined {
+	const a = winnerBy(one, two.player), b = winnerBy(two, one.player);
+	if (a === b) return a;
+	if (one.word === 'void' && stands(two)) return b;
+	if (two.word === 'void' && stands(one)) return a;
+	return undefined;
+}
+
+/** Both phones said, and no one winner comes of it: counted for nobody, and counted against both (the rated_disputes view). */
 export function disputed(m: Match): boolean {
 	const { one, two } = m;
-	return !!two && !!one.word && !!two.word && winnerBy(one, two.player) !== winnerBy(two, one.player);
+	return !!two && !!one.word && !!two.word && agreed(one, two) === undefined;
 }
 
 /** A first rating as the server takes it from a phone: at least START - SEED_SPAN, its counts and best kept (B2, 17/12). */
@@ -108,7 +121,8 @@ export function seeded(t: Tally): Tally {
 
 /**
  * What the match comes to at `now`: undefined while it waits, else the winner's Unity id, or null for nobody.
- * Both phones agreeing settle it; a disagreement counts for nobody; one word alone counts once the other has been silent
+ * Both phones agreeing settle it, and so does a void against a result played out or a loss said by its loser; a
+ * disagreement counts for nobody; one word alone counts once the other has been silent
  * ALONE_MS (an app killed while losing). A match only one phone said it started (an older version on the other side)
  * counts for nobody (Raphaël's B1, 16/12), once the other's start has had ALONE_MS to come; nothing said in STALE_MS,
  * nobody.
@@ -119,10 +133,7 @@ export function ruling(m: Match, now: number): string | null | undefined {
 		if (one.word) return now - (one.wordAt ?? now) < ALONE_MS ? undefined : null;
 		return now - m.startedAt >= STALE_MS ? null : undefined;
 	}
-	if (one.word && two.word) {
-		const a = winnerBy(one, two.player), b = winnerBy(two, one.player);
-		return a === b ? a : null;
-	}
+	if (one.word && two.word) return agreed(one, two) ?? null;
 	const said = one.word ? one : two.word ? two : null;
 	if (said) {
 		if (now - (said.wordAt ?? now) < ALONE_MS) return undefined;
