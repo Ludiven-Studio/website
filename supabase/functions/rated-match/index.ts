@@ -196,7 +196,7 @@ async function rule(session: string, now: number): Promise<boolean> {
 		}));
 		const said = must(await db.rpc('rated_apply', {
 			p_session: session, p_winner: winner, p_at: new Date(now).toISOString(),
-			p_words: { one: r.one_word, two: r.two_word, two_player: r.two_player }, p_rows: rows, p_abandon: abandoner(m, winner),
+			p_words: { one: r.one_word, two: r.two_word, one_player: r.one_player, two_player: r.two_player }, p_rows: rows, p_abandon: abandoner(m, winner),
 		}), 'apply') as string;
 		if (said === 'retry') continue;
 		if (said === 'ruled') {
