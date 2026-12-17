@@ -1,6 +1,6 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { after, colorsPresent, count, parseRows, play, roll, slide, type Dir, type Rolled, type Rule, type Trace } from './engine';
+import { after, colorsPresent, count, parseRows, play, roll, slide, squareBoard, type Dir, type Rolled, type Rule, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
 import { bigLevels } from './big';
 import TOUR_LEVELS from './tour.json';
@@ -14,12 +14,28 @@ const RULE: Rule | 'tour' = (() => {
 	return q === 'roule' || q === 'rassemble' || q === 'tour' ? q : 'classique';
 })();
 const TOUR = RULE === 'tour';
-const TOUR_NOTE = 'Tour complet (test) : l’image roule d’un quart de tour du côté choisi. La couleur tombe de ce côté, puis tout tombe vers le nouveau sol.';
+const TOUR_NOTE = 'Tour complet (test) : le cadre bascule d’un quart de tour du côté choisi. La couleur choisie glisse et tombe de ce côté, puis le reste retombe sur le nouveau sol. On peut basculer même si rien ne tombe : ça compte un coup.';
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
 const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
 const LEVELS: (Level & { bound?: number })[] = TOUR ? TOUR_LEVELS : GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
+
+/** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
+interface RollCube {
+	id: number;
+	x: number;
+	y: number;
+	v: number;
+	/** Where it stops sliding (the chosen colour) and where it lands once the board is on its side. */
+	t1: number;
+	t2: number;
+	/** The chosen colour: it slides as soon as the slope beats friction. */
+	slips: boolean;
+	out: boolean;
+	at1: boolean;
+	gone: boolean;
+}
 
 interface Flyer {
 	color: string;
@@ -52,7 +68,13 @@ interface Anim {
 const GRAV = 60; // cells / s²
 const SLIDE_SPEED = 30; // cells / s
 const TICK = 0.055; // s per cell of fall or roll
-const TURN = 0.36; // s for the board's quarter turn (Tour complet)
+// Tour complet: the board tips over in TIP s, faster and faster like a falling box, then bounces once.
+const TIP = 0.5;
+const BOUNCE = 0.16;
+/** Friction of the chosen colour: it starts to slide past 8°. */
+const SLIP = Math.tan((8 * Math.PI) / 180);
+/** cells / s²: the rest falling onto the new floor once the board has landed. */
+const FALL = 260;
 
 function load(): Saved {
 	try {
@@ -146,6 +168,27 @@ function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: numb
 	ctx.restore();
 }
 
+/** The board's tilt at time t of a roll, in radians: 0 flat, π/2 on its side. */
+function tipAngle(t: number): number {
+	if (t < TIP) return (Math.PI / 2) * (t / TIP) ** 2;
+	if (t < TIP + BOUNCE) return Math.PI / 2 - 0.09 * Math.sin((Math.PI * (t - TIP)) / BOUNCE);
+	return Math.PI / 2;
+}
+
+/** How far a cube slides by the time the board is at 80° under unit gravity: the slide's gravity is scaled so
+ *  the farthest cube of the chosen colour is off the board before the board lands. */
+const REACH = (() => {
+	let v = 0;
+	let x = 0;
+	const dt = 1 / 600;
+	for (let t = 0; t < TIP * Math.sqrt(80 / 90); t += dt) {
+		const th = tipAngle(t);
+		v += Math.max(0, Math.sin(th) - SLIP * Math.cos(th)) * dt;
+		x += v * dt;
+	}
+	return x;
+})();
+
 export function start(root: HTMLElement): void {
 	const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 	root.classList.toggle('ms-grand', GRAND);
@@ -184,8 +227,8 @@ export function start(root: HTMLElement): void {
 	let idC: Int8Array = new Int8Array(0);
 	let chars: string[] = [];
 	let hist: { cells: Int8Array; ids: Int16Array; chain: number; W: number; H: number }[] = [];
-	/** Tour complet: the roll being shown (the board turns, then everything falls to the new floor). */
-	let rolling: { r: Rolled; d: Dir; timer: number; slid: Map<number, number> } | null = null;
+	/** Tour complet: the roll being shown, drawn on the effects layer while the board's own canvas stays empty. */
+	let rolling: { r: Rolled; d: Dir; t: number; g1: number; cubes: RollCube[]; landed: boolean; whoosh: boolean; bg: string } | null = null;
 	let moves = 0;
 	let undos = 0;
 	let sel = -1;
@@ -257,7 +300,8 @@ export function start(root: HTMLElement): void {
 	}
 
 	function reset(): void {
-		const b = parseRows(LEVELS[li].rows);
+		// Tour complet: a square frame, so a roll never changes the board's shape.
+		const b = TOUR ? squareBoard(parseRows(LEVELS[li].rows)) : parseRows(LEVELS[li].rows);
 		W = b.W;
 		H = b.H;
 		chars = b.chars;
@@ -321,7 +365,7 @@ export function start(root: HTMLElement): void {
 
 	function exitCount(d: Dir): number {
 		if (sel < 0 || won) return -1;
-		if (TOUR) return rolling ? -1 : (roll(cells, W, H, sel, d)?.step.gone ?? -1);
+		if (TOUR) return rolling ? -1 : roll(cells, W, H, sel, d).step.gone;
 		const g = cells.slice();
 		const st = play(g, W, H, sel, d, undefined, rule);
 		return st ? st.gone : -1;
@@ -473,94 +517,143 @@ export function start(root: HTMLElement): void {
 		if (resized) layout();
 	}
 
-	// ---------- Tour complet: slide, quarter turn, fall ----------
+	// ---------- Tour complet: the board tips onto a side ----------
 	function rollMove(d: Dir): boolean {
 		completeRoll();
 		const r = roll(cells, W, H, sel, d, ids);
-		if (!r) {
-			sfx.bonk();
-			if (!reduced) shake = 0.3;
-			shakeDir = d;
-			say(`Rien ne bouge vers la ${d < 0 ? 'gauche' : 'droite'} : cette couleur est calée.`);
-			kick();
-			return false;
-		}
 		hist.push({ cells, ids, chain: bestChain, W, H });
 		moves++;
-		const before = cellsOf(ids);
+		const gone = r.step.gone;
+		say(gone ? `${gone} cube${gone > 1 ? 's' : ''} tombé${gone > 1 ? 's' : ''}${count(r.g) ? '' : ' : l’image est défaite !'}` : 'Rien n’est tombé, mais le cadre a basculé.');
 		const slid = cellsOf(r.slid!);
-		const moving = new Set<number>();
-		let maxSlide = 0;
-		for (const [id, at] of before) {
-			const m = slid.get(id);
-			if (m !== at) moving.add(id);
-			if (m !== undefined && m !== at) maxSlide = Math.max(maxSlide, Math.abs((m % W) - (at % W)));
+		const packed = cellsOf(r.packed!);
+		const cubes: RollCube[] = [];
+		let far = 0;
+		for (const [id, i] of cellsOf(ids)) {
+			const x = i % W;
+			const s1 = slid.get(id);
+			const p = packed.get(id);
+			const slips = idC[id] === sel;
+			const k: RollCube = { id, x, y: (i / W) | 0, v: 0, t1: s1 === undefined ? x : s1 % W, t2: p === undefined ? x : p % W, slips, out: s1 === undefined, at1: !slips || s1 === i, gone: false };
+			if (!k.at1) far = Math.max(far, k.out ? (d > 0 ? W - 0.5 - x : x + 0.5) : Math.abs(k.t1 - x));
+			cubes.push(k);
 		}
-		// The colour slides in the board as it is; what leaves flies off that side.
-		const slideDur = maxSlide ? Math.min(0.32, Math.max(0.12, maxSlide / SLIDE_SPEED)) : 0.1;
-		anim = { t: 0, slideDur, start: before, frames: [slid], ids: moving, pending: [], dir: d };
-		cells = Int8Array.from(r.slid!, (id) => (id >= 0 ? idC[id] : -1));
-		ids = r.slid!;
-		for (const e of r.step.exits) launch(e.id, e.from, d, false, 0);
-		if (r.step.gone) {
-			sfx.whoosh();
-			const t0 = sfx.now() + 0.07;
-			for (let k = 0; k < Math.min(7, 2 + Math.ceil(r.step.gone / 6)); k++) sfx.box(note(sel + k), t0 + k * 0.06, 0.05);
-		} else sfx.slide();
-		rolling = { r, d, slid, timer: 0 };
-		if (reduced) completeRoll();
+		const bg = getComputedStyle(canvas).backgroundColor;
+		rolling = { r, d, t: 0, g1: Math.max(60, far / REACH), cubes, landed: false, whoosh: false, bg };
+		if (reduced) landRoll();
 		else {
-			rolling.timer = window.setTimeout(turnBoard, (slideDur * 1000) / pace);
-			busyUntil = performance.now() + ((slideDur + TURN + 0.25) * 1000) / pace;
+			canvas.style.background = 'transparent';
+			busyUntil = performance.now() + ((TIP + BOUNCE + 0.3) * 1000) / pace;
 		}
-		const left = count(r.g);
-		say(r.step.gone ? `${r.step.gone} cube${r.step.gone > 1 ? 's' : ''} tombé${r.step.gone > 1 ? 's' : ''}${left ? '' : ' : l’image est défaite !'}` : 'Rien n’est tombé, mais l’image a roulé.');
 		hud();
 		kick();
 		return true;
 	}
 
-	/** The board rolls a quarter turn onto side d (a CSS turn of the canvas); then the new frame is drawn upright. */
-	function turnBoard(): void {
-		if (!rolling) return;
-		const ro = rolling;
-		canvas.style.transition = `transform ${TURN / pace}s ease-in-out`;
-		canvas.style.transform = `rotate(${ro.d < 0 ? -90 : 90}deg)`;
-		ro.timer = window.setTimeout(() => {
-			if (rolling !== ro) return;
-			// Where each cube now is, turned with the board, before it falls to the new floor.
-			const turned = new Map<number, number>();
-			for (const [id, i] of ro.slid) {
-				const x = i % W;
-				const y = (i / W) | 0;
-				turned.set(id, ro.d < 0 ? (W - 1 - x) * H + y : x * H + (H - 1 - y));
+	/** One frame of the roll: the board tips, the chosen colour slides once the slope beats friction and what reaches
+	 *  the edge falls off; once the board has landed on its side, the rest drops onto it. */
+	function stepRoll(dt: number): void {
+		const ro = rolling!;
+		ro.t += dt;
+		const th = tipAngle(ro.t);
+		const a1 = ro.g1 * Math.max(0, Math.sin(th) - SLIP * Math.cos(th));
+		if (ro.t >= TIP && !ro.landed) {
+			ro.landed = true;
+			sfx.thud(0, 0.14);
+		}
+		const d = ro.d;
+		let busy = false;
+		for (const k of ro.cubes) {
+			if (k.gone) continue;
+			let to: number;
+			let acc: number;
+			if (!k.at1) {
+				to = k.out ? (d > 0 ? Infinity : -Infinity) : k.t1;
+				acc = a1;
+			} else if (ro.landed && k.x !== k.t2) {
+				to = k.t2;
+				acc = FALL;
+			} else continue;
+			busy = true;
+			k.v += acc * dt;
+			k.x += d * k.v * dt;
+			if (k.out && (d > 0 ? k.x > W - 0.5 : k.x < -0.5)) {
+				k.gone = true;
+				fallOff(k, ro, th);
+			} else if (!k.out && d * (k.x - to) >= 0) {
+				k.x = to;
+				k.v = 0;
+				k.at1 = true;
 			}
-			landRoll();
-			const fall = cellsOf(ids);
-			const moving = new Set<number>();
-			for (const [id, at] of fall) if (turned.get(id) !== at) moving.add(id);
-			if (moving.size) {
-				anim = { t: 0, slideDur: 0.22, start: turned, frames: [fall], ids: moving, pending: [], dir: 1 };
-				sfx.thud(0.2 / pace, 0.1);
-			}
-			kick();
-		}, (TURN * 1000) / pace);
+		}
+		if (!busy && ro.t >= TIP + BOUNCE) landRoll();
 	}
 
-	/** The roll's end state, drawn upright: width and height swap. */
+	/** Where the tipped board is on screen: its centre rises as it pivots on its corner. */
+	function rollFrame(ro: NonNullable<typeof rolling>, th: number, r: DOMRect): { cx: number; cy: number; al: number } {
+		const lift = (cssW / Math.SQRT2) * Math.sin(Math.PI / 4 + th) - cssW / 2;
+		return { cx: r.left + cssW / 2, cy: r.top + cssH / 2 - lift, al: ro.d * th };
+	}
+
+	/** A cube of the chosen colour leaves the tipped board: it carries on along the slope, then falls. */
+	function fallOff(k: RollCube, ro: NonNullable<typeof rolling>, th: number): void {
+		if (!ro.whoosh) {
+			ro.whoosh = true;
+			sfx.whoosh();
+			const t0 = sfx.now() + 0.04;
+			for (let j = 0; j < Math.min(7, 2 + Math.ceil(ro.r.step.gone / 6)); j++) sfx.box(note(sel + j), t0 + j * 0.06, 0.05);
+		}
+		const r = canvas.getBoundingClientRect();
+		const { cx, cy, al } = rollFrame(ro, th, r);
+		const lx = (k.x + 0.5) * s - cssW / 2;
+		const ly = (k.y + 0.5) * s - cssH / 2;
+		const c = Math.cos(al);
+		const sn = Math.sin(al);
+		flyers.push({
+			color: idColor[k.id],
+			x: (cx + lx * c - ly * sn - r.left) / s - 0.5,
+			y: (cy + lx * sn + ly * c - r.top) / s - 0.5,
+			vx: ro.d * k.v * c,
+			vy: ro.d * k.v * sn,
+			edge: 0,
+			dir: ro.d,
+			rot: al,
+			spin: ro.d * (4 + Math.random() * 4),
+			falling: true,
+			delay: 0,
+		});
+	}
+
+	/** The tipped board and its cubes, on the effects layer. */
+	function drawRoll(dk: boolean, r: DOMRect): void {
+		const ro = rolling!;
+		const th = tipAngle(ro.t);
+		const { cx, cy, al } = rollFrame(ro, th, r);
+		fxCtx.save();
+		fxCtx.translate(cx, cy);
+		fxCtx.rotate(al);
+		fxCtx.fillStyle = 'rgba(150,130,105,0.2)';
+		fxCtx.fillStyle = ro.bg;
+		roundRect(fxCtx, -cssW / 2, -cssH / 2, cssW, cssH, 8);
+		fxCtx.fill();
+		// Light stays on top: past 45° each cube is drawn a quarter turn back, which looks the same but lit the same
+		// way as once the board has landed.
+		const back = th > Math.PI / 4 ? (-ro.d * Math.PI) / 2 : 0;
+		for (const k of ro.cubes) if (!k.gone) drawCube(fxCtx, (k.x + 0.5) * s - cssW / 2, (k.y + 0.5) * s - cssH / 2, s, idColor[k.id], dk, k.id, back, false);
+		fxCtx.restore();
+	}
+
+	/** The roll's end: the board stands on its new floor, drawn upright (the frame is square, so nothing jumps). */
 	function landRoll(): void {
 		if (!rolling) return;
 		const { r } = rolling;
-		clearTimeout(rolling.timer);
 		rolling = null;
-		canvas.style.transition = 'none';
-		canvas.style.transform = '';
+		canvas.style.background = '';
 		W = r.W;
 		H = r.H;
 		cells = r.g;
 		ids = r.ids!;
 		anim = null;
-		layout();
 		renderChips();
 		hud();
 		draw();
@@ -579,10 +672,8 @@ export function start(root: HTMLElement): void {
 	/** Undo, restart, leaving: the roll in progress is dropped (the caller sets the position). */
 	function dropRoll(): void {
 		if (!rolling) return;
-		clearTimeout(rolling.timer);
 		rolling = null;
-		canvas.style.transition = 'none';
-		canvas.style.transform = '';
+		canvas.style.background = '';
 	}
 
 	// ---------- the solution, step by step ----------
@@ -609,7 +700,8 @@ export function start(root: HTMLElement): void {
 			autoSel = false;
 			chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === c)));
 			(d < 0 ? btnL : btnR).classList.add('ms-hint');
-			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${PALETTE[chars[c]][1]} ${d < 0 ? '← gauche' : '→ droite'}`;
+			const what = TOUR && !roll(cells, W, H, c, d).step.gone ? 'basculer, rien ne tombe,' : PALETTE[chars[c]][1];
+			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${what} ${d < 0 ? '← gauche' : '→ droite'}`;
 			hud();
 			draw();
 		} else solText.textContent = `Image défaite en ${n} coups : c'est la par.`;
@@ -761,6 +853,7 @@ export function start(root: HTMLElement): void {
 	function draw(): void {
 		const dk = dark();
 		ctx.clearRect(0, 0, cssW, cssH);
+		if (rolling) return;
 		let ox = 0;
 		if (shake > 0) ox = Math.sin(shake * 60) * 4 * (shake / 0.3) * shakeDir;
 		const a = anim;
@@ -806,6 +899,7 @@ export function start(root: HTMLElement): void {
 		fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 		const dk = dark();
 		const r = canvas.getBoundingClientRect();
+		if (rolling) drawRoll(dk, r);
 		for (const f of flyers) {
 			if (f.delay > 0) {
 				f.delay -= dt;
@@ -848,9 +942,10 @@ export function start(root: HTMLElement): void {
 				anim = null;
 			}
 		}
+		if (rolling) stepRoll(dt);
 		draw();
 		drawFx(dt);
-		if (anim || shake > 0 || flyers.length) raf = requestAnimationFrame(frame);
+		if (anim || rolling || shake > 0 || flyers.length) raf = requestAnimationFrame(frame);
 		else raf = 0;
 	}
 

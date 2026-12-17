@@ -338,11 +338,11 @@ export interface Rolled {
 	packed?: Int16Array;
 }
 
-export function roll(g0: Int8Array, W: number, H: number, c: number, dir: Dir, ids0?: Int16Array): Rolled | null {
+/** A roll always happens: when the colour is stuck, nothing falls, but the board still turns (one move). */
+export function roll(g0: Int8Array, W: number, H: number, c: number, dir: Dir, ids0?: Int16Array): Rolled {
 	const g = g0.slice();
 	const ids = ids0?.slice();
-	const step = slide(g, W, H, c, dir, ids);
-	if (!step) return null;
+	const step = slide(g, W, H, c, dir, ids) ?? { gone: 0, moved: false, exits: [], chain: 0 };
 	const slid = ids?.slice();
 	for (let y = 0; y < H; y++) {
 		let w = dir < 0 ? 0 : W - 1;
@@ -375,6 +375,18 @@ export function roll(g0: Int8Array, W: number, H: number, c: number, dir: Dir, i
 	return { g: n, W: H, H: W, ids: nid, step, slid, packed };
 }
 
+/** The board in a square frame of its longer side, so a roll never changes its shape: rows go on top, columns
+ *  on both sides. Empty cells never block a roll, so pars are the same as on the bare board. */
+export function squareBoard(b: Board): Board {
+	const N = Math.max(b.W, b.H);
+	if (b.W === N && b.H === N) return b;
+	const ox = (N - b.W) >> 1;
+	const oy = N - b.H;
+	const cells = new Int8Array(N * N).fill(-1);
+	for (let y = 0; y < b.H; y++) for (let x = 0; x < b.W; x++) cells[(y + oy) * N + x + ox] = b.cells[y * b.W + x];
+	return { W: N, H: N, cells, chars: b.chars };
+}
+
 /** Fewest rolls to clear the board, by BFS (same bound as solve: one roll clears at most one colour). */
 export function solveTour(b: Board, limit = 2_000_000): Solution | null {
 	const nc = b.chars.length;
@@ -393,7 +405,6 @@ export function solveTour(b: Board, limit = 2_000_000): Solution | null {
 					if (!pr[c]) continue;
 					for (const d of [-1, 1] as Dir[]) {
 						const r = roll(g0, W, H, c, d);
-						if (!r) continue;
 						const left = colorsLeft(r.g, nc);
 						if (depth + 1 + left > bound) continue;
 						const key = k(r.g, r.W);
@@ -420,20 +431,24 @@ export function solveTour(b: Board, limit = 2_000_000): Solution | null {
 	return null;
 }
 
-/** Rolls a player who always takes the roll that removes the most cubes needs. */
+/** Rolls a player who always takes the roll that removes the most cubes needs; it never goes back to a board
+ *  it has seen, or rolls that remove nothing would turn it round in circles. */
 export function greedyTour(b: Board): number {
 	const nc = b.chars.length;
 	let g: Int8Array = b.cells.slice();
 	let W = b.W;
 	let H = b.H;
 	let n = 0;
+	const seen = new Set([`${W}:${keyOf(g)}`]);
 	while (count(g) > 0 && n < 300) {
 		let best: Rolled | null = null;
 		for (let c = 0; c < nc; c++)
 			for (const d of [-1, 1] as Dir[]) {
 				const r = roll(g, W, H, c, d);
-				if (r && (!best || r.step.gone > best.step.gone)) best = r;
+				if (seen.has(`${r.W}:${keyOf(r.g)}`)) continue;
+				if (!best || r.step.gone > best.step.gone) best = r;
 			}
+		if (best) seen.add(`${best.W}:${keyOf(best.g)}`);
 		if (!best) break;
 		({ g, W, H } = best);
 		n++;
