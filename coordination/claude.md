@@ -4924,3 +4924,43 @@
 - 14:11 : build complet OK (astro check 0, precache, liens) ; commité et poussé sur la parole de Raphaël relayée par le
   Producer (« oui tu peux pousser la page admin ») : la branche ad-daily-split (6 commits) et cette section seulement.
   Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Admin pubs : cas limites des régies par jour (session website)
+- Statut : en cours (2026-12-17T17:05+01:00). Demande de l'utilisateur : Producer (Raphaël, 17:00 : « je te laisse
+  refaire des tests et correctifs en itérant avec codex et en trouvant de nouveaux cas tordus ») : revue Codex du code
+  régies par jour (serveur stats-admin et graphique), cas limites, correctifs testés sur une branche, ni push ni
+  déploiement
+- Réservations actives : `src/lib/adNetworks*`, `src/lib/income*`, `src/components/admin/AdminRevenue.tsx`,
+  `src/components/admin/AdminParts.tsx`, `supabase/functions/_shared/statsAdmin.*` (branche ad-edges, worktree
+  website-worktrees/ad-edges).
+- Ressources : serveur de dev sur le port 4472 ; eslint, `astro check`. Build annoncé ici avant.
+- 17:26 : revue Codex (14 points) vérifiée dans le code ; branche ad-edges : 7d94edd0 serveur stats-admin (réponse
+  LevelPlay vide ne vide plus les jours gardés, le 1er gardé le 31, champ régie vide, lignes d'historique sans carte
+  fantôme ; 4 tests, chacun échoue sur l'ancien code) et c5329b15 page (tuiles et régies arrêtées à hier comme le
+  résumé, jours sans ventilation gardés dans les barres sous « autre », couleurs de régie stables, petits segments
+  visibles, négatifs hors échelle ; 4 tests, chacun échoue sur l'ancien code). eslint OK, astro check 0/0, vitest
+  src/lib + admin 912 + 4 attendus. Ni push ni déploiement : le serveur demande un redéploiement de stats-admin sur sa
+  parole
+- 17:36 : 2e passe Codex : 4ceebd15 serveur (seule une réponse sans aucune ligne garde les jours gardés ; plateformes
+  comptées jusqu'à hier) et a0852648 page (30 et 7 jours entiers jusqu'à hier, le 30e pris dans les jours gardés ; pas
+  de ventilation par régie depuis une copie d'avant le découpage). Chaque nouveau test échoue sur le code précédent ;
+  vitest src/lib + admin 917 + 4 attendus, astro check 0/0. Ni push ni déploiement
+- 17:47 : 3e passe Codex : 3da321ff serveur (un mois que le cache n'a pas pu lire n'est jamais réécrit et ne donne pas
+  de historyFrom) et d197a71c page (jours gardés rattachés à leur appli quelle que soit l'écriture du nom ; pas de
+  ventilation tirée d'une copie ancienne, même quand aujourd'hui fait 0 net). Puis 683c91e6, demande de Raphaël relayée
+  par le Producer : achats payés et nets par store, chacun avec sa source (relevé Google, relevé Apple, ou vus par
+  l'appli, non confirmés par Apple), avant | après dans shots/admin-buys-split/. Ni push ni déploiement
+- 17:54 : 505720c3 (revue Codex de la ligne par store) : une vente et son remboursement montrent le chiffre, plus «
+  aucun achat ». Suite complète 2414 OK + 4 attendus
+- 21:02 : Estimatif du mois (demande de Raphaël via le Producer) sur ad-edges : 00e1fc4d (le mois = jusqu'à hier + pubs
+  partielles du jour, marqué ≈, détail dessous ; accueil, Tout compris, Publicité, cartes par appli ; page projet
+  arrêtée à hier), f911f6d5 (cartes pub sur téléphone en 2 colonnes), dcda9f4d (SNAP_ADS_X). Suite complète 2417 + 4
+  échecs attendus, astro check 0. Pas poussé.
+- 21:04 : Revue Codex de l'estimatif : 1 point corrigé (25e639f7, la répartition par régie dit « jusqu'à hier »), 2
+  laissés avec leur raison. Planches dans shots/admin-estimate/, envoyées au Producer. Pas poussé.
+- 21:11 : « ok admin » de Raphaël relayé par le Producer : les 10 commits de page de ad-edges repris sur origin/main
+  (branche admin-page, worktree ad-edges), sans les 3 commits serveur (déploiement de stats-admin à part). Lancement
+  des tests et du build complet dans le worktree (écrit son dist/, pas celui du dossier partagé).
+- 21:14 : poussé sur « ok admin » de Raphaël (relayé par le Producer) : les 10 commits de page et cette section. Les 3
+  commits serveur (7d94edd0, 4ceebd15, 3da321ff) restent sur la branche ad-edges, pour le déploiement de stats-admin
+  sur sa ligne.. Statut : terminé. Réservations libérées.
