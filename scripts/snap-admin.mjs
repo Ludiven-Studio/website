@@ -191,7 +191,8 @@ for (let d = 0; d < 23; d++) {
 	const date = `2026-11-${String(d + 1).padStart(2, '0')}`;
 	REV_APPS.forEach(([appName, base], i) => {
 		const day = base * (0.6 + ((d * 7 + i * 3) % 9) / 10) * (d === 22 ? 0.35 : 1);
-		revRows.push({ date, appName, platform: 'Android', networkName: 'unityAds', adFormat: 'Rewarded Video', revenue: Math.round(day * 0.85 * 1000) / 1000, impressions: Math.round(day * 900) });
+		revRows.push({ date, appName, platform: 'Android', networkName: 'unityAds', adFormat: 'Rewarded Video', revenue: Math.round(day * (0.4 + ((d * 5 + i) % 7) / 20) * 1000) / 1000, impressions: Math.round(day * 900) });
+		revRows.push({ date, appName, platform: 'Android', networkName: 'AdMob', adFormat: 'Interstitial', revenue: Math.round(day * (0.45 - ((d * 5 + i) % 7) / 20) * 1000) / 1000, impressions: Math.round(day * 300) });
 		revRows.push({ date, appName, platform: 'Android', networkName: 'ironSource', adFormat: 'Banner', revenue: Math.round(day * 0.15 * 1000) / 1000, impressions: Math.round(day * 200) });
 		if (i === 0 && d % 3 === 0) revRows.push({ date, appName, platform: 'iOS', networkName: 'unityAds', adFormat: 'Interstitial', revenue: 0.01, impressions: 4 });
 	});
@@ -496,6 +497,12 @@ try {
 			if (process.env.SNAP_CLICK) {
 				await page.getByRole('button', { name: process.env.SNAP_CLICK, exact: true }).first().click();
 				await page.waitForLoadState('networkidle');
+				await page.waitForTimeout(300);
+			}
+			// SNAP_TAP=<selector>: that element tapped first (the next-to-last match), e.g. a day of a bar chart. A click event
+			// with no mouse: a real mouse would leave the chart when the element shot scrolls, and a hover there clears the pick.
+			if (process.env.SNAP_TAP) {
+				await page.locator(process.env.SNAP_TAP).nth(-2).dispatchEvent('click');
 				await page.waitForTimeout(300);
 			}
 			if (process.env.SNAP_OPEN) await page.$$eval('details.ak-fails', (ds) => ds.forEach((d) => { d.open = true; }));
