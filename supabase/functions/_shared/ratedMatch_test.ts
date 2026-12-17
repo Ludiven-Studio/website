@@ -1,6 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
-	abandoner, againLines, ALONE_MS, applied, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, parseTally, results, ruling, seeded,
+	abandoner, againLines, ALONE_MS, applied, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, parseTally, results, ruling, seeded, seeds,
 	STALE_MS, type Tally,
 } from './ratedMatch.ts';
 
@@ -78,6 +78,25 @@ Deno.test('both move from the tallies the server keeps, else from what the phone
 	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally.rating, 1205);
 	assertEquals(r.find((x) => x.player === 'bbbbbbbb')!.tally.rating, 995, 'against the 1200 the server holds');
 	assertEquals(results(m, null, held), [], 'nobody won: nothing moves');
+});
+
+Deno.test('a first match counted for nobody keeps the player where they started it (M34)', () => {
+	const first = match();
+	first.one.tally = T(1000, 0);
+	first.two!.tally = T(1100, 4);
+	const held = new Map([['bbbbbbbb', T(1150, 9)]]);
+	assertEquals(seeds(first, held), [{ player: 'aaaaaaaa', tally: T(1000, 0) }], 'a player the server holds is left alone');
+	// The phone counted the void itself, +20: its next start says 1020 after one game.
+	const kept = new Map([...held, ...seeds(first, held).map((s) => [s.player, s.tally] as [string, Tally])]);
+	const next = match();
+	next.one.tally = T(1020, 1);
+	const r = results(next, 'aaaaaaaa', kept);
+	assertEquals(r.find((x) => x.player === 'aaaaaaaa')!.tally, applied(T(1000, 0), 1150, true),
+		'from the 1000 it started the void at, not the 1020 its phone counted');
+	const gone = match();
+	gone.one.player = 'gone:00000000';
+	assertEquals(seeds(gone, new Map()).map((s) => s.player), ['bbbbbbbb'], 'a deleted account is kept nowhere');
+	assertEquals(seeds(match({ two: null }), new Map()).map((s) => s.player), ['aaaaaaaa'], 'only one phone said it started');
 });
 
 Deno.test("a first rating is the phone's, at least 700, no ceiling, its counts kept (B2; 17/12)", () => {

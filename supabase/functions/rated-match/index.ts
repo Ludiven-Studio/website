@@ -36,7 +36,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
 import {
 	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, BOARDS, COMP_COINS, disputed, fairPlay, type How, isHow, isMode, isPlayer, isSession, isWord,
-	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results, ruling, type Side, STALE_MS, type Tally, type Word,
+	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
 } from '../_shared/ratedMatch.ts';
 
 const CORS = {
@@ -191,7 +191,7 @@ async function rule(session: string, now: number): Promise<boolean> {
 		const kept = must(await db.from('ratings').select('player, rating, games, wins, losses, best').eq('mode', r.mode)
 			.in('player', players), 'ratings') as (Tally & { player: string })[];
 		const held = new Map(kept.map((k) => [k.player, { rating: k.rating, games: k.games, wins: k.wins, losses: k.losses, best: k.best }]));
-		const rows = results(m, winner, held).map(({ player, tally }) => ({
+		const rows = (winner !== null && m.two ? results(m, winner, held) : seeds(m, held)).map(({ player, tally }) => ({
 			player, ...tally, nick: player === r.one_player ? r.one_nick : r.two_nick, from_games: held.get(player)?.games ?? null,
 		}));
 		const said = must(await db.rpc('rated_apply', {

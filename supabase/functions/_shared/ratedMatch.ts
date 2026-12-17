@@ -184,6 +184,16 @@ export function results(m: Match, winner: string | null, held: Map<string, Tally
 }
 
 /**
+ * A match counted for nobody (results empty): each player the server keeps nothing of in that mode is kept as their phone
+ * said at the start, seeded, so their next match starts there. Their phone had already counted it: its next start said
+ * the moved figure, and the server took that for a first rating (docs/classement-fins.md M34).
+ */
+export function seeds(m: Match, held: Map<string, Tally>): { player: string; tally: Tally }[] {
+	const sides = m.two ? [m.one, m.two] : [m.one];
+	return sides.filter((s) => !isGone(s.player) && !held.has(s.player)).map((s) => ({ player: s.player, tally: seeded(s.tally) }));
+}
+
+/**
  * Who abandoned a match ruled for `winner`, or null: the loser who left it or closed the app, or who never came back while
  * the other saw them go. Their own connection failing is no abandon (the match stays lost); nor is anything in a match
  * counted for nobody.
