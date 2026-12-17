@@ -62,6 +62,8 @@ export const isWord = (v: unknown): v is Word => v === 'won' || v === 'lost' || 
 export const isHow = (v: unknown): v is How => v === 'played' || v === 'left' || v === 'closed' || v === 'cut' || v === 'gone';
 export const isSession = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(v);
 export const isPlayer = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(v);
+/** A deleted account's place in the matches kept (rated_forget): never a valid player id, never given a rating or a line. */
+export const isGone = (player: string): boolean => player.startsWith('gone:');
 
 const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
@@ -162,18 +164,20 @@ export function ruling(m: Match, now: number): string | null | undefined {
  */
 export function againLines(m: Match, held: Set<string>): { player: string; rating: number | null }[] {
 	const sides = m.two ? [m.one, m.two] : [m.one];
-	return sides.map((s) => ({ player: s.player, rating: held.has(s.player) ? null : seeded(s.tally).rating }));
+	return sides.filter((s) => !isGone(s.player))
+		.map((s) => ({ player: s.player, rating: held.has(s.player) ? null : seeded(s.tally).rating }));
 }
 
 /**
  * Both sides' tallies after the match: `held` the tallies the server keeps; a player's first rated match starts from what
- * their phone said, seeded. Empty when nobody won, or when only one phone said it started.
+ * their phone said, seeded. Empty when nobody won, or when only one phone said it started. A deleted account's side gets
+ * none: the other side's moves against the rating it had.
  */
 export function results(m: Match, winner: string | null, held: Map<string, Tally>): { player: string; tally: Tally }[] {
 	const two = m.two;
 	if (winner === null || !two) return [];
 	const now = (s: Side): Tally => held.get(s.player) ?? seeded(s.tally);
-	return [m.one, two].map((s) => ({
+	return [m.one, two].filter((s) => !isGone(s.player)).map((s) => ({
 		player: s.player,
 		tally: applied(now(s), now(s === m.one ? two : m.one).rating, winner === s.player),
 	}));

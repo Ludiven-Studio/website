@@ -1,6 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
-	abandoner, ALONE_MS, applied, closesFor, delta, disputed, fairPlay, type Match, parseTally, results, ruling, seeded, STALE_MS, type Tally,
+	abandoner, againLines, ALONE_MS, applied, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, parseTally, results, ruling, seeded,
+	STALE_MS, type Tally,
 } from './ratedMatch.ts';
 
 const T = (rating: number, games = 20): Tally => ({ rating, games, wins: 0, losses: 0, best: rating });
@@ -129,4 +130,17 @@ Deno.test('rated play closes 30 min at the 3rd abandon of a week, 2 h at the 4th
 	assertEquals(fairPlay([0, H, 2 * H], 3 * H), { abandons: 3, closedUntil: 0 }, 'open again after 30 min');
 	assertEquals(fairPlay([0, H, 3 * H, 4 * H], 4 * H + 1).closedUntil, 6 * H, 'the 4th: 2 h');
 	assertEquals(fairPlay([0, 8 * D, 8 * D + H], 8 * D + H + 1), { abandons: 2, closedUntil: 0 }, 'a week rolls the first away');
+});
+
+Deno.test('a deleted account gets no rating and no line; the other side moves as before', () => {
+	const gone = 'gone:0b6c4a1e-2f5d-4c11-9a3e-7d2b8c9e0f12';
+	assertEquals(isGone(gone), true);
+	assertEquals(isPlayer(gone), false, 'a tombstone is never a player a phone could name');
+	const m = match({ one: { player: gone, tally: T(1000), theirs: 1000, word: 'lost', wordAt: 0 } });
+	const held = new Map([['bbbbbbbb', T(1000)]]);
+	const both = results(match(), 'bbbbbbbb', held);
+	assertEquals(results(m, 'bbbbbbbb', held), both.filter((r) => r.player === 'bbbbbbbb'), 'the winner moves as against the rating it had');
+	assertEquals(results(m, gone, held).map((r) => r.player), ['bbbbbbbb'], 'and the loser too');
+	assertEquals(againLines(m, new Set(['bbbbbbbb'])), [{ player: 'bbbbbbbb', rating: null }], 'no line to write again for it');
+	assertEquals(againLines(match({ two: null, one: { player: gone, tally: T(1000), theirs: 1000, word: null, wordAt: null } }), new Set()), []);
 });

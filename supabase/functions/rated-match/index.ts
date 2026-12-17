@@ -14,6 +14,10 @@
 //                                       owed: [{ session, coins, nick }] }   the tallies the server keeps, this player's
 //                                       matches not ruled yet, their abandons of the week, and the coins owed to them
 //   claim { session }                   -> { ok }   the coins owed for that match credited by the phone: never owed again
+//   forget {}                           -> { ok, hidden }   the account is being deleted: its ratings and lines to write again
+//                                       deleted, its id and nick out of the matches kept (rated_forget), its ranking lines
+//                                       made nameless and marked gone, as the phone's own deletion writes them; hidden false
+//                                       when Unity did not take one (the phone writes them too). Safe to ask again.
 // While rated play is closed to a player (fair play), their start answers 409 and the match counts for nobody.
 // A call first rules the matches due (one word alone ten minutes old, or nothing said in a day: ratedMatch.ts) and writes
 // again the ranking lines Unity did not take, and those of matches ruled AGAIN_MS ago over the figure each phone wrote at
@@ -23,8 +27,8 @@
 // Tables:  migrations/20261216090000_rated_matches.sql, 20261216170000_rated_harden.sql, 20261216180000_rated_disputes.sql,
 //          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
 //          20261217180000_rated_void_yields.sql, 20261217200000_rated_board_again.sql, 20261217210000_rated_ahead.sql,
-//          applied first
-// Tests:   supabase/tests/rated_apply_test.sql and rated_apply_race.sh, on a throwaway Postgres
+//          20261218090000_rated_forget.sql, applied first
+// Tests:   supabase/tests/rated_*_test.sql and rated_apply_race.sh, on a throwaway Postgres
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
@@ -112,14 +116,15 @@ async function serviceToken(): Promise<string> {
 	return token;
 }
 
-/** The player's line on one ranking, with their nick as the phone writes it. False when Unity did not take it. */
-async function writeLine(board: string, player: string, rating: number, nick: string): Promise<boolean> {
+/** The player's line on one ranking, with their nick as the phone writes it; gone, nameless and marked as a deleted
+ *  account's, which no ranking shows. False when Unity did not take it. */
+async function writeLine(board: string, player: string, rating: number, nick: string, gone = false): Promise<boolean> {
 	try {
 		const url = `https://leaderboards.services.api.unity.com/v1/projects/${env('UNITY_PROJECT_ID')}/leaderboards/${board}/scores/players/${player}`;
 		const res = await fetch(url, {
 			method: 'POST',
 			headers: { Authorization: `Bearer ${await serviceToken()}`, 'Content-Type': 'application/json' },
-			body: JSON.stringify({ score: rating, metadata: { nick } }),
+			body: JSON.stringify({ score: rating, metadata: gone ? { nick: '', gone: '1' } : { nick } }),
 		});
 		if (res.status === 401) service = null;
 		if (!res.ok) console.warn('ranking', board, res.status);
@@ -241,7 +246,8 @@ async function writeAgain(e: { player: string; mode: Mode; rating: number | null
 	const row = rows.find((x) => x.mode === e.mode);
 	const rating = row?.rating ?? e.rating;
 	const done = () => db.from('rated_board_again').delete().eq('player', e.player).eq('mode', e.mode);
-	if (rating === null) {
+	// Forgotten after this line was asked (a ruling ending as the account was deleted): in no match any more.
+	if (rating === null || (!row && !await inMatches(e.player))) {
 		must(await done(), 'again none');
 		return;
 	}
@@ -344,6 +350,24 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	return json({ ok: true, ruled: await rule(b.session, now) });
 }
 
+/** Whether the player is in a match kept: a deleted account's id is in none (rated_forget). */
+async function inMatches(player: string): Promise<boolean> {
+	const r = await db.from('rated_matches').select('session', { count: 'exact', head: true })
+		.or(`one_player.eq.${player},two_player.eq.${player}`);
+	if (r.error) throw new Error('in matches: ' + r.error.message);
+	return (r.count ?? 0) > 0;
+}
+
+/** The account is being deleted: nothing of it left to rule or write, then its lines hidden on the rankings it held. */
+async function forget(player: string): Promise<Response> {
+	const said = must(await db.rpc('rated_forget', { p_player: player }), 'forget') as { modes: Mode[]; matches: number };
+	const boards = said.modes.map((m) => BOARDS[m]);
+	if (boards.length > 0) boards.push(LAST_BOARD);
+	let hidden = true;
+	for (const board of boards) hidden = await writeLine(board, player, 0, '', true) && hidden;
+	return json({ ok: true, hidden });
+}
+
 /** The matches of this player not ruled yet. */
 async function openOf(player: string): Promise<number> {
 	const r = await db.from('rated_matches').select('session', { count: 'exact', head: true }).is('ruled_at', null)
@@ -415,6 +439,8 @@ Deno.serve(async (req) => {
 				return await mine(player, now);
 			case 'claim':
 				return await claim(player, body, now);
+			case 'forget':
+				return await forget(player);
 			default:
 				throw new Refused('unknown action');
 		}
