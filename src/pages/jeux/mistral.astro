@@ -9,6 +9,40 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 >
 	<div class="ms-root" id="mistral">
 		<canvas class="ms-fx" aria-hidden="true"></canvas>
+		<details class="ms-test" hidden>
+			<summary>Panneau de test</summary>
+			<div class="ms-test-row" role="group" aria-label="Règle">
+				<span>Règle</span>
+				<button type="button" data-k="regle" data-v="classique">Bascule</button>
+				<button type="button" data-k="regle" data-v="tour">Tour complet</button>
+				<button type="button" data-k="regle" data-v="gravite">Gravité</button>
+				<button type="button" data-k="regle" data-v="filtre">Filtre</button>
+			</div>
+			<div class="ms-test-row" role="group" aria-label="Éléments">
+				<span>Éléments</span>
+				<button type="button" data-k="billes" data-v="false">Cubes</button>
+				<button type="button" data-k="billes" data-v="true">Cubes + billes</button>
+			</div>
+			<div class="ms-test-row" role="group" aria-label="Bac">
+				<span>Bac</span>
+				<button type="button" data-k="bac" data-v="true">Oui</button>
+				<button type="button" data-k="bac" data-v="false">Non</button>
+			</div>
+			<div class="ms-test-row" role="group" aria-label="Plateau">
+				<span>Plateau</span>
+				<button type="button" data-k="grand" data-v="false">20 niveaux</button>
+				<button type="button" data-k="grand" data-v="true">Images 32×32</button>
+			</div>
+			<div class="ms-test-row">
+				<label>Niveau <select class="ms-test-level"></select></label>
+			</div>
+			<p class="ms-test-par"></p>
+			<div class="ms-test-row">
+				<button type="button" class="ms-test-undo">Annuler</button>
+				<button type="button" class="ms-test-restart">Recommencer</button>
+				<button type="button" class="ms-test-sol">Solution</button>
+			</div>
+		</details>
 
 		<section class="ms-list">
 			<header class="ms-top">
@@ -380,6 +414,60 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		border-radius: 0.6rem;
 		border: 1px solid rgba(70, 58, 44, 0.35);
 		cursor: pointer;
+	}
+	.ms-chips :global(.ms-chip-bille) {
+		border-radius: 50%;
+	}
+	.ms-test {
+		margin: 0 0 0.6rem;
+		padding: 0.4rem 0.6rem;
+		border: 1px dashed rgba(70, 58, 44, 0.45);
+		border-radius: 0.6rem;
+		font-size: 0.9rem;
+	}
+	.ms-test[hidden] {
+		display: none;
+	}
+	.ms-test summary {
+		cursor: pointer;
+		font-weight: 700;
+	}
+	.ms-test-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.35rem;
+		margin-top: 0.4rem;
+	}
+	.ms-test-row > span {
+		min-width: 4.6rem;
+		font-weight: 600;
+	}
+	.ms-test button {
+		min-height: 2.2rem;
+		padding: 0.2rem 0.6rem;
+		border: 1px solid rgba(70, 58, 44, 0.35);
+		border-radius: 0.5rem;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.ms-test button[aria-pressed='true'] {
+		background: var(--ms-ink);
+		color: var(--ms-paper, #f7f1e6);
+	}
+	.ms-test button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.ms-test select {
+		min-height: 2.2rem;
+		max-width: 16rem;
+		font: inherit;
+	}
+	.ms-test-par {
+		margin: 0.4rem 0 0;
 	}
 	.ms-chips :global(.ms-chip[aria-pressed='true']) {
 		outline: 3px solid var(--ms-ink);

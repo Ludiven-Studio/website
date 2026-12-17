@@ -517,6 +517,8 @@ export interface Grav {
 	/** The loose colours, a bit each. */
 	loose: number;
 	gone: number;
+	/** Filtre: the colours made of marbles, a bit each (they roll off a cube's edge). */
+	marb?: number;
 }
 
 /** A move: tap colour c (it comes loose and falls; with keep, the colours loosened before stay loose), or a quarter
@@ -557,14 +559,21 @@ export function solveGrav(b: Board, limit = 3_000_000, keep = false): { par: num
 	return solveMoves(b, limit, (s, c, d) => gravMove(s, c, d, keep));
 }
 
-/** The same for Filtre (filterMove). */
-export function solveFilt(b: Board, limit = 3_000_000): { par: number; sol: string } | null {
-	return solveMoves(b, limit, filterMove);
+/** The same for Filtre (filterMove); `marb` = the colours made of marbles, a bit each. */
+export function solveFilt(b: Board, limit = 3_000_000, marb = 0): { par: number; sol: string } | null {
+	return solveMoves(b, limit, filterMove, marb);
 }
 
-function solveMoves(b: Board, limit: number, move: GMove): { par: number; sol: string } | null {
+/** The level's first position: with marbles, those on an edge have already rolled. */
+export function startOf(b: Board, marb = 0): Grav {
+	const g = b.cells.slice();
+	if (marb) settleRoll(g, b.W, b.H, marb);
+	return { g, W: b.W, H: b.H, loose: 0, gone: 0, marb };
+}
+
+function solveMoves(b: Board, limit: number, move: GMove, marb = 0): { par: number; sol: string } | null {
 	const nc = b.chars.length;
-	const s0: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
+	const s0 = startOf(b, marb);
 	let explored = 0;
 	for (let bound = colorsLeft(b.cells, nc); bound < 60; bound++) {
 		const parent = new Map<string, [string, string] | null>([[gravKey(s0), null]]);
@@ -598,13 +607,13 @@ export function greedyGrav(b: Board, keep = false): number {
 	return greedyMoves(b, (s, c, d) => gravMove(s, c, d, keep));
 }
 
-export function greedyFilt(b: Board): number {
-	return greedyMoves(b, filterMove);
+export function greedyFilt(b: Board, marb = 0): number {
+	return greedyMoves(b, filterMove, marb);
 }
 
-function greedyMoves(b: Board, move: GMove): number {
+function greedyMoves(b: Board, move: GMove, marb = 0): number {
 	const nc = b.chars.length;
-	let s: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
+	let s = startOf(b, marb);
 	const seen = new Set([gravKey(s)]);
 	let n = 0;
 	while (count(s.g) && n < 400) {
@@ -621,30 +630,66 @@ function greedyMoves(b: Board, move: GMove): number {
 // ---------- Filtre (test): everything is under gravity; only the chosen colour passes the grille at the bottom ----------
 
 /** In each column (settled), the run of colour c lying on the bottom grille passes through; the rest falls onto it. */
-export function drain(g: Int8Array, W: number, H: number, c: number, ids?: Int16Array): Step {
+export function drain(g: Int8Array, W: number, H: number, c: number, ids?: Int16Array, marb = 0): Step {
 	let gone = 0;
 	const exits: Exit[] = [];
-	for (let x = 0; x < W; x++) {
-		let y = H - 1;
-		while (y >= 0 && g[y * W + x] === c) {
-			const i = y * W + x;
-			g[i] = -1;
-			gone++;
-			if (ids) {
-				exits.push({ id: ids[i], from: i });
-				ids[i] = -1;
+	for (let more = true; more; ) {
+		more = false;
+		for (let x = 0; x < W; x++) {
+			let y = H - 1;
+			while (y >= 0 && g[y * W + x] === c) {
+				const i = y * W + x;
+				g[i] = -1;
+				gone++;
+				more = true;
+				if (ids) {
+					exits.push({ id: ids[i], from: i });
+					ids[i] = -1;
+				}
+				y--;
 			}
-			y--;
+		}
+		// What lay on the drained cubes falls; marbles may roll more of colour c onto the grille.
+		if (more) settleRoll(g, W, H, marb, ids);
+	}
+	return { gone, moved: gone > 0, exits, chain: 0 };
+}
+
+/** Settle, then each marble resting on something rolls off it, down a free diagonal (left first, then right), until
+ *  nothing moves. Deterministic, so the solver stays exact. On the bottom (the grille) a marble stays. */
+export function settleRoll(g: Int8Array, W: number, H: number, marb: number, ids?: Int16Array): boolean {
+	let any = settle(g, W, H, ids);
+	if (!marb) return any;
+	for (let moved = true; moved; ) {
+		moved = false;
+		for (let y = H - 2; y >= 0; y--)
+			for (let x = 0; x < W; x++) {
+				const i = y * W + x;
+				const c = g[i];
+				if (c < 0 || !((marb >> c) & 1) || g[i + W] < 0) continue;
+				const side = x > 0 && g[i - 1] < 0 && g[i + W - 1] < 0 ? -1 : x < W - 1 && g[i + 1] < 0 && g[i + W + 1] < 0 ? 1 : 0;
+				if (!side) continue;
+				g[i + side] = c;
+				g[i] = -1;
+				if (ids) {
+					ids[i + side] = ids[i];
+					ids[i] = -1;
+				}
+				moved = true;
+			}
+		if (moved) {
+			settle(g, W, H, ids);
+			any = true;
 		}
 	}
-	if (gone) settle(g, W, H, ids);
-	return { gone, moved: gone > 0, exits, chain: 0 };
+	return any;
 }
 
 /** A Filtre move: tap colour c (it becomes the one the grille lets through, at once), or a quarter turn (everything
  *  falls to the new bottom, then the chosen colour passes). The chosen colour is kept as a bit in `loose`. */
 export function filterMove(s: Grav, c: number | null, dir: Dir | 0): Grav | null {
 	let { W, H } = s;
+	const marb = s.marb ?? 0;
 	let g: Int8Array;
 	let sel = s.loose;
 	if (c !== null) {
@@ -654,8 +699,8 @@ export function filterMove(s: Grav, c: number | null, dir: Dir | 0): Grav | null
 	} else {
 		g = turnGrid(s.g, W, H, dir as Dir);
 		[W, H] = [H, W];
-		settle(g, W, H);
+		settleRoll(g, W, H, marb);
 	}
-	const st = sel ? drain(g, W, H, 31 - Math.clz32(sel)) : null;
-	return { g, W, H, loose: sel, gone: st?.gone ?? 0 };
+	const st = sel ? drain(g, W, H, 31 - Math.clz32(sel), undefined, marb) : null;
+	return { g, W, H, loose: sel, gone: st?.gone ?? 0, marb };
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { count, drain, drop, filterMove, gravMove, parseRows, solveFilt, solveGrav, squareBoard, turnGrid, type Grav } from './engine';
+import BILLES_GRAND from './billes-grand.json';
+import BILLES from './billes.json';
+import { count, drain, drop, filterMove, gravMove, parseRows, settleRoll, solveFilt, solveGrav, squareBoard, startOf, turnGrid, type Grav } from './engine';
 import FILT_GRAND from './filt-grand.json';
 import FILT from './filt.json';
 import GRAV_GRAND from './grav-grand.json';
@@ -91,5 +93,46 @@ describe('filtre', () => {
 		for (const lv of FILT.slice(0, 8)) expect(solveFilt(parseRows(lv.rows))!.par).toBe(lv.par);
 		expect(FILT_GRAND).toHaveLength(24);
 		for (const p of FILT_GRAND) expect(count(replay(p.rows, p.sol, filterMove).g)).toBe(0);
+	});
+});
+
+describe('billes', () => {
+	it('rolls a marble off a cube edge, left first, and keeps it on the grille', () => {
+		// . b .     the marble b sits on the cube a: it rolls down to the left; the c marble on the floor stays.
+		// . a c
+		const b = parseRows(['.b.', '.ac']);
+		const g = b.cells.slice();
+		expect(settleRoll(g, 3, 2, 1 << 0)).toBe(true);
+		expect(Array.from(g)).toEqual([-1, -1, -1, 0, 1, 2]);
+	});
+
+	it('rolls right when the left is closed, and a cube does not roll', () => {
+		const b = parseRows(['.b.', 'ca.']);
+		const g = b.cells.slice();
+		settleRoll(g, 3, 2, 1 << 0);
+		expect(Array.from(g)).toEqual([-1, -1, -1, 1, 2, 0]);
+		const h = b.cells.slice();
+		expect(settleRoll(h, 3, 2, 0)).toBe(false);
+	});
+
+	it('ships pars with one marble colour, proven for the first ones, and a solution for each picture', () => {
+		const play = (lv: { rows: string[]; sol: string; marb: string }) => {
+			const b = squareBoard(parseRows(lv.rows));
+			let s = startOf(b, 1 << b.chars.indexOf(lv.marb));
+			for (const m of lv.sol) s = filterMove(s, m === '<' || m === '>' ? null : b.chars.indexOf(m), m === '<' ? -1 : m === '>' ? 1 : 0)!;
+			return { b, s };
+		};
+		expect(BILLES).toHaveLength(20);
+		for (const lv of BILLES) {
+			expect(count(play(lv).s.g)).toBe(0);
+			expect(lv.sol).toHaveLength(lv.par);
+			expect(lv.par).toBeLessThanOrEqual(lv.greedy);
+		}
+		for (const lv of BILLES.slice(0, 8)) {
+			const b = squareBoard(parseRows(lv.rows));
+			expect(solveFilt(b, 3_000_000, 1 << b.chars.indexOf(lv.marb))!.par).toBe(lv.par);
+		}
+		expect(BILLES_GRAND).toHaveLength(24);
+		for (const p of BILLES_GRAND) expect(count(play(p).s.g)).toBe(0);
 	});
 });

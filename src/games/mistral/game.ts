@@ -1,8 +1,10 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { after, colorsPresent, count, drain, drop, parseRows, play, roll, settle, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
+import { after, colorsPresent, count, drain, drop, parseRows, play, roll, settleRoll, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
 import { bigLevels } from './big';
+import BILLES_GRAND from './billes-grand.json';
+import BILLES_LEVELS from './billes.json';
 import FILT_GRAND from './filt-grand.json';
 import FILT_LEVELS from './filt.json';
 import GRAV_GRAND from './grav-grand.json';
@@ -24,13 +26,22 @@ const TOUR = RULE === 'tour';
 /** Gravité and Filtre share their play: taps, quarter turns, the square frame and the tray. */
 const GRAVITE = RULE === 'gravite' || RULE === 'filtre';
 const FILTRE = RULE === 'filtre';
+// &billes: Filtre with one colour made of marbles, which roll off a cube's edge.
+const BILLES = FILTRE && typeof location !== 'undefined' && new URLSearchParams(location.search).has('billes');
 const FILT_NOTE = 'Filtre (test) : tout tombe, comme un tas. Le bas du cadre est une grille : seule la couleur choisie la traverse et tombe dans le bac, là où elle touche la grille ; le reste s’y pose. Touchez une couleur pour la choisir ; tournez le cadre d’un quart de tour (← →) : tout retombe vers le nouveau bas. Chaque toucher et chaque tour compte un coup.';
 const GRAV_NOTE = 'Gravité (test) : tout est collé. Touchez une couleur : elle seule se décolle et tombe par le bas du cadre, qui est ouvert, ou se pose sur ce qui la retient. Tournez le cadre d’un quart de tour (← →) : la couleur décollée coule vers le nouveau bas. Toucher une autre couleur recolle la précédente. Chaque toucher et chaque tour compte un coup. Ce qui tombe remplit le bac.';
 const TOUR_NOTE = 'Tour complet (test) : le cadre bascule d’un quart de tour du côté choisi. La couleur choisie glisse et tombe de ce côté, puis le reste retombe sur le nouveau sol. On peut basculer même si rien ne tombe : ça compte un coup.';
+const BILLES_NOTE = ' Les billes (rondes) roulent : posées sur le bord d’un cube, elles descendent en diagonale, à gauche d’abord, sinon à droite. Les cubes s’empilent.';
+const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+// &sansbac: Gravité and Filtre without the tray; what falls leaves the screen.
+const NOBAC = GRAVITE && params.has('sansbac');
+// ?test: a panel to switch rule, marbles, tray and board on the same level; the choices are kept in this browser.
+const TEST = params.has('test');
+const TEST_KEY = 'mistral:test';
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
-const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
-const LEVELS: (Level & { bound?: number })[] = FILTRE ? (GRAND ? FILT_GRAND : FILT_LEVELS) : GRAVITE ? (GRAND ? GRAV_GRAND : GRAV_LEVELS) : TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
+const STORE = `mistral:v2:${RULE}${BILLES ? ':billes' : ''}${GRAND ? ':grand' : ''}`;
+const LEVELS: (Level & { bound?: number; marb?: string })[] = BILLES ? (GRAND ? BILLES_GRAND : BILLES_LEVELS) : FILTRE ? (GRAND ? FILT_GRAND : FILT_LEVELS) : GRAVITE ? (GRAND ? GRAV_GRAND : GRAV_LEVELS) : TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
 
 /** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
@@ -100,6 +111,44 @@ interface Dropper {
 	v: number;
 	to: number | null;
 	col: number;
+	/** Start and end, in px: a marble that rolls slides sideways as it falls. */
+	x0: number;
+	y0: number;
+	tx: number;
+	ty: number;
+}
+
+interface TestPrefs {
+	regle: string;
+	grand: boolean;
+	billes: boolean;
+	bac: boolean;
+	niveau: number;
+}
+
+function readTest(): TestPrefs | null {
+	try {
+		return JSON.parse(localStorage.getItem(TEST_KEY) ?? 'null') as TestPrefs | null;
+	} catch {
+		return null;
+	}
+}
+
+function writeTest(p: TestPrefs): void {
+	try {
+		localStorage.setItem(TEST_KEY, JSON.stringify(p));
+	} catch {
+		/* private mode */
+	}
+}
+
+function testUrl(p: TestPrefs): string {
+	const q = ['test', `regle=${p.regle}`];
+	if (p.grand) q.push('grand');
+	if (p.billes && p.regle === 'filtre') q.push('billes');
+	if (!p.bac) q.push('sansbac');
+	if (p.niveau >= 0) q.push(`niveau=${p.niveau + 1}`);
+	return `${location.pathname}?${q.join('&')}`;
 }
 
 function load(): Saved {
@@ -164,29 +213,39 @@ function cubeFill(hex: string, id: number): string {
 /** Under this cube size (32-cube pictures on a phone) moving cubes are drawn in batches: one path per fill and no
  *  light strips (a pixel wide there), so a thousand of them cost a few dozen fills a frame, not three thousand. */
 const BATCH_BELOW = 14;
+/** Filtre with marbles: 1 for the ids drawn round. */
+let roundId = new Uint8Array(0);
 const batch = new Map<string, number[]>();
 /** The outline of a fill's cubes, as drawCube gives very light ones (and very dark ones in dark mode). */
 const batchEdge = new Map<string, string>();
 
 function batchCube(hex: string, id: number, dark: boolean, x: number, y: number, rot: number): void {
 	const fill = cubeFill(hex, id);
-	let a = batch.get(fill);
+	const key = roundId[id] ? `o${fill}` : fill;
+	let a = batch.get(key);
 	if (!a) {
-		batch.set(fill, (a = []));
+		batch.set(key, (a = []));
 		const l = lum(hex);
-		batchEdge.set(fill, l > 0.8 ? 'rgba(70,58,44,0.35)' : dark && l < 0.3 ? 'rgba(255,255,255,0.16)' : '');
+		batchEdge.set(key, l > 0.8 ? 'rgba(70,58,44,0.35)' : dark && l < 0.3 ? 'rgba(255,255,255,0.16)' : '');
 	}
 	a.push(x, y, rot);
 }
 
 function flushCubes(ctx: CanvasRenderingContext2D, s: number): void {
 	const h = (s - (s < 10 ? 0 : Math.max(1, s * 0.08))) / 2;
-	for (const [fill, a] of batch) {
+	for (const [key, a] of batch) {
 		if (!a.length) continue;
+		const round = key[0] === 'o';
+		const fill = round ? key.slice(1) : key;
 		ctx.beginPath();
 		for (let i = 0; i < a.length; i += 3) {
 			const x = a[i];
 			const y = a[i + 1];
+			if (round) {
+				ctx.moveTo(x + h, y);
+				ctx.arc(x, y, h, 0, Math.PI * 2);
+				continue;
+			}
 			if (!a[i + 2]) {
 				ctx.rect(x - h, y - h, 2 * h, 2 * h);
 				continue;
@@ -201,7 +260,7 @@ function flushCubes(ctx: CanvasRenderingContext2D, s: number): void {
 		}
 		ctx.fillStyle = fill;
 		ctx.fill();
-		const edge = batchEdge.get(fill);
+		const edge = batchEdge.get(key);
 		if (edge) {
 			ctx.strokeStyle = edge;
 			ctx.lineWidth = 1;
@@ -211,12 +270,44 @@ function flushCubes(ctx: CanvasRenderingContext2D, s: number): void {
 	}
 }
 
+/** A marble of diameter d: a ball with a highlight up left, lit the same in every turn of the board. */
+function drawMarble(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: number, hex: string, dark: boolean, id: number, ring: boolean): void {
+	const r = d / 2;
+	ctx.beginPath();
+	ctx.arc(cx, cy, r, 0, Math.PI * 2);
+	ctx.fillStyle = cubeFill(hex, id);
+	ctx.fill();
+	if (d > 8) {
+		ctx.fillStyle = 'rgba(0,0,0,0.14)';
+		ctx.beginPath();
+		ctx.arc(cx, cy, r, 0.15 * Math.PI, 0.85 * Math.PI);
+		ctx.arc(cx, cy - r * 0.25, r * 0.8, 0.85 * Math.PI, 0.15 * Math.PI, true);
+		ctx.fill();
+		ctx.fillStyle = 'rgba(255,255,255,0.45)';
+		ctx.beginPath();
+		ctx.ellipse(cx - r * 0.32, cy - r * 0.36, r * 0.28, r * 0.18, -0.6, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	const l = lum(hex);
+	if (l > 0.8 || (dark && l < 0.3) || ring) {
+		ctx.strokeStyle = ring ? (dark ? 'rgba(255,250,240,0.85)' : 'rgba(38,34,29,0.75)') : l > 0.8 ? 'rgba(70,58,44,0.35)' : 'rgba(255,255,255,0.16)';
+		ctx.lineWidth = ring ? 2 : 1;
+		ctx.beginPath();
+		ctx.arc(cx, cy, ring ? r + 1 : r - 0.5, 0, Math.PI * 2);
+		ctx.stroke();
+	}
+}
+
 /** One cube centred on (cx, cy), side s. */
 function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, hex: string, dark: boolean, id: number, rot = 0, ring = false): void {
 	// Small cubes touch: a pixel of gap is a fifth of a 5 px cube, and the picture turns into a grid.
 	const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
 	const sz = s - gap;
 	const r = Math.min(4, sz * 0.14);
+	if (roundId[id]) {
+		drawMarble(ctx, cx, cy, sz, hex, dark, id, ring);
+		return;
+	}
 	ctx.save();
 	ctx.translate(cx, cy);
 	if (rot) ctx.rotate(rot);
@@ -296,7 +387,7 @@ export function start(root: HTMLElement): void {
 	const solNext = $<HTMLButtonElement>('.ms-sol-next');
 	const trayEl = $<HTMLCanvasElement>('.ms-tray');
 	const tctx = trayEl.getContext('2d')!;
-	trayEl.hidden = !GRAVITE;
+	trayEl.hidden = !GRAVITE || NOBAC;
 
 	const saved = load();
 	sfx.on = !saved.mute;
@@ -313,6 +404,8 @@ export function start(root: HTMLElement): void {
 	let hist: { cells: Int8Array; ids: Int16Array; chain: number; W: number; H: number; loose?: number; tray?: string[][] }[] = [];
 	/** Gravité: the loose colours (a bit each), the board turning, the cubes falling and the tray's columns, bottom up. */
 	let loose = 0;
+	/** Filtre with marbles: the colours made of marbles, a bit each. */
+	let marb = 0;
 	let gturn: { t: number; d: Dir; g0: Int8Array; ids0: Int16Array; then: () => void } | null = null;
 	let drops: Dropper[] = [];
 	const moving = new Set<number>();
@@ -401,6 +494,11 @@ export function start(root: HTMLElement): void {
 		ids = new Int16Array(cells.length).map((_, i) => (cells[i] >= 0 ? i : -1));
 		idC = cells.slice();
 		idColor = Array.from(cells, (c) => (c >= 0 ? PALETTE[chars[c]][0] : ''));
+		const m = LEVELS[li].marb;
+		marb = BILLES && m ? 1 << chars.indexOf(m) : 0;
+		roundId = Uint8Array.from(idC, (c) => (c >= 0 && (marb >> c) & 1 ? 1 : 0));
+		// Marbles on an edge have already rolled: the level opens on a resting heap.
+		if (marb) settleRoll(cells, W, H, marb, ids);
 		hist = [];
 		bestChain = 0;
 		closeSolution();
@@ -429,6 +527,7 @@ export function start(root: HTMLElement): void {
 		const u = new URL(location.href);
 		if (n === null) u.searchParams.delete('niveau');
 		else u.searchParams.set('niveau', String(n));
+		if (TEST) testLevel(n === null ? -1 : n - 1);
 		try {
 			history.replaceState(history.state, '', u);
 		} catch {
@@ -464,8 +563,8 @@ export function start(root: HTMLElement): void {
 			if (!loose) return 0;
 			const t = turnGrid(cells, W, H, d);
 			if (!FILTRE) return drop(t, W, H, loose)?.gone ?? 0;
-			settle(t, W, H);
-			return drain(t, W, H, 31 - Math.clz32(loose)).gone;
+			settleRoll(t, W, H, marb);
+			return drain(t, W, H, 31 - Math.clz32(loose), undefined, marb).gone;
 		}
 		if (sel < 0 || won) return -1;
 		if (TOUR) return rolling ? -1 : roll(cells, W, H, sel, d).step.gone;
@@ -486,9 +585,9 @@ export function start(root: HTMLElement): void {
 		chars.forEach((ch, c) => {
 			if (!pr[c]) return;
 			const b = document.createElement('button');
-			b.className = 'ms-chip';
+			b.className = (marb >> c) & 1 ? 'ms-chip ms-chip-bille' : 'ms-chip';
 			b.style.background = PALETTE[ch][0];
-			b.setAttribute('aria-label', `Couleur ${PALETTE[ch][1]}`);
+			b.setAttribute('aria-label', `${(marb >> c) & 1 ? 'Billes' : 'Couleur'} ${PALETTE[ch][1]}`);
 			b.setAttribute('aria-pressed', String(c === sel));
 			b.dataset.c = String(c);
 			b.addEventListener('click', () => select(c));
@@ -827,10 +926,10 @@ export function start(root: HTMLElement): void {
 		const before = ids;
 		const g = cells.slice();
 		const nid = ids.slice();
-		const st = FILTRE ? drain(g, W, H, c, nid) : drop(g, W, H, loose, nid);
+		const st = FILTRE ? drain(g, W, H, c, nid, marb) : drop(g, W, H, loose, nid);
 		cells = g;
 		ids = nid;
-		if (FILTRE) say(st?.gone ? `Seule la couleur ${PALETTE[chars[c]][1]} passe la grille : ${st.gone} cube${st.gone > 1 ? 's' : ''} dans le bac.` : `Couleur ${PALETTE[chars[c]][1]} choisie, mais elle ne touche pas la grille.`);
+		if (FILTRE) say(st?.gone ? `Seule la couleur ${PALETTE[chars[c]][1]} passe la grille : ${st.gone} ${(marb >> c) & 1 ? 'bille' : 'cube'}${st.gone > 1 ? 's' : ''} ${NOBAC ? `tombé${st.gone > 1 ? 's' : ''}` : 'dans le bac'}.` : `Couleur ${PALETTE[chars[c]][1]} choisie, mais elle ne touche pas la grille.`);
 		else say(st?.gone ? `Couleur ${PALETTE[chars[c]][1]} décollée : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : `Couleur ${PALETTE[chars[c]][1]} décollée, mais rien ne peut tomber par ce bas-là.`);
 		startDrops(before, st);
 		drawTray();
@@ -852,8 +951,8 @@ export function start(root: HTMLElement): void {
 		const idsT = turnGrid(ids, W, H, d);
 		const g = gT.slice();
 		const nid = idsT.slice();
-		if (FILTRE) settle(g, W, H, nid);
-		const st = !loose ? null : FILTRE ? drain(g, W, H, 31 - Math.clz32(loose), nid) : drop(g, W, H, loose, nid);
+		if (FILTRE) settleRoll(g, W, H, marb, nid);
+		const st = !loose ? null : FILTRE ? drain(g, W, H, 31 - Math.clz32(loose), nid, marb) : drop(g, W, H, loose, nid);
 		cells = g;
 		ids = nid;
 		say(st?.gone ? `Tourné : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : loose ? 'Tourné : rien ne tombe de ce côté.' : 'Tourné. Touchez une couleur pour la décoller.');
@@ -873,11 +972,17 @@ export function start(root: HTMLElement): void {
 	function startDrops(before: Int16Array, st: Step | null): void {
 		if (st) {
 			const now = cellsOf(ids);
+			// Where each cube left through the grille: a marble may roll to another column first.
+			const out = new Map(st.exits.map((e) => [e.id, e.from % W]));
 			for (const [id, i] of cellsOf(before)) {
 				const to = now.get(id);
 				if (to === i) continue;
 				const x = i % W;
-				drops.push({ id, x: (x + 0.5) * s, y: (((i / W) | 0) + 0.5) * s, v: 0, to: to === undefined ? null : (((to / W) | 0) + 0.5) * s, col: x });
+				const x0 = (x + 0.5) * s;
+				const y0 = (((i / W) | 0) + 0.5) * s;
+				const col = to === undefined ? (out.get(id) ?? x) : to % W;
+				const ty = to === undefined ? cssH - s / 2 : (((to / W) | 0) + 0.5) * s;
+				drops.push({ id, x: x0, y: y0, v: 0, to: to === undefined ? null : ty, col, x0, y0, tx: (col + 0.5) * s, ty });
 				if (to !== undefined) moving.add(id);
 			}
 			if (st.gone) {
@@ -911,11 +1016,13 @@ export function start(root: HTMLElement): void {
 		drops = drops.filter((k) => {
 			k.v += DROP_PX * dt;
 			k.y += k.v * dt;
+			if (k.tx !== k.x0) k.x = k.x0 + (k.tx - k.x0) * Math.min(1, (k.y - k.y0) / Math.max(1, k.ty - k.y0));
 			if (k.to !== null) {
 				if (k.y < k.to) return true;
 				moving.delete(k.id);
 				return false;
 			}
+			if (NOBAC) return k.y < window.innerHeight - canvas.getBoundingClientRect().top + s;
 			if (k.y < tr + trayH - 2 - (tray[k.col].length + 0.5) * lh) return true;
 			tray[k.col].push(cubeFill(idColor[k.id], k.id));
 			return false;
@@ -937,7 +1044,7 @@ export function start(root: HTMLElement): void {
 	}
 
 	function drawTray(): void {
-		if (!GRAVITE) return;
+		if (!GRAVITE || NOBAC) return;
 		tctx.clearRect(0, 0, cssW, trayH);
 		if (FILTRE) {
 			const pass = loose ? PALETTE[chars[31 - Math.clz32(loose)]][0] : 'rgba(90,80,70,0.6)';
@@ -1200,7 +1307,7 @@ export function start(root: HTMLElement): void {
 		canvas.width = Math.round(cssW * dpr);
 		canvas.height = Math.round(cssH * dpr);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		if (GRAVITE) {
+		if (GRAVITE && !NOBAC) {
 			trayH = Math.max(72, Math.round(GRAND ? cssW * 0.34 : s * 3));
 			trayEl.style.width = `${cssW}px`;
 			trayEl.style.height = `${trayH}px`;
@@ -1441,7 +1548,7 @@ export function start(root: HTMLElement): void {
 		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
 	if (GRAND) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
-	$('.ms-rule-note').textContent = FILTRE ? FILT_NOTE : GRAVITE ? GRAV_NOTE : TOUR ? TOUR_NOTE : RULES[rule];
+	$('.ms-rule-note').textContent = BILLES ? FILT_NOTE + BILLES_NOTE : FILTRE ? FILT_NOTE : GRAVITE ? GRAV_NOTE : TOUR ? TOUR_NOTE : RULES[rule];
 	renderList();
 	window.addEventListener('storage', (e) => {
 		if (e.key !== STORE) return;
@@ -1450,6 +1557,71 @@ export function start(root: HTMLElement): void {
 	});
 	const q = levelParam(location.search, LEVELS.length);
 	if (q >= 0) open(q);
+	if (TEST) setupTest();
+
+	// ---------- ?test: one panel for every variant ----------
+	function setupTest(): void {
+		const q = new URLSearchParams(location.search);
+		const saved = readTest();
+		// Only ?test: open the variant chosen last time.
+		if ([...q.keys()].length === 1 && saved) {
+			location.replace(testUrl(saved));
+			return;
+		}
+		const cur: TestPrefs = { regle: RULE, grand: GRAND, billes: BILLES, bac: !NOBAC, niveau: levelParam(location.search, LEVELS.length) };
+		writeTest(cur);
+		const panel = $<HTMLDetailsElement>('.ms-test');
+		panel.hidden = false;
+		try {
+			panel.open = localStorage.getItem(`${TEST_KEY}:open`) !== '0';
+			panel.addEventListener('toggle', () => localStorage.setItem(`${TEST_KEY}:open`, panel.open ? '1' : '0'));
+		} catch {
+			panel.open = true;
+		}
+		const go = (p: Partial<TestPrefs>) => {
+			const next = { ...cur, ...p };
+			writeTest(next);
+			location.assign(testUrl(next));
+		};
+		panel.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => {
+			const k = b.dataset.k as 'regle' | 'grand' | 'billes' | 'bac';
+			const v = b.dataset.v!;
+			const on = k === 'regle' ? cur.regle === v : String(cur[k]) === v;
+			b.setAttribute('aria-pressed', String(on));
+			if (k === 'billes') b.disabled = !FILTRE;
+			if (k === 'bac') b.disabled = !GRAVITE;
+			b.addEventListener('click', () => {
+				if (!on) go(k === 'regle' ? { regle: v } : { [k]: v === 'true' });
+			});
+		});
+		const pick = $<HTMLSelectElement>('.ms-test-level');
+		pick.add(new Option('— la liste des niveaux —', '-1'));
+		LEVELS.forEach((lv, i) => pick.add(new Option(`${i + 1} · ${lv.title}`, String(i))));
+		pick.value = String(cur.niveau);
+		pick.addEventListener('change', () => {
+			const n = Number(pick.value);
+			if (n < 0) showList();
+			else open(n);
+		});
+		$('.ms-test-undo').addEventListener('click', () => !playView.hidden && undo());
+		$('.ms-test-restart').addEventListener('click', () => !playView.hidden && restart());
+		$('.ms-test-sol').addEventListener('click', () => !playView.hidden && openSolution());
+		testLevel(cur.niveau);
+	}
+
+	/** The level shown changed: the panel's picker, its par line and the kept choice follow. */
+	function testLevel(n: number): void {
+		const pick = root.querySelector<HTMLSelectElement>('.ms-test-level');
+		if (!pick) return;
+		pick.value = String(n);
+		const lv = LEVELS[n];
+		$('.ms-test-par').textContent = !lv
+			? 'Choisissez un niveau.'
+			: `Par ${lv.par}${lv.bound !== undefined ? ' (meilleure trouvée)' : ''} · glouton ${lv.greedy ?? 'non mesuré'}${lv.bound !== undefined ? ` · plancher ${lv.bound}` : ''}${lv.marb ? ` · billes : ${PALETTE[lv.marb][1]}` : ''}`;
+		const t = readTest();
+		if (t) writeTest({ ...t, niveau: n });
+	}
+
 	// Back or forward within the page (an anchor in between) brings another ?niveau=: show that one.
 	window.addEventListener('popstate', () => {
 		const n = levelParam(location.search, LEVELS.length);
