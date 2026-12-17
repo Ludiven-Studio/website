@@ -1,6 +1,6 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
-	abandoner, againLines, ALONE_MS, applied, askedSessions, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, MAX_ASKED, parseTally,
+	abandoner, abandonLifted, againLines, ALONE_MS, applied, askedSessions, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, MAX_ASKED, parseTally,
 	resultFor, results, ruling, seeded, seeds, STALE_MS, type Tally,
 } from './ratedMatch.ts';
 
@@ -204,3 +204,19 @@ Deno.test('in doubt, a word said alone ten minutes before the other rules, as a 
 	assertEquals(disputed(m), true);
 });
 
+Deno.test('a late word saying its own connection failed lifts the abandon; the match stays lost (M32)', () => {
+	const m = match();
+	m.one.word = 'won';
+	m.one.how = 'gone';
+	m.one.wordAt = 0;
+	assertEquals(abandoner(m, 'aaaaaaaa'), 'bbbbbbbb', 'silent ten minutes while the other saw them go: an abandon');
+	assertEquals(abandonLifted(m, 'bbbbbbbb'), false, 'no word of theirs yet');
+	m.two!.word = 'lost';
+	m.two!.how = 'cut';
+	m.two!.wordAt = 15 * 60_000;
+	assertEquals(abandonLifted(m, 'bbbbbbbb'), true, 'their own connection failed: no abandon');
+	assertEquals(ruling(m, 15 * 60_000), 'aaaaaaaa', 'the match stays lost');
+	m.two!.how = 'left';
+	assertEquals(abandonLifted(m, 'bbbbbbbb'), false, 'left: the abandon stays');
+	assertEquals(abandonLifted(m, null), false, 'no abandon kept');
+});

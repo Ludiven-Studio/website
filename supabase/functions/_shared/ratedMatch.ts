@@ -220,6 +220,16 @@ export function abandoner(m: Match, winner: string | null): string | null {
 	return !loser.word && stayer.how === 'gone' ? loser.player : null;
 }
 
+/**
+ * Whether the abandon a ruled match keeps goes once its abandoner's own word, come late, is in `m`: it says their own
+ * connection failed, which is no abandon (Pétanque Game's docs/classement-fins.md M32; Raphaël, 17/12). The match stays
+ * lost, and the coins the other was owed stay theirs.
+ */
+export function abandonLifted(m: Match, abandonedBy: string | null): boolean {
+	const s = [m.one, m.two].find((x) => x !== null && x.player === abandonedBy);
+	return !!s && s.how === 'cut';
+}
+
 /** The sessions a phone asks the ruling of: those that read as sessions, each once, MAX_ASKED at most. */
 export function askedSessions(v: unknown): string[] {
 	return Array.isArray(v) ? [...new Set(v.filter(isSession))].slice(0, MAX_ASKED) : [];

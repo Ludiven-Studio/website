@@ -50,7 +50,7 @@ import {
 	adminAuth, ERASE_DELAY_S, ERASE_PER_CALL, ERASE_PER_SWEEP, eraseCalls, eraseOne, erasedBy, type EraseStep, sameSecret,
 } from '../_shared/accountErase.ts';
 import {
-	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, askedSessions, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
+	ABANDON_WINDOW_MS, abandoner, abandonLifted, AGAIN_MS, againLines, ALONE_MS, askedSessions, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
 	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, resultFor, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
 } from '../_shared/ratedMatch.ts';
 
@@ -406,6 +406,13 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 		must(await db.from('rated_matches').update({ [column]: b.word, [column + '_at']: at, [one ? 'one_how' : 'two_how']: b.how ?? null })
 			.eq('session', b.session)
 			.is(column, null), 'word');
+	}
+	// An abandon counted while its player was silent goes once their late word says their own connection failed (M32).
+	if (r.ruled_at && r.abandoned_by === player) {
+		const late = await readMatch(b.session);
+		if (late && abandonLifted(matchOf(late), late.abandoned_by)) {
+			must(await db.from('rated_matches').update({ abandoned_by: null }).eq('session', b.session).eq('abandoned_by', player), 'lift');
+		}
 	}
 	// A word on a match ruled already: its phone wrote its own figure as it said it, written over a while later.
 	if (r.ruled_at) await again(r.mode, [{ player, rating: null, nick: one ? r.one_nick : r.two_nick }], now);
