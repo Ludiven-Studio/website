@@ -220,3 +220,17 @@ Deno.test('a late word saying its own connection failed lifts the abandon; the m
 	assertEquals(abandonLifted(m, 'bbbbbbbb'), false, 'left: the abandon stays');
 	assertEquals(abandonLifted(m, null), false, 'no abandon kept');
 });
+
+Deno.test('both leaving: nobody wins and nobody is counted as abandoning (M06; Raphaël, 17/12)', () => {
+	const m = match();
+	m.one.word = 'lost';
+	m.one.how = 'left';
+	m.one.wordAt = 0;
+	m.two!.word = 'lost';
+	m.two!.how = 'left';
+	m.two!.wordAt = 9_000;
+	assertEquals(ruling(m, 10_000), null, 'nobody');
+	assertEquals(abandoner(m, null), null, 'no abandon');
+	m.two!.wordAt = ALONE_MS + 1;
+	assertEquals(ruling(m, ALONE_MS + 2), 'bbbbbbbb', 'the second ten minutes late: the first, alone that long, rules (M37)');
+});
