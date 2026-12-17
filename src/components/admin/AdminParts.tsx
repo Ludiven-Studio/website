@@ -95,7 +95,7 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 					let y = H;
 					return (
 						<g key={d} className={[partial && i === last ? 'ak-partial' : '', pick === i ? 'is-pick' : ''].join(' ').trim() || undefined}
-							onClick={() => setPick(pick === i ? null : i)} onMouseEnter={() => setPick(i)}>
+							onClick={() => setPick(i)} onMouseEnter={() => setPick(i)}>
 							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ` (${partialNote})` : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${s.label} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
 							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
 							{series.map((s) => {

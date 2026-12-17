@@ -93,6 +93,8 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-pick { margin: 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .ak-pick i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; margin-right: 0.25rem; vertical-align: baseline; }
 .ak-days figcaption { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.75rem; color: var(--sc-muted); }
+/* A date never breaks; the legend between them wraps instead. */
+.ak-days figcaption > span:not(.ak-legend) { white-space: nowrap; }
 .ak-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; justify-content: center; }
 .ak-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
 .ak-legend i, .ak-app i, .ak-appcard h2 i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--app, currentColor); flex: none; }
