@@ -4864,3 +4864,20 @@
 - 11:16 : Build complet OK sur la branche remise sur main (astro check 0 erreur, 279 pages, precache 467, liens OK).
 - 11:16 : commité et poussé sur le feu vert de Raphaël relayé par le Producer (« ok », 17/12 vers 11:20) : mes 5 pages
   et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-16 — Pétanque Game : version.json pour la sortie de la 1.0.32 (branche pg-version-1032) (session PetanqueGame)
+- Statut : en cours (2026-12-16T22:21+01:00). Demande de l'utilisateur : Producer : préparer le version.json du jour de
+  la sortie (latest 1.0.32 et online_min 1.0.32 sur les deux plateformes, le reste inchangé) sur une branche ; pousser
+  seulement sur la phrase de Raphaël
+- Réservations actives : `public/jeux/petanque/version.json` (worktree pg-version-1032).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:22 : commité sur la branche pg-version-1032 et poussé (branche seulement) : latest et online_min 1.0.32 sur les
+  deux plateformes, le reste inchangé ; main sur la phrase de Raphaël, une fois la 1.0.32 publiée sur les deux stores
+- 11:17 : 17/12 : feu vert de Raphaël relayé par le Producer (« ok », vers 11:20) ; 1.0.32 sur les deux fiches
+  publiques (Play, et l'App Store depuis 11:17) ; remise sur main (version.json inchangé sur main depuis) ; matchmaking
+  déjà « server », presence « lobby », pas d'online_open ; lancement du build complet (écrit dist/, .astro/,
+  public/vendor/) dans le worktree pg-version-1032…
+- 11:20 : npm ci puis build complet OK sur la branche remise sur main (astro check 0 erreur, 279 pages, precache 467,
+  liens OK).
+- 11:20 : commité et poussé sur le feu vert de Raphaël relayé par le Producer (« ok », 17/12), la 1.0.32 visible sur
+  les deux fiches publiques : mon fichier et cette section seulement. Statut : terminé. Réservations libérées.
