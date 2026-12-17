@@ -4848,3 +4848,19 @@
   erreur, tests eclats 95/95, build complet OK, captures desk et téléphone. Attend le mot de Raphaël pour pousser.
 - 10:47 : poussé à la demande de Raphaël (« oui vas y ») : 3960b6d9, ?glisse=pousse. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-16 — Pétanque Game : politique, version 1.0.32 et fair-play des parties classées (branche pg-privacy-1032) (session PetanqueGame)
+- Statut : en cours (2026-12-16T22:14+01:00). Demande de l'utilisateur : Producer : renommer 1.0.31 en 1.0.32 et
+  ajouter le fair-play (abandons comptés, parties classées fermées un temps, 100 pièces au joueur resté seul), 5
+  langues, sur une branche ; pousser seulement sur la phrase de Raphaël
+- Réservations actives : `src/pages/petanque-game/confidentialite.astro`,
+  `src/pages/{en,es,de,it}/petanque-game/confidentialite.astro` (worktree pg-privacy-1032).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:18 : 5 pages : 1.0.31 renommé 1.0.32 partout (19/19/18/19/19), fair-play ajouté (liste des versions, sauvegarde,
+  classement, tableau, conservation) ; lancement de astro check
+- 11:14 : 17/12 : feu vert de Raphaël relayé par le Producer (« ok », 11:20) : politique 1.0.32 en ligne avant la
+  sortie ; remise sur main f7a2b7d6 (aucun conflit, main n'avait pas touché ces pages) ; lancement du build complet
+  (écrit dist/, .astro/, public/vendor/) dans le worktree pg-privacy-1032…
+- 11:16 : Build complet OK sur la branche remise sur main (astro check 0 erreur, 279 pages, precache 467, liens OK).
+- 11:16 : commité et poussé sur le feu vert de Raphaël relayé par le Producer (« ok », 17/12 vers 11:20) : mes 5 pages
+  et cette section seulement. Statut : terminé. Réservations libérées.
