@@ -350,64 +350,62 @@ export function lineReach(s: State, dir: Dir, line: number): number {
 }
 
 /**
- * The push rule (?glisse=pousse, a test, Raphaël 2026-12-17): the touched gem and the blocks touching it in a row ahead
- * of it move one cell, closing the empty cell ahead of them. `freed`: the cell left behind the touched gem gets a gem
- * from the stream. Against the wall, the touched gem's row (left, right) or column (up, down) turns one cell, its
- * empty cells first filled from the stream (`fillLine`), or only when it is already full. Rocks, frozen gems and
- * padlocked chests stop a push like a wall, and a line holding one never turns.
+ * The push rule (?glisse=pousse, a test, Raphaël 2026-12-17): the held gem moves along its row (left, right) or column
+ * (up, down), cell by cell, as far as the edge, and never leaves the board. Each cell it advances pushes the gems ahead
+ * of it, the line taken as a ring: the run of gems ahead, going on past the edge from the far end, moves one cell up to
+ * the first empty cell, so gaps ahead close first and a gem pushed off the edge comes back at the other end. The cell the
+ * held gem leaves is free, so the run can always end there. Rocks, frozen gems and padlocked chests are walls: a run
+ * reaching one cannot move, nor the held gem. On release, bursts resolve, then the moved line's empty cells fill.
  */
 export interface PushMove {
-	cell: number;
-	freed?: boolean;
-	fillLine?: boolean;
-	centre?: number; // gems dropped at the centre after the move: 1 unless set
+	cell: number; // where the held gem starts
+	steps: Dir[]; // one per cell it moved, all along one axis
 }
-
-/** A push's own move, before any burst: what it does, null when nothing can move. */
-export type PushKind = 'shift' | 'turn';
 
 const pushable = (b: Block | null): boolean => movable(b) && !(b!.kind === 'chest' && b!.lock);
 
-/** The line a push from `cell` toward dir runs along, from the wall it points to. */
-const pushLine = (dir: Dir, cell: number): number[] => lines(dir)[dir === 'left' || dir === 'right' ? rc(cell)[0] : rc(cell)[1]];
+/** The row (left, right) or column (up, down) through `cell`, in board order. */
+export const pushLine = (dir: Dir, cell: number): number[] => {
+	const [r, c] = rc(cell);
+	return Array.from({ length: N }, (_, k) => (dir === 'left' || dir === 'right' ? at(r, k) : at(k, c)));
+};
 
-/** What a push would do: shift (a gap ahead), turn (the wall ahead, the line able to turn), or null. */
-export function pushKind(s: State, dir: Dir, move: PushMove): PushKind | null {
-	if (!pushable(s.cells[move.cell])) return null;
-	const line = pushLine(dir, move.cell);
-	let k = line.indexOf(move.cell) - 1; // the line runs from the wall: ahead is down the index
-	while (k >= 0 && pushable(s.cells[line[k]])) k--;
-	if (k >= 0) return s.cells[line[k]] ? null : 'shift';
-	if (line.some((i) => s.cells[i] && !pushable(s.cells[i]))) return null;
-	return move.fillLine || line.every((i) => s.cells[i]) ? 'turn' : null;
+/** One cell of a push: the held gem at `held` moves one cell toward dir, pushing the run ahead. The cell it reaches, or
+ * -1 when it cannot move (at the edge, or a wall ahead). */
+export function pushStep(s: State, held: number, dir: Dir): number {
+	if (!pushable(s.cells[held])) return -1;
+	const line = pushLine(dir, held);
+	const d = dir === 'right' || dir === 'down' ? 1 : -1;
+	const h = line.indexOf(held);
+	const next = h + d;
+	if (next < 0 || next >= N) return -1;
+	// The run ahead, round the ring, up to the first empty cell, or the held gem's own cell, free once it moves.
+	const run: number[] = [];
+	let k = next;
+	while (k !== h && s.cells[line[k]]) {
+		if (!pushable(s.cells[line[k]])) return -1;
+		run.push(k);
+		k = (k + d + N) % N;
+	}
+	const gem = s.cells[held];
+	for (let j = run.length - 1; j >= 0; j--) s.cells[line[(run[j] + d + N) % N]] = s.cells[line[run[j]]];
+	if (k !== h) s.cells[held] = null;
+	s.cells[line[next]] = gem;
+	return line[next];
 }
 
-/** Push: the move and the blocks it brought in, in order (the freed cell's, or the line's filled cells). Null when
- * nothing moves. */
-export function push(s: State, dir: Dir, move: PushMove): { kind: PushKind; ids: number[]; filled: boolean } | null {
-	const kind = pushKind(s, dir, move);
-	if (!kind) return null;
-	const line = pushLine(dir, move.cell);
-	const from = line.indexOf(move.cell);
-	const ids: number[] = [];
-	const bring = (i: number): void => {
-		const a = arrivalAt(s.cfg, s.arrivals++, fifthNow(s));
-		const b = block(s, a.kind, a.color);
-		s.cells[i] = b;
-		ids.push(b.id);
-	};
-	if (kind === 'shift') {
-		let gap = from - 1;
-		while (s.cells[line[gap]]) gap--;
-		for (let k = gap; k < from; k++) s.cells[line[k]] = s.cells[line[k + 1]];
-		s.cells[move.cell] = null;
-		if (move.freed) bring(move.cell);
-		return { kind, ids, filled: false };
+/** The held gem's cell after these steps from `cell`, and how many it could take; the steps it could not take are
+ * dropped. */
+export function pushAll(s: State, move: PushMove): { held: number; done: Dir[] } {
+	let held = move.cell;
+	const done: Dir[] = [];
+	for (const dir of move.steps) {
+		const to = pushStep(s, held, dir);
+		if (to < 0) continue;
+		held = to;
+		done.push(dir);
 	}
-	for (const i of line) if (!s.cells[i]) bring(i);
-	const was = line.map((i) => s.cells[i]);
-	line.forEach((i, k) => (s.cells[i] = was[(k + 1) % line.length]));
-	return { kind, ids, filled: ids.length > 0 };
+	return { held, done };
 }
 
 const isPush = (move: unknown): move is PushMove => !!move && !Array.isArray(move) && 'cell' in (move as object);
@@ -774,34 +772,18 @@ export function play(s: State, dir: Dir, move?: LineMove | LineSeg[] | PushMove)
 }
 
 
-/** A push (the push rule's test): the push, then every wave, nothing sliding after one, then the centre gems. A full
- * board is no loss: a push against the wall still turns a line. */
+/** A push (the push rule's test): the held gem's steps, then every wave, nothing sliding after one, then the moved
+ * line's empty cells from the stream, again while that makes a group. No other arrival, no wind. A full board is no
+ * loss: the held gem can always push. */
 function playPush(s: State, dir: Dir, move: PushMove): Step[] | null {
-	if (s.status !== 'playing' || outOfMoves(s)) return null;
+	if (s.status !== 'playing' || outOfMoves(s) || !move.steps.length) return null;
 	const before = snap(s);
-	const done = push(s, dir, move);
-	if (!done) return null;
+	pushAll(s, move);
+	if (s.cells.every((b, i) => b?.id === before[i]?.id)) return null;
 	s.moves++;
-	const steps: Step[] = [];
-	if (done.filled) {
-		// The line filled, then turned: the new gems are drawn where they came in, then the turn.
-		const turned = snap(s);
-		const line = pushLine(dir, move.cell);
-		const filled = before.slice();
-		line.forEach((i, k) => {
-			const b = turned[line[(k + line.length - 1) % line.length]];
-			if (!before[i]) filled[i] = b;
-		});
-		steps.push({ t: 'arrive', ids: done.ids, centre: -1, cells: filled });
-		steps.push({ t: 'slide', cells: turned });
-	} else {
-		const moved = snap(s);
-		const shifted = moved.map((b) => (b && done.ids.includes(b.id) ? null : b));
-		steps.push({ t: 'slide', cells: shifted });
-		if (done.ids.length) steps.push({ t: 'arrive', ids: done.ids, centre: -1, cells: moved });
-	}
+	const line = pushLine(move.steps[0], move.cell);
+	const steps: Step[] = [{ t: 'slide', cells: snap(s) }];
 	const won = (): boolean => s.cfg.goal > 0 && s.opened >= s.cfg.goal;
-	const centre: LineSeg[] = [{ dir, line: 0, steps: 0, fill: 'centre', centre: move.centre ?? 1 }];
 	let wave = 0;
 	for (let round = 0; round < MAX_ROUNDS && !won(); round++) {
 		let burstNow = false;
@@ -813,9 +795,16 @@ function playPush(s: State, dir: Dir, move: PushMove): Step[] | null {
 			if (won()) break;
 		}
 		if (won() || (round > 0 && !burstNow)) break;
-		const a = refill(s, dir, round === 0, centre);
-		if (!a.ids.length) break;
-		steps.push({ t: 'arrive', ids: a.ids, centre: a.centre, ...(a.mids.length > 1 ? { mids: a.mids } : {}), cells: snap(s) });
+		const ids: number[] = [];
+		for (const i of line) {
+			if (s.cells[i]) continue;
+			const a = arrivalAt(s.cfg, s.arrivals++, fifthNow(s));
+			const b = block(s, a.kind, a.color);
+			s.cells[i] = b;
+			ids.push(b.id);
+		}
+		if (!ids.length) break;
+		steps.push({ t: 'arrive', ids, centre: -1, cells: snap(s) });
 	}
 	if (won()) s.status = 'won';
 	else if (outOfMoves(s) && !canBreathe(s)) s.status = 'lost';

@@ -1,104 +1,139 @@
 import { describe, expect, it } from 'vitest';
-import { N, createGame, play, push, pushKind, type EclatsCfg, type State } from './engine';
+import { N, createGame, play, pushAll, pushStep, type EclatsCfg, type State } from './engine';
 
-// The push rule (?glisse=pousse): the touched gem and the blocks ahead of it move one cell into the gap ahead,
-// or against the wall its line turns.
-const board = (rows: string[]): State => {
-	const cfg: EclatsCfg = { seed: 7, fifth: 0, goal: 1, chests: 0, locked: 0, chestEvery: 0, rocks: 0, ice: 0, fill: 0, layout: rows.join('') };
+// The push rule (?glisse=pousse): the held gem moves along its line to the edge, cell by cell, pushing the gems ahead
+// round the line as a ring; on release bursts resolve and the moved line's empty cells fill.
+const board = (rows: string[], chestEvery = 0): State => {
+	const cfg: EclatsCfg = { seed: 7, fifth: 0, goal: 1, chests: 0, locked: 0, chestEvery, rocks: 0, ice: 0, fill: 0, layout: rows.join('') };
 	return createGame(cfg);
 };
-const row = (s: State, r: number): string => s.cells.slice(r * N, r * N + N).map((b) => (b ? (b.kind === 'rock' ? 'R' : b.kind === 'chest' ? 'C' : String(b.color)) : '.')).join('');
-const col = (s: State, c: number): string => Array.from({ length: N }, (_, r) => s.cells[r * N + c]).map((b) => (b ? String(b.color) : '.')).join('');
+const code = (b: State['cells'][number]): string => (b ? (b.kind === 'rock' ? 'R' : b.kind === 'chest' ? (b.lock ? 'L' : 'C') : String(b.color)) : '.');
+const row = (s: State, r: number): string => s.cells.slice(r * N, r * N + N).map(code).join('');
+const col = (s: State, c: number): string => Array.from({ length: N }, (_, r) => code(s.cells[r * N + c])).join('');
 const EMPTY = '.......';
+const CHEST = 'C......';
 const ids = (s: State, r: number): number[] => s.cells.slice(r * N, r * N + N).map((b) => b?.id ?? 0);
 
 describe('push move', () => {
-	it('the touched gem and the blocks ahead close the first gap, the rest stays', () => {
-		const s = board(['1.230.4', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
+	it('a push closes the first gap ahead, the rest of the line stays', () => {
+		const s = board(['1.230.4', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
 		const [a, , b, c] = ids(s, 0);
-		expect(pushKind(s, 'left', { cell: 3 })).toBe('shift');
-		push(s, 'left', { cell: 3 });
+		expect(pushStep(s, 3, 'left')).toBe(2);
 		expect(row(s, 0)).toBe('123.0.4');
 		expect(ids(s, 0).slice(0, 3)).toEqual([a, b, c]);
 	});
 
-	it('only the chain ahead moves, not what lies behind the touched gem', () => {
-		const s = board(['..12.34', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		push(s, 'left', { cell: 5 });
-		expect(row(s, 0)).toBe('..123.4');
+	it('the held gem moves alone into an empty cell', () => {
+		const s = board(['..1.2..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 2, 'right')).toBe(3);
+		expect(row(s, 0)).toBe('...12..');
 	});
 
-	it('the freed cell gets a gem from the stream', () => {
-		const s = board(['..12...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		const done = push(s, 'left', { cell: 3, freed: true })!;
-		expect(done.kind).toBe('shift');
-		expect(done.ids).toHaveLength(1);
-		expect(s.cells[3]?.id).toBe(done.ids[0]);
-		expect(row(s, 0)[1]).toBe('1');
-		expect(row(s, 0)[2]).toBe('2');
-		expect(s.arrivals).toBe(1);
+	it('a run against the edge comes back at the far end of the line', () => {
+		const s = board(['..01234', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const four = s.cells[6]!.id;
+		expect(pushStep(s, 2, 'right')).toBe(3);
+		expect(row(s, 0)).toBe('4..0123');
+		expect(s.cells[0]!.id).toBe(four);
 	});
 
-	it('against the wall, the line fills its gaps from the stream, then turns one cell', () => {
-		const s = board(['12.3...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		const [g1, g2] = ids(s, 0);
-		expect(pushKind(s, 'left', { cell: 1, fillLine: true })).toBe('turn');
-		const done = push(s, 'left', { cell: 1, fillLine: true })!;
-		expect(done.kind).toBe('turn');
-		expect(done.ids).toHaveLength(4);
-		expect(s.cells.slice(0, N).every((b) => b)).toBe(true);
-		expect(s.cells[0]?.id).toBe(g2);
-		expect(s.cells[N - 1]?.id).toBe(g1);
+	it('a full line turns round the held gem, whose old cell takes the last of the run', () => {
+		const s = board(['0123401', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 2, 'right')).toBe(3);
+		expect(row(s, 0)).toBe('1012340');
 	});
 
-	it('a full line turns without the fill', () => {
-		const s = board(['1234012', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		push(s, 'right', { cell: 6 });
-		expect(row(s, 0)).toBe('2123401');
+	it('the held gem stops at the edge and never wraps', () => {
+		const s = board(['......1', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 6, 'right')).toBe(-1);
+		expect(row(s, 0)).toBe('......1');
+		const { held, done } = pushAll(s, { cell: 6, steps: ['right', 'right'] });
+		expect(held).toBe(6);
+		expect(done).toEqual([]);
 	});
 
-	it('without the fill, a line with a gap does not turn', () => {
-		const s = board(['12.3...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		expect(pushKind(s, 'left', { cell: 1 })).toBeNull();
-		expect(push(s, 'left', { cell: 1 })).toBeNull();
-		expect(row(s, 0)).toBe('12.3...');
+	it('going back the other way pushes the other way', () => {
+		const s = board(['0..1...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		let { held } = pushAll(s, { cell: 3, steps: ['left', 'left', 'left'] });
+		expect(held).toBe(0);
+		expect(row(s, 0)).toBe('1.....0'); // the 0 pushed off the left edge came back at the right end
+		({ held } = pushAll(s, { cell: held, steps: ['right', 'right', 'right', 'right', 'right', 'right'] }));
+		expect(held).toBe(6);
+		expect(row(s, 0)).toBe('0.....1'); // pushed back the other way, round to the left end
 	});
 
-	it('a rock stops the chain like a wall, and its line never turns', () => {
-		const s = board(['.R12...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		expect(pushKind(s, 'left', { cell: 3, fillLine: true })).toBeNull();
-		const t = board(['12R....', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		expect(pushKind(t, 'left', { cell: 1, fillLine: true })).toBeNull();
+	it('a column moves the same way', () => {
+		const s = board(['1......', EMPTY, '2......', '3......', EMPTY, EMPTY, '......C']);
+		expect(pushStep(s, 2 * N, 'up')).toBe(N);
+		expect(col(s, 0)).toBe('12.3...');
 	});
 
-	it('a padlocked chest stops it too, a plain chest is pushed', () => {
-		const s = board(['.L1....', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		expect(pushKind(s, 'left', { cell: 2 })).toBeNull();
-		const t = board(['.C1....', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'L......']);
-		push(t, 'left', { cell: 2 });
-		expect(row(t, 0)).toBe('C1.....');
+	it('a rock, a frozen gem or a padlocked chest stops the run and the held gem', () => {
+		const s = board(['1.2R3..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 2, 'right')).toBe(-1);
+		expect(row(s, 0)).toBe('1.2R3..');
+		const t = board(['1.23L..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(t, 2, 'right')).toBe(-1);
+		const u = board(['.4..R..', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(u, 1, 'right')).toBe(2);
+		expect(pushStep(u, 2, 'right')).toBe(3);
+		expect(pushStep(u, 3, 'right')).toBe(-1);
+		const w = board(['.2...34', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		w.cells[0] = null;
+		w.cells[5]!.ice = true;
+		expect(pushStep(w, 1, 'right')).toBe(2);
+		expect(pushStep(w, 2, 'right')).toBe(3);
+		expect(pushStep(w, 3, 'right')).toBe(4);
+		expect(pushStep(w, 4, 'right')).toBe(-1);
 	});
 
-	it('a column pushes the same way', () => {
-		const s = board(['.1.....', '.2.....', EMPTY, '.3.....', EMPTY, EMPTY, 'C......']);
-		push(s, 'up', { cell: 3 * N + 1 });
-		expect(col(s, 1)).toBe('123....');
+	it('a gem cannot be held if it is fixed', () => {
+		const s = board(['..R....', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(pushStep(s, 2, 'right')).toBe(-1);
 	});
+});
 
-	it('play counts one move, and a full board is no loss', () => {
-		const s = board(['1234012', '3401234', '0123401', '2340123', '4012340', '1234012', '3401234']);
-		s.cfg.goal = 0;
-		const steps = play(s, 'right', { cell: 3, centre: 0 });
+describe('push on release', () => {
+	it('fills exactly the empty cells of the moved line, nothing elsewhere', () => {
+		const s = board(['0..1..2', EMPTY, '3.....4', EMPTY, EMPTY, EMPTY, CHEST]);
+		const others = s.cells.map((b, i) => (i < N ? null : b?.id ?? 0));
+		const steps = play(s, 'right', { cell: 3, steps: ['right'] })!;
 		expect(steps).not.toBeNull();
 		expect(s.moves).toBe(1);
-		expect(s.status).toBe('playing');
+		expect(row(s, 0).includes('.')).toBe(false);
+		expect(s.cells.map((b, i) => (i < N ? null : b?.id ?? 0))).toEqual(others);
+		const arrived = steps.flatMap((t) => (t.t === 'arrive' ? t.ids : []));
+		expect(arrived.length).toBeGreaterThanOrEqual(4);
+		for (const id of arrived) {
+			const at = s.cells.findIndex((b) => b?.id === id);
+			if (at >= 0) expect(at).toBeLessThan(N);
+		}
+		expect(steps.every((t) => t.t !== 'arrive' || t.centre === -1)).toBe(true);
 	});
 
-	it('the same push on the same seed brings the same gems', () => {
-		const a = board(['..12...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		const b = board(['..12...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, 'C......']);
-		play(a, 'left', { cell: 3, freed: true, centre: 1 });
-		play(b, 'left', { cell: 3, freed: true, centre: 1 });
-		expect(a.cells.map((x) => x?.color ?? -1)).toEqual(b.cells.map((x) => x?.color ?? -1));
+	it('a move that changes nothing counts nothing', () => {
+		const s = board(['......1', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(play(s, 'right', { cell: 6, steps: ['right'] })).toBeNull();
+		expect(play(s, 'right', { cell: 6, steps: [] })).toBeNull();
+		const t = board(['..1....', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		expect(play(t, 'left', { cell: 2, steps: ['right', 'left'] })).toBeNull();
+		expect(t.moves).toBe(0);
+		expect(s.moves).toBe(0);
+	});
+
+	it('bursts on release, then refills the line from the stream, chests included', () => {
+		const s = board(['00.0...', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST], 2);
+		const steps = play(s, 'left', { cell: 3, steps: ['left'] })!;
+		expect(steps.some((t) => t.t === 'burst')).toBe(true);
+		expect(row(s, 0).includes('.')).toBe(false);
+		expect(row(s, 0).includes('C')).toBe(true);
+	});
+
+	it('the same seed and moves give the same board', () => {
+		const a = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		const b = board(['0..1..2', EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, CHEST]);
+		play(a, 'right', { cell: 3, steps: ['right', 'right'] });
+		play(b, 'right', { cell: 3, steps: ['right', 'right'] });
+		expect(a.cells.map(code)).toEqual(b.cells.map(code));
 	});
 });

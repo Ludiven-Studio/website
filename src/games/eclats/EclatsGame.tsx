@@ -18,8 +18,7 @@ import {
 	lineReach,
 	play,
 	previewGroups,
-	push,
-	pushKind,
+	pushStep,
 	slide,
 	upcoming,
 	type Arrival,
@@ -92,7 +91,7 @@ const LINE_RULES = [
 	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme dans la 1.4.0" },
 	{ key: 'stack', label: "Ligne · s'empile", hint: "tiens une gemme : sa ligne suit le doigt, et en tournant sa colonne, autant de virages que tu veux ; tout éclate quand tu lâches, 1 coup · les gemmes s'empilent au mur ; pleine, une ligne tourne · un coffre toutes les 30 gemmes · sans limite de coups" },
 ] as const;
-const PUSH_HINT = "touche une gemme et pousse-la : elle et les gemmes collées devant elle avancent d'une case dans le vide ; contre le mur, sa ligne tourne · tout éclate quand tu lâches, 1 coup · un coffre toutes les 30 gemmes · sans limite de coups";
+const PUSH_HINT = "tiens une gemme et fais-la glisser sur sa ligne ou sa colonne, jusqu'au bord : elle pousse les gemmes devant elle, et celles qui sortent d'un côté reviennent de l'autre · au lâcher tout éclate, puis la ligne se remplit, 1 coup · rien d'autre n'arrive · un coffre toutes les 30 gemmes · sans limite de coups";
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
 const recordKey = (t: TierKey): string => `eclats-score-${t}`;
@@ -551,16 +550,11 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [lineCentre, setLineCentre] = useState(2);
 	const lineCentreRef = useRef(lineCentre);
 	lineCentreRef.current = lineCentre;
-	// The push rule, on a test link only (Raphaël, 2026-12-17): the touched gem pushes the gems ahead of it one cell
-	// into the gap; against the wall its line turns, filled first. Switched on the page: a gem in the freed cell, the fill.
+	// The push rule, on a test link only (Raphaël, 2026-12-17): the held gem slides along its row or column to the edge,
+	// pushing the gems ahead round the line; on release bursts resolve and that line fills. No other arrival.
 	const [pushTest] = useState(() => new URLSearchParams(location.search).get('glisse') === 'pousse');
-	const [pushFreed, setPushFreed] = useState(true);
-	const pushFreedRef = useRef(pushFreed);
-	pushFreedRef.current = pushFreed;
-	const [pushFill, setPushFill] = useState(true);
-	const pushFillRef = useRef(pushFill);
-	pushFillRef.current = pushFill;
-	const [pushHint, setPushHint] = useState<'' | 'shift' | 'turn' | 'none'>('');
+	const [heldId, setHeldId] = useState(0); // the gem the finger holds, ringed
+	const [jumped, setJumped] = useState<Set<number>>(() => new Set()); // pushed off one edge, drawn at the other at once
 	const testPage = nightTest || shapeTest || lineTest || pushTest;
 	const testCount = nightTest ? APP.count : eclatsLevels.count;
 
@@ -1488,41 +1482,72 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	};
 
 	const lined = (): boolean => lineTest && lineRuleRef.current !== 'board';
-	/* The push rule's drag: the gem pressed, then the way the finger goes; one cell whatever the length, on release. */
-	const pushDrag = useRef<{ x: number; y: number; cell: number; dir: Dir | null } | null>(null);
-	const pushOf = (cell: number): PushMove => ({ cell, freed: pushFreedRef.current, fillLine: pushFillRef.current, centre: lineCentreRef.current });
+	/* The push rule's drag: the gem pressed follows the finger cell by cell along the axis it first takes, both ways, as
+	 * far as the edge; each cell pushes the gems ahead round the line. The board shows it live; letting go plays it. */
+	const pushDrag = useRef<{ x: number; y: number; start: number; held: number; flat: boolean | null; work: State; steps: Dir[] } | null>(null);
 	const pushPress = (x: number, y: number) => {
 		const st = sRef.current;
 		const at = st && phaseRef.current === 'idle' ? cellAt(x, y) : null;
-		pushDrag.current = at ? { x, y, cell: at[0] * N + at[1], dir: null } : null;
+		const cell = at ? at[0] * N + at[1] : -1;
+		const b = at ? st!.cells[cell] : null;
+		const holdable = !!b && b.kind !== 'rock' && !b.ice && !(b.kind === 'chest' && b.lock);
+		pushDrag.current = holdable ? { x, y, start: cell, held: cell, flat: null, work: cloneState(st!), steps: [] } : null;
+		setHeldId(holdable ? b!.id : 0);
 		if (phaseRef.current === 'busy') fastRef.current = true;
 	};
 	const pushMoveTo = (x: number, y: number) => {
 		const d = pushDrag.current;
-		const st = sRef.current;
-		if (!d || !st || phaseRef.current !== 'idle') return;
-		const dir = dirOf(x - d.x, y - d.y);
-		if (dir === d.dir) return;
-		d.dir = dir;
-		if (!dir) {
-			setPreview([]);
-			setPushHint('');
-			return;
+		if (!d || phaseRef.current !== 'idle') return;
+		const svg = boardRef.current?.querySelector('svg');
+		if (!svg) return;
+		const cellPx = (svg.getBoundingClientRect().width / (N * U + 3)) * U;
+		const [dx, dy] = [x - d.x, y - d.y];
+		if (d.flat === null) {
+			const dir = dirOf(dx, dy, TUG_START_PX);
+			if (!dir) return;
+			d.flat = dir === 'left' || dir === 'right';
 		}
-		const t = cloneState(st);
-		const groups = push(t, dir, pushOf(d.cell)) ? findGroups(t, dir) : [];
-		setPreview(groups.flat().map((i) => t.cells[i]!.id));
-		setPushHint(pushKind(st, dir, pushOf(d.cell)) ?? 'none');
+		const [r, c] = [Math.floor(d.start / N), d.start % N];
+		const from = d.flat ? c : r;
+		const want = Math.max(0, Math.min(N - 1, from + Math.round((d.flat ? dx : dy) / cellPx)));
+		const before = d.work.cells.map((b) => b?.id ?? 0);
+		let moved = false;
+		for (let guard = 0; guard < 2 * N; guard++) {
+			const now = d.flat ? d.held % N : Math.floor(d.held / N);
+			if (now === want) break;
+			const dir: Dir = d.flat ? (want > now ? 'right' : 'left') : want > now ? 'down' : 'up';
+			const to = pushStep(d.work, d.held, dir);
+			if (to < 0) break; // a wall ahead: the gem waits there
+			d.held = to;
+			d.steps.push(dir);
+			moved = true;
+		}
+		if (!moved) return;
+		// A gem that went out of one edge and came in at the other is drawn there at once, not across the board.
+		const jump = new Set<number>();
+		d.work.cells.forEach((b, i) => {
+			if (!b) return;
+			const was = before.indexOf(b.id);
+			if (was >= 0 && Math.abs(d.flat ? (was % N) - (i % N) : Math.floor(was / N) - Math.floor(i / N)) > 1) jump.add(b.id);
+		});
+		setJumped(jump);
+		setCells(cloneState(d.work).cells);
+		const t = cloneState(d.work);
+		setPreview(findGroups(t, d.steps[d.steps.length - 1]).flat().map((i) => t.cells[i]!.id));
 	};
-	const pushRelease = (x: number, y: number) => {
+	const pushRelease = () => {
 		const d = pushDrag.current;
 		pushDrag.current = null;
 		fastRef.current = false;
 		setPreview([]);
-		setPushHint('');
-		if (!d) return;
-		const dir = dirOf(x - d.x, y - d.y);
-		if (dir) doMove(dir, pushOf(d.cell));
+		setHeldId(0);
+		setJumped(new Set());
+		const st = sRef.current;
+		if (!d || !st) return;
+		const moves = st.moves;
+		if (d.steps.length && !st.cells.every((b, i) => b?.id === d.work.cells[i]?.id)) doMove(d.steps[d.steps.length - 1], { cell: d.start, steps: d.steps });
+		// Back where it started, or refused: the board as it stands.
+		if (st.moves === moves) setCells(cloneState(st).cells);
 	};
 	const onPress = (x: number, y: number) => {
 		if (pushTest) return pushPress(x, y);
@@ -1555,7 +1580,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		setPreview(dir ? previewIds(dir) : []);
 	};
 	const onRelease = (x: number, y: number) => {
-		if (pushTest) return pushRelease(x, y);
+		if (pushTest) return pushRelease();
 		if (lined()) return lineRelease();
 		const d = drag.current;
 		drag.current = null;
@@ -1760,14 +1785,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							))}
 						</div>
 					)}
-					{pushTest && (
-						<div className="ec-pills" role="group" aria-label="Règle à essayer">
-							<button className={`ec-pill ${pushFreed ? 'active' : ''}`} aria-pressed={pushFreed} onClick={() => { pushFreedRef.current = !pushFreed; setPushFreed(!pushFreed); }}>Gemme dans la case libérée</button>
-							<button className={`ec-pill ${pushFill ? 'active' : ''}`} aria-pressed={pushFill} onClick={() => { pushFillRef.current = !pushFill; setPushFill(!pushFill); }}>Remplir la ligne</button>
-							<span className="ec-next-mid ec-push-hint" role="status">{pushHint === 'turn' ? '↻ la ligne tourne' : pushHint === 'shift' ? '→ pousse d’une case' : pushHint === 'none' ? '✕ rien ne bouge' : '\u00a0'}</span>
-						</div>
-					)}
-					{((lineTest && lineRule === 'stack') || pushTest) && (
+					{lineTest && lineRule === 'stack' && (
 						<div className="ec-pills" role="group" aria-label="Gemmes au centre à chaque coup">
 							<span className="ec-next-mid">Au centre :</span>
 							{[0, 1, 2, 3].map((k) => (
@@ -1883,7 +1901,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							<div className="ec-next" aria-label="Prochains blocs">
 								<span>À venir</span>
 								{next.map((a, i) => <ArrivalChip key={i} a={a} />)}
-								{!(((lineTest && lineRule === 'stack') || pushTest) && lineCentre === 0) && <>
+								{!pushTest && !(lineTest && lineRule === 'stack' && lineCentre === 0) && <>
 									<span className="ec-next-mid">au centre</span>
 									<ArrivalChip a={{ kind: 'gem', color: nextCentre(s) }} />
 								</>}
@@ -1929,12 +1947,12 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 						{Array.from({ length: N * N }, (_, i) => (
 							<rect key={`s${i}`} x={(i % N) * U + 0.5} y={Math.floor(i / N) * U + 0.5} width={U - 1} height={U - 1} rx={1.8} className="ec-slot" />
 						))}
-						<circle cx={cx(CENTRE)} cy={cy(CENTRE)} r={3.2} className="ec-centre-mark" />
+						{!pushTest && <circle cx={cx(CENTRE)} cy={cy(CENTRE)} r={3.2} className="ec-centre-mark" />}
 
 						<g key={nudge?.id ?? 0} className={nudge ? 'ec-nudge' : undefined} style={{ ['--nx' as string]: `${nudgeDir[0]}px`, ['--ny' as string]: `${nudgeDir[1]}px` }}>
 							{cells.map((b, i) =>
 								b ? (
-									<g key={`${round}-${b.id}`} className="ec-cell" style={{ transform: `translate(${cx(i)}px, ${cy(i)}px)` }}>
+									<g key={`${round}-${b.id}`} className="ec-cell" style={{ transform: `translate(${cx(i)}px, ${cy(i)}px)`, ...(jumped.has(b.id) ? { transition: 'none' } : {}) }}>
 										<g className="ec-tug" data-id={b.id}>
 											<g
 												className={b.id === enter.centre || enter.mids?.has(b.id) ? 'ec-drop' : enter.ids.has(b.id) ? 'ec-in' : undefined}
@@ -1949,6 +1967,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 												</g>
 											</g>
 											{previewSet.has(b.id) && <rect x={-4.9} y={-4.9} width={9.8} height={9.8} rx={2.2} className="ec-preview" />}
+											{b.id === heldId && <rect x={-4.6} y={-4.6} width={9.2} height={9.2} rx={2.2} className="ec-held" />}
 										</g>
 									</g>
 								) : null,
@@ -2368,7 +2387,7 @@ span.ec-ember { border-radius: 50%; background: radial-gradient(circle, #fff6c8 
 .ec-svg.blurred { filter: blur(4px); opacity: 0.55; }
 .ec-svg.dimmed { filter: brightness(0.55) saturate(0.8); }
 .ec-loading { padding: 4rem 0; color: var(--gray-300); font-weight: 600; text-align: center; }
-.ec-push-hint { display: inline-block; min-width: 11em; text-align: left; }
+.ec-held { fill: none; stroke: #ffd34d; stroke-width: 0.9; pointer-events: none; filter: drop-shadow(0 0 1.2px #ffb000); }
 .ec-tray { fill: #1b2337; stroke: #2c3854; stroke-width: 0.4; }
 .ec-slot { fill: #232d45; }
 .ec-centre-mark { fill: none; stroke: #3a4870; stroke-width: 0.5; stroke-dasharray: 1 0.8; }
