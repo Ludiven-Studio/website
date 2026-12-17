@@ -1,8 +1,10 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { after, colorsPresent, count, parseRows, play, roll, slide, squareBoard, type Dir, type Rolled, type Rule, type Trace } from './engine';
+import { after, colorsPresent, count, drop, parseRows, play, roll, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
 import { bigLevels } from './big';
+import GRAV_GRAND from './grav-grand.json';
+import GRAV_LEVELS from './grav.json';
 import TOUR_GRAND from './tour-grand.json';
 import TOUR_LEVELS from './tour.json';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
@@ -10,16 +12,19 @@ import { note, sfx } from './sound';
 
 // ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
 // ?regle=tour: « Tour complet », a test where the board rolls a quarter turn onto the chosen side (engine.ts roll).
-const RULE: Rule | 'tour' = (() => {
+// ?regle=gravite: « Gravité », a test where everything is glued and a tapped colour comes loose and falls.
+const RULE: Rule | 'tour' | 'gravite' = (() => {
 	const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('regle');
-	return q === 'roule' || q === 'rassemble' || q === 'tour' ? q : 'classique';
+	return q === 'roule' || q === 'rassemble' || q === 'tour' || q === 'gravite' ? q : 'classique';
 })();
 const TOUR = RULE === 'tour';
+const GRAVITE = RULE === 'gravite';
+const GRAV_NOTE = 'Gravité (test) : tout est collé. Touchez une couleur : elle seule se décolle et tombe par le bas du cadre, qui est ouvert, ou se pose sur ce qui la retient. Tournez le cadre d’un quart de tour (← →) : la couleur décollée coule vers le nouveau bas. Toucher une autre couleur recolle la précédente. Chaque toucher et chaque tour compte un coup. Ce qui tombe remplit le bac.';
 const TOUR_NOTE = 'Tour complet (test) : le cadre bascule d’un quart de tour du côté choisi. La couleur choisie glisse et tombe de ce côté, puis le reste retombe sur le nouveau sol. On peut basculer même si rien ne tombe : ça compte un coup.';
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
 const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
-const LEVELS: (Level & { bound?: number })[] = TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
+const LEVELS: (Level & { bound?: number })[] = GRAVITE ? (GRAND ? GRAV_GRAND : GRAV_LEVELS) : TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
 
 /** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
@@ -76,6 +81,20 @@ const BOUNCE = 0.16;
 const SLIP = Math.tan((8 * Math.PI) / 180);
 /** px / s²: the rest falling onto the new floor once the board has landed, the same on screen whatever the cube size. */
 const FALL_PX = 9500;
+// Gravité: px / s² of a falling cube, and the board's quarter turn.
+const DROP_PX = 4200;
+const TURN_T = 0.42;
+
+/** Gravité: a loose cube falling, in px from the board's top left corner; it rests at `to`, or (null) falls through
+ *  the open bottom into the tray's column under it. */
+interface Dropper {
+	id: number;
+	x: number;
+	y: number;
+	v: number;
+	to: number | null;
+	col: number;
+}
 
 function load(): Saved {
 	try {
@@ -269,6 +288,9 @@ export function start(root: HTMLElement): void {
 	const solText = $('.ms-sol-text');
 	const solPrev = $<HTMLButtonElement>('.ms-sol-prev');
 	const solNext = $<HTMLButtonElement>('.ms-sol-next');
+	const trayEl = $<HTMLCanvasElement>('.ms-tray');
+	const tctx = trayEl.getContext('2d')!;
+	trayEl.hidden = !GRAVITE;
 
 	const saved = load();
 	sfx.on = !saved.mute;
@@ -282,7 +304,14 @@ export function start(root: HTMLElement): void {
 	/** Each cube's colour index, by id (an id is the cube's cell at the level's start). */
 	let idC: Int8Array = new Int8Array(0);
 	let chars: string[] = [];
-	let hist: { cells: Int8Array; ids: Int16Array; chain: number; W: number; H: number }[] = [];
+	let hist: { cells: Int8Array; ids: Int16Array; chain: number; W: number; H: number; loose?: number; tray?: string[][] }[] = [];
+	/** Gravité: the loose colours (a bit each), the board turning, the cubes falling and the tray's columns, bottom up. */
+	let loose = 0;
+	let gturn: { t: number; d: Dir; g0: Int8Array; ids0: Int16Array; then: () => void } | null = null;
+	let drops: Dropper[] = [];
+	const moving = new Set<number>();
+	let tray: string[][] = [];
+	let trayH = 0;
 	/** Tour complet: the roll being shown, drawn on the effects layer while the board's own canvas stays empty. */
 	let rolling: { r: Rolled; d: Dir; t: number; g1: number; cubes: RollCube[]; landed: boolean; whoosh: boolean; bg: string } | null = null;
 	let moves = 0;
@@ -304,8 +333,9 @@ export function start(root: HTMLElement): void {
 	// The solution walk-through: the next move to show (-1 when closed), and whether this attempt used it (no stars).
 	let solStep = -1;
 	let solUsed = false;
-	let solMoves: [number, Dir][] = [];
-	const rule: Rule = TOUR ? 'classique' : RULE;
+	/** A step of the solution: a colour and a side; in Gravité a tap is [colour, 0] and a turn [-1, side]. */
+	let solMoves: [number, Dir | 0][] = [];
+	const rule: Rule = TOUR || GRAVITE ? 'classique' : RULE;
 	let s = 30;
 	let cssW = 0;
 	let cssH = 0;
@@ -357,7 +387,7 @@ export function start(root: HTMLElement): void {
 
 	function reset(): void {
 		// Tour complet: a square frame, so a roll never changes the board's shape.
-		const b = TOUR ? squareBoard(parseRows(LEVELS[li].rows)) : parseRows(LEVELS[li].rows);
+		const b = TOUR || GRAVITE ? squareBoard(parseRows(LEVELS[li].rows)) : parseRows(LEVELS[li].rows);
 		W = b.W;
 		H = b.H;
 		chars = b.chars;
@@ -375,14 +405,17 @@ export function start(root: HTMLElement): void {
 		won = false;
 		clearTimeout(winTimer);
 		win.hidden = true;
-		sel = firstColor();
+		sel = GRAVITE ? -1 : firstColor();
 		autoSel = false;
+		loose = 0;
+		tray = Array.from({ length: W }, () => []);
 		head.textContent = `Niveau ${li + 1} · ${LEVELS[li].title}`;
-		say(TOUR ? 'Glissez un cube à gauche ou à droite : l’image roule de ce côté.' : 'Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
+		say(GRAVITE ? 'Touchez une couleur : elle se décolle et tombe. Tournez le cadre (← →) pour qu’elle continue de couler.' : TOUR ? 'Glissez un cube à gauche ou à droite : l’image roule de ce côté.' : 'Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
 		renderChips();
 		layout();
 		hud();
 		draw();
+		drawTray();
 	}
 
 	/** ?niveau= follows the level shown, so a reload or a shared link opens it again. */
@@ -420,6 +453,10 @@ export function start(root: HTMLElement): void {
 	}
 
 	function exitCount(d: Dir): number {
+		if (GRAVITE) {
+			if (won || gturn) return -1;
+			return loose ? (drop(turnGrid(cells, W, H, d), W, H, loose)?.gone ?? 0) : 0;
+		}
 		if (sel < 0 || won) return -1;
 		if (TOUR) return rolling ? -1 : roll(cells, W, H, sel, d).step.gone;
 		const g = cells.slice();
@@ -430,7 +467,9 @@ export function start(root: HTMLElement): void {
 	function renderChips(): void {
 		chips.innerHTML = '';
 		const pr = colorsPresent(cells, chars.length);
-		if (sel >= 0 && !pr[sel]) {
+		if (GRAVITE) {
+			if (sel >= 0 && !pr[sel]) sel = -1;
+		} else if (sel >= 0 && !pr[sel]) {
 			sel = firstColor();
 			autoSel = true;
 		}
@@ -449,6 +488,11 @@ export function start(root: HTMLElement): void {
 
 	function select(c: number): void {
 		if (won) return;
+		if (GRAVITE) {
+			if (solStep >= 0) closeSolution();
+			tapMove(c);
+			return;
+		}
 		if (solStep >= 0 && solStep < solMoves.length && c !== solMoves[solStep][0]) closeSolution();
 		sel = c;
 		autoSel = false;
@@ -467,6 +511,7 @@ export function start(root: HTMLElement): void {
 	/** Stops a move's animation and its flying cubes: the board is about to show another position. */
 	function cancelAnim(): void {
 		dropRoll();
+		dropGrav();
 		anim = null;
 		autoSel = false;
 		busyUntil = 0;
@@ -481,11 +526,12 @@ export function start(root: HTMLElement): void {
 		if (won) return false;
 		if (!fromSol && autoSel && (anim || performance.now() < busyUntil)) return false;
 		if (!fromSol && solStep >= 0) closeSolution();
-		if (sel < 0) {
+		if (sel < 0 && !GRAVITE) {
 			sfx.bonk();
 			say('Choisissez d’abord une couleur.');
 			return false;
 		}
+		if (GRAVITE) return turnMove(d);
 		if (anim) finishAnim();
 		if (TOUR) return rollMove(d);
 		const g = cells.slice();
@@ -570,6 +616,12 @@ export function start(root: HTMLElement): void {
 		bestChain = h.chain;
 		W = h.W;
 		H = h.H;
+		if (h.loose !== undefined) loose = h.loose;
+		if (h.tray) {
+			tray = h.tray;
+			sel = loose ? 31 - Math.clz32(loose) : -1;
+			drawTray();
+		}
 		if (resized) layout();
 	}
 
@@ -743,13 +795,217 @@ export function start(root: HTMLElement): void {
 		canvas.style.background = '';
 	}
 
+	// ---------- Gravité: a tapped colour comes loose and falls; a turn changes where down is ----------
+	function gravSnap(): (typeof hist)[number] {
+		return { cells, ids, chain: bestChain, W, H, loose, tray: tray.map((c) => c.slice()) };
+	}
+
+	/** Tap: colour c comes loose (the one loose before is glued again where it lies) and falls at once. */
+	function tapMove(c: number, fromSol = false): boolean {
+		if (won || (!fromSol && solStep >= 0)) return false;
+		finishGrav();
+		if (loose === 1 << c) {
+			sfx.pick();
+			say(`La couleur ${PALETTE[chars[c]][1]} est déjà décollée : tournez le cadre pour qu’elle continue de couler.`);
+			return false;
+		}
+		hist.push(gravSnap());
+		moves++;
+		loose = 1 << c;
+		sel = c;
+		sfx.pick();
+		const before = ids;
+		const g = cells.slice();
+		const nid = ids.slice();
+		const st = drop(g, W, H, loose, nid);
+		cells = g;
+		ids = nid;
+		say(st?.gone ? `Couleur ${PALETTE[chars[c]][1]} décollée : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : `Couleur ${PALETTE[chars[c]][1]} décollée, mais rien ne peut tomber par ce bas-là.`);
+		startDrops(before, st);
+		renderChips();
+		hud();
+		draw();
+		return true;
+	}
+
+	/** Turn: the board turns a quarter turn (everything glued turns with it), then the loose colour falls the new way. */
+	function turnMove(d: Dir, fromSol = false): boolean {
+		if (won || (!fromSol && solStep >= 0)) return false;
+		finishGrav();
+		hist.push(gravSnap());
+		moves++;
+		const g0 = cells;
+		const ids0 = ids;
+		const gT = turnGrid(cells, W, H, d);
+		const idsT = turnGrid(ids, W, H, d);
+		const g = gT.slice();
+		const nid = idsT.slice();
+		const st = loose ? drop(g, W, H, loose, nid) : null;
+		cells = g;
+		ids = nid;
+		say(st?.gone ? `Tourné : ${st.gone} cube${st.gone > 1 ? 's' : ''} tombé${st.gone > 1 ? 's' : ''}.` : loose ? 'Tourné : rien ne tombe de ce côté.' : 'Tourné. Touchez une couleur pour la décoller.');
+		sfx.slide();
+		if (reduced) startDrops(idsT, st);
+		else {
+			gturn = { t: 0, d, g0, ids0, then: () => startDrops(idsT, st) };
+			canvas.style.background = 'transparent';
+		}
+		hud();
+		draw();
+		kick();
+		return true;
+	}
+
+	/** The loose cubes that moved fall from where they were (in `before`) to where they rest, or into the tray. */
+	function startDrops(before: Int16Array, st: Step | null): void {
+		if (st) {
+			const now = cellsOf(ids);
+			for (const [id, i] of cellsOf(before)) {
+				const to = now.get(id);
+				if (to === i) continue;
+				const x = i % W;
+				drops.push({ id, x: (x + 0.5) * s, y: (((i / W) | 0) + 0.5) * s, v: 0, to: to === undefined ? null : (((to / W) | 0) + 0.5) * s, col: x });
+				if (to !== undefined) moving.add(id);
+			}
+			if (st.gone) {
+				sfx.whoosh();
+				const t0 = sfx.now() + 0.15;
+				for (let k = 0; k < Math.min(7, 2 + Math.ceil(st.gone / 6)); k++) sfx.box(note(sel + k), t0 + k * 0.06, 0.05);
+			}
+		}
+		if (reduced) finishGrav();
+		draw();
+		kick();
+		checkGravWin();
+	}
+
+	/** One frame of falling: each cube speeds up as it falls; a cube out of the board lands on its tray column. */
+	function stepGrav(dt: number): void {
+		if (gturn) {
+			gturn.t += dt;
+			if (gturn.t >= TURN_T) {
+				const then = gturn.then;
+				gturn = null;
+				canvas.style.background = '';
+				sfx.thud(0, 0.1);
+				then();
+			}
+			return;
+		}
+		if (!drops.length) return;
+		const tr = trayTop();
+		const lh = trayLayer();
+		drops = drops.filter((k) => {
+			k.v += DROP_PX * dt;
+			k.y += k.v * dt;
+			if (k.to !== null) {
+				if (k.y < k.to) return true;
+				moving.delete(k.id);
+				return false;
+			}
+			if (k.y < tr + trayH - 2 - (tray[k.col].length + 0.5) * lh) return true;
+			tray[k.col].push(cubeFill(idColor[k.id], k.id));
+			return false;
+		});
+		drawTray();
+		if (!drops.length) checkGravWin();
+	}
+
+	/** The tray's top, in px from the board's top. */
+	function trayTop(): number {
+		return trayEl.getBoundingClientRect().top - canvas.getBoundingClientRect().top;
+	}
+
+	/** Height of one cube in the tray: a full cube until a column runs out of room, then thinner, like sand. */
+	function trayLayer(): number {
+		let top = 1;
+		for (const c of tray) top = Math.max(top, c.length);
+		return Math.min(s, (trayH - 4) / top);
+	}
+
+	function drawTray(): void {
+		if (!GRAVITE) return;
+		tctx.clearRect(0, 0, cssW, trayH);
+		const lh = trayLayer();
+		const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
+		for (let x = 0; x < tray.length; x++)
+			for (let k = 0; k < tray[x].length; k++) {
+				tctx.fillStyle = tray[x][k];
+				tctx.fillRect(x * s + gap / 2, trayH - 2 - (k + 1) * lh, s - gap, Math.max(1, lh - (lh > 6 ? 1 : 0)));
+			}
+	}
+
+	/** The turning board and the falling cubes, on the effects layer. */
+	function drawGrav(dk: boolean, r: DOMRect): void {
+		const small = s < BATCH_BELOW;
+		if (gturn) {
+			const u = Math.min(1, gturn.t / TURN_T);
+			const th = (Math.PI / 2) * (u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u));
+			fxCtx.save();
+			fxCtx.translate(r.left + cssW / 2, r.top + cssH / 2);
+			fxCtx.rotate(gturn.d * th);
+			fxCtx.fillStyle = 'rgba(150,130,105,0.2)';
+			fxCtx.fillStyle = getComputedStyle(trayEl).backgroundColor;
+			roundRect(fxCtx, -cssW / 2, -cssH / 2, cssW, cssH, 8);
+			fxCtx.fill();
+			const back = th > Math.PI / 4 ? (-gturn.d * Math.PI) / 2 : 0;
+			for (let i = 0; i < gturn.g0.length; i++) {
+				const id = gturn.ids0[i];
+				if (id < 0) continue;
+				const x = ((i % W) + 0.5) * s - cssW / 2;
+				const y = (((i / W) | 0) + 0.5) * s - cssH / 2;
+				if (small) batchCube(idColor[id], id, dk, x, y, 0);
+				else drawCube(fxCtx, x, y, s, idColor[id], dk, id, back, false);
+			}
+			if (small) flushCubes(fxCtx, s);
+			fxCtx.restore();
+		}
+		for (const k of drops) {
+			if (small) batchCube(idColor[k.id], k.id, dk, r.left + k.x, r.top + k.y, 0);
+			else drawCube(fxCtx, r.left + k.x, r.top + k.y, s, idColor[k.id], dk, k.id, 0, false);
+		}
+		if (small) flushCubes(fxCtx, s);
+	}
+
+	/** A new move: what is still falling lands at once. */
+	function finishGrav(): void {
+		if (gturn) {
+			const then = gturn.then;
+			gturn = null;
+			canvas.style.background = '';
+			then();
+		}
+		for (const k of drops) if (k.to === null) tray[k.col].push(cubeFill(idColor[k.id], k.id));
+		drops = [];
+		moving.clear();
+		drawTray();
+		draw();
+	}
+
+	/** Undo, restart, leaving: what falls is dropped (the caller sets the position and the tray). */
+	function dropGrav(): void {
+		if (gturn) canvas.style.background = '';
+		gturn = null;
+		drops = [];
+		moving.clear();
+	}
+
+	function checkGravWin(): void {
+		if (!GRAVITE || won || count(cells) || drops.length || gturn) return;
+		won = true;
+		const stars = recordWin();
+		winTimer = window.setTimeout(() => showWin(stars), reduced ? 200 : 600 / pace);
+	}
+
 	// ---------- the solution, step by step ----------
 	function openSolution(): void {
 		if (won) return;
 		// It walks from the level's start: a position already changed is set back first.
 		const restarted = moves > 0;
 		if (restarted) reset();
-		solMoves = (LEVELS[li].sol.match(/[a-z][<>]/g) ?? []).map((m) => [chars.indexOf(m[0]), m[1] === '<' ? -1 : 1]);
+		solMoves = GRAVITE
+			? [...LEVELS[li].sol].map((m) => (m === '<' ? [-1, -1] : m === '>' ? [-1, 1] : [chars.indexOf(m), 0]))
+			: (LEVELS[li].sol.match(/[a-z][<>]/g) ?? []).map((m) => [chars.indexOf(m[0]), m[1] === '<' ? -1 : 1]);
 		solStep = 0;
 		solUsed = true;
 		trackEvent('mistral:solution', { level: li + 1, rule: RULE, restarted });
@@ -761,8 +1017,14 @@ export function start(root: HTMLElement): void {
 		solbar.hidden = false;
 		btnL.classList.remove('ms-hint');
 		btnR.classList.remove('ms-hint');
-		if (solStep < n) {
+		if (solStep < n && GRAVITE) {
 			const [c, d] = solMoves[solStep];
+			if (d) (d < 0 ? btnL : btnR).classList.add('ms-hint');
+			solText.textContent = `${lead ? `${lead} ` : ''}Coup ${solStep + 1}/${n} : ${d ? `tourner ${d < 0 ? '← à gauche' : '→ à droite'}` : `décoller la couleur ${PALETTE[chars[c]][1]}`}`;
+			hud();
+			draw();
+		} else if (solStep < n) {
+			const [c, d] = solMoves[solStep] as [number, Dir];
 			sel = c;
 			autoSel = false;
 			chips.querySelectorAll<HTMLElement>('.ms-chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.c) === c)));
@@ -778,8 +1040,13 @@ export function start(root: HTMLElement): void {
 
 	function solForward(): void {
 		if (solStep < 0 || solStep >= solMoves.length || won) return;
-		sel = solMoves[solStep][0];
-		if (!gust(solMoves[solStep][1], true)) return;
+		const [c, d] = solMoves[solStep];
+		if (GRAVITE) {
+			if (!(d ? turnMove(d, true) : tapMove(c, true))) return;
+		} else {
+			sel = c;
+			if (!gust(d as Dir, true)) return;
+		}
 		solStep++;
 		showStep();
 	}
@@ -897,6 +1164,8 @@ export function start(root: HTMLElement): void {
 		// Measure the room left by the arrows, not the canvas's own width.
 		canvas.style.width = '0px';
 		canvas.style.height = '0px';
+		// The tray too: at its default 300 px it would widen the row it is measured in.
+		trayEl.style.width = '0px';
 		const avail = wrap.clientWidth;
 		const maxH = GRAND ? 512 : Math.max(220, Math.min(window.innerHeight * 0.52, 520));
 		// Tour complet: sized for the longer side, so the board keeps its cube size and fits when it turns.
@@ -911,6 +1180,15 @@ export function start(root: HTMLElement): void {
 		canvas.width = Math.round(cssW * dpr);
 		canvas.height = Math.round(cssH * dpr);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		if (GRAVITE) {
+			trayH = Math.max(72, Math.round(GRAND ? cssW * 0.34 : s * 3));
+			trayEl.style.width = `${cssW}px`;
+			trayEl.style.height = `${trayH}px`;
+			trayEl.width = Math.round(cssW * dpr);
+			trayEl.height = Math.round(trayH * dpr);
+			tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			drawTray();
+		}
 		const fdpr = dpr;
 		fx.width = Math.round(window.innerWidth * fdpr);
 		fx.height = Math.round(window.innerHeight * fdpr);
@@ -920,7 +1198,7 @@ export function start(root: HTMLElement): void {
 	function draw(): void {
 		const dk = dark();
 		ctx.clearRect(0, 0, cssW, cssH);
-		if (rolling) return;
+		if (rolling || gturn) return;
 		let ox = 0;
 		if (shake > 0) ox = Math.sin(shake * 60) * 4 * (shake / 0.3) * shakeDir;
 		const a = anim;
@@ -928,6 +1206,7 @@ export function start(root: HTMLElement): void {
 			const c = cells[i];
 			if (c < 0) continue;
 			if (a && a.ids.has(ids[i])) continue;
+			if (moving.has(ids[i])) continue;
 			const x = i % W;
 			const y = (i / W) | 0;
 			drawCube(ctx, (x + 0.5) * s + (c === sel ? ox : 0), (y + 0.5) * s, s, idColor[ids[i]], dk, ids[i], 0, c === sel && !won);
@@ -967,6 +1246,7 @@ export function start(root: HTMLElement): void {
 		const dk = dark();
 		const r = canvas.getBoundingClientRect();
 		if (rolling) drawRoll(dk, r);
+		if (gturn || drops.length) drawGrav(dk, r);
 		for (const f of flyers) {
 			if (f.delay > 0) {
 				f.delay -= dt;
@@ -1012,9 +1292,10 @@ export function start(root: HTMLElement): void {
 			}
 		}
 		if (rolling) stepRoll(dt);
+		if (gturn || drops.length) stepGrav(dt);
 		draw();
 		drawFx(dt);
-		if (anim || rolling || shake > 0 || flyers.length) raf = requestAnimationFrame(frame);
+		if (anim || rolling || gturn || drops.length || shake > 0 || flyers.length) raf = requestAnimationFrame(frame);
 		else raf = 0;
 	}
 
@@ -1053,6 +1334,10 @@ export function start(root: HTMLElement): void {
 		const start = down.color >= 0 && colorsPresent(cells, chars.length)[down.color] ? down.color : -1;
 		down = null;
 		if (playView.hidden) return;
+		if (GRAVITE && Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
+			gust(dx < 0 ? -1 : 1);
+			return;
+		}
 		if (Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
 			// A swipe that starts on a cube blows that cube's colour; elsewhere, the chosen one.
 			if (start >= 0 && !won) autoSel = false;
@@ -1136,7 +1421,7 @@ export function start(root: HTMLElement): void {
 		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
 	if (GRAND) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
-	$('.ms-rule-note').textContent = TOUR ? TOUR_NOTE : RULES[rule];
+	$('.ms-rule-note').textContent = GRAVITE ? GRAV_NOTE : TOUR ? TOUR_NOTE : RULES[rule];
 	renderList();
 	window.addEventListener('storage', (e) => {
 		if (e.key !== STORE) return;

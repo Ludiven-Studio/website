@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { count, drop, gravMove, parseRows, solveGrav, squareBoard, turnGrid, type Grav } from './engine';
+import GRAV_GRAND from './grav-grand.json';
+import GRAV from './grav.json';
+
+const replay = (rows: string[], sol: string): Grav => {
+	const b = squareBoard(parseRows(rows));
+	let s: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
+	for (const m of sol) s = gravMove(s, m === '<' || m === '>' ? null : b.chars.indexOf(m), m === '<' ? -1 : m === '>' ? 1 : 0)!;
+	return s;
+};
+
+describe('gravité', () => {
+	it('drops the loose colour: out of the open bottom when nothing glued is under it, else onto what holds it', () => {
+		// a .      the top a rests on the glued b; the bottom a falls out.
+		// b .
+		// a .
+		const b = parseRows(['a.', 'b.', 'a.']);
+		const g = b.cells.slice();
+		const st = drop(g, 2, 3, 1 << 0)!;
+		expect(st.gone).toBe(1);
+		expect(Array.from(g)).toEqual([0, -1, 1, -1, -1, -1]);
+		// The loose b rests on the glued a: nothing moves, no step.
+		expect(drop(parseRows(['b', 'a']).cells.slice(), 1, 2, 1 << 0)).toBeNull();
+	});
+
+	it('turns the board a quarter turn without moving anything in it', () => {
+		const g = parseRows(['ab', 'cd']).cells;
+		expect(Array.from(turnGrid(g, 2, 2, -1))).toEqual([1, 3, 0, 2]);
+		expect(Array.from(turnGrid(g, 2, 2, 1))).toEqual([2, 0, 3, 1]);
+	});
+
+	it('glues the colour loose before when another is tapped, and a turn drains only the loose one', () => {
+		const b = parseRows(['ab', 'ab']);
+		let s: Grav = { g: b.cells, W: 2, H: 2, loose: 0, gone: 0 };
+		s = gravMove(s, 1, 0)!;
+		expect(s.gone).toBe(2);
+		expect(gravMove(s, 1, 0)).toBeNull();
+		s = gravMove(s, null, 1)!;
+		expect(count(s.g)).toBe(2);
+	});
+
+	it('ships pars of the 20 levels, proven for the first ones, each solution clearing its square board', () => {
+		expect(GRAV).toHaveLength(20);
+		for (const lv of GRAV) {
+			expect(count(replay(lv.rows, lv.sol).g)).toBe(0);
+			expect(lv.sol).toHaveLength(lv.par);
+			expect(lv.par).toBeLessThanOrEqual(lv.greedy);
+		}
+		for (const lv of GRAV.slice(0, 8)) expect(solveGrav(parseRows(lv.rows))!.par).toBe(lv.par);
+	});
+
+	it('ships the 32×32 pictures with a solution each, never below one tap per colour', () => {
+		expect(GRAV_GRAND).toHaveLength(24);
+		for (const p of GRAV_GRAND) {
+			expect(count(replay(p.rows, p.sol).g)).toBe(0);
+			expect(p.sol).toHaveLength(p.par);
+			expect(p.par).toBeGreaterThanOrEqual(p.bound);
+		}
+	});
+});

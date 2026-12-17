@@ -455,3 +455,146 @@ export function greedyTour(b: Board): number {
 	}
 	return n;
 }
+
+// ---------- Gravité (test): everything is glued; a tapped colour comes loose and falls ----------
+
+/** The loose colours (a bit per colour) fall straight down: what has only loose cubes or nothing under it leaves
+ *  through the open bottom, the rest lands on the glued cube that holds it. */
+export function drop(g: Int8Array, W: number, H: number, mask: number, ids?: Int16Array): Step | null {
+	let gone = 0;
+	let moved = false;
+	const exits: Exit[] = [];
+	for (let x = 0; x < W; x++) {
+		let open = true;
+		let free = 0;
+		for (let k = 0; k < H; k++) {
+			const idx = (H - 1 - k) * W + x;
+			const v = g[idx];
+			if (v < 0) continue;
+			if (!((mask >> v) & 1)) {
+				open = false;
+				free = k + 1;
+				continue;
+			}
+			if (open) {
+				g[idx] = -1;
+				gone++;
+				if (ids) {
+					exits.push({ id: ids[idx], from: idx });
+					ids[idx] = -1;
+				}
+			} else {
+				if (free !== k) {
+					const t = (H - 1 - free) * W + x;
+					g[t] = v;
+					g[idx] = -1;
+					moved = true;
+					if (ids) {
+						ids[t] = ids[idx];
+						ids[idx] = -1;
+					}
+				}
+				free++;
+			}
+		}
+	}
+	if (!gone && !moved) return null;
+	return { gone, moved, exits, chain: 0 };
+}
+
+/** The board turns a quarter turn, nothing moves in it. Left: counter-clockwise, (x, y) -> (y, W-1-x). */
+export function turnGrid<T extends Int8Array | Int16Array>(g: T, W: number, H: number, dir: Dir): T {
+	const n = (g instanceof Int8Array ? new Int8Array(W * H) : new Int16Array(W * H)) as T;
+	for (let y = 0; y < H; y++)
+		for (let x = 0; x < W; x++) n[(dir < 0 ? W - 1 - x : x) * H + (dir < 0 ? y : H - 1 - y)] = g[y * W + x];
+	return n;
+}
+
+export interface Grav {
+	g: Int8Array;
+	W: number;
+	H: number;
+	/** The loose colours, a bit each. */
+	loose: number;
+	gone: number;
+}
+
+/** A move: tap colour c (it comes loose and falls; with keep, the colours loosened before stay loose), or a quarter
+ *  turn (the loose colours fall the new way down). Null when it changes nothing. */
+export function gravMove(s: Grav, c: number | null, dir: Dir | 0, keep = false): Grav | null {
+	let { W, H } = s;
+	let g: Int8Array;
+	let loose = s.loose;
+	if (c !== null) {
+		if ((loose >> c) & 1) return null;
+		loose = keep ? loose | (1 << c) : 1 << c;
+		g = s.g.slice();
+	} else {
+		g = turnGrid(s.g, W, H, dir as Dir);
+		[W, H] = [H, W];
+	}
+	const st = loose ? drop(g, W, H, loose) : null;
+	return { g, W, H, loose, gone: st?.gone ?? 0 };
+}
+
+const gravKey = (s: Grav) => `${s.W}:${s.loose}:${keyOf(s.g)}`;
+
+function* gravNext(s: Grav, nc: number, keep: boolean): Generator<[Grav, string]> {
+	const pr = colorsPresent(s.g, nc);
+	for (let c = 0; c < nc; c++) {
+		if (!pr[c]) continue;
+		const t = gravMove(s, c, 0, keep);
+		if (t) yield [t, String.fromCharCode(97 + c)];
+	}
+	for (const d of [-1, 1] as Dir[]) yield [gravMove(s, null, d, keep)!, d < 0 ? '<' : '>'];
+}
+
+/** Fewest moves (taps and turns) to clear the board, by BFS. The solution reads a letter per tap (a = colour 0) and
+ *  < or > per turn. Each move clears at most one colour, hence the bound. */
+export function solveGrav(b: Board, limit = 3_000_000, keep = false): { par: number; sol: string } | null {
+	const nc = b.chars.length;
+	const s0: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
+	let explored = 0;
+	for (let bound = colorsLeft(b.cells, nc); bound < 60; bound++) {
+		const parent = new Map<string, [string, string] | null>([[gravKey(s0), null]]);
+		let layer = [s0];
+		for (let depth = 0; depth < bound && layer.length; depth++) {
+			const next: Grav[] = [];
+			for (const s of layer) {
+				const k0 = gravKey(s);
+				for (const [t, m] of gravNext(s, nc, keep)) {
+					if (depth + 1 + colorsLeft(t.g, nc) > bound) continue;
+					const k = gravKey(t);
+					if (parent.has(k)) continue;
+					parent.set(k, [k0, m]);
+					if (++explored > limit) return null;
+					if (!count(t.g)) {
+						let sol = '';
+						for (let p = parent.get(k), cur = k; p; cur = p[0], p = parent.get(cur)) sol = p[1] + sol;
+						return { par: sol.length, sol };
+					}
+					next.push(t);
+				}
+			}
+			layer = next;
+		}
+	}
+	return null;
+}
+
+/** Moves for a player who always takes the move that drops the most, never back to a board seen before. */
+export function greedyGrav(b: Board, keep = false): number {
+	const nc = b.chars.length;
+	let s: Grav = { g: b.cells, W: b.W, H: b.H, loose: 0, gone: 0 };
+	const seen = new Set([gravKey(s)]);
+	let n = 0;
+	while (count(s.g) && n < 400) {
+		let best: Grav | null = null;
+		for (const [t] of gravNext(s, nc, keep)) if (!seen.has(gravKey(t)) && (!best || t.gone > best.gone)) best = t;
+		if (!best) return 400;
+		seen.add(gravKey(best));
+		s = best;
+		n++;
+	}
+	return n;
+}

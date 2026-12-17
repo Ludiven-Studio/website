@@ -28,6 +28,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<a href="?regle=roule" data-rule="roule">Roulé</a>
 				<a href="?regle=rassemble" data-rule="rassemble">Rassemblé</a>
 				<a href="?regle=tour" data-rule="tour">Tour complet</a>
+				<a href="?regle=gravite" data-rule="gravite">Gravité</a>
 			</nav>
 			<p class="ms-rule-note"></p>
 			<p class="ms-progress" aria-live="polite"></p>
@@ -49,6 +50,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				</button>
 				<div class="ms-board-wrap">
 					<canvas class="ms-board" aria-label="L'image : glissez un cube à gauche ou à droite pour souffler sa couleur, ou touchez-le pour la choisir"></canvas>
+					<canvas class="ms-tray" aria-hidden="true" hidden></canvas>
 				</div>
 				<button class="ms-wind ms-right" type="button" aria-label="Souffler vers la droite">
 					<span aria-hidden="true">→</span><span class="ms-count"></span>
@@ -269,8 +271,19 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		flex: 1;
 		min-width: 0;
 		display: flex;
+		flex-direction: column;
+		align-items: center;
 		justify-content: center;
 		padding: 0.6rem 0;
+	}
+	.ms-tray {
+		display: block;
+		margin-top: 0.4rem;
+		border-radius: 0.5rem;
+		background: color-mix(in srgb, var(--ms-line) 45%, transparent);
+	}
+	.ms-tray[hidden] {
+		display: none;
 	}
 	.ms-board {
 		display: block;
