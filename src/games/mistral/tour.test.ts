@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { count, greedyTour, parseRows, roll, solveTour, squareBoard } from './engine';
+import TOUR_GRAND from './tour-grand.json';
 import TOUR from './tour.json';
 import { SETS } from './levels';
 
@@ -74,5 +75,20 @@ describe('tour complet', () => {
 			expect(lv.par).toBeLessThanOrEqual(lv.greedy);
 		}
 		for (const lv of TOUR.slice(0, 8)) expect(solveTour(squareBoard(parseRows(lv.rows)))!.par).toBe(lv.par);
+	});
+
+	it('ships the 32×32 pictures with a solution found for each, never below one roll per colour', () => {
+		expect(TOUR_GRAND).toHaveLength(24);
+		for (const p of TOUR_GRAND) {
+			const b = squareBoard(parseRows(p.rows));
+			expect([b.W, b.H]).toEqual([32, 32]);
+			let g = b.cells;
+			const moves = p.sol.match(/[a-z][<>]/g) ?? [];
+			for (const m of moves) g = roll(g, 32, 32, b.chars.indexOf(m[0]), m[1] === '<' ? -1 : 1).g;
+			expect(count(g)).toBe(0);
+			expect(moves).toHaveLength(p.par);
+			expect(p.par).toBeGreaterThanOrEqual(p.bound);
+			expect(p.par).toBeLessThanOrEqual(p.greedy);
+		}
 	});
 });

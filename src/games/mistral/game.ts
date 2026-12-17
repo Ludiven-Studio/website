@@ -3,6 +3,7 @@ import { isTypingTarget } from '../../lib/keyboard';
 import { after, colorsPresent, count, parseRows, play, roll, slide, squareBoard, type Dir, type Rolled, type Rule, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor, type Level } from './levels';
 import { bigLevels } from './big';
+import TOUR_GRAND from './tour-grand.json';
 import TOUR_LEVELS from './tour.json';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
@@ -18,7 +19,7 @@ const TOUR_NOTE = 'Tour complet (test) : le cadre bascule d’un quart de tour d
 // ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
 const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
 const STORE = `mistral:v2:${RULE}${GRAND ? ':grand' : ''}`;
-const LEVELS: (Level & { bound?: number })[] = TOUR ? TOUR_LEVELS : GRAND ? bigLevels(RULE) : SETS[RULE];
+const LEVELS: (Level & { bound?: number })[] = TOUR ? (GRAND ? TOUR_GRAND : TOUR_LEVELS) : GRAND ? bigLevels(RULE) : SETS[RULE];
 const RATE_AFTER = 5;
 
 /** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
@@ -73,8 +74,8 @@ const TIP = 0.5;
 const BOUNCE = 0.16;
 /** Friction of the chosen colour: it starts to slide past 8°. */
 const SLIP = Math.tan((8 * Math.PI) / 180);
-/** cells / s²: the rest falling onto the new floor once the board has landed. */
-const FALL = 260;
+/** px / s²: the rest falling onto the new floor once the board has landed, the same on screen whatever the cube size. */
+const FALL_PX = 9500;
 
 function load(): Saved {
 	try {
@@ -129,17 +130,72 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 	ctx.closePath();
 }
 
+/** A cube's fill: a shade lighter or darker by id, so a flat area does not look printed. */
+function cubeFill(hex: string, id: number): string {
+	const j = ((((id * 2654435761) >>> 0) % 5) - 2) * 0.025;
+	return j ? shadeOf(hex, j) : hex;
+}
+
+/** Under this cube size (32-cube pictures on a phone) moving cubes are drawn in batches: one path per fill and no
+ *  light strips (a pixel wide there), so a thousand of them cost a few dozen fills a frame, not three thousand. */
+const BATCH_BELOW = 14;
+const batch = new Map<string, number[]>();
+/** The outline of a fill's cubes, as drawCube gives very light ones (and very dark ones in dark mode). */
+const batchEdge = new Map<string, string>();
+
+function batchCube(hex: string, id: number, dark: boolean, x: number, y: number, rot: number): void {
+	const fill = cubeFill(hex, id);
+	let a = batch.get(fill);
+	if (!a) {
+		batch.set(fill, (a = []));
+		const l = lum(hex);
+		batchEdge.set(fill, l > 0.8 ? 'rgba(70,58,44,0.35)' : dark && l < 0.3 ? 'rgba(255,255,255,0.16)' : '');
+	}
+	a.push(x, y, rot);
+}
+
+function flushCubes(ctx: CanvasRenderingContext2D, s: number): void {
+	const h = (s - (s < 10 ? 0 : Math.max(1, s * 0.08))) / 2;
+	for (const [fill, a] of batch) {
+		if (!a.length) continue;
+		ctx.beginPath();
+		for (let i = 0; i < a.length; i += 3) {
+			const x = a[i];
+			const y = a[i + 1];
+			if (!a[i + 2]) {
+				ctx.rect(x - h, y - h, 2 * h, 2 * h);
+				continue;
+			}
+			const c = Math.cos(a[i + 2]) * h;
+			const sn = Math.sin(a[i + 2]) * h;
+			ctx.moveTo(x - c + sn, y - sn - c);
+			ctx.lineTo(x + c + sn, y + sn - c);
+			ctx.lineTo(x + c - sn, y + sn + c);
+			ctx.lineTo(x - c - sn, y - sn + c);
+			ctx.closePath();
+		}
+		ctx.fillStyle = fill;
+		ctx.fill();
+		const edge = batchEdge.get(fill);
+		if (edge) {
+			ctx.strokeStyle = edge;
+			ctx.lineWidth = 1;
+			ctx.stroke();
+		}
+		a.length = 0;
+	}
+}
+
 /** One cube centred on (cx, cy), side s. */
 function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, hex: string, dark: boolean, id: number, rot = 0, ring = false): void {
 	// Small cubes touch: a pixel of gap is a fifth of a 5 px cube, and the picture turns into a grid.
 	const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
 	const sz = s - gap;
 	const r = Math.min(4, sz * 0.14);
-	const j = ((((id * 2654435761) >>> 0) % 5) - 2) * 0.025;
 	ctx.save();
 	ctx.translate(cx, cy);
 	if (rot) ctx.rotate(rot);
-	ctx.fillStyle = j ? shadeOf(hex, j) : hex;
+	ctx.fillStyle = cubeFill(hex, id);
 	// Under a pixel and a half the rounding does not show: a plain square is far cheaper for a 48-cube picture.
 	if (r < 1.5) ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
 	else {
@@ -540,6 +596,9 @@ export function start(root: HTMLElement): void {
 		}
 		const bg = getComputedStyle(canvas).backgroundColor;
 		rolling = { r, d, t: 0, g1: Math.max(60, far / REACH), cubes, landed: false, whoosh: false, bg };
+		// The game is in the end state at once (the roll is only drawn): the solution's next step reads it.
+		cells = r.g;
+		ids = r.ids!;
 		if (reduced) landRoll();
 		else {
 			canvas.style.background = 'transparent';
@@ -563,6 +622,7 @@ export function start(root: HTMLElement): void {
 		}
 		const d = ro.d;
 		let busy = false;
+		let rect: DOMRect | undefined;
 		for (const k of ro.cubes) {
 			if (k.gone) continue;
 			let to: number;
@@ -572,14 +632,14 @@ export function start(root: HTMLElement): void {
 				acc = a1;
 			} else if (ro.landed && k.x !== k.t2) {
 				to = k.t2;
-				acc = FALL;
+				acc = FALL_PX / s;
 			} else continue;
 			busy = true;
 			k.v += acc * dt;
 			k.x += d * k.v * dt;
 			if (k.out && (d > 0 ? k.x > W - 0.5 : k.x < -0.5)) {
 				k.gone = true;
-				fallOff(k, ro, th);
+				fallOff(k, ro, th, (rect ??= canvas.getBoundingClientRect()));
 			} else if (!k.out && d * (k.x - to) >= 0) {
 				k.x = to;
 				k.v = 0;
@@ -596,14 +656,13 @@ export function start(root: HTMLElement): void {
 	}
 
 	/** A cube of the chosen colour leaves the tipped board: it carries on along the slope, then falls. */
-	function fallOff(k: RollCube, ro: NonNullable<typeof rolling>, th: number): void {
+	function fallOff(k: RollCube, ro: NonNullable<typeof rolling>, th: number, r: DOMRect): void {
 		if (!ro.whoosh) {
 			ro.whoosh = true;
 			sfx.whoosh();
 			const t0 = sfx.now() + 0.04;
 			for (let j = 0; j < Math.min(7, 2 + Math.ceil(ro.r.step.gone / 6)); j++) sfx.box(note(sel + j), t0 + j * 0.06, 0.05);
 		}
-		const r = canvas.getBoundingClientRect();
 		const { cx, cy, al } = rollFrame(ro, th, r);
 		const lx = (k.x + 0.5) * s - cssW / 2;
 		const ly = (k.y + 0.5) * s - cssH / 2;
@@ -639,7 +698,15 @@ export function start(root: HTMLElement): void {
 		// Light stays on top: past 45° each cube is drawn a quarter turn back, which looks the same but lit the same
 		// way as once the board has landed.
 		const back = th > Math.PI / 4 ? (-ro.d * Math.PI) / 2 : 0;
-		for (const k of ro.cubes) if (!k.gone) drawCube(fxCtx, (k.x + 0.5) * s - cssW / 2, (k.y + 0.5) * s - cssH / 2, s, idColor[k.id], dk, k.id, back, false);
+		const small = s < BATCH_BELOW;
+		for (const k of ro.cubes) {
+			if (k.gone) continue;
+			const x = (k.x + 0.5) * s - cssW / 2;
+			const y = (k.y + 0.5) * s - cssH / 2;
+			if (small) batchCube(idColor[k.id], k.id, dk, x, y, 0);
+			else drawCube(fxCtx, x, y, s, idColor[k.id], dk, k.id, back, false);
+		}
+		if (small) flushCubes(fxCtx, s);
 		fxCtx.restore();
 	}
 
@@ -919,8 +986,10 @@ export function start(root: HTMLElement): void {
 				f.y += f.vy * dt;
 				f.rot += f.spin * dt;
 			}
-			drawCube(fxCtx, r.left + (f.x + 0.5) * s, r.top + (f.y + 0.5) * s, s, f.color, dk, 0, f.rot, false);
+			if (s < BATCH_BELOW) batchCube(f.color, 0, dk, r.left + (f.x + 0.5) * s, r.top + (f.y + 0.5) * s, f.rot);
+			else drawCube(fxCtx, r.left + (f.x + 0.5) * s, r.top + (f.y + 0.5) * s, s, f.color, dk, 0, f.rot, false);
 		}
+		flushCubes(fxCtx, s);
 		flyers = flyers.filter((f) => r.top + f.y * s < window.innerHeight + s * 2 && r.left + f.x * s > -s * 3 && r.left + f.x * s < window.innerWidth + s * 3);
 	}
 
