@@ -87,6 +87,11 @@ interface AdPart {
 interface KeptDay { date: string; name: string; revenue: number; networks?: Record<string, number> }
 
 const DAY = 86_400_000;
+/** An app's name as the server merges them: no accents, case, spaces or signs. */
+const sameApp = (a: string, b: string) => {
+	const k = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+	return k(a) === k(b);
+};
 const dayBefore = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
 
 /** The day before the report's first, when the kept days reach it: with it, the 30 days that end yesterday are whole. */
@@ -107,8 +112,8 @@ export function settledRevenue<P extends AdPart, T extends { to: string; from: s
 		const t = today?.revenue ?? 0;
 		const add = new Map<string, number>();
 		for (const d of kept) for (const [k, v] of Object.entries(d.networks ?? (d.revenue ? { '?': d.revenue } : {}))) add.set(k, (add.get(k) ?? 0) + v);
-		// Today paid without its split (a copy cached before the split): the split can't stop at yesterday, so none.
-		const networks = today && t && !today.networks ? undefined : p.networks?.map((n) => {
+		// A copy cached before the daily split: its split can't stop at yesterday, so none.
+		const networks = today && !p.days.some((d) => d.networks) ? undefined : p.networks?.map((n) => {
 			const v = today?.networks?.[n.network] ?? 0;
 			return { ...n, month: r2(n.month - (inMonth ? v : 0)), last30: r2(n.last30 - v + (add.get(n.network) ?? 0)) };
 		});
@@ -116,5 +121,5 @@ export function settledRevenue<P extends AdPart, T extends { to: string; from: s
 		return { ...p, month: r2(p.month - (inMonth ? t : 0)), last30: r2(p.last30 - t + kept.reduce((n, d) => n + d.revenue, 0)), networks };
 	};
 	const kept = extra ? (rev.older ?? []).filter((d) => d.date === extra) : [];
-	return { ...rev, from: extra ?? rev.from, total: cut(rev.total, kept), apps: rev.apps.map((a) => cut(a, kept.filter((d) => d.name === a.name))) };
+	return { ...rev, from: extra ?? rev.from, total: cut(rev.total, kept), apps: rev.apps.map((a) => cut(a, kept.filter((d) => sameApp(d.name, a.name ?? '')))) };
 }

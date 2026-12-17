@@ -127,6 +127,9 @@ describe('ad revenue edge cases (17-12-2026)', () => {
 		// Kept days that do not reach that far: 29 whole days, and `from` says so.
 		const short = settledRevenue({ ...rev, historyFrom: '2026-11-18' });
 		expect([short.from, short.total.last30]).toEqual(['2026-11-18', 11]);
+		// A kept day written « NinoRush » is the same app as « Nino Rush » (the server merges names this way).
+		const renamed = settledRevenue({ ...rev, older: [{ ...rev.older[0], name: 'NinoRush' }] });
+		expect(renamed.apps[0].last30).toBe(13);
 	});
 
 	it('shows no network split when today was paid without one (a copy cached before the split)', () => {
@@ -134,6 +137,9 @@ describe('ad revenue edge cases (17-12-2026)', () => {
 		const rev = revenueSummary([{ date: '2026-12-17', appName: 'Nino Rush', adNetwork: 'AdMob', revenue: 4 }, { date: '2026-12-16', appName: 'Nino Rush', adNetwork: 'AdMob', revenue: 6 }], NOW);
 		const old = { ...rev, total: { ...rev.total, days: rev.total.days.map(({ networks: _n, ...d }) => d) } };
 		expect(settledRevenue(old).total.networks).toBeUndefined();
+		// Even when today's net is nothing (+5 one network, -5 another): the old copy's split is still today's too.
+		const zero = { ...old, total: { ...old.total, days: old.total.days.map((d) => (d.date === '2026-12-17' ? { ...d, revenue: 0 } : d)) } };
+		expect(settledRevenue(zero).total.networks).toBeUndefined();
 		expect(settledRevenue(old).total.last30).toBe(6);
 	});
 });
