@@ -53,6 +53,9 @@ function unityPart(networks: RevenueNetwork[] | undefined, period: 'month' | 'la
 	return parts?.length ? parts.map((p) => `${p.name} ${fmt(p.amount)} (${p.percent} %)`).join(' · ') : undefined;
 }
 
+/** The networks' split stops at yesterday: said when the figure above it adds today. */
+const byNetworkTo = (split: string | undefined, today: string | undefined): string | undefined => (split && today ? `jusqu'à hier : ${split}` : split);
+
 const byDay = (days: RevenueDay[]) => new Map(days.map((d) => [d.date, d.revenue]));
 
 /** One bar part per ad network when the report splits each day, else the app's single series. */
@@ -175,7 +178,7 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 /** `app` stops at yesterday (settledRevenue); `to` is LevelPlay's today, added to the month as an estimate. */
 export function AppCard({ app, fmt, currency, to, monthStart, starts, title = shownAppName(app.name) }: { app: RevenueApp; fmt: (n: number) => string; currency: string; to: string; monthStart: string; starts: string | null; title?: string }) {
 	const month = withToday(app.month, app.days.find((d) => d.date === to)?.revenue ?? 0, currency);
-	const split = unityPart(app.networks, 'month', fmt);
+	const split = byNetworkTo(unityPart(app.networks, 'month', fmt), month.split);
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(app.name)}>
 			<header>
@@ -251,7 +254,7 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 	const week = total.days.slice(-8, -1);
 	const month = withToday(total.month, total.days.find((d) => d.date === data.to)?.revenue ?? 0, data.currency);
 	const end = month.split ? data.to : until;
-	const split = unityPart(total.networks, 'month', fmt);
+	const split = byNetworkTo(unityPart(total.networks, 'month', fmt), month.split);
 	const shows = apps.reduce((n, a) => n + a.impressions30, 0);
 	// The report starts on the month's first day when nothing came in before it: both totals are then the same.
 	const before = total.days.filter((d) => d.date < data.monthStart);
