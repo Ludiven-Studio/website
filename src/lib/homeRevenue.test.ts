@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { homeIncome, revenueTile, weekLine, type HomeMoney } from './homeRevenue';
-import { income, periodLine, since } from './income';
+import { approx, income, periodLine, since, withToday } from './income';
 import { NET_SHARE } from './inAppWeek';
 import type { PlayOrders, Purchase, Purchases, Rates, Revenue } from './statsAdmin';
 
@@ -56,6 +56,46 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(r.byDay.ads.get('2026-11-24')).toBeGreaterThan(0);
 		expect(r.apps[0].ads).toBe(r.month.ads.net);
 		expect(nbsp(periodLine(r, 'month').paid[0])).toBe("Pubs : 2,06 $US versés par LevelPlay jusqu'à hier · aujourd'hui, chiffres partiels LevelPlay : 0,50 $US");
+	});
+
+	it('makes the month an estimate with today’s partial ads, in euros, split under it (17-12-2026)', () => {
+		// 16,05 $US so far today, as on 17 December: 14,65 € at 1,0957 $ for 1 €.
+		const rev = { ...MONEY, total: { month: 18.11, last30: 18.11, days: [{ date: '2026-11-24', revenue: 16.05 }] },
+			apps: [{ ...MONEY.apps[0], month: 18.11, last30: 18.11, days: days().map((d) => (d.date === '2026-11-24' ? { ...d, revenue: 16.05 } : d)) }] } as Revenue;
+		const r = income({ revenue: rev, orders: null, apple: null, seen: SEEN, rates: RATES, now: NOW });
+		expect(r.adsToday).toBe(14.65);
+		const m = periodLine(r, 'month');
+		expect(m.total).toBe(14.25);
+		expect(m.estimate?.total).toBe(28.9);
+		expect(nbsp(m.estimate?.split)).toBe("14,25 € net, pubs jusqu'à hier + 14,65 € de pubs aujourd'hui (partiel)");
+		// The 30 and 7 days stay whole days: no estimate there.
+		expect(periodLine(r, 'last30').estimate).toBeUndefined();
+		expect(periodLine(r, 'last7').estimate).toBeUndefined();
+		const home = revenueTile(r);
+		expect(nbsp(home.figure)).toBe('≈ 28,90 €');
+		// The badge follows the figure shown.
+		expect(home.total).toBe(28.9);
+		expect(home.lines.map(nbsp)).toEqual(["estimatif, aujourd'hui inclus · net depuis le 1er novembre", nbsp(m.estimate?.split), nbsp(m.sum), ...m.paid.map(nbsp), nbsp(m.net)]);
+	});
+
+	it('gives no estimate when today has nothing yet, or the dollar no rate', () => {
+		const zero = { ...MONEY, total: { month: 2.06, last30: 2.06, days: [{ date: '2026-11-24', revenue: 0 }] } } as Revenue;
+		expect(periodLine(income({ revenue: zero, orders: null, apple: null, seen: SEEN, rates: RATES, now: NOW }), 'month').estimate).toBeUndefined();
+		const today = { ...MONEY, total: { month: 2.56, last30: 2.56, days: [{ date: '2026-11-24', revenue: 0.5 }] } } as Revenue;
+		const unrated = income({ revenue: today, orders: null, apple: null, seen: SEEN, rates: null, now: NOW });
+		expect(unrated.adsToday).toBe(0);
+		expect(revenueTile(unrated).lines[0]).toBe('net depuis le 1er novembre');
+	});
+
+	it('writes a month-to-date ads figure as an estimate only when today has one', () => {
+		expect(nbsp(withToday(123.4, 0, 'USD').value)).toBe('123,40 $US');
+		expect(withToday(123.4, 0, 'USD').split).toBeUndefined();
+		const e = withToday(123.4, 4.1, 'USD');
+		expect(nbsp(e.value)).toBe('≈ 128 $US');
+		expect(nbsp(withToday(1.85, 0.03, 'EUR').value)).toBe('≈ 1,88 €');
+		expect(nbsp(e.split)).toBe("123,40 $US jusqu'à hier + 4,10 $US aujourd'hui (partiel)");
+		expect(nbsp(approx(296.6))).toBe('≈ 297 €');
+		expect(nbsp(approx(99.996))).toBe('≈ 100,00 €');
 	});
 
 	it('counts the ads over 7 and 30 whole days before LevelPlay’s today, the 30th from the kept days (17-12-2026)', () => {

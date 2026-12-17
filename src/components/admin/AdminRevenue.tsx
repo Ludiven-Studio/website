@@ -11,7 +11,7 @@ import {
 	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
-import { SOURCES, income, periodLine, since, type IncomeApp, type Source } from '../../lib/income';
+import { SOURCES, approx, income, periodLine, since, withToday, type IncomeApp, type Source } from '../../lib/income';
 import { inAppLines, storeCuts, type Cuts } from '../../lib/inAppChain';
 import { inAppMonths } from '../../lib/inAppMonths';
 import { RecentBuys } from './AdminRecentBuys';
@@ -98,15 +98,17 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 		return <Pill tone="warn">{seenFailed ? 'lecture échouée, Actualiser' : problem ?? 'pas lu'}</Pill>;
 	};
 	const paid30 = (s: Source): string => (s === 'ads' ? (r.adsPaid ? money(r.adsPaid.currency)(r.adsPaid.last30) : '–') : eur(r.last30[s].gross));
+	const adsMonth = withToday(r.month.ads.net, r.adsToday, 'EUR');
 	const first = r.days[0];
 	const last = r.days[r.days.length - 1];
 	return (
 		<section className="ak-income">
 			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2>{(seenFailed || seen?.stale) && <Pill tone="warn">total incomplet : achats des applis non relus</Pill>}{staleOf(ads, orders.data, apple.data) && <Pill tone="warn">{staleOf(ads, orders.data, apple.data)}</Pill>}</header>
 			<div className="ak-tiles">
-				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={eur(month.total)} sub={<>{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
+				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={month.estimate ? approx(month.estimate.total) : eur(month.total)}
+					sub={<>{month.estimate && <>estimatif, aujourd'hui inclus<br />{month.estimate.split}<br /></>}{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
 				<Tile label={`30 derniers jours · ${range(first, last)}`} value={eur(last30.total)} sub={<>{last30.sum}{last30.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
-				<Tile label={`Publicité · ${since(r.monthStart)}`} value={eur(r.month.ads.net)} sub={<>LevelPlay, toutes régies<br />{PARTIAL_DAY}</>} />
+				<Tile label={`Publicité · ${since(r.monthStart)}`} value={adsMonth.value} sub={<>LevelPlay, toutes régies{adsMonth.split && <><br />{adsMonth.split}</>}<br />{PARTIAL_DAY}</>} />
 				<Tile label={`Achats intégrés · ${since(r.monthStart)}`} value={eur(r.month.play.net + r.month.appstore.net)} sub={`Google Play ${eur(r.month.play.net)} · App Store ${eur(r.month.appstore.net)}`} />
 			</div>
 			{month.net && <p className="ak-note">{month.net.replace(/^n/, 'N')}.</p>}
@@ -170,7 +172,10 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 	);
 }
 
-export function AppCard({ app, fmt, monthStart, starts, title = shownAppName(app.name) }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string; starts: string | null; title?: string }) {
+/** `app` stops at yesterday (settledRevenue); `to` is LevelPlay's today, added to the month as an estimate. */
+export function AppCard({ app, fmt, currency, to, monthStart, starts, title = shownAppName(app.name) }: { app: RevenueApp; fmt: (n: number) => string; currency: string; to: string; monthStart: string; starts: string | null; title?: string }) {
+	const month = withToday(app.month, app.days.find((d) => d.date === to)?.revenue ?? 0, currency);
+	const split = unityPart(app.networks, 'month', fmt);
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(app.name)}>
 			<header>
@@ -180,7 +185,7 @@ export function AppCard({ app, fmt, monthStart, starts, title = shownAppName(app
 				)}
 			</header>
 			<div className="ak-nums">
-				<div><span>{Since(monthStart)}</span><strong>{fmt(app.month)}</strong><small>{unityPart(app.networks, 'month', fmt)}</small></div>
+				<div><span>{Since(monthStart)}</span><strong>{month.value}</strong><small>{month.split}{month.split && split && <br />}{split}</small></div>
 				<div><span>30 derniers jours</span><strong>{fmt(app.last30)}</strong><small>{unityPart(app.networks, 'last30', fmt)}</small></div>
 				<div><span>Affichages</span><strong>{int.format(app.impressions30)}</strong><small>sur les 30 derniers jours</small></div>
 			</div>
@@ -244,6 +249,9 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 	const yesterday = total.days[total.days.length - 2];
 	const until = yesterday?.date ?? data.to;
 	const week = total.days.slice(-8, -1);
+	const month = withToday(total.month, total.days.find((d) => d.date === data.to)?.revenue ?? 0, data.currency);
+	const end = month.split ? data.to : until;
+	const split = unityPart(total.networks, 'month', fmt);
 	const shows = apps.reduce((n, a) => n + a.impressions30, 0);
 	// The report starts on the month's first day when nothing came in before it: both totals are then the same.
 	const before = total.days.filter((d) => d.date < data.monthStart);
@@ -251,7 +259,8 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 	return (
 		<>
 			<div className="ak-tiles">
-				<Tile label={`${Since(data.monthStart)}${until >= data.monthStart ? ` · ${range(data.monthStart, until)}` : ''}`} value={fmt(total.month)} sub={unityPart(total.networks, 'month', fmt)} />
+				<Tile label={`${Since(data.monthStart)}${end >= data.monthStart ? ` · ${range(data.monthStart, end)}` : ''}`} value={month.value}
+					sub={month.split ? <>{month.split}{split && <><br />{split}</>}</> : split} />
 				<Tile label={`30 derniers jours · ${range(settled.from, until)}`} value={fmt(total.last30)} sub={unityPart(total.networks, 'last30', fmt)} />
 				{yesterday && <Tile label={`Hier · ${dayLabel(yesterday.date)}`} value={fmt(yesterday.revenue)} sub={`${fmt(week.reduce((s, d) => s + d.revenue, 0) / Math.max(1, week.length))} par jour sur 7 jours`} />}
 				<Tile label="Affichages · 30 derniers jours" value={int.format(shows)} sub={`${apps.length} ${apps.length > 1 ? 'applis' : 'appli'}`} />
@@ -384,7 +393,7 @@ export default function AdminRevenue() {
 			{data && !data.apps.length && <p className="pa-card as-muted">LevelPlay ne donne aucun revenu sur ces 30 jours.</p>}
 			{!busy && ((data && data.apps.length > 0) || noAds.length > 0) && (
 				<div className="ak-apps">
-					{data && settledRevenue(data).apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} monthStart={data.monthStart} starts={startsLine(appKey(a.name) ? stats?.apps.find((s) => appKey(s.name, s.domain) === appKey(a.name))?.adStarts : null)} />)}
+					{data && settledRevenue(data).apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} currency={data.currency} to={data.to} monthStart={data.monthStart} starts={startsLine(appKey(a.name) ? stats?.apps.find((s) => appKey(s.name, s.domain) === appKey(a.name))?.adStarts : null)} />)}
 					{noAds.map((k) => {
 						const app = r.apps.find((a) => a.key === k);
 						return <InAppCard key={k} name={app?.name ?? APP_NAMES[k as AppKey] ?? k} app={app} days={r.days} monthStart={r.monthStart} shows={houseShows(stats, k)} />;

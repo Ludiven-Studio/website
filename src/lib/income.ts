@@ -35,6 +35,8 @@ export interface Income {
 	unconverted: string[];
 	/** The ads in their own currency, as LevelPlay gives them. */
 	adsPaid: { currency: string; month: number; last30: number; last7: number; today: number } | null;
+	/** LevelPlay's partial today in euros: 0 when nothing came in yet or the dollar has no rate. */
+	adsToday: number;
 	/** Where each store's figures come from: its own report, the purchases its apps saw, or nowhere. */
 	inAppFrom: { play: InAppFrom; appstore: InAppFrom };
 	/** The stores' commissions the in-app net was counted with. */
@@ -71,6 +73,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		apps: [],
 		unconverted: [],
 		adsPaid: null,
+		adsToday: 0,
 		inAppFrom: sold.from,
 		cuts,
 	};
@@ -139,6 +142,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		const last7 = round(revenue.total.days.filter((d) => ads7.has(d.date)).reduce((n, d) => n + d.revenue, 0));
 		const { month, last30 } = settledRevenue(revenue).total;
 		out.adsPaid = { currency: revenue.currency, month, last30, last7, today };
+		out.adsToday = today > 0 ? round(toEur(today, revenue.currency, rates) ?? 0) : 0;
 		for (const [period, usd] of [['month', month], ['last30', last30], ['last7', last7]] as const) {
 			const e = toEur(usd, revenue.currency, rates);
 			if (e !== null) out[period].ads = { net: round(e), gross: round(e) };
@@ -160,6 +164,22 @@ export interface PeriodLine {
 	paid: string[];
 	/** How net is counted. */
 	net: string;
+	/** The month only, once LevelPlay has a figure for today: the total with that partial day added, and its split. */
+	estimate?: { total: number; split: string };
+}
+
+/** « ≈ 297 € »: an estimate drops its cents from 100 up; below, they still tell (« ≈ 1,91 € », not « ≈ 2 € »). */
+export function approx(n: number, currency = 'EUR'): string {
+	const digits = Math.abs(n) >= 100 ? 0 : 2;
+	return `≈${NBSP}${n.toLocaleString('fr-FR', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** A month-to-date ads figure stopped at yesterday, with LevelPlay's partial today added as an estimate when there is
+ *  one (Raphaël, 17-12-2026: « je préfère avoir un estimatif total en grand »). */
+export function withToday(month: number, today: number, currency: string): { value: string; split?: string } {
+	const fmt = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency });
+	if (!(today > 0)) return { value: fmt(month) };
+	return { value: approx(month + today, currency), split: `${fmt(month)} jusqu'à hier + ${fmt(today)} aujourd'hui (partiel)` };
 }
 
 /** A period's net total as the sum of its parts, what was paid, and how net is counted. The home and
@@ -198,5 +218,10 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 		buys && (fromApps ? `net = payé − TVA ${pct(0.2)} − commission du store ${cut}` : "net = payé − TVA du pays de l'acheteur − commission du store"),
 		ads && (buys ? 'les pubs sont nettes telles quelles (ni TVA ni commission)' : 'net = ce que LevelPlay verse (ni TVA ni commission)'),
 	].filter(Boolean).join(' ; ');
-	return { total, sum, paid, net };
+	// Only the month runs up to today: the 30 and 7 days are whole days, and adding today would make them 31 and 8.
+	const today = period === 'month' ? r.adsToday : 0;
+	const estimate = today > 0
+		? { total: round(total + today), split: `${eur(total)} net, pubs jusqu'à hier + ${eur(today)} de pubs aujourd'hui (partiel)` }
+		: undefined;
+	return { total, sum, paid, net, ...(estimate ? { estimate } : {}) };
 }
