@@ -112,8 +112,12 @@ const stands = (s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.
 const ahead = (s: Side, o: Side): boolean =>
 	s.word === 'won' && !stands(o) && s.wordAt !== null && o.wordAt !== null && o.wordAt - s.wordAt >= AHEAD_MS;
 
+/** A word said alone ALONE_MS or more before the other: a pass at that time would have ruled on it alone. */
+const aloneFirst = (s: Side, o: Side): boolean => s.wordAt !== null && o.wordAt !== null && o.wordAt - s.wordAt >= ALONE_MS;
+
 /** Both phones' words, as one winner: the same winner, a void against a word that stands, or a win said well ahead of
- *  the other word; else undefined. */
+ *  the other word; still in doubt, the word said alone ALONE_MS before the other, so the ruling does not hang on when a
+ *  pass ran (Pétanque Game's docs/classement-fins.md M37; Raphaël, 17/12); else undefined. */
 function agreed(one: Side, two: Side): string | null | undefined {
 	const a = winnerBy(one, two.player), b = winnerBy(two, one.player);
 	if (a === b) return a;
@@ -121,6 +125,8 @@ function agreed(one: Side, two: Side): string | null | undefined {
 	if (two.word === 'void' && stands(one)) return a;
 	if (ahead(one, two)) return a;
 	if (ahead(two, one)) return b;
+	if (aloneFirst(one, two)) return a;
+	if (aloneFirst(two, one)) return b;
 	return undefined;
 }
 

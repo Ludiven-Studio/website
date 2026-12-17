@@ -188,3 +188,19 @@ Deno.test('a phone hears how each match it showed « à confirmer » was ruled f
 	const many = Array.from({ length: 30 }, (_, i) => 'session-' + i);
 	assertEquals(askedSessions(many), many.slice(0, MAX_ASKED), 'ten at most');
 });
+
+Deno.test('in doubt, a word said alone ten minutes before the other rules, as a pass then would have (M37)', () => {
+	const m = match();
+	m.one.word = 'won';
+	m.one.how = 'gone';
+	m.one.wordAt = 0;
+	m.two!.word = 'won';
+	m.two!.how = 'played';
+	m.two!.wordAt = ALONE_MS + 5_000;
+	assertEquals(ruling(m, ALONE_MS + 6_000), 'aaaaaaaa', 'the stayer said it alone 10 min 5 s before the other');
+	assertEquals(disputed(m), false, 'no dispute');
+	m.two!.wordAt = ALONE_MS - 1;
+	assertEquals(ruling(m, ALONE_MS + 6_000), null, 'said within the ten minutes: still in doubt, nobody');
+	assertEquals(disputed(m), true);
+});
+

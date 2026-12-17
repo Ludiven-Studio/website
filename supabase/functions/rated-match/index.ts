@@ -37,6 +37,7 @@
 //          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
 //          20261217180000_rated_void_yields.sql, 20261217200000_rated_board_again.sql, 20261217210000_rated_ahead.sql,
 //          20261218090000_rated_forget.sql, 20261218100000_rated_apply_players.sql, 20261218120000_account_erase.sql,
+//          20261218130000_rated_alone_first.sql,
 //          applied first
 // Tests:   supabase/tests/rated_*_test.sql, account_erase_test.sql and rated_apply_race.sh, on a throwaway Postgres
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file; the
