@@ -1090,6 +1090,26 @@ describe('the purchases action', () => {
 		expect(third.older).toHaveLength(17);
 	});
 
+	it('never writes back a month the cache could not read, nor claims its days (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) =>
+			every.filter((r) => r.date >= (since ?? day(at.getTime() - 29 * DAY)) && r.date <= day(at.getTime()));
+		const cache = fakeCache();
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-16T10:00:00Z'), cache, read);
+		// November's row cannot be read once: it stays as it was, and the answer does not vouch for the kept days.
+		let down = true;
+		const flaky = { ...cache, get: async (key: string) => (down && key === 'ads-2026-11' ? Promise.reject(new Error('db down')) : cache.get(key)) };
+		const hurt = await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), flaky, read);
+		expect(hurt.historyFrom).toBeUndefined();
+		down = false;
+		const next = await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
+		expect(next.historyFrom).toBe('2026-11-01');
+		expect(next.older?.filter((d) => d.date.startsWith('2026-11'))).toHaveLength(17);
+	});
+
 	it('counts each platform up to yesterday, like the month the page shows (17-12-2026)', () => {
 		const rows = [
 			{ date: '2026-12-16', appName: 'Nino Rush (Android)', platform: 'android', revenue: 3 },

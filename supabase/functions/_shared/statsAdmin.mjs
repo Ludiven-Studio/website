@@ -1125,7 +1125,8 @@ const ADS_SPAN = 'ads-span';
  *  Each complete past day read is kept, one row a month; a gap (none yet, or no read for a month) is read once. */
 export async function revenueWithHistory(env, fetchFn, now, cache, read = levelPlayRows) {
 	const { startDate, today, from30 } = revenueRange(now);
-	const get = async (key) => (await Promise.resolve().then(() => cache.get(key)).catch(() => null))?.body ?? null;
+	const tryGet = (key) => Promise.resolve().then(() => cache.get(key)).then((r) => r?.body ?? null);
+	const get = (key) => tryGet(key).catch(() => null);
 	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).catch(() => undefined);
 	const span = await get(ADS_SPAN);
 	const gapFrom = !span || span.from > HISTORY_FROM ? HISTORY_FROM : span.to < startDate ? span.to : null;
@@ -1146,8 +1147,18 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 		perDay.set(row.date, day);
 	}
 	const months = new Map();
+	// A month the cache could not read is not a month with no kept day: it is never written back (its kept days would
+	// be lost), the span does not move, and the answer gives no historyFrom (its days are not all there).
+	const failed = new Set();
 	const month = async (m) => {
-		if (!months.has(m)) months.set(m, (await get(`${ADS_MONTH}${m}`)) ?? { days: {} });
+		if (!months.has(m)) {
+			try {
+				months.set(m, (await tryGet(`${ADS_MONTH}${m}`)) ?? { days: {} });
+			} catch {
+				failed.add(m);
+				months.set(m, { days: {} });
+			}
+		}
 		return months.get(m);
 	};
 	const from = since ?? startDate;
@@ -1161,9 +1172,9 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 		if (!parsed.length && store.days[d]?.length) continue;
 		store.days[d] = list;
 	}
-	await Promise.all([...months].map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
+	await Promise.all([...months].filter(([m]) => !failed.has(m)).map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
 	const kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: isoDay(Date.parse(`${today}T00:00:00Z`) - DAY) };
-	await put(ADS_SPAN, kept);
+	if (!failed.size) await put(ADS_SPAN, kept);
 	const older = [];
 	// Up to the first of the 30 days, not the report's first day: on the 31st, the 1st was in neither list.
 	for (const m of monthsBetween(kept.from, from30)) {
@@ -1171,7 +1182,7 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 			if (d < from30) for (const a of list) if (a.revenue) older.push({ date: d, ...a });
 	}
 	older.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
-	return { ...data, older, historyFrom: kept.from };
+	return { ...data, older, ...(failed.size ? {} : { historyFrom: kept.from }) };
 }
 
 async function reportRows(fetchFn, token, startDate, today, breakdowns) {
