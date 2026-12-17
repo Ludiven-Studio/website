@@ -6,6 +6,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, campaigns, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
 import { useAdminSession } from './useAdminSession';
 import { Help, Tile } from './AdminParts';
+import { shownAppName } from '../../lib/appColors';
 import AdminLanding from './AdminLanding';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -78,7 +79,7 @@ function Campaign({ c }: { c: CampaignStats }) {
 	return (
 		<section className="pa-card ak-card">
 			<header>
-				<h2>{c.name} <small>campagne {c.campaign}, du {dayLabel(c.start)} au {dayLabel(c.end)}, {euro(c.dailySpend, c.currency)} par jour</small></h2>
+				<h2>{shownAppName(c.name)} <small>campagne {c.campaign}, du {dayLabel(c.start)} au {dayLabel(c.end)}, {euro(c.dailySpend, c.currency)} par jour</small></h2>
 			</header>
 			<div className="ak-tiles">
 				<Tile label="Visites venues de la pub" value={int.format(t.visits)} sub={c.ads.map((ad) => `${adName(ad)} ${int.format(t.byAd[ad])}`).join(' · ')} />

@@ -1,13 +1,13 @@
 // The admin pages' small visual pieces: key-figure tiles, labelled bars, a stacked bar per day, state pills.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { freshLine, type CachedSource } from '../../lib/freshness';
-import { appColor } from '../../lib/appColors';
+import { appColor, shownAppName } from '../../lib/appColors';
 
 /** The style that gives an element its app's colour as --app. */
 export const appStyle = (...names: (string | null | undefined)[]) => ({ '--app': appColor(...names) }) as CSSProperties;
 
 export function AppName({ name, of }: { name: string; of?: string }) {
-	return <span className="ak-app" style={appStyle(of ?? name, name)}><i aria-hidden="true" />{name}</span>;
+	return <span className="ak-app" style={appStyle(of ?? name, name)}><i aria-hidden="true" />{shownAppName(name)}</span>;
 }
 
 export function Help({ children, label = 'Comment lire' }: { children: ReactNode; label?: string }) {
@@ -53,8 +53,8 @@ export function Bars({ rows, format, empty = 'rien' }: { rows: Bar[]; format: (n
 	return (
 		<ul className="ak-bars">
 			{shown.map((r) => (
-				<li key={r.key} title={`${r.label} : ${format(r.value)}${r.note ? ` (${r.note})` : ''}`}>
-					<span className="ak-bar-label">{r.label}</span>
+				<li key={r.key} title={`${shownAppName(r.label)} : ${format(r.value)}${r.note ? ` (${r.note})` : ''}`}>
+					<span className="ak-bar-label">{shownAppName(r.label)}</span>
 					<span className="ak-bar-track">
 						{r.parts ? (
 							<span className="ak-bar ak-bar--parts" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }}>
@@ -96,7 +96,7 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 					return (
 						<g key={d} className={[partial && i === last ? 'ak-partial' : '', pick === i ? 'is-pick' : ''].join(' ').trim() || undefined}
 							onClick={() => setPick(i)} onMouseEnter={() => setPick(i)}>
-							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ` (${partialNote})` : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${s.label} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
+							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ` (${partialNote})` : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${shownAppName(s.label)} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
 							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
 							{series.map((s) => {
 								const v = s.byDay.get(d) ?? 0;
@@ -113,7 +113,7 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 				<p className="ak-pick" aria-live="polite">
 					<strong>{day(days[pick])} : {unit(totals[pick])}</strong>{partial && pick === last ? ` (${partialNote})` : ''}
 					{series.length > 1 && series.filter((s) => s.byDay.get(days[pick])).map((s) => (
-						<span key={s.key}> · <i style={{ background: s.color } as CSSProperties} />{s.label} {unit(s.byDay.get(days[pick]) ?? 0)}</span>
+						<span key={s.key}> · <i style={{ background: s.color } as CSSProperties} />{shownAppName(s.label)} {unit(s.byDay.get(days[pick]) ?? 0)}</span>
 					))}
 				</p>
 			)}
@@ -122,7 +122,7 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 				{series.length > 1 ? (
 					<span className="ak-legend">
 						{series.map((s) => (
-							<span key={s.key}><i style={{ background: s.color } as CSSProperties} />{s.label}</span>
+							<span key={s.key}><i style={{ background: s.color } as CSSProperties} />{shownAppName(s.label)}</span>
 						))}
 					</span>
 				) : <span>au plus {unit(top)} / jour</span>}

@@ -1,6 +1,6 @@
 // The admin home's short lines under each figure, read off answers the page already has (overview, board):
 // what matters first on each card, two or three lines at most.
-import { APP_NAMES, appKey } from './appColors';
+import { APP_NAMES, appKey, shownAppName } from './appColors';
 import type { Board, Live, Overview } from './statsAdmin';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -43,7 +43,7 @@ export function dbSizeLine(size: { bytes: number; limit: number; warn: boolean }
 
 /** The Versions card: the first waits of the board, in its order, each with its app; then how many more. */
 export function waitLines(b: Board, max = 3): string[] {
-	const all = b.apps.flatMap((a) => a.waits.map((w) => `${a.name} : ${w}`));
+	const all = b.apps.flatMap((a) => a.waits.map((w) => `${shownAppName(a.name)} : ${w}`));
 	const more = all.length - max;
 	return [...all.slice(0, max), ...(more > 0 ? [`et ${more} autre${more > 1 ? 's' : ''}`] : [])];
 }
@@ -55,7 +55,7 @@ export function testLines(builds: { name: string; version: string; date: Date | 
 		.filter((b): b is { name: string; version: string; date: Date } => !!b.date && Number.isFinite(b.date.getTime()))
 		.sort((a, b) => b.date.getTime() - a.date.getTime())
 		.slice(0, max)
-		.map((b) => `${b.name} ${b.version}, le ${b.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}`);
+		.map((b) => `${shownAppName(b.name)} ${b.version}, le ${b.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}`);
 }
 
 /** The Pubs maison card: shows and tap rate over 28 days, and the ad tapped most. */

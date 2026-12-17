@@ -20,6 +20,7 @@ import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs
 import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
 import { AppName, Fresh, Help } from './AdminParts';
+import { shownAppName } from '../../lib/appColors';
 import { projectHref, projectKey, topProjects, type TopBy } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -229,7 +230,7 @@ export default function AdminHome() {
 		},
 		{
 			href: '/tests/', title: 'Versions de test', text: 'Les APK de test des applis et les prototypes, au même endroit.', lines: tests.length ? ['Les plus récentes :', ...tests] : [],
-			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${a.name}`, href: a.playInternal! })),
+			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${shownAppName(a.name)}`, href: a.playInternal! })),
 		},
 	];
 

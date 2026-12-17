@@ -28,6 +28,12 @@ export function appKey(...names: (string | null | undefined)[]): AppKey | null {
 	return null;
 }
 
+/** A name from a source (LevelPlay, Umami, a store, the board) as the admin pages write it: « Dragon Gems », never
+ *  « Dragon's Gems » (Raphaël, 2026-12-17). */
+export function shownAppName(name: string): string {
+	return name.replace(/Dragon['’]s Gems/g, 'Dragon Gems');
+}
+
 /** The CSS colour of an app, grey when it is none of the studio's known apps. */
 export function appColor(...names: (string | null | undefined)[]): string {
 	const key = appKey(...names);

@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
-import { appColor } from '../../lib/appColors';
+import { appColor, shownAppName } from '../../lib/appColors';
 import { gameRows, type GameRow } from '../../lib/gameDays';
 import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
@@ -477,7 +477,7 @@ function CoinsSection({ coins, color }: { coins: Coins; color: string }) {
 	);
 }
 
-export function AppCard({ app, catalog, title = app.name }: { app: AppStats; catalog: Catalog | null; title?: string }) {
+export function AppCard({ app, catalog, title = shownAppName(app.name) }: { app: AppStats; catalog: Catalog | null; title?: string }) {
 	// The store build's id: its hostname, else the website's domain.
 	const id = baseAppId(app.hosts?.find((h) => !h.test)?.host ?? app.domain);
 	const adTitle = (ad: string): string => catalog?.entries.find((e) => e.id === ad)?.title.fr ?? ad;

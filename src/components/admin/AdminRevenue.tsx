@@ -5,7 +5,7 @@
 import { formatLabel, formatRows, startsLine } from '../../lib/adFormats';
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { APP_NAMES, appColor, appKey, type AppKey } from '../../lib/appColors';
+import { APP_NAMES, appColor, appKey, shownAppName, type AppKey } from '../../lib/appColors';
 import { dailyByNetwork, networkLabel, networkSplit } from '../../lib/adNetworks';
 import {
 	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
@@ -175,7 +175,7 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 	);
 }
 
-export function AppCard({ app, fmt, monthStart, starts, title = app.name }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string; starts: string | null; title?: string }) {
+export function AppCard({ app, fmt, monthStart, starts, title = shownAppName(app.name) }: { app: RevenueApp; fmt: (n: number) => string; monthStart: string; starts: string | null; title?: string }) {
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(app.name)}>
 			<header>
@@ -228,7 +228,7 @@ export function InAppCard({ name, app, days, monthStart, shows }: { name: string
 	return (
 		<article className="pa-card ak-appcard" style={appStyle(name)}>
 			<header>
-				<h2><i aria-hidden="true" />{name}</h2>
+				<h2><i aria-hidden="true" />{shownAppName(name)}</h2>
 				<small>sans publicité · achats en euros, net</small>
 			</header>
 			<div className="ak-nums">

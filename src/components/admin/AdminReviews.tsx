@@ -7,6 +7,7 @@ import { STATS_LOCAL, StatsError, reviews, statsMessage, type ApplePage, type Re
 import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Fresh, Help, Pill, Tile } from './AdminParts';
+import { shownAppName } from '../../lib/appColors';
 
 const int = new Intl.NumberFormat('fr-FR');
 const one = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -117,7 +118,7 @@ function Page({ data }: { data: Reviews }) {
 							<label>Appli{' '}
 								<select value={app} onChange={(e) => setApp(e.target.value)}>
 									<option value="">toutes</option>
-									{data.apps.map((a) => <option key={a.app} value={a.app}>{a.name}</option>)}
+									{data.apps.map((a) => <option key={a.app} value={a.app}>{shownAppName(a.name)}</option>)}
 								</select>
 							</label>
 							<label>Store{' '}
