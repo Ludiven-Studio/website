@@ -42,7 +42,8 @@ select pg_temp.expect((select games::text || ' ' || rating::text from public.rat
 insert into public.rated_matches (session, mode, one_player, other, one_tally, one_theirs, one_word, one_word_at,
 	two_player, two_tally, two_theirs)
 values ('s3xxxx', 'classic', 'pD0000', 'pE0000', '{}', 1000, 'won', now() - interval '20 minutes', 'pE0000', '{}', 1000);
-update public.rated_matches set two_word = 'won', two_word_at = now() where session = 's3xxxx';
+-- Said seconds after the first word: near words, so both won is a dispute (a win a minute ahead would stand, 20261217190000).
+update public.rated_matches set two_word = 'won', two_word_at = now() - interval '19 minutes 55 seconds' where session = 's3xxxx';
 select pg_temp.expect(public.rated_apply('s3xxxx', 'pD0000', now(), '{"one":"won","two":null,"two_player":"pE0000"}',
 	'[{"player":"pD0000","rating":1020,"games":1,"wins":1,"losses":0,"best":1020,"nick":"D","from_games":null},
 	  {"player":"pE0000","rating":980,"games":1,"wins":0,"losses":1,"best":1000,"nick":"E","from_games":null}]'), 'retry', 'a word came meanwhile');

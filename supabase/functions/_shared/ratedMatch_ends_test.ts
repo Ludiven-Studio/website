@@ -2,7 +2,7 @@
 // PetanqueGame's docs/classement-fins.md, lines M01 to M25). Side one is the host, side two the guest. A line whose
 // phones are wrong today is tested with the words the phone will send once fixed: the server must rule right with them.
 import { assertEquals } from 'jsr:@std/assert@1';
-import { abandoner, ALONE_MS, type How, type Match, ruling, type Tally, type Word } from './ratedMatch.ts';
+import { abandoner, AHEAD_MS, ALONE_MS, type How, type Match, ruling, type Tally, type Word } from './ratedMatch.ts';
 
 const T = (rating: number): Tally => ({ rating, games: 20, wins: 0, losses: 0, best: rating });
 const HOST = 'hosthost', GUEST = 'guestgst';
@@ -133,4 +133,34 @@ Deno.test('M25 a start word never sent (the studio server down at the start): no
 	const m = ended(['won', 'played'], null);
 	m.two = null;
 	assertEquals(settle(m), [null, null]);
+});
+
+// Words of the phones of 1.0.32, before their fixes: the side that dropped often says won (or void) once back. Only the
+// time between the two words can tell the side that stayed (AHEAD_MS).
+
+Deno.test('M11 today: the guest away two minutes says won once back: the host, who said it first, wins', () => {
+	assertEquals(settle(ended(['won', 'gone'], ['won', 'gone'], 1000, 1000 + 120_000)), [HOST, null]);
+});
+
+Deno.test('M12 today: the host away two minutes says void once back: the guest wins', () => {
+	assertEquals(settle(ended(['void', null], ['won', 'gone'], 1000 + 120_000, 1000)), [GUEST, null]);
+});
+
+Deno.test('M16 today: the guest cut a few seconds says won too: nobody, as near words cannot tell who stayed', () => {
+	assertEquals(settle(ended(['won', 'gone'], ['won', 'gone'], 1000, 4000)), [null, null]);
+	assertEquals(settle(ended(['won', 'gone'], ['won', 'gone'], 1000 + 20_000, 1000)), [null, null], 'the dropped one first');
+	assertEquals(settle(ended(['won', 'gone'], ['won', 'gone'], 1000, 1000 + AHEAD_MS - 1)), [null, null], 'just short');
+});
+
+Deno.test('M19 today: a relay down, one phone void, the slower one taking its leave as a win: nobody', () => {
+	assertEquals(settle(ended(['void', null], ['won', 'gone'], 1000, 3000)), [null, null]);
+});
+
+Deno.test('a win late after a void never stands by time: the late phone is the one that dropped', () => {
+	assertEquals(settle(ended(['void', null], ['won', 'gone'], 1000, 1000 + 120_000)), [null, null]);
+});
+
+Deno.test('a result played out is never overruled by time', () => {
+	assertEquals(settle(ended(['won', 'gone'], ['won', 'played'], 1000, 1000 + 120_000)), [null, null]);
+	assertEquals(settle(ended(['won', 'gone'], ['lost', 'played'], 1000, 1000 + 120_000)), [HOST, null]);
 });

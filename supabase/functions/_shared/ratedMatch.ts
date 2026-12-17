@@ -5,6 +5,10 @@
 export const START = 1000, PROVISIONAL = 10, K_NEW = 40, K_SETTLED = 20, FLOOR = 100;
 /** One side's word alone counts once the other has said nothing for this long; a match nobody ended is dropped. */
 export const ALONE_MS = 10 * 60_000, STALE_MS = 24 * 3600_000;
+/** A win said this long before the other word stands against it (Pétanque Game's docs/classement-fins.md, 17/12): a phone
+ *  that dropped says its word only once back, and its win then came of the other's leave; the side that stayed says its
+ *  own at its verdict, some 30 to 55 s after the drop, so the dropped phone's word is never this far ahead of it. */
+export const AHEAD_MS = 60_000;
 export const MAX_RATING = 5000, MAX_GAMES = 100_000;
 /** A player's first rating on the server, taken once from their phone, is at least START - SEED_SPAN (Raphaël's B2, 16/12);
  *  no ceiling since 17/12 (Raphaël: the 1300 cap cut a player's rating by 202, the phone and the ranking disagreeing). */
@@ -98,12 +102,19 @@ function winnerBy(side: Side, other: string): string | null {
  *  docs/classement-fins.md, M05, M22; 17/12). A void says only that its phone could not tell who won. */
 const stands = (s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.how === 'played';
 
-/** Both phones' words, as one winner: the same winner, or a void against a word that stands; else undefined. */
+/** A win said AHEAD_MS or more before the other word, which does not stand on its own: the side that stayed. */
+const ahead = (s: Side, o: Side): boolean =>
+	s.word === 'won' && !stands(o) && s.wordAt !== null && o.wordAt !== null && o.wordAt - s.wordAt >= AHEAD_MS;
+
+/** Both phones' words, as one winner: the same winner, a void against a word that stands, or a win said well ahead of
+ *  the other word; else undefined. */
 function agreed(one: Side, two: Side): string | null | undefined {
 	const a = winnerBy(one, two.player), b = winnerBy(two, one.player);
 	if (a === b) return a;
 	if (one.word === 'void' && stands(two)) return b;
 	if (two.word === 'void' && stands(one)) return a;
+	if (ahead(one, two)) return a;
+	if (ahead(two, one)) return b;
 	return undefined;
 }
 
@@ -121,8 +132,8 @@ export function seeded(t: Tally): Tally {
 
 /**
  * What the match comes to at `now`: undefined while it waits, else the winner's Unity id, or null for nobody.
- * Both phones agreeing settle it, and so does a void against a result played out or a loss said by its loser; a
- * disagreement counts for nobody; one word alone counts once the other has been silent
+ * Both phones agreeing settle it, and so does a void against a result played out or a loss said by its loser, or a win
+ * said AHEAD_MS before the other word; any other disagreement counts for nobody; one word alone counts once the other has been silent
  * ALONE_MS (an app killed while losing). A match only one phone said it started (an older version on the other side)
  * counts for nobody (Raphaël's B1, 16/12), once the other's start has had ALONE_MS to come; nothing said in STALE_MS,
  * nobody.
