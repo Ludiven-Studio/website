@@ -1,26 +1,22 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { colorsPresent, count, parseRows, settle, slide, type Dir } from './engine';
-import { LEVELS, PALETTE, starsFor } from './levels';
+import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Rule, type Trace } from './engine';
+import { PALETTE, RULES, SETS, starsFor } from './levels';
 import { note, sfx } from './sound';
 
-const STORE = 'mistral:v1';
+// ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
+const RULE: Rule = (() => {
+	const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('regle');
+	return q === 'roule' || q === 'rassemble' ? q : 'classique';
+})();
+const STORE = `mistral:v2:${RULE}`;
+const LEVELS = SETS[RULE];
 const RATE_AFTER = 5;
 
 interface Saved {
 	done: Record<number, { best: number; stars: number }>;
 	rated?: boolean;
 	mute?: boolean;
-}
-
-interface Mover {
-	id: number;
-	/** Grid positions (x, y) before the slide, after it, after the fall. */
-	x0: number;
-	y0: number;
-	x1: number;
-	y1: number;
-	y2: number;
 }
 
 interface Flyer {
@@ -35,19 +31,25 @@ interface Flyer {
 	rot: number;
 	spin: number;
 	falling: boolean;
+	delay: number;
 }
 
 interface Anim {
 	t: number;
 	slideDur: number;
-	fallDur: number;
-	movers: Mover[];
+	/** Each cube's cell before the move, after the slide, then after each tick of falls and rolls. */
+	start: Map<number, number>;
+	frames: Map<number, number>[];
+	/** Cubes drawn by the animation, not from the grid. */
 	ids: Set<number>;
+	/** Leaving cubes not launched yet: at which tick, from which cell. */
+	pending: { id: number; from: number; tick: number; burst: boolean }[];
+	dir: Dir;
 }
 
 const GRAV = 60; // cells / s²
-const BOUNCE = 0.14; // s
 const SLIDE_SPEED = 30; // cells / s
+const TICK = 0.055; // s per cell of fall or roll
 
 function load(): Saved {
 	try {
@@ -161,6 +163,8 @@ export function start(root: HTMLElement): void {
 	let shakeDir: Dir = 1;
 	let flyers: Flyer[] = [];
 	let won = false;
+	let bestChain = 0;
+	const rule = RULE;
 	let s = 30;
 	let cssW = 0;
 	let cssH = 0;
@@ -206,7 +210,7 @@ export function start(root: HTMLElement): void {
 		listView.hidden = true;
 		playView.hidden = false;
 		reset();
-		trackEvent('mistral:level_start', { level: i + 1 });
+		trackEvent('mistral:level_start', { level: i + 1, rule });
 		window.scrollTo({ top: 0 });
 	}
 
@@ -219,6 +223,7 @@ export function start(root: HTMLElement): void {
 		ids = new Int16Array(cells.length).map((_, i) => (cells[i] >= 0 ? i : -1));
 		idColor = Array.from(cells, (c) => (c >= 0 ? PALETTE[chars[c]][0] : ''));
 		hist = [];
+		bestChain = 0;
 		moves = 0;
 		undos = 0;
 		anim = null;
@@ -243,8 +248,9 @@ export function start(root: HTMLElement): void {
 	}
 
 	function hud(): void {
-		const par = LEVELS[li].par;
-		movesEl.textContent = `Coups : ${moves} · par : ${par}${undos ? ` · annulés : ${undos}` : ''}`;
+		const lv = LEVELS[li];
+		movesEl.textContent = `Coups : ${moves} · par : ${lv.par}${undos ? ` · annulés : ${undos}` : ''}`;
+		$('.ms-why').textContent = `Pourquoi c'est dur : par ${lv.par}, le joueur glouton (toujours le plus de cubes) en fait ${lv.greedy}${lv.chain ? `, la meilleure solution fait tomber ${lv.chain} cube${lv.chain > 1 ? 's' : ''} en chaîne` : ''}.`;
 		for (const [btn, cnt, d] of [[btnL, cntL, -1], [btnR, cntR, 1]] as const) {
 			const n = exitCount(d);
 			cnt.textContent = n < 0 ? '–' : String(n);
@@ -255,7 +261,7 @@ export function start(root: HTMLElement): void {
 	function exitCount(d: Dir): number {
 		if (sel < 0 || won) return -1;
 		const g = cells.slice();
-		const st = slide(g, W, H, sel, d);
+		const st = play(g, W, H, sel, d, undefined, rule);
 		return st ? st.gone : -1;
 	}
 
@@ -287,6 +293,7 @@ export function start(root: HTMLElement): void {
 	}
 
 	function finishAnim(): void {
+		if (anim) for (const e of anim.pending) launch(e.id, e.from, anim.dir, e.burst, 0);
 		anim = null;
 	}
 
@@ -300,8 +307,7 @@ export function start(root: HTMLElement): void {
 		if (anim) finishAnim();
 		const g = cells.slice();
 		const nid = ids.slice();
-		const before = new Map<number, number>();
-		for (let i = 0; i < nid.length; i++) if (nid[i] >= 0) before.set(nid[i], i);
+		const before = cellsOf(nid);
 		const st = slide(g, W, H, sel, d, nid);
 		if (!st) {
 			sfx.bonk();
@@ -311,53 +317,39 @@ export function start(root: HTMLElement): void {
 			kick();
 			return;
 		}
-		const mid = new Map<number, number>();
-		for (let i = 0; i < nid.length; i++) if (nid[i] >= 0) mid.set(nid[i], i);
-		settle(g, W, H, nid);
+		const mid = cellsOf(nid);
+		const trace: Trace = { frames: [], exits: [], bursts: [] };
+		st.chain = after(g, W, H, d, rule, nid, trace);
+		st.gone += st.chain;
+		bestChain = Math.max(bestChain, st.chain);
 		hist.push({ cells, ids });
 		cells = g;
 		ids = nid;
 		moves++;
 
-		const movers: Mover[] = [];
+		const frames = [mid, ...trace.frames.map(cellsOf)];
+		const moving = new Set<number>();
 		let maxSlide = 0;
-		let maxFall = 0;
-		for (let i = 0; i < nid.length; i++) {
-			const id = nid[i];
-			if (id < 0) continue;
-			const a = before.get(id)!;
-			const m = mid.get(id)!;
-			if (a === i) continue;
-			const mv = { id, x0: a % W, y0: (a / W) | 0, x1: m % W, y1: (m / W) | 0, y2: (i / W) | 0 };
-			movers.push(mv);
-			maxSlide = Math.max(maxSlide, Math.abs(mv.x1 - mv.x0));
-			maxFall = Math.max(maxFall, mv.y2 - mv.y1);
+		for (const [id, at] of before) {
+			const m = mid.get(id);
+			if (m !== undefined && m !== at) maxSlide = Math.max(maxSlide, Math.abs((m % W) - (at % W)));
+			for (let k = 0; k < frames.length; k++) {
+				const prev = k ? frames[k - 1].get(id) : at;
+				if (frames[k].get(id) !== prev) moving.add(id);
+			}
 		}
+		for (const e of [...trace.exits, ...trace.bursts]) moving.add(e.id);
 		const slideDur = maxSlide ? Math.min(0.32, Math.max(0.1, maxSlide / SLIDE_SPEED)) : st.gone ? 0.08 : 0;
-		const fallT = maxFall ? Math.sqrt((2 * maxFall) / GRAV) : 0;
-		anim = { t: 0, slideDur, fallDur: maxFall ? fallT + BOUNCE : 0, movers, ids: new Set(movers.map((m) => m.id)) };
-		if (reduced) anim = null;
-
-		// The leaving cubes roll to the edge, then tumble off the screen.
-		const rect = canvas.getBoundingClientRect();
-		const bx = rect.left + (cssW - W * s) / 2;
-		const by = rect.top + (cssH - H * s) / 2;
-		for (const e of st.exits) {
-			const x = e.from % W;
-			const y = (e.from / W) | 0;
-			flyers.push({
-				color: idColor[e.id],
-				x: bx + x * s,
-				y: by + y * s,
-				vx: d * SLIDE_SPEED * s * (0.9 + Math.random() * 0.25),
-				vy: 0,
-				edge: d < 0 ? bx - s * 0.5 : bx + W * s - s * 0.5,
-				dir: d,
-				rot: 0,
-				spin: 0,
-				falling: false,
-			});
+		const pending = [...trace.exits.map((e) => ({ ...e, burst: false })), ...trace.bursts.map((e) => ({ ...e, burst: true }))];
+		anim = { t: 0, slideDur, start: before, frames, ids: moving, pending, dir: d };
+		const animDur = slideDur + trace.frames.length * TICK;
+		if (reduced) {
+			anim = null;
+			for (const e of pending) launch(e.id, e.from, d, e.burst, 0);
 		}
+
+		// The cubes blown off roll to the edge, then tumble off the screen.
+		for (const e of st.exits) launch(e.id, e.from, d, false, 0);
 
 		if (st.gone > 0) {
 			sfx.whoosh();
@@ -365,26 +357,51 @@ export function start(root: HTMLElement): void {
 			const t0 = sfx.now() + 0.07;
 			for (let k = 0; k < n; k++) sfx.box(note(sel + k), t0 + k * 0.06, 0.05);
 		} else sfx.slide();
-		if (maxFall) {
-			const lands = new Set(movers.filter((m) => m.y2 > m.y1).map((m) => Math.round(Math.sqrt((2 * (m.y2 - m.y1)) / GRAV) * 20)));
-			let k = 0;
-			for (const t of lands) if (k++ < 4) sfx.thud(slideDur + t / 20, 0.1);
-		}
+		if (trace.frames.length) sfx.thud((slideDur + trace.frames.length * TICK) / pace, 0.1);
+		if (trace.bursts.length) sfx.box(note(sel + 7), sfx.now() + slideDur / pace + 0.1, 0.07);
 
-		const slid = movers.length;
 		const left = count(cells);
+		const chainWord = st.chain ? ` (dont ${st.chain} en chaîne)` : '';
 		say(
 			st.gone
-				? `${st.gone} cube${st.gone > 1 ? 's' : ''} envolé${st.gone > 1 ? 's' : ''}${left ? '' : ' : l’image est défaite !'}`
-				: `${slid} cube${slid > 1 ? 's ont' : ' a'} glissé, rien n’est sorti.`,
+				? `${st.gone} cube${st.gone > 1 ? 's' : ''} envolé${st.gone > 1 ? 's' : ''}${chainWord}${left ? '' : ' : l’image est défaite !'}`
+				: `${moving.size} cube${moving.size > 1 ? 's ont' : ' a'} bougé, rien n’est sorti.`,
 		);
 		renderChips();
 		hud();
 		if (!left) {
 			won = true;
-			setTimeout(showWin, reduced ? 200 : 900 / pace);
+			setTimeout(showWin, reduced ? 200 : (animDur * 1000 + 700) / pace);
 		}
 		kick();
+	}
+
+	function cellsOf(g: Int16Array): Map<number, number> {
+		const m = new Map<number, number>();
+		for (let i = 0; i < g.length; i++) if (g[i] >= 0) m.set(g[i], i);
+		return m;
+	}
+
+	/** A cube leaving the board: blown or rolled off an edge (it tumbles away), or burst (it pops). */
+	function launch(id: number, from: number, d: Dir, burst: boolean, delay: number): void {
+		const rect = canvas.getBoundingClientRect();
+		const bx = rect.left;
+		const by = rect.top;
+		const x = from % W;
+		const y = (from / W) | 0;
+		flyers.push({
+			color: idColor[id],
+			x: bx + x * s,
+			y: by + y * s,
+			vx: burst ? (Math.random() - 0.5) * s * 6 : d * SLIDE_SPEED * s * (0.9 + Math.random() * 0.25),
+			vy: burst ? -s * (4 + Math.random() * 4) : 0,
+			edge: d < 0 ? bx - s * 0.5 : bx + W * s - s * 0.5,
+			dir: d,
+			rot: 0,
+			spin: burst ? (Math.random() - 0.5) * 14 : 0,
+			falling: burst,
+			delay,
+		});
 	}
 
 	function undo(): void {
@@ -394,7 +411,7 @@ export function start(root: HTMLElement): void {
 		cells = h.cells;
 		ids = h.ids;
 		undos++;
-		trackEvent('mistral:undo', { level: li + 1, moves });
+		trackEvent('mistral:undo', { level: li + 1, moves, rule });
 		renderChips();
 		hud();
 		draw();
@@ -402,7 +419,7 @@ export function start(root: HTMLElement): void {
 	}
 
 	function restart(): void {
-		trackEvent('mistral:restart', { level: li + 1, moves });
+		trackEvent('mistral:restart', { level: li + 1, moves, rule });
 		reset();
 	}
 
@@ -412,12 +429,13 @@ export function start(root: HTMLElement): void {
 		const prev = saved.done[li];
 		saved.done[li] = { best: prev ? Math.min(prev.best, moves) : moves, stars: Math.max(prev?.stars ?? 0, st) };
 		save(saved);
-		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st });
+		trackEvent('mistral:level_end', { level: li + 1, moves, par, stars: st, rule });
 		sfx.win();
 		$('.ms-win-stars').textContent = '★'.repeat(st) + '☆'.repeat(3 - st);
 		$('.ms-win-stars').setAttribute('aria-label', `${st} étoile${st > 1 ? 's' : ''} sur 3`);
 		$('.ms-win-text').textContent =
-			st === 3 ? `${moves} coups : à la par. Parfait.` : `${moves} coups. La par est de ${par} : il y a plus court.`;
+			(st === 3 ? `${moves} coups : à la par. Parfait.` : `${moves} coups. La par est de ${par} : il y a plus court.`) +
+			(bestChain ? ` Plus longue chaîne : ${bestChain} cube${bestChain > 1 ? 's' : ''}.` : '');
 		const next = $<HTMLButtonElement>('.ms-next');
 		next.hidden = li + 1 >= LEVELS.length;
 		$('.ms-win-end').hidden = li + 1 < LEVELS.length;
@@ -466,24 +484,32 @@ export function start(root: HTMLElement): void {
 			drawCube(ctx, (x + 0.5) * s + (c === sel ? ox : 0), (y + 0.5) * s, s, idColor[ids[i]], dk, ids[i], 0, c === sel && !won);
 		}
 		if (a) {
-			for (const m of a.movers) {
-				let x = m.x1;
-				let y = m.y1;
+			let fx: number;
+			let k = 0;
+			if (a.t < a.slideDur) fx = 1 - Math.pow(1 - a.t / a.slideDur, 3);
+			else {
+				fx = 1;
+				k = (a.t - a.slideDur) / TICK;
+			}
+			const i0 = Math.min(a.frames.length - 1, Math.floor(k));
+			const u = Math.min(1, k - i0);
+			for (const id of a.ids) {
+				let p0: number | undefined;
+				let p1: number | undefined;
+				let e = u;
 				if (a.t < a.slideDur) {
-					const k = a.t / a.slideDur;
-					const e = 1 - Math.pow(1 - k, 3);
-					x = m.x0 + (m.x1 - m.x0) * e;
-					y = m.y0;
-				} else if (m.y2 > m.y1) {
-					const t = a.t - a.slideDur;
-					const tf = Math.sqrt((2 * (m.y2 - m.y1)) / GRAV);
-					if (t < tf) y = m.y1 + 0.5 * GRAV * t * t;
-					else {
-						const u = Math.min(1, (t - tf) / BOUNCE);
-						y = m.y2 - 0.12 * Math.sin(Math.PI * u);
-					}
+					p0 = a.start.get(id);
+					p1 = a.frames[0].get(id);
+					e = fx;
+				} else {
+					p0 = a.frames[i0].get(id);
+					p1 = i0 + 1 < a.frames.length ? a.frames[i0 + 1].get(id) : p0;
 				}
-				drawCube(ctx, (x + 0.5) * s, (y + 0.5) * s, s, idColor[m.id], dk, m.id, 0, false);
+				if (p0 === undefined) continue;
+				if (p1 === undefined) p1 = p0;
+				const x = (p0 % W) + ((p1 % W) - (p0 % W)) * e;
+				const y = ((p0 / W) | 0) + (((p1 / W) | 0) - ((p0 / W) | 0)) * e;
+				drawCube(ctx, (x + 0.5) * s, (y + 0.5) * s, s, idColor[id], dk, id, 0, false);
 			}
 		}
 	}
@@ -493,6 +519,10 @@ export function start(root: HTMLElement): void {
 		const dk = dark();
 		const g = GRAV * s;
 		for (const f of flyers) {
+			if (f.delay > 0) {
+				f.delay -= dt;
+				continue;
+			}
 			if (!f.falling) {
 				f.x += f.vx * dt;
 				if ((f.dir < 0 && f.x < f.edge) || (f.dir > 0 && f.x > f.edge)) {
@@ -518,7 +548,17 @@ export function start(root: HTMLElement): void {
 		if (shake > 0) shake = Math.max(0, shake - dt);
 		if (anim) {
 			anim.t += dt;
-			if (anim.t >= anim.slideDur + anim.fallDur) anim = null;
+			const a = anim;
+			const now = (a.t - a.slideDur) / TICK;
+			a.pending = a.pending.filter((e) => {
+				if (now < e.tick) return true;
+				launch(e.id, e.from, a.dir, e.burst, 0);
+				return false;
+			});
+			if (a.t >= a.slideDur + (a.frames.length - 1) * TICK) {
+				for (const e of a.pending) launch(e.id, e.from, a.dir, e.burst, 0);
+				anim = null;
+			}
 		}
 		draw();
 		drawFx(dt);
@@ -575,7 +615,7 @@ export function start(root: HTMLElement): void {
 	$('.ms-next').addEventListener('click', () => open(li + 1));
 	root.querySelectorAll<HTMLButtonElement>('.ms-rate [data-score]').forEach((b) =>
 		b.addEventListener('click', () => {
-			trackEvent('mistral:rating', { score: Number(b.dataset.score), level: li + 1 });
+			trackEvent('mistral:rating', { score: Number(b.dataset.score), level: li + 1, rule });
 			saved.rated = true;
 			save(saved);
 			$('.ms-rate').innerHTML = '<p class="ms-thanks">Merci !</p>';
@@ -619,6 +659,10 @@ export function start(root: HTMLElement): void {
 		if (!playView.hidden) draw();
 	}).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
+	root.querySelectorAll<HTMLAnchorElement>('.ms-rule a').forEach((a) => {
+		if (a.dataset.rule === rule) a.setAttribute('aria-current', 'true');
+	});
+	$('.ms-rule-note').textContent = RULES[rule];
 	renderList();
 	const q = Number(new URLSearchParams(location.search).get('niveau'));
 	if (q >= 1 && q <= LEVELS.length && unlocked(q - 1)) open(q - 1);

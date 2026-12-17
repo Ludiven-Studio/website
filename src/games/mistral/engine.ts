@@ -3,6 +3,20 @@
 
 export type Dir = -1 | 1; // -1 left, 1 right
 
+/** classique: what loses its support falls. roule: a falling cube keeps the wind and rolls on after landing.
+ *  rassemble: after the falls, 3 or more touching cubes of one colour burst. */
+export type Rule = 'classique' | 'roule' | 'rassemble';
+
+/** What happened after the slide, tick by tick, for the animation. */
+export interface Trace {
+	/** Each cube's cell after each tick (ids grid copies). */
+	frames: Int16Array[];
+	/** Cubes that rolled off an edge: at which tick, from which cell. */
+	exits: { id: number; from: number; tick: number }[];
+	/** Cubes that burst: at which tick, from which cell. */
+	bursts: { id: number; from: number; tick: number }[];
+}
+
 export interface Board {
 	W: number;
 	H: number;
@@ -21,6 +35,8 @@ export interface Step {
 	gone: number;
 	moved: boolean;
 	exits: Exit[];
+	/** Cubes that left after the slide: rolled off or burst. */
+	chain: number;
 }
 
 export function parseRows(rows: string[]): Board {
@@ -84,7 +100,7 @@ export function slide(g: Int8Array, W: number, H: number, c: number, dir: Dir, i
 		}
 	}
 	if (!gone && !moved) return null;
-	return { gone, moved, exits };
+	return { gone, moved, exits, chain: 0 };
 }
 
 /** Drop every cube with no support, in place. */
@@ -111,12 +127,98 @@ export function settle(g: Int8Array, W: number, H: number, ids?: Int16Array): bo
 	return any;
 }
 
-/** One full move: slide then fall. Returns null when the colour does not move that way. */
-export function play(g: Int8Array, W: number, H: number, c: number, dir: Dir, ids?: Int16Array): Step | null {
+/** One full move: slide, then the rule's falls, rolls and bursts. Returns null when the colour does not move that way. */
+export function play(g: Int8Array, W: number, H: number, c: number, dir: Dir, ids?: Int16Array, rule: Rule = 'classique', trace?: Trace): Step | null {
 	const s = slide(g, W, H, c, dir, ids);
 	if (!s) return null;
-	settle(g, W, H, ids);
+	if (rule === 'classique' && !trace) settle(g, W, H, ids);
+	else s.chain = after(g, W, H, dir, rule, ids, trace);
+	s.gone += s.chain;
 	return s;
+}
+
+/** The falls (one cell a tick), rolls and bursts after a slide, until nothing moves. Returns the cubes that left. */
+export function after(g: Int8Array, W: number, H: number, dir: Dir, rule: Rule, ids?: Int16Array, trace?: Trace): number {
+	const rolling = new Uint8Array(W * H);
+	const done = new Uint8Array(W * H);
+	let left = 0;
+	let tick = 0;
+	const move = (i: number, t: number) => {
+		g[t] = g[i];
+		g[i] = -1;
+		rolling[t] = rolling[i];
+		rolling[i] = 0;
+		done[t] = 1;
+		if (ids) {
+			ids[t] = ids[i];
+			ids[i] = -1;
+		}
+	};
+	for (let guard = 0; guard < 10_000; guard++) {
+		done.fill(0);
+		let moved = false;
+		for (let y = H - 1; y >= 0; y--)
+			for (let k = 0; k < W; k++) {
+				const x = dir === 1 ? W - 1 - k : k;
+				const i = y * W + x;
+				if (g[i] < 0 || done[i]) continue;
+				if (y < H - 1 && g[i + W] < 0) {
+					if (rule === 'roule') rolling[i] = 1;
+					move(i, i + W);
+					moved = true;
+				} else if (rolling[i]) {
+					const nx = x + dir;
+					if (nx < 0 || nx >= W) {
+						if (ids && trace) trace.exits.push({ id: ids[i], from: i, tick });
+						g[i] = -1;
+						rolling[i] = 0;
+						if (ids) ids[i] = -1;
+						left++;
+						moved = true;
+					} else if (g[i + dir] < 0) {
+						move(i, i + dir);
+						moved = true;
+					} else rolling[i] = 0;
+				}
+			}
+		if (!moved && rule === 'rassemble') {
+			const burst = groups(g, W, H);
+			for (const i of burst) {
+				if (ids && trace) trace.bursts.push({ id: ids[i], from: i, tick });
+				g[i] = -1;
+				if (ids) ids[i] = -1;
+			}
+			left += burst.length;
+			moved = burst.length > 0;
+		}
+		if (!moved) break;
+		if (trace && ids) trace.frames.push(ids.slice());
+		tick++;
+	}
+	return left;
+}
+
+/** Cells of every group of 3 or more orthogonally touching cubes of one colour. */
+export function groups(g: Int8Array, W: number, H: number): number[] {
+	const seen = new Uint8Array(W * H);
+	const out: number[] = [];
+	for (let i = 0; i < g.length; i++) {
+		if (g[i] < 0 || seen[i]) continue;
+		const c = g[i];
+		const group = [i];
+		seen[i] = 1;
+		for (let q = 0; q < group.length; q++) {
+			const j = group[q];
+			const x = j % W;
+			for (const n of [j - W, j + W, x > 0 ? j - 1 : -1, x < W - 1 ? j + 1 : -1])
+				if (n >= 0 && n < g.length && !seen[n] && g[n] === c) {
+					seen[n] = 1;
+					group.push(n);
+				}
+		}
+		if (group.length >= 3) out.push(...group);
+	}
+	return out;
 }
 
 export function count(g: Int8Array): number {
@@ -151,11 +253,13 @@ export interface Solution {
 }
 
 /** Fewest moves to clear the board: BFS by layers, pruned by "moves + colours left" (never overestimates). */
-export function solve(b: Board, limit = 2_000_000): Solution | null {
+export function solve(b: Board, limit = 2_000_000, rule: Rule = 'classique'): Solution | null {
 	const { W, H, cells } = b;
 	const nc = b.chars.length;
 	let explored = 0;
-	for (let bound = colorsLeft(cells, nc); bound < 60; bound++) {
+	// One classique move clears at most one colour, so "colours left" never overestimates; with chains it can.
+	const lower = (g: Int8Array) => (rule === 'classique' ? colorsLeft(g, nc) : count(g) ? 1 : 0);
+	for (let bound = rule === 'classique' ? colorsLeft(cells, nc) : 59; bound < 60; bound++) {
 		const parent = new Map<string, [string, number, Dir] | null>();
 		const startKey = keyOf(cells);
 		parent.set(startKey, null);
@@ -168,8 +272,8 @@ export function solve(b: Board, limit = 2_000_000): Solution | null {
 					if (!pr[c]) continue;
 					for (const d of [-1, 1] as Dir[]) {
 						const g = g0.slice();
-						if (!play(g, W, H, c, d)) continue;
-						const left = colorsLeft(g, nc);
+						if (!play(g, W, H, c, d, undefined, rule)) continue;
+						const left = lower(g);
 						if (depth + 1 + left > bound) continue;
 						const key = keyOf(g);
 						if (parent.has(key)) continue;
@@ -196,7 +300,7 @@ export function solve(b: Board, limit = 2_000_000): Solution | null {
 }
 
 /** Moves a player who always takes the move that removes the most cubes needs. */
-export function greedy(b: Board): number {
+export function greedy(b: Board, rule: Rule = 'classique'): number {
 	const { W, H } = b;
 	const nc = b.chars.length;
 	const g = b.cells.slice();
@@ -207,7 +311,7 @@ export function greedy(b: Board): number {
 		for (let c = 0; c < nc; c++)
 			for (const d of [-1, 1] as Dir[]) {
 				const h = g.slice();
-				const s = play(h, W, H, c, d);
+				const s = play(h, W, H, c, d, undefined, rule);
 				if (s && s.gone > bestGone) {
 					bestGone = s.gone;
 					best = h;

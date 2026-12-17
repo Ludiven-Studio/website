@@ -21,6 +21,13 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<li>Ce qui n'a plus d'appui tombe. Défaites toute l'image.</li>
 				<li>3 étoiles seulement à la par, le minimum de coups. Annuler remet l'image, mais le coup reste compté.</li>
 			</ul>
+			<nav class="ms-rule" aria-label="Règle">
+				<span>Règle :</span>
+				<a href="?regle=classique" data-rule="classique">Classique</a>
+				<a href="?regle=roule" data-rule="roule">Roulé</a>
+				<a href="?regle=rassemble" data-rule="rassemble">Rassemblé</a>
+			</nav>
+			<p class="ms-rule-note"></p>
 			<p class="ms-progress" aria-live="polite"></p>
 			<div class="ms-levels" role="list"></div>
 			<p class="ms-note">Un prototype de Ludiven Studio, à essayer avant tout le monde.</p>
@@ -47,6 +54,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 			</div>
 			<div class="ms-chips" role="group" aria-label="Couleurs"></div>
 			<p class="ms-msg" aria-live="polite"></p>
+			<p class="ms-why"></p>
 			<div class="ms-actions">
 				<button class="ms-btn ms-undo" type="button">Annuler</button>
 				<button class="ms-btn ms-restart" type="button">Recommencer</button>
@@ -146,6 +154,38 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		color: var(--ms-soft);
 		line-height: 1.45;
 		font-size: 0.98rem;
+	}
+	.ms-rule {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin-bottom: 0.4rem;
+	}
+	.ms-rule a {
+		padding: 0.45rem 0.8rem;
+		border: 1px solid var(--ms-line);
+		border-radius: 999px;
+		background: var(--ms-btn);
+		color: var(--ms-ink);
+		text-decoration: none;
+		font-weight: 600;
+	}
+	.ms-rule a[aria-current='true'] {
+		background: var(--ms-ink);
+		color: var(--ms-paper);
+		border-color: var(--ms-ink);
+	}
+	.ms-rule-note {
+		margin: 0 0 0.8rem;
+		color: var(--ms-soft);
+		font-style: italic;
+	}
+	.ms-why {
+		margin: 0.8rem 0 0;
+		text-align: center;
+		font-size: 0.85rem;
+		color: var(--ms-soft);
 	}
 	.ms-progress {
 		margin: 0 0 0.5rem;

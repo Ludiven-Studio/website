@@ -1,10 +1,16 @@
-// Hand-drawn pixel pictures, each settled (every column packed to the floor).
-// par = the solver's proven minimum with left/right wind and gravity (levels.test.ts checks it).
+import type { Rule } from './engine';
+
+// Pixel pictures, each settled (every column packed to the floor). par = the solver's proven minimum under the
+// set's rule, greedy = moves of a player who always sends the most cubes (levels.test.ts checks both).
 
 export interface Level {
 	title: string;
 	rows: string[];
 	par: number;
+	/** Moves of a player who always sends the most cubes. */
+	greedy: number;
+	/** Cubes the best solution sends by roll or burst. */
+	chain: number;
 }
 
 /** Pixel letter → colour and its French name. */
@@ -27,28 +33,59 @@ export const PALETTE: Record<string, [string, string]> = {
 	d: ['#2f4a3a', 'cyprès'],
 };
 
-export const LEVELS: Level[] = [
-	{ title: 'Le champ', par: 2, rows: ['..yy..', '.yyyy.', 'gggggg'] },
-	{ title: 'Le cyprès', par: 2, rows: ['..d...', '.ddd..', '.ddd..', 'ssssss'] },
-	{ title: 'La meule', par: 3, rows: ['..a...', '.aaa..', 'gaaagg', 'gggggg'] },
-	{ title: 'La barque', par: 4, rows: ['...w...', '..ww...', '..www..', 'tttttt.', 'bttttbb', 'bbbbbbb'] },
-	{ title: 'Le toit', par: 5, rows: ['..tt..', '.tttt.', '.wwww.', '.wkkw.', 'gggggg'] },
-	{ title: 'La fontaine', par: 5, rows: ['...cc...', '..ecce..', '..ceec..', '..eeee..', 'cceeeecc', 'eeeeeeee', 'kkkkkkkk'] },
-	{ title: 'Le boulodrome', par: 6, rows: ['.....k....', '..e..k..e.', '.eee.k.eee', '.eee.k.eee', 'aaaaaaaaaa', 'aaeaaaakaa'] },
-	{ title: 'La calanque', par: 6, rows: ['.ee.......', 'eeee...cc.', 'eeeec.ceee', 'eeeccceeee', 'eebbbbbbee', 'ebbbwbbbbe', 'bbbwwbbbbb', 'bbbbbbbbbb'] },
-	{ title: 'La lavande', par: 8, rows: ['l.l.l.l', 'lglglgl', 'ggggggg', 'mmmmmmm'] },
-	{ title: 'Les pins', par: 8, rows: ['.g...g..g', 'ggg.ggggg', 'cmcccmccm', 'cmcccmccm', 'ccbbbbccb', 'bbbbbbbbb'] },
-	{ title: 'La maison', par: 8, rows: ['...t....', '..ttt...', '.ttttt..', '.wwwww.d', '.wkwkw.d', '.wwwww.d', 'gwwkwwgd', 'gggggggg'] },
-	{ title: 'Le phare', par: 8, rows: ['...r...', '..wrw..', '.cwwwc.', '.cwrwc.', '.cwwwc.', 'bcrrrcb', 'bbeeebb', 'beeeeeb', 'bbbbbbb'] },
-	{ title: 'Les oliviers', par: 9, rows: ['.ggg..gg.', 'ggggcgggg', 'cmmcccmmc', 'smmsssmms', 'sssaaasss', 'aaaaaaaaa'] },
-	{ title: 'Le marché', par: 9, rows: ['.r.....o.', 'rrr...ooo', 'rrryyyooo', 'wwwyyywww', 'mpmmmmmom', 'mmmmmmmmm'] },
-	{ title: 'Les tournesols', par: 10, rows: ['y.y..y.y', 'yoy.yoyy', 'ygy.ygyy', 'sgs.sgss', 'sgssgsss', 'mmmmmmmm'] },
-	{ title: 'La ruelle', par: 10, rows: ['..r.....', '.rrr..t.', '.wrw.ttt', '.www.twt', '.wkw.twt', 'pwwwptwt', 'pwkwpttt', 'pwwwpwkw', 'pppppwww', 'eeeeeeee'] },
-	{ title: 'La bastide', par: 11, rows: ['....t....', '...ttt...', '..ttttt..', '.twwwwwt.', '.wbwwwbw.', '.wbwmwbw.', 'swwwmwwws', 'sssaaasss'] },
-	{ title: 'Le potager', par: 11, rows: ['..p...r..', '.ppp.rrr.', '.gpg.grg.', 'cggg.ggg.', 'cmgmcmgmc', 'mmmmmmmmm', 'aamaaamaa'] },
-	{ title: 'Le moulin', par: 13, rows: ['..w.......', '.www...w..', '.cwc..www.', '.eee..cwc.', '.eke..eee.', 'gekeggekeg', 'gggggggggg', 'mmmmmmmmmm'] },
-	{ title: 'Le village perché', par: 14, rows: ['....e....', '...eke...', '.d.eee.t.', '.d.eke.tt', 'dddeeettt', 'ddtwwewww', 'dwwkwewkw', 'dwwwwwwww', 'sswwttwss', 'gsssssssg'] },
-];
+/** The rule each set plays with, as the page explains it. */
+export const RULES: Record<Rule, string> = {
+	classique: 'Ce qui n\'a plus d\'appui tombe.',
+	roule: 'Un cube qui tombe garde l\'élan du vent : il roule après avoir touché, et s\'envole s\'il passe le bord.',
+	rassemble: 'Après chaque coup, 3 cubes ou plus d\'une même couleur qui se touchent éclatent.',
+};
+
+/** The levels of each rule. Classique: 3 hand-drawn teaching levels, then generated ones kept for their gap to the
+ *  greedy player and the moves their falls save; roule and rassemble: generated, kept for their chains. */
+export const SETS: Record<Rule, Level[]> = {
+	classique: [
+		{ title: 'Le champ', par: 2, greedy: 2, chain: 0, rows: ['..yy..', '.yyyy.', 'gggggg'] },
+		{ title: 'Le cyprès', par: 2, greedy: 2, chain: 0, rows: ['..d...', '.ddd..', '.ddd..', 'ssssss'] },
+		{ title: 'La meule', par: 3, greedy: 3, chain: 0, rows: ['..a...', '.aaa..', 'gaaagg', 'gggggg'] },
+		{ title: 'Les remparts', par: 4, greedy: 6, chain: 0, rows: ['t..y.', 'yy.y.', 'yttyt', 'yyyyt'] },
+		{ title: 'Le clocher', par: 6, greedy: 7, chain: 0, rows: ['..gt..', '.gttt.', 'gtggyt', 'ygyyyg'] },
+		{ title: 'Les terrasses', par: 7, greedy: 9, chain: 0, rows: ['..y.t..', '.ttyty.', 'yyttgtg', 'gttgttt', 'gggyggg'] },
+		{ title: 'Le lavoir', par: 7, greedy: 11, chain: 0, rows: ['.y...t', 'gttg.g', 'ttttty', 'tytgtt'] },
+		{ title: 'Les tours', par: 7, greedy: 12, chain: 0, rows: ['...gy...', '..ttgt..', '.bggbgy.', 'gyyybbbb', 'bggbbbbg'] },
+		{ title: 'Le pigeonnier', par: 7, greedy: 13, chain: 0, rows: ['.b..t..', '.y..y..', 'tt..ty.', 'ttt.yyy', 'gttbbgg', 'yygtgyg'] },
+		{ title: 'La halle', par: 8, greedy: 12, chain: 0, rows: ['.t..y..g', '.t..t..g', 'bg.tg.yt', 'bbgbt.gg', 'gggggbgg', 'ygggttgt'] },
+		{ title: 'Les escaliers', par: 8, greedy: 13, chain: 0, rows: ['...bg...', '..gggg..', '.tttbbt.', 'gtgbbyyt', 'yggybggg'] },
+		{ title: 'Le vieux pont', par: 8, greedy: 13, chain: 0, rows: ['.g..t..b', '.y..g..t', '.tt.b.yy', 'gby.t.yt', 'bbybbyyy', 'tttttyyb'] },
+		{ title: 'La citadelle', par: 9, greedy: 13, chain: 0, rows: ['g..g.g..', 'ygbb.b..', 'ttbtbg.b', 'bgbbtgyb', 'ttttttyy', 'byytgggg'] },
+		{ title: 'Les toits', par: 9, greedy: 15, chain: 0, rows: ['.t..y...', '.yb.w..g', '.yy.bggt', 'wyybyybt', 'yttbbbbw', 'tbbwwwww', 'ttwbbbgb'] },
+		{ title: 'La place', par: 9, greedy: 16, chain: 0, rows: ['..b.....b', '..g.....w', '.ty.wwggg', 'ybyywwttb', 'twbbttggt', 'ggtttttbb', 'tbggttttt'] },
+		{ title: 'Le beffroi', par: 10, greedy: 18, chain: 0, rows: ['.y..y..y.', '.w..y..t.', '.b..twgg.', 'gg..yggw.', 'ybb.yyyy.', 'wwtggbbbb', 'ywtyyttbb'] },
+		{ title: 'Les arcades', par: 11, greedy: 16, chain: 0, rows: ['bb.....b.', 'ywygg..g.', 'twbyy..tt', 'ggggtbygy', 'twwwytbwt', 'ttttwbbwb', 'tbbbbbbwy'] },
+		{ title: 'Le château', par: 11, greedy: 18, chain: 0, rows: ['.t.....t.', '.wg....t.', 'bwwygtwgg', 'wtgttbttt', 'gggttbwww', 'ywwwbbbwy'] },
+		{ title: 'La forteresse', par: 11, greedy: 19, chain: 0, rows: ['..y.....', '..g..wy.', '.bb.wtww', 'wttywgyt', 'ggbggggb', 'ybggwtww', 'ygggbbbb'] },
+		{ title: 'Le village haut', par: 12, greedy: 17, chain: 0, rows: ['.....b...', '...t.y...', '...y.g..g', 't.ybtb.bb', 'ttyyby.gy', 'gggbtbggg', 'bbgwgyytw'] },
+	],
+	roule: [
+		{ title: 'La pente', par: 3, greedy: 4, chain: 11, rows: ['y.t.g', 'ygyyy', 'ggggy', 'tyygg'] },
+		{ title: 'Les galets', par: 3, greedy: 4, chain: 16, rows: ['.y..yg', '.g..gg', 'ttgggt', 'tggggg', 'yyttty'] },
+		{ title: 'La dégringolade', par: 4, greedy: 7, chain: 37, rows: ['...y.wb.', '..yw.wwt', '.wwt.tbb', 'yyygwwwy', 'wwwyyyyg', 'ywggyggw', 'bggtttty'] },
+		{ title: 'Le toboggan', par: 5, greedy: 6, chain: 19, rows: ['tb..g.', 'bb.tb.', 'ggbbbb', 'ggggyt', 'yttyty'] },
+		{ title: 'La cascade', par: 5, greedy: 8, chain: 19, rows: ['...y...', '.t.ggy.', '.b.gbbb', 'ttbbbby', 'bbggytt', 'gyyygby'] },
+		{ title: 'L’éboulis', par: 5, greedy: 9, chain: 19, rows: ['..bt.yg', '.tbg.tg', 'ytgbgyy', 'ttgtyyb', 'ybbbtgt'] },
+		{ title: 'La rafale', par: 6, greedy: 9, chain: 19, rows: ['......t', '.bgg..t', '.ggy.tt', '.yyttgb', 'yyytgbb', 'bttbgty'] },
+		{ title: 'Le grand roulé', par: 6, greedy: 11, chain: 18, rows: ['..t..ygt', 'gtg..wwy', 'gwwwygty', 'tbbbygyy', 'wtwwwgtw'] },
+	],
+	rassemble: [
+		{ title: 'Les grappes', par: 2, greedy: 5, chain: 21, rows: ['.t....', 'ggytgt', 'ytgtgt', 'ygtgtg', 'tytygt'] },
+		{ title: 'Le bouquet', par: 4, greedy: 9, chain: 15, rows: ['.t..b.', '.y..g.', '.gg.yb', 'ttyttb', 'bbtggt'] },
+		{ title: 'Les paires', par: 5, greedy: 8, chain: 7, rows: ['y....', 'tytg.', 'gtyyg', 'gygtt'] },
+		{ title: 'Le marché aux fleurs', par: 5, greedy: 13, chain: 21, rows: ['.t..t..', '.y..b..', '.ttgbt.', '.gygyyb', 'bgttbtg', 'tbybtby'] },
+		{ title: 'Les olives', par: 6, greedy: 11, chain: 18, rows: ['......t', 'by...yy', 'ggtyybt', 'ybtbttb', 'btgyybg'] },
+		{ title: 'Le panier', par: 6, greedy: 11, chain: 26, rows: ['..t.t.y', '.tytg.b', 'gbggt.t', 'yybytyy', 'gbgbytt', 'ytygbyy'] },
+		{ title: 'La récolte', par: 9, greedy: 16, chain: 31, rows: ['....t.y.', '....wwb.', 'y.g.ygtt', 'wtwytgww', 'gyywbtbt', 'gbbgwtyb', 'bwwgygtw'] },
+		{ title: 'Le grand rassemblement', par: 9, greedy: 18, chain: 19, rows: ['..bw....', '..wggw.t', '..ytyyww', 'ybtbbggy', 'bgytwtby', 'bwwgwtgg'] },
+	],
+};
 
 /** Stars for a finished level: 3 only at par. */
 export function starsFor(moves: number, par: number): number {
