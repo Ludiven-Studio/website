@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelParam, readSaved } from './save';
+import { levelParam, mergeSaved, readSaved } from './save';
 
 describe('Mistral saved progress', () => {
 	it('keeps a good save as it is', () => {
@@ -49,5 +49,13 @@ describe('Mistral ?niveau=', () => {
 	it('opens nothing for a missing, decimal, signed, out-of-range or garbage value', () => {
 		for (const q of ['', '?niveau', '?niveau=', '?niveau=0', '?niveau=21', '?niveau=1.5', '?niveau=-1', '?niveau=%2B2', '?niveau=1e1', '?niveau=abc', '?niveau=0x2', '?niveau=99999999999999999999'])
 			expect(levelParam(q, 20), q).toBe(-1);
+	});
+});
+
+describe('mergeSaved', () => {
+	it('keeps the levels another tab won, with the best of both for a level won in each', () => {
+		const mine = { done: { 0: { best: 4, stars: 2 }, 2: { best: 3, stars: 3 } }, mute: true };
+		const other = { done: { 0: { best: 2, stars: 3 }, 1: { best: 5, stars: 1 } }, rated: true };
+		expect(mergeSaved(mine, other)).toEqual({ done: { 0: { best: 2, stars: 3 }, 1: { best: 5, stars: 1 }, 2: { best: 3, stars: 3 } }, mute: true, rated: true });
 	});
 });

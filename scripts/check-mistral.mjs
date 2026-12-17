@@ -210,6 +210,21 @@ try {
 		check('browser back to ?niveau=1 shows level 1', (await p.textContent('.ms-head-level')).startsWith('Niveau 1') && new URL(p.url()).searchParams.get('niveau') === '1', `${await p.textContent('.ms-head-level')} · ${p.url()}`);
 		await p.context().close();
 	}
+	// Two tabs on the game: a win in one, then the sound button in the other (which read the save before the win).
+	{
+		const a = await page(browser, '?niveau=1');
+		await a.evaluate((k) => localStorage.removeItem(k), KEY);
+		const b = await a.context().newPage();
+		await b.addInitScript(() => { window.umami = { track() {} }; });
+		await b.goto(`${BASE}/jeux/mistral/`, { waitUntil: 'networkidle' });
+		await blow(a, YELLOW);
+		await blow(a, GREEN);
+		await a.waitForTimeout(1500);
+		await b.locator('.ms-mute').click();
+		const s = await saved(a);
+		check('two tabs: the sound button in the other tab keeps this tab’s win', s?.done?.[0]?.best === 2 && s.mute === true, JSON.stringify(s));
+		await a.context().close();
+	}
 	// A held arrow key: one gust, however long it is held.
 	{
 		const p = await page(browser, '?niveau=1');

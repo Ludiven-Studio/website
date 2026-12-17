@@ -39,3 +39,14 @@ export function levelParam(search: string, levels: number): number {
 	const n = Number(v);
 	return n >= 1 && n <= levels ? n - 1 : -1;
 }
+
+/** Folds `other` (another tab's progress, read from storage) into `mine`: each level keeps its best moves and most stars. */
+export function mergeSaved(mine: Saved, other: Saved): Saved {
+	for (const [k, d] of Object.entries(other.done)) {
+		const i = Number(k);
+		const m = mine.done[i];
+		mine.done[i] = m ? { best: Math.min(m.best, d.best), stars: Math.max(m.stars, d.stars) } : d;
+	}
+	if (other.rated) mine.rated = true;
+	return mine;
+}

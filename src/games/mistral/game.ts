@@ -2,7 +2,7 @@ import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Rule, type Trace } from './engine';
 import { PALETTE, RULES, SETS, starsFor } from './levels';
-import { levelParam, readSaved, type Saved } from './save';
+import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
 
 // ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
@@ -55,8 +55,10 @@ function load(): Saved {
 	}
 }
 
+/** Another tab may have won levels since this one read the save: what storage holds now is folded in first. */
 function save(s: Saved): void {
 	try {
+		mergeSaved(s, readSaved(localStorage.getItem(STORE), LEVELS.length));
 		localStorage.setItem(STORE, JSON.stringify(s));
 	} catch {
 		/* private mode */
@@ -815,6 +817,11 @@ export function start(root: HTMLElement): void {
 	});
 	$('.ms-rule-note').textContent = RULES[rule];
 	renderList();
+	window.addEventListener('storage', (e) => {
+		if (e.key !== STORE) return;
+		mergeSaved(saved, load());
+		if (playView.hidden) renderList();
+	});
 	const q = levelParam(location.search, LEVELS.length);
 	if (q >= 0) open(q);
 	// Back or forward within the page (an anchor in between) brings another ?niveau=: show that one.
