@@ -4881,3 +4881,32 @@
   liens OK).
 - 11:20 : commité et poussé sur le feu vert de Raphaël relayé par le Producer (« ok », 17/12), la 1.0.32 visible sur
   les deux fiches publiques : mon fichier et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Dragon Gems : modes du test pousser (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-17T12:09+01:00). Demande de l'utilisateur : ça saccade dans un sens et glisse dans l'autre
+  ; je préfère que ça s'empile au bord plutôt que la rotation ; sinon toute la ligne tourne et on s'arrête où on veut
+  comme si c'était plein ; tester différents modes avec des options comme avant
+- Réservations actives : `src/games/eclats/engine.ts`, `src/games/eclats/EclatsGame.tsx`,
+  `src/games/eclats/pushMove.test.ts` (worktree website-worktrees/eclats-modes).
+- Ressources : serveur de dev sur le port 4527 ; eslint, `astro check`. Build annoncé ici avant.
+- 12:18 : eslint OK, tests eclats 102/102 (7 nouveaux : s'empile, tourne) ; saccade mesurée dans un navigateur : en
+  ligne la gemme tenue saute d'une case vers le bas (2 noeuds déplacés), corrigé (ordre fixe des gemmes, 0 noeud
+  déplacé, 0,19 case par image au plus) ; lancement du build complet dans le worktree eclats-modes (écrit dist/,
+  .astro/, public/vendor/)
+- 12:33 : build complet OK (279 pages, precache et liens OK). Ajouts demandés pendant son test en local (serveur de dev
+  port 4527, --host) : mode « S'empile, ligne pleine tourne », option « Nouvelles gemmes : sur la ligne bougée / 3 au
+  hasard », effet portail pour les gemmes qui passent d'un bord à l'autre ; eslint OK, tests eclats 106/106, vérifiés
+  dans le navigateur. Rien de poussé : Raphaël teste en local.
+- 12:50 : corrigé : copies du portail restées affichées (un lâcher annulait leur animation ; 18 copies après 60 coups
+  joués par script, 0 après 100 coups une fois corrigé) ; gemmes au hasard passées de 3 à 5 à sa demande ; eslint OK,
+  tests eclats 106/106.
+- 12:55 : annuler : case de départ en pointillés pendant la prise, et le plateau ne dépend plus que de la distance du
+  doigt à cette case (revenir dessus remet le plateau comme avant, lâcher ne compte aucun coup) ; vérifié dans le
+  navigateur pour les 3 modes ; eslint OK, tests 106/106.
+- 13:04 : option « sur la ligne, complétées au hasard jusqu'à 3 » ajoutée à sa demande ; eslint OK, tests 109/109, 40
+  coups joués par script sans erreur.
+- 13:13 : lien testeur ajouté (pousse=, gemmes=, niveaux= : réglage fixé, aide du jeu masquée sur ce test) ; classe du
+  repère de départ renommée ec-from (ec-start est celle des boutons du jeu) ; serveur de dev arrêté ; lancement du
+  build complet dans le worktree eclats-modes (écrit dist/, .astro/, public/vendor/)
+- 13:16 : commité (49c967fe) et poussé à la demande de l'utilisateur (un lien en ligne pour faire tester sa mère) : mes
+  3 fichiers et cette section seulement. Réservations libérées.. Statut : terminé. Réservations libérées.
