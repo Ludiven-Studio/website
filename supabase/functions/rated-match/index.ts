@@ -10,9 +10,12 @@
 //   end   { session, word, how? }       -> { ok, ruled }   word 'won' | 'lost' | 'void', as this phone ended it; how 'played' |
 //                                       'left' | 'closed' | 'cut' | 'gone' (fair play); ruled: the match is ruled, now or
 //                                       before (a repeat after a lost reply says so too)
-//   mine  {}                            -> { ratings: { short?, classic? }, pending, fairPlay: { abandons, closedUntil },
-//                                       owed: [{ session, coins, nick }] }   the tallies the server keeps, this player's
-//                                       matches not ruled yet, their abandons of the week, and the coins owed to them
+//   mine  { sessions? }                 -> { ratings: { short?, classic? }, pending, fairPlay: { abandons, closedUntil },
+//                                       owed: [{ session, coins, nick }], ruled: [{ session, result }] }   the tallies the
+//                                       server keeps, this player's matches not ruled yet, their abandons of the week, the
+//                                       coins owed to them, and how each of the sessions asked (ten at most: those the phone
+//                                       showed « à confirmer ») was ruled for this player, 'won' | 'lost' | 'void'; a session
+//                                       ruled without them, or not ruled yet, is left out
 //   claim { session }                   -> { ok }   the coins owed for that match credited by the phone: never owed again
 //   forget {}                           -> { ok, hidden }   the account is being deleted: its ratings and lines to write again
 //                                       deleted, its id and nick out of the matches kept (rated_forget), its ranking lines
@@ -35,8 +38,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
 import {
-	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
-	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
+	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, askedSessions, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
+	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, resultFor, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
 } from '../_shared/ratedMatch.ts';
 
 const CORS = {
@@ -418,7 +421,15 @@ async function claim(player: string, b: Record<string, unknown>, now: number): P
 	return json({ ok: true });
 }
 
-async function mine(player: string, now: number): Promise<Response> {
+/** How the matches asked were ruled for this player: their own matches only, once ruled. */
+async function ruledOf(player: string, sessions: string[]): Promise<{ session: string; result: Word }[]> {
+	if (sessions.length === 0) return [];
+	const rows = must(await db.from('rated_matches').select('session, winner').in('session', sessions).not('ruled_at', 'is', null)
+		.or(`one_player.eq.${player},two_player.eq.${player}`), 'ruled') as { session: string; winner: string | null }[];
+	return rows.map((x) => ({ session: x.session, result: resultFor(x.winner, player) }));
+}
+
+async function mine(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
 	// The matches waiting first: a ruling that ends between the two reads then shows in the ratings, never as none waiting
 	// beside the ratings before it.
 	const pending = await openOf(player);
@@ -430,6 +441,7 @@ async function mine(player: string, now: number): Promise<Response> {
 	return json({
 		ratings, pending, owed: await owedTo(player),
 		fairPlay: { abandons: fair.abandons, closedUntil: fair.closedUntil ? new Date(fair.closedUntil).toISOString() : null },
+		ruled: await ruledOf(player, askedSessions(b.sessions)),
 	});
 }
 
@@ -451,7 +463,7 @@ Deno.serve(async (req) => {
 			case 'end':
 				return await end(player, body, now);
 			case 'mine':
-				return await mine(player, now);
+				return await mine(player, body, now);
 			case 'claim':
 				return await claim(player, body, now);
 			case 'forget':

@@ -1,7 +1,7 @@
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
-	abandoner, againLines, ALONE_MS, applied, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, parseTally, results, ruling, seeded, seeds,
-	STALE_MS, type Tally,
+	abandoner, againLines, ALONE_MS, applied, askedSessions, closesFor, delta, disputed, fairPlay, isGone, isPlayer, type Match, MAX_ASKED, parseTally,
+	resultFor, results, ruling, seeded, seeds, STALE_MS, type Tally,
 } from './ratedMatch.ts';
 
 const T = (rating: number, games = 20): Tally => ({ rating, games, wins: 0, losses: 0, best: rating });
@@ -176,4 +176,15 @@ Deno.test('a deleted account gets no rating and no line; the other side moves as
 	assertEquals(results(m, gone, held).map((r) => r.player), ['bbbbbbbb'], 'and the loser too');
 	assertEquals(againLines(m, new Set(['bbbbbbbb'])), [{ player: 'bbbbbbbb', rating: null }], 'no line to write again for it');
 	assertEquals(againLines(match({ two: null, one: { player: gone, tally: T(1000), theirs: 1000, word: null, wordAt: null } }), new Set()), []);
+});
+
+Deno.test('a phone hears how each match it showed « à confirmer » was ruled for it (M27)', () => {
+	assertEquals(resultFor('aaaaaaaa', 'aaaaaaaa'), 'won');
+	assertEquals(resultFor('bbbbbbbb', 'aaaaaaaa'), 'lost');
+	assertEquals(resultFor(null, 'aaaaaaaa'), 'void', 'counted for nobody');
+	assertEquals(askedSessions(undefined), [], 'an older phone asks nothing');
+	assertEquals(askedSessions('sess-0001'), [], 'not a list');
+	assertEquals(askedSessions(['sess-0001', 'sess-0001', 'x', 7, 'bad session!']), ['sess-0001'], 'each session once, only sessions');
+	const many = Array.from({ length: 30 }, (_, i) => 'session-' + i);
+	assertEquals(askedSessions(many), many.slice(0, MAX_ASKED), 'ten at most');
 });

@@ -18,6 +18,8 @@ export const SEED_SPAN = 300;
 /** Fair play (Raphaël, 16/12): abandons counted over a rolling week; the one left behind is paid COMP_COINS, at most
  *  COMP_PER_DAY times a UTC day. */
 export const ABANDON_WINDOW_MS = 7 * 24 * 3600_000, COMP_COINS = 100, COMP_PER_DAY = 3;
+/** The matches a phone asks `mine` the ruling of at most: those it showed « à confirmer » (docs/classement-fins.md M27). */
+export const MAX_ASKED = 10;
 
 export type Mode = 'short' | 'classic';
 export type Word = 'won' | 'lost' | 'void';
@@ -211,6 +213,14 @@ export function abandoner(m: Match, winner: string | null): string | null {
 	if (loser.how === 'left' || loser.how === 'closed') return loser.player;
 	return !loser.word && stayer.how === 'gone' ? loser.player : null;
 }
+
+/** The sessions a phone asks the ruling of: those that read as sessions, each once, MAX_ASKED at most. */
+export function askedSessions(v: unknown): string[] {
+	return Array.isArray(v) ? [...new Set(v.filter(isSession))].slice(0, MAX_ASKED) : [];
+}
+
+/** A ruled match as one of its players sees it: won, lost, or void when it counted for nobody. */
+export const resultFor = (winner: string | null, player: string): Word => winner === null ? 'void' : winner === player ? 'won' : 'lost';
 
 /** How long rated play closes after the n-th abandon of a week: 30 min at the 3rd, 2 h at the 4th, 24 h from the 5th. */
 export function closesFor(n: number): number {
