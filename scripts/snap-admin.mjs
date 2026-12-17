@@ -186,11 +186,13 @@ const PURCHASES = { generatedAt: ago(0.1), from: ago(720), purchases: bought, co
 
 // LevelPlay rows from 1 November only, as the live report: « Ce mois » then equals the 30 days.
 const REV_APPS = [['Pétanque Game', 0.052], ["Dragon's Gems", 0.021], ['Pétanque Meet', 0.012]];
+// SNAP_ADS_X=<n>: every ad figure n times larger, to see the ads weigh as they do live (17-12-2026: 16 $US by the evening).
+const ADS_X = Number(process.env.SNAP_ADS_X) || 1;
 const revRows = [];
 for (let d = 0; d < 23; d++) {
 	const date = `2026-11-${String(d + 1).padStart(2, '0')}`;
 	REV_APPS.forEach(([appName, base], i) => {
-		const day = base * (0.6 + ((d * 7 + i * 3) % 9) / 10) * (d === 22 ? 0.35 : 1);
+		const day = ADS_X * base * (0.6 + ((d * 7 + i * 3) % 9) / 10) * (d === 22 ? 0.35 : 1);
 		revRows.push({ date, appName, platform: 'Android', networkName: 'unityAds', adFormat: 'Rewarded Video', revenue: Math.round(day * (0.4 + ((d * 5 + i) % 7) / 20) * 1000) / 1000, impressions: Math.round(day * 900) });
 		revRows.push({ date, appName, platform: 'Android', networkName: 'AdMob', adFormat: 'Interstitial', revenue: Math.round(day * (0.45 - ((d * 5 + i) % 7) / 20) * 1000) / 1000, impressions: Math.round(day * 300) });
 		revRows.push({ date, appName, platform: 'Android', networkName: 'ironSource', adFormat: 'Banner', revenue: Math.round(day * 0.15 * 1000) / 1000, impressions: Math.round(day * 200) });
