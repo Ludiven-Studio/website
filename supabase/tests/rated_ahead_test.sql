@@ -1,4 +1,4 @@
--- A win said well ahead of the other word stands (20261217190000), on a throwaway database (the rated migrations applied):
+-- A win said well ahead of the other word stands (20261217210000), on a throwaway database (the rated migrations applied):
 -- psql -v ON_ERROR_STOP=1 -f supabase/tests/rated_ahead_test.sql. Each check raises on failure.
 
 create or replace function pg_temp.expect(got text, want text, what text) returns void language plpgsql as $$

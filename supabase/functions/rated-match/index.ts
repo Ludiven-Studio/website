@@ -22,7 +22,7 @@
 // Deploy:  supabase functions deploy rated-match --no-verify-jwt, on the stats server as matchmaker (Raphaël's sentence)
 // Tables:  migrations/20261216090000_rated_matches.sql, 20261216170000_rated_harden.sql, 20261216180000_rated_disputes.sql,
 //          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
-//          20261217180000_rated_void_yields.sql, 20261217190000_rated_ahead.sql, 20261217200000_rated_board_again.sql,
+//          20261217180000_rated_void_yields.sql, 20261217200000_rated_board_again.sql, 20261217210000_rated_ahead.sql,
 //          applied first
 // Tests:   supabase/tests/rated_apply_test.sql and rated_apply_race.sh, on a throwaway Postgres
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file)
