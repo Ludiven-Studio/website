@@ -18,6 +18,8 @@ import {
 	lineReach,
 	play,
 	previewGroups,
+	push,
+	pushKind,
 	slide,
 	upcoming,
 	type Arrival,
@@ -28,6 +30,7 @@ import {
 	type Kind,
 	type LineMove,
 	type LineSeg,
+	type PushMove,
 	type State,
 	type Step,
 } from './engine';
@@ -89,6 +92,7 @@ const LINE_RULES = [
 	{ key: 'board', label: 'Tout le plateau', hint: "tout le plateau glisse jusqu'au bord, comme dans la 1.4.0" },
 	{ key: 'stack', label: "Ligne · s'empile", hint: "tiens une gemme : sa ligne suit le doigt, et en tournant sa colonne, autant de virages que tu veux ; tout éclate quand tu lâches, 1 coup · les gemmes s'empilent au mur ; pleine, une ligne tourne · un coffre toutes les 30 gemmes · sans limite de coups" },
 ] as const;
+const PUSH_HINT = "touche une gemme et pousse-la : elle et les gemmes collées devant elle avancent d'une case dans le vide ; contre le mur, sa ligne tourne · tout éclate quand tu lâches, 1 coup · un coffre toutes les 30 gemmes · sans limite de coups";
 const DIR_VEC: Record<Dir, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const LB_ID = (gameId: string): string => `${gameId}-t`;
 const recordKey = (t: TierKey): string => `eclats-score-${t}`;
@@ -547,7 +551,17 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [lineCentre, setLineCentre] = useState(2);
 	const lineCentreRef = useRef(lineCentre);
 	lineCentreRef.current = lineCentre;
-	const testPage = nightTest || shapeTest || lineTest;
+	// The push rule, on a test link only (Raphaël, 2026-12-17): the touched gem pushes the gems ahead of it one cell
+	// into the gap; against the wall its line turns, filled first. Switched on the page: a gem in the freed cell, the fill.
+	const [pushTest] = useState(() => new URLSearchParams(location.search).get('glisse') === 'pousse');
+	const [pushFreed, setPushFreed] = useState(true);
+	const pushFreedRef = useRef(pushFreed);
+	pushFreedRef.current = pushFreed;
+	const [pushFill, setPushFill] = useState(true);
+	const pushFillRef = useRef(pushFill);
+	pushFillRef.current = pushFill;
+	const [pushHint, setPushHint] = useState<'' | 'shift' | 'turn' | 'none'>('');
+	const testPage = nightTest || shapeTest || lineTest || pushTest;
 	const testCount = nightTest ? APP.count : eclatsLevels.count;
 
 	const sRef = useRef<State | null>(null);
@@ -931,8 +945,9 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		const cfg = nightTest ? appNightConfig(l) : eclatsLevels.config(l);
 		// The line test keeps 1.4.0's shapes (no L bursts), in both its rules.
 		if (lineTest) return { ...cfg, ...STRICT, ...(lineRuleRef.current === 'stack' ? { chestEvery: 30, limit: 0 } : {}) };
+		if (pushTest) return { ...cfg, ...STRICT, chestEvery: 30, limit: 0 };
 		return shapeTest ? { ...cfg, shapes: 'strict' } : cfg;
-	}, [nightTest, shapeTest, lineTest]);
+	}, [nightTest, shapeTest, lineTest, pushTest]);
 	const startNight = useCallback((level: number) => {
 		const l = Math.max(1, Math.min(testCount, Math.round(level) || 1));
 		setNightLevel(l);
@@ -1232,7 +1247,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		boardRef.current?.querySelectorAll<SVGGElement>('.ec-tug').forEach((g) => g.getAnimations().forEach((a) => a.cancel()));
 	};
 
-	const doMove = useCallback((dir: Dir, move?: LineMove | LineSeg[]) => {
+	const doMove = useCallback((dir: Dir, move?: LineMove | LineSeg[] | PushMove) => {
 		const st = sRef.current;
 		if (!st || menuRef.current || st.status !== 'playing') return;
 		// A swipe during a cascade waits for it, and hurries it meanwhile.
@@ -1473,13 +1488,51 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	};
 
 	const lined = (): boolean => lineTest && lineRuleRef.current !== 'board';
+	/* The push rule's drag: the gem pressed, then the way the finger goes; one cell whatever the length, on release. */
+	const pushDrag = useRef<{ x: number; y: number; cell: number; dir: Dir | null } | null>(null);
+	const pushOf = (cell: number): PushMove => ({ cell, freed: pushFreedRef.current, fillLine: pushFillRef.current, centre: lineCentreRef.current });
+	const pushPress = (x: number, y: number) => {
+		const st = sRef.current;
+		const at = st && phaseRef.current === 'idle' ? cellAt(x, y) : null;
+		pushDrag.current = at ? { x, y, cell: at[0] * N + at[1], dir: null } : null;
+		if (phaseRef.current === 'busy') fastRef.current = true;
+	};
+	const pushMoveTo = (x: number, y: number) => {
+		const d = pushDrag.current;
+		const st = sRef.current;
+		if (!d || !st || phaseRef.current !== 'idle') return;
+		const dir = dirOf(x - d.x, y - d.y);
+		if (dir === d.dir) return;
+		d.dir = dir;
+		if (!dir) {
+			setPreview([]);
+			setPushHint('');
+			return;
+		}
+		const t = cloneState(st);
+		const groups = push(t, dir, pushOf(d.cell)) ? findGroups(t, dir) : [];
+		setPreview(groups.flat().map((i) => t.cells[i]!.id));
+		setPushHint(pushKind(st, dir, pushOf(d.cell)) ?? 'none');
+	};
+	const pushRelease = (x: number, y: number) => {
+		const d = pushDrag.current;
+		pushDrag.current = null;
+		fastRef.current = false;
+		setPreview([]);
+		setPushHint('');
+		if (!d) return;
+		const dir = dirOf(x - d.x, y - d.y);
+		if (dir) doMove(dir, pushOf(d.cell));
+	};
 	const onPress = (x: number, y: number) => {
+		if (pushTest) return pushPress(x, y);
 		if (lined()) return linePress(x, y);
 		clearInterval(tugClock.current);
 		drag.current = { x, y, dir: null, pulled: null, tugged: new Set() };
 		if (phaseRef.current === 'busy') fastRef.current = true;
 	};
 	const onDrag = (x: number, y: number) => {
+		if (pushTest) return pushMoveTo(x, y);
 		if (lined()) return lineMoveTo(x, y);
 		const d = drag.current;
 		if (!d || phaseRef.current !== 'idle') return;
@@ -1502,6 +1555,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		setPreview(dir ? previewIds(dir) : []);
 	};
 	const onRelease = (x: number, y: number) => {
+		if (pushTest) return pushRelease(x, y);
 		if (lined()) return lineRelease();
 		const d = drag.current;
 		drag.current = null;
@@ -1530,13 +1584,13 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 				return;
 			}
 			const dir = DIR_KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-			if (!dir || (lineTest && lineRuleRef.current !== 'board')) return;
+			if (!dir || pushTest || (lineTest && lineRuleRef.current !== 'board')) return;
 			e.preventDefault();
 			if (!e.repeat) doMove(dir);
 		};
 		window.addEventListener('keydown', onKey, { passive: false });
 		return () => window.removeEventListener('keydown', onKey);
-	}, [begin, doMove, doBreathe, lineTest]);
+	}, [begin, doMove, doBreathe, lineTest, pushTest]);
 
 	/* ---------- End of a run ---------- */
 
@@ -1673,6 +1727,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 
 			{shapeTest && <p className="ec-testban" role="status">Test : règle des formes · rien n'est enregistré</p>}
 			{lineTest && <p className="ec-testban" role="status">Test : façons de glisser · rien n'est enregistré</p>}
+			{pushTest && <p className="ec-testban" role="status">Test : pousser les gemmes · rien n'est enregistré</p>}
 
 			{!testPage && <ModeToggle
 				daily={mode === 'daily'}
@@ -1686,7 +1741,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			{mode === 'night' ? (
 				<div className="ec-nightbar">
 					<p className="ec-tag">
-						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : lineTest ? <>Niveau {nightLevel} · {LINE_RULES.find((r) => r.key === lineRule)!.hint}</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
+						{nightTest ? <>Nuit · niveau {nightLevel} de l'appli · coffres gelés · souffle de Perle</> : lineTest ? <>Niveau {nightLevel} · {LINE_RULES.find((r) => r.key === lineRule)!.hint}</> : pushTest ? <>Niveau {nightLevel} · {PUSH_HINT}</> : <>Niveau {nightLevel} · seuls les alignements de 3 et les carrés éclatent · un + ou un T vide sa ligne et sa colonne</>}
 						{s && <span className="ec-goal">Ouvre {chestsWord(s.cfg.goal)}{s.limit > 0 ? ` en ${s.limit} coups maximum` : ''}</span>}
 					</p>
 					{lineTest && (
@@ -1705,7 +1760,14 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							))}
 						</div>
 					)}
-					{lineTest && lineRule === 'stack' && (
+					{pushTest && (
+						<div className="ec-pills" role="group" aria-label="Règle à essayer">
+							<button className={`ec-pill ${pushFreed ? 'active' : ''}`} aria-pressed={pushFreed} onClick={() => { pushFreedRef.current = !pushFreed; setPushFreed(!pushFreed); }}>Gemme dans la case libérée</button>
+							<button className={`ec-pill ${pushFill ? 'active' : ''}`} aria-pressed={pushFill} onClick={() => { pushFillRef.current = !pushFill; setPushFill(!pushFill); }}>Remplir la ligne</button>
+							<span className="ec-next-mid ec-push-hint" role="status">{pushHint === 'turn' ? '↻ la ligne tourne' : pushHint === 'shift' ? '→ pousse d’une case' : pushHint === 'none' ? '✕ rien ne bouge' : '\u00a0'}</span>
+						</div>
+					)}
+					{((lineTest && lineRule === 'stack') || pushTest) && (
 						<div className="ec-pills" role="group" aria-label="Gemmes au centre à chaque coup">
 							<span className="ec-next-mid">Au centre :</span>
 							{[0, 1, 2, 3].map((k) => (
@@ -1821,7 +1883,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 							<div className="ec-next" aria-label="Prochains blocs">
 								<span>À venir</span>
 								{next.map((a, i) => <ArrivalChip key={i} a={a} />)}
-								{!(lineTest && lineRule === 'stack' && lineCentre === 0) && <>
+								{!(((lineTest && lineRule === 'stack') || pushTest) && lineCentre === 0) && <>
 									<span className="ec-next-mid">au centre</span>
 									<ArrivalChip a={{ kind: 'gem', color: nextCentre(s) }} />
 								</>}
@@ -2306,6 +2368,7 @@ span.ec-ember { border-radius: 50%; background: radial-gradient(circle, #fff6c8 
 .ec-svg.blurred { filter: blur(4px); opacity: 0.55; }
 .ec-svg.dimmed { filter: brightness(0.55) saturate(0.8); }
 .ec-loading { padding: 4rem 0; color: var(--gray-300); font-weight: 600; text-align: center; }
+.ec-push-hint { display: inline-block; min-width: 11em; text-align: left; }
 .ec-tray { fill: #1b2337; stroke: #2c3854; stroke-width: 0.4; }
 .ec-slot { fill: #232d45; }
 .ec-centre-mark { fill: none; stroke: #3a4870; stroke-width: 0.5; stroke-dasharray: 1 0.8; }

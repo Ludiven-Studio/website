@@ -349,6 +349,69 @@ export function lineReach(s: State, dir: Dir, line: number): number {
 	return most;
 }
 
+/**
+ * The push rule (?glisse=pousse, a test, Raphaël 2026-12-17): the touched gem and the blocks touching it in a row ahead
+ * of it move one cell, closing the empty cell ahead of them. `freed`: the cell left behind the touched gem gets a gem
+ * from the stream. Against the wall, the touched gem's row (left, right) or column (up, down) turns one cell, its
+ * empty cells first filled from the stream (`fillLine`), or only when it is already full. Rocks, frozen gems and
+ * padlocked chests stop a push like a wall, and a line holding one never turns.
+ */
+export interface PushMove {
+	cell: number;
+	freed?: boolean;
+	fillLine?: boolean;
+	centre?: number; // gems dropped at the centre after the move: 1 unless set
+}
+
+/** A push's own move, before any burst: what it does, null when nothing can move. */
+export type PushKind = 'shift' | 'turn';
+
+const pushable = (b: Block | null): boolean => movable(b) && !(b!.kind === 'chest' && b!.lock);
+
+/** The line a push from `cell` toward dir runs along, from the wall it points to. */
+const pushLine = (dir: Dir, cell: number): number[] => lines(dir)[dir === 'left' || dir === 'right' ? rc(cell)[0] : rc(cell)[1]];
+
+/** What a push would do: shift (a gap ahead), turn (the wall ahead, the line able to turn), or null. */
+export function pushKind(s: State, dir: Dir, move: PushMove): PushKind | null {
+	if (!pushable(s.cells[move.cell])) return null;
+	const line = pushLine(dir, move.cell);
+	let k = line.indexOf(move.cell) - 1; // the line runs from the wall: ahead is down the index
+	while (k >= 0 && pushable(s.cells[line[k]])) k--;
+	if (k >= 0) return s.cells[line[k]] ? null : 'shift';
+	if (line.some((i) => s.cells[i] && !pushable(s.cells[i]))) return null;
+	return move.fillLine || line.every((i) => s.cells[i]) ? 'turn' : null;
+}
+
+/** Push: the move and the blocks it brought in, in order (the freed cell's, or the line's filled cells). Null when
+ * nothing moves. */
+export function push(s: State, dir: Dir, move: PushMove): { kind: PushKind; ids: number[]; filled: boolean } | null {
+	const kind = pushKind(s, dir, move);
+	if (!kind) return null;
+	const line = pushLine(dir, move.cell);
+	const from = line.indexOf(move.cell);
+	const ids: number[] = [];
+	const bring = (i: number): void => {
+		const a = arrivalAt(s.cfg, s.arrivals++, fifthNow(s));
+		const b = block(s, a.kind, a.color);
+		s.cells[i] = b;
+		ids.push(b.id);
+	};
+	if (kind === 'shift') {
+		let gap = from - 1;
+		while (s.cells[line[gap]]) gap--;
+		for (let k = gap; k < from; k++) s.cells[line[k]] = s.cells[line[k + 1]];
+		s.cells[move.cell] = null;
+		if (move.freed) bring(move.cell);
+		return { kind, ids, filled: false };
+	}
+	for (const i of line) if (!s.cells[i]) bring(i);
+	const was = line.map((i) => s.cells[i]);
+	line.forEach((i, k) => (s.cells[i] = was[(k + 1) % line.length]));
+	return { kind, ids, filled: ids.length > 0 };
+}
+
+const isPush = (move: unknown): move is PushMove => !!move && !Array.isArray(move) && 'cell' in (move as object);
+
 /** The edge new blocks enter by: the one opposite the swipe, in a fixed order. */
 export function entryEdge(dir: Dir): number[] {
 	const k = Array.from({ length: N }, (_, i) => i);
@@ -672,7 +735,8 @@ const MAX_ROUNDS = 16;
  * and more waves if the arrivals made a group. One centre gem per swipe, however long the cascade.
  */
 /** A swipe, or a line move: one line, or a path of them (`dir` is then the last leg's). */
-export function play(s: State, dir: Dir, move?: LineMove | LineSeg[]): Step[] | null {
+export function play(s: State, dir: Dir, move?: LineMove | LineSeg[] | PushMove): Step[] | null {
+	if (isPush(move)) return playPush(s, dir, move);
 	const path = move && (Array.isArray(move) ? move : [{ ...move, dir }]);
 	if (path?.length) dir = path[path.length - 1].dir;
 	if (s.status !== 'playing' || outOfMoves(s)) return null;
@@ -709,6 +773,54 @@ export function play(s: State, dir: Dir, move?: LineMove | LineSeg[]): Step[] | 
 	return steps;
 }
 
+
+/** A push (the push rule's test): the push, then every wave, nothing sliding after one, then the centre gems. A full
+ * board is no loss: a push against the wall still turns a line. */
+function playPush(s: State, dir: Dir, move: PushMove): Step[] | null {
+	if (s.status !== 'playing' || outOfMoves(s)) return null;
+	const before = snap(s);
+	const done = push(s, dir, move);
+	if (!done) return null;
+	s.moves++;
+	const steps: Step[] = [];
+	if (done.filled) {
+		// The line filled, then turned: the new gems are drawn where they came in, then the turn.
+		const turned = snap(s);
+		const line = pushLine(dir, move.cell);
+		const filled = before.slice();
+		line.forEach((i, k) => {
+			const b = turned[line[(k + line.length - 1) % line.length]];
+			if (!before[i]) filled[i] = b;
+		});
+		steps.push({ t: 'arrive', ids: done.ids, centre: -1, cells: filled });
+		steps.push({ t: 'slide', cells: turned });
+	} else {
+		const moved = snap(s);
+		const shifted = moved.map((b) => (b && done.ids.includes(b.id) ? null : b));
+		steps.push({ t: 'slide', cells: shifted });
+		if (done.ids.length) steps.push({ t: 'arrive', ids: done.ids, centre: -1, cells: moved });
+	}
+	const won = (): boolean => s.cfg.goal > 0 && s.opened >= s.cfg.goal;
+	const centre: LineSeg[] = [{ dir, line: 0, steps: 0, fill: 'centre', centre: move.centre ?? 1 }];
+	let wave = 0;
+	for (let round = 0; round < MAX_ROUNDS && !won(); round++) {
+		let burstNow = false;
+		for (let b = burst(s, dir, wave + 1); b; b = won() ? null : burst(s, dir, wave + 1)) {
+			wave++;
+			burstNow = true;
+			steps.push(b);
+			s.fire = Math.min(fireFull(s.cfg), s.fire + b.popped.filter((p) => p.kind === 'gem').length);
+			if (won()) break;
+		}
+		if (won() || (round > 0 && !burstNow)) break;
+		const a = refill(s, dir, round === 0, centre);
+		if (!a.ids.length) break;
+		steps.push({ t: 'arrive', ids: a.ids, centre: a.centre, ...(a.mids.length > 1 ? { mids: a.mids } : {}), cells: snap(s) });
+	}
+	if (won()) s.status = 'won';
+	else if (outOfMoves(s) && !canBreathe(s)) s.status = 'lost';
+	return steps;
+}
 
 /** No swipe left: the level's limit is reached. */
 export const outOfMoves = (s: State): boolean => s.limit > 0 && s.moves >= s.limit;
