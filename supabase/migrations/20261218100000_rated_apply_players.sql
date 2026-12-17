@@ -1,7 +1,8 @@
 -- rated_apply checks the match's first player too, and that its winner and leaver are still in it (Codex's review,
 -- 17/12): a void ruled on a match read before rated_forget took one side's place went through, and the ranking lines it
 -- queued after brought the forgotten player's id and nick back. One_player is checked only when the caller sends it, so
--- the server deployed before this migration keeps working.
+-- the server deployed before this migration keeps working. The fair-play coins owed to one winner are counted under
+-- a lock of that winner, across modes.
 
 -- Rules a match in one transaction. p_words: what the caller ruled on, { one, two, one_player, two_player } as it read the match
 -- (one_player may be absent);
@@ -42,11 +43,14 @@ begin
 			return 'retry';
 		end if;
 	end loop;
-	-- The winner's rating is locked above, so two rulings paying one player are counted one after the other.
-	if p_abandon is not null and p_winner is not null and p_winner <> p_abandon and (
-		select count(*) from public.rated_matches where comp_to = p_winner
+	-- Two rulings paying one player are counted one after the other, whatever their modes: the rating locked above is the
+	-- mode's only, so a 7 and a 13 points ruled at once each read two coins paid and paid a fourth (Codex's review, 17/12).
+	if p_abandon is not null and p_winner is not null and p_winner <> p_abandon then
+		perform pg_advisory_xact_lock(hashtext('rated_comp:' || p_winner));
+		if (select count(*) from public.rated_matches where comp_to = p_winner
 			and ruled_at >= date_trunc('day', p_at at time zone 'UTC') at time zone 'UTC') < 3 then
-		owed := p_winner;
+			owed := p_winner;
+		end if;
 	end if;
 	begin
 		for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
