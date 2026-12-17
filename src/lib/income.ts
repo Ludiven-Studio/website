@@ -178,13 +178,16 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 	const missing = [!ads && 'pubs non relevées', !buys && 'achats non relevés'].filter(Boolean);
 	const sum = [terms.length ? `${terms.join(' + ')} = ${eur(total)} net` : '', ...missing].filter(Boolean).join(' · ');
 
-	const word = (f: InAppFrom) => (f === 'report' ? "d'après son relevé" : f === 'apps' ? "d'après les achats vus par l'appli" : 'non relevé');
-	const how = play === appstore
-		? (play === 'report' ? "d'après les relevés Google/Apple" : "d'après les achats vus par les applis, pas les relevés Google/Apple")
-		: `Google Play ${word(play)}, App Store ${word(appstore)}`;
+	// Each store on its own line: Raphaël wants to see which part a store vouches for (17-12-2026).
+	const source = { play: { report: 'relevé Google', apps: "vus par l'appli, pas le relevé Google" }, appstore: { report: 'relevé Apple', apps: "vus par l'appli, non confirmés par Apple" } };
+	const storeLine = (s: 'play' | 'appstore', label: string) => {
+		const f = r.inAppFrom[s];
+		if (!f) return `${label} : non relevé`;
+		return p[s].gross ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${source[s][f]})` : `${label} : aucun achat (${source[s][f]})`;
+	};
 	const paid = [
 		ads && `Pubs : ${usdOf(ads[period])} versés par LevelPlay jusqu'à hier${ads.today ? ` · aujourd'hui, chiffres partiels LevelPlay : ${usdOf(ads.today)}` : ''}`,
-		buys && `Achats : ${eur(buyPaid)} payés, ${how}`,
+		...(buys ? [`Achats : ${eur(buyPaid)} payés`, storeLine('play', 'Google Play'), storeLine('appstore', 'App Store')] : []),
 	].filter((l): l is string => !!l);
 
 	const fromApps = play === 'apps' || appstore === 'apps';

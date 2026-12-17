@@ -41,7 +41,8 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(page.total).toBe(14.25);
 		expect(nbsp(home.figure)).toBe('14,25 €');
 		expect(nbsp(page.sum)).toBe('Pubs 1,88 € + Achats 12,37 € = 14,25 € net');
-		expect(page.paid.map(nbsp)).toEqual(["Pubs : 2,06 $US versés par LevelPlay jusqu'à hier", "Achats : 17,47 € payés, d'après les achats vus par les applis, pas les relevés Google/Apple"]);
+		expect(page.paid.map(nbsp)).toEqual(["Pubs : 2,06 $US versés par LevelPlay jusqu'à hier", "Achats : 17,47 € payés",
+			"Google Play : 17,47 € payés, 12,37 € net (vus par l'appli, pas le relevé Google)", "App Store : aucun achat (vus par l'appli, non confirmés par Apple)"]);
 		expect(nbsp(page.net)).toBe('net = payé − TVA (20 %) − commission du store (15 %) ; les pubs sont nettes telles quelles (ni TVA ni commission)');
 		expect(home.lines.map(nbsp)).toEqual(['net depuis le 1er novembre', nbsp(page.sum), ...page.paid.map(nbsp), nbsp(page.net)]);
 		expect(nbsp(weekLine(homeIncome(NOVEMBER), ''))).toBe('Achats intégrés des 7 derniers jours : 12,37 € net (17,47 € payés)');
@@ -89,9 +90,11 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(r.inAppFrom).toEqual({ play: 'report', appstore: 'apps' });
 		// Play from its report only (4,16 € less 15 %), the App Store from the apps (none seen).
 		expect(r.month.play).toEqual({ net: 3.54, gross: 4.99 });
-		expect(nbsp(periodLine(r, 'month').paid.join(' '))).toContain("Google Play d'après son relevé, App Store d'après les achats vus par l'appli");
+		// Each store on its line, with what vouches for it (17-12-2026).
+		expect(periodLine(r, 'month').paid.slice(1).map(nbsp)).toEqual(['Achats : 4,99 € payés', 'Google Play : 4,99 € payés, 3,54 € net (relevé Google)', "App Store : aucun achat (vus par l'appli, non confirmés par Apple)"]);
 		const both = periodLine(homeIncome({ ...NOVEMBER, orders, apple: { generatedAt: '', from: '', errors: [], sales: [] } as never }), 'month');
-		expect(nbsp(both.paid.join(' '))).toContain("d'après les relevés Google/Apple");
+		expect(both.paid.slice(2).map(nbsp)).toEqual(['Google Play : 4,99 € payés, 3,54 € net (relevé Google)', 'App Store : aucun achat (relevé Apple)']);
+		expect(nbsp(periodLine(homeIncome({ ...NOVEMBER, seen: null, orders }), 'month').paid.at(-1) ?? '')).toBe('App Store : non relevé');
 		expect(nbsp(both.net)).toContain("net = payé − TVA du pays de l'acheteur − commission du store");
 	});
 

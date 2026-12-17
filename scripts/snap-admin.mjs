@@ -399,6 +399,8 @@ const RANKS = { generatedAt: ago(1.5), apps: RANK_APPS.map(({ app, name }) => ({
 const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
+// Google Play from its report, the App Store from what the apps saw: the mix the live page shows without an Apple key.
+if (process.env.SNAP_NO_APPLE) delete ANSWERS.appstore;
 // SNAP_RELOAD=1: the home read once, then again 10 minutes later with 15 more visitors, one wait done and $1 more
 // ads this month, to see the badges.
 let bumped = false;
