@@ -134,7 +134,7 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-appcard h2 { display: flex; align-items: center; gap: 0.5rem; }
 .ak-appcard h2 i { width: 0.75rem; height: 0.75rem; }
 .ak-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.ak-nums div { display: grid; gap: 0.1rem; }
+.ak-nums div { display: grid; gap: 0.1rem; align-content: start; }
 .ak-nums strong { font-size: var(--text-xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ak-nums span { font-size: var(--text-sm); color: var(--sc-muted); }
 .ak-nums small { font-size: 0.75rem; color: var(--sc-muted); }
@@ -199,6 +199,8 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 	.ak-split { grid-template-columns: minmax(0, 1fr); }
 	.ak-bars li { grid-template-columns: minmax(4rem, 7rem) minmax(0, 1fr) 4rem; }
 	.ak-nums strong { font-size: var(--text-lg); }
+	/* « 113,96 $US » never wraps: three columns ran it into the next one. */
+	.ak-appcard .ak-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.75rem; }
 	.ak-wide { display: none; }
 	.ak-rows div { grid-template-columns: 6.5rem minmax(0, 1fr); }
 	.ak-waits li { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
