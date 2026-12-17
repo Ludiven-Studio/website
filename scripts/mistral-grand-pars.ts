@@ -4,7 +4,7 @@
 // it meets the floor (classique: one move clears at most one colour).
 // Run: node node_modules/esbuild/bin/esbuild scripts/mistral-grand-pars.ts --bundle --platform=node --format=esm
 //      --outfile=<tmp>/pars.mjs && node <tmp>/pars.mjs [width]
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { colorsPresent, count, greedy, groups, parseRows, play, type Dir, type Rule } from '../src/games/mistral/engine';
 import { PICTURES, parKey, raster, type Found } from '../src/games/mistral/big';
 
@@ -77,6 +77,23 @@ function greedyPath(rows: string[], rule: Rule): Node {
 	return { g, path, chain };
 }
 
+// --from <rows.json> --out <pars.json>: rate converted pictures (scripts/mistral-pictures.py) under classique instead.
+const fromAt = process.argv.indexOf('--from');
+if (fromAt > 0) {
+	const pics: Record<string, string[]> = JSON.parse(readFileSync(process.argv[fromAt + 1], 'utf8'));
+	const rated: Record<string, Found> = {};
+	for (const [key, rows] of Object.entries(pics)) {
+		const b = parseRows(rows);
+		const found = beam(rows, 'classique', WIDTH);
+		const naive = greedyPath(rows, 'classique');
+		const best = found && found.path.length <= naive.path.length ? found : naive;
+		const f: Found = { par: best.path.length, greedy: naive.path.length, chain: 0, sol: best.path.map(([c, d]) => `${b.chars[c]}${d < 0 ? '<' : '>'}`).join(''), bound: b.chars.length };
+		rated[key] = f;
+		console.log(`${key.padEnd(14)} par ${String(f.par).padStart(2)} floor ${f.bound} greedy ${String(f.greedy).padStart(2)} gap ${String(f.greedy - f.par).padStart(2)} | ${b.chars.length} colours`);
+	}
+	writeFileSync(process.argv[process.argv.indexOf('--out') + 1], JSON.stringify(rated, null, '\t'));
+	process.exit(0);
+}
 const out: Record<string, Found> = {};
 for (const p of PICTURES) {
 	const rows = raster(p);
