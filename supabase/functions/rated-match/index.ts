@@ -20,8 +20,13 @@
 //   forget {}                           -> { ok, hidden }   the account is being deleted: its ratings and lines to write again
 //                                       deleted, its id and nick out of the matches kept (rated_forget), its ranking lines
 //                                       made nameless and marked gone, as the phone's own deletion writes them; hidden false
-//                                       when Unity did not take one (the phone writes them too). Safe to ask again.
-// While rated play is closed to a player (fair play), their start answers 409 and the match counts for nobody.
+//                                       when Unity did not take one (the phone writes them too). Safe to ask again. The
+//                                       request is filed (account_erase_ask): 15 min on, the sweep deletes what Unity and
+//                                       our tables still keep of the player, should the phone stop (_shared/accountErase.ts)
+// POST header x-cron-key, body { action: 'sweep' }   -> { ok, finished }   pg_cron, every 10 minutes: the matches due and
+//                                       up to three deletions due
+// While rated play is closed to a player (fair play), their start answers 409 and the match counts for nobody. A deleted
+// account's start answers 410, and no line of it is written again (M38, M41: its hash is kept 30 days).
 // A call first rules the matches due (one word alone ten minutes old, or nothing said in a day: ratedMatch.ts) and writes
 // again the ranking lines Unity did not take, and those of matches ruled AGAIN_MS ago over the figure each phone wrote at
 // its end (rated_board_again), at most every SWEEP_MS per worker.
@@ -30,13 +35,18 @@
 // Tables:  migrations/20261216090000_rated_matches.sql, 20261216170000_rated_harden.sql, 20261216180000_rated_disputes.sql,
 //          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
 //          20261217180000_rated_void_yields.sql, 20261217200000_rated_board_again.sql, 20261217210000_rated_ahead.sql,
-//          20261218090000_rated_forget.sql, applied first
-// Tests:   supabase/tests/rated_*_test.sql and rated_apply_race.sh, on a throwaway Postgres
-// Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file)
+//          20261218090000_rated_forget.sql, 20261218100000_rated_apply_players.sql, 20261218120000_account_erase.sql,
+//          applied first
+// Tests:   supabase/tests/rated_*_test.sql, account_erase_test.sql and rated_apply_race.sh, on a throwaway Postgres
+// Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file; the
+//          service account with the roles accountErase.ts names), RATED_CRON_KEY (also in the vault as « rated_cron_key »)
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
+import {
+	adminAuth, ERASE_DELAY_S, ERASE_PER_CALL, ERASE_PER_SWEEP, eraseCalls, eraseOne, erasedBy, type EraseStep, sameSecret,
+} from '../_shared/accountErase.ts';
 import {
 	ABANDON_WINDOW_MS, abandoner, AGAIN_MS, againLines, ALONE_MS, askedSessions, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
 	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, resultFor, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
@@ -123,6 +133,8 @@ async function serviceToken(): Promise<string> {
  *  account's, which no ranking shows. False when Unity did not take it. */
 async function writeLine(board: string, player: string, rating: number, nick: string, gone = false): Promise<boolean> {
 	try {
+		// A deleted account's line is never written again (M38); the sweep deletes the lines a write in flight left.
+		if (!gone && await isErased(player)) return true;
 		const url = `https://leaderboards.services.api.unity.com/v1/projects/${env('UNITY_PROJECT_ID')}/leaderboards/${board}/scores/players/${player}`;
 		const res = await fetch(url, {
 			method: 'POST',
@@ -265,8 +277,8 @@ async function writeAgain(e: { player: string; mode: Mode; rating: number | null
 
 /** The matches due, oldest first: a word alone ten minutes old, or a day without any word. Only those, so matches still
  *  played or still waiting for a word never hold the sweep's places. Then the ranking lines Unity did not take. */
-async function sweep(now: number): Promise<void> {
-	if (now - swept < SWEEP_MS) return;
+async function sweep(now: number, erase = ERASE_PER_CALL): Promise<number> {
+	if (now - swept < SWEEP_MS) return 0;
 	swept = now;
 	const alone = new Date(now - ALONE_MS).toISOString(), stale = new Date(now - STALE_MS).toISOString();
 	const due = must(await db.from('rated_matches').select('session').is('ruled_at', null)
@@ -297,6 +309,49 @@ async function sweep(now: number): Promise<void> {
 			console.error('rated-match again', x instanceof Error ? x.message : x);
 		}
 	}
+	try {
+		return await eraseDue(erase);
+	} catch (x) {
+		console.error('rated-match erase', x instanceof Error ? x.message : x);
+		return 0;
+	}
+}
+
+// --- A deleted account, finished here should the phone stop (_shared/accountErase.ts) ---
+
+/** Whether this player's account was deleted in the last 30 days. */
+async function isErased(player: string): Promise<boolean> {
+	return must(await db.rpc('account_erased_has', { p_player: player }), 'erased') === true;
+}
+
+/** One step of a deletion: Unity's Admin calls, with the service account, or our tables. Never logs the player. */
+async function eraseStep(player: string, step: EraseStep): Promise<boolean> {
+	if (step === 'tables') {
+		must(await db.rpc('account_erase_tables', { p_player: player }), 'erase tables');
+		return true;
+	}
+	const auth = adminAuth(env('UNITY_SERVICE_KEY_ID'), env('UNITY_SERVICE_SECRET'));
+	for (const url of eraseCalls(step, env('UNITY_PROJECT_ID'), env('UNITY_ENVIRONMENT_ID'), player)) {
+		const res = await fetch(url, { method: 'DELETE', headers: { Authorization: auth } });
+		await res.body?.cancel();
+		if (!erasedBy(res.status)) {
+			console.warn('erase', step, res.status);
+			return false;
+		}
+	}
+	return true;
+}
+
+/** Runs up to `limit` deletions due; each taken pushes its next try back first, so a failure waits on its own. */
+async function eraseDue(limit: number): Promise<number> {
+	const due = must(await db.rpc('account_erase_due', { p_limit: limit }), 'erase due') as { player: string; done: string[] }[];
+	let finished = 0;
+	for (const { player, done } of due) {
+		const mark = async (step: EraseStep) =>
+			must(await db.rpc('account_erase_step', { p_player: player, p_step: step }), 'erase step') === true;
+		if (await eraseOne(done ?? [], (step) => eraseStep(player, step), mark)) finished++;
+	}
+	return finished;
 }
 
 const nickOf = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 40) : '');
@@ -307,6 +362,8 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 	if (!isSession(b.session) || !isMode(b.mode) || !isPlayer(b.other) || b.other === player || !tally ||
 		!Number.isInteger(theirs) || (theirs as number) < 0 || (theirs as number) > MAX_RATING) throw new Refused('bad start');
 	const nick = nickOf(b.nick);
+	// 410: a deleted account is in no match again (M41); the phone drops it.
+	if (await isErased(player)) throw new Refused('account deleted', 410);
 	// 409: the phone drops it; the match then counts for nobody (one start alone).
 	if ((await fairPlayOf(player, Date.now())).closedUntil) throw new Refused('rated play closed', 409);
 	for (let attempt = 0; attempt < 2; attempt++) {
@@ -378,6 +435,8 @@ async function inMatches(player: string): Promise<boolean> {
 
 /** The account is being deleted: nothing of it left to rule or write, then its lines hidden on the rankings it held. */
 async function forget(player: string): Promise<Response> {
+	// Filed first: its hash keeps every write of the player out from now on, and the sweep finishes the deletion.
+	must(await db.rpc('account_erase_ask', { p_player: player, p_delay_s: ERASE_DELAY_S }), 'erase ask');
 	const said = must(await db.rpc('rated_forget', { p_player: player }), 'forget') as { modes: Mode[]; matches: number };
 	const boards = said.modes.map((m) => BOARDS[m]);
 	if (boards.length > 0) boards.push(LAST_BOARD);
@@ -451,6 +510,16 @@ Deno.serve(async (req) => {
 	const body = await readBody(req, 4_000);
 	if (body === 'too big') return json({ error: 'too big' }, 413);
 	if (!body) return json({ error: 'invalid JSON body' }, 400);
+	if (body.action === 'sweep') {
+		if (!sameSecret(req.headers.get('x-cron-key') ?? '', env('RATED_CRON_KEY'))) return json({ error: 'forbidden' }, 403);
+		try {
+			swept = 0;
+			return json({ ok: true, finished: await sweep(Date.now(), ERASE_PER_SWEEP) });
+		} catch (e) {
+			console.error('rated-match cron', e instanceof Error ? e.message : e);
+			return json({ error: 'failed' }, 500);
+		}
+	}
 	const player = await playerOf(req.headers.get('x-unity-token') ?? '');
 	if (!player || !isPlayer(player)) return json({ error: 'sign in first' }, 401);
 	const now = Date.now();
