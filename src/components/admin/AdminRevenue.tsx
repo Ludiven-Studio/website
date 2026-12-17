@@ -6,7 +6,7 @@ import { formatLabel, formatRows, startsLine } from '../../lib/adFormats';
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { APP_NAMES, appColor, appKey, shownAppName, type AppKey } from '../../lib/appColors';
-import { dailyByNetwork, networkLabel, networkSplit } from '../../lib/adNetworks';
+import { dailyByNetwork, networkColor, networkLabel, networkSplit, settledRevenue } from '../../lib/adNetworks';
 import {
 	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
@@ -55,16 +55,11 @@ function unityPart(networks: RevenueNetwork[] | undefined, period: 'month' | 'la
 
 const byDay = (days: RevenueDay[]) => new Map(days.map((d) => [d.date, d.revenue]));
 
-/** Fixed colours per ad network, so a network keeps its colour from one card to the next. */
-const NETWORK_COLORS: Record<string, string> = { AdMob: '#3f7fd0', 'Unity Ads': '#8a8f99', 'ironSource Ads': '#e08a3c', autre: '#a98bd6' };
-const SPARE_COLORS = ['#4fa38a', '#d06a8a', '#c9a227'];
-
 /** One bar part per ad network when the report splits each day, else the app's single series. */
 function appSeries(app: RevenueApp): DaySeries[] {
 	const split = dailyByNetwork(app.days);
 	if (!split?.length) return [{ key: app.name, label: app.name, color: appColor(app.name), byDay: byDay(app.days) }];
-	let spare = 0;
-	return split.map((g) => ({ key: g.name, label: g.name, color: NETWORK_COLORS[g.name] ?? SPARE_COLORS[spare++ % SPARE_COLORS.length], byDay: g.byDay }));
+	return split.map((g) => ({ key: g.name, label: g.name, color: networkColor(g.name), byDay: g.byDay }));
 }
 
 const SOURCE_NAMES: Record<Source, string> = { ads: 'Publicité', play: 'Google Play', appstore: 'App Store' };
@@ -242,9 +237,11 @@ export function InAppCard({ name, app, days, monthStart, shows }: { name: string
 }
 
 function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
-	const { total, apps } = data;
+	// The sums stop at yesterday, like the summary above: LevelPlay's today is only the chart's partial bar.
+	const { total, apps } = settledRevenue(data);
 	const days = total.days.map((d) => d.date);
 	const yesterday = total.days[total.days.length - 2];
+	const until = yesterday?.date ?? data.to;
 	const week = total.days.slice(-8, -1);
 	const shows = apps.reduce((n, a) => n + a.impressions30, 0);
 	// The report starts on the month's first day when nothing came in before it: both totals are then the same.
@@ -253,8 +250,8 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 	return (
 		<>
 			<div className="ak-tiles">
-				<Tile label={`${Since(data.monthStart)} · ${range(data.monthStart, data.to)}`} value={fmt(total.month)} sub={unityPart(total.networks, 'month', fmt)} />
-				<Tile label={`30 derniers jours · ${range(data.from, data.to)}`} value={fmt(total.last30)} sub={unityPart(total.networks, 'last30', fmt)} />
+				<Tile label={`${Since(data.monthStart)}${until >= data.monthStart ? ` · ${range(data.monthStart, until)}` : ''}`} value={fmt(total.month)} sub={unityPart(total.networks, 'month', fmt)} />
+				<Tile label={`30 derniers jours · ${range(data.from, until)}`} value={fmt(total.last30)} sub={unityPart(total.networks, 'last30', fmt)} />
 				{yesterday && <Tile label={`Hier · ${dayLabel(yesterday.date)}`} value={fmt(yesterday.revenue)} sub={`${fmt(week.reduce((s, d) => s + d.revenue, 0) / Math.max(1, week.length))} par jour sur 7 jours`} />}
 				<Tile label="Affichages · 30 derniers jours" value={int.format(shows)} sub={`${apps.length} ${apps.length > 1 ? 'applis' : 'appli'}`} />
 			</div>
@@ -386,7 +383,7 @@ export default function AdminRevenue() {
 			{data && !data.apps.length && <p className="pa-card as-muted">LevelPlay ne donne aucun revenu sur ces 30 jours.</p>}
 			{!busy && ((data && data.apps.length > 0) || noAds.length > 0) && (
 				<div className="ak-apps">
-					{data?.apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} monthStart={data.monthStart} starts={startsLine(appKey(a.name) ? stats?.apps.find((s) => appKey(s.name, s.domain) === appKey(a.name))?.adStarts : null)} />)}
+					{data && settledRevenue(data).apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} monthStart={data.monthStart} starts={startsLine(appKey(a.name) ? stats?.apps.find((s) => appKey(s.name, s.domain) === appKey(a.name))?.adStarts : null)} />)}
 					{noAds.map((k) => {
 						const app = r.apps.find((a) => a.key === k);
 						return <InAppCard key={k} name={app?.name ?? APP_NAMES[k as AppKey] ?? k} app={app} days={r.days} monthStart={r.monthStart} shows={houseShows(stats, k)} />;

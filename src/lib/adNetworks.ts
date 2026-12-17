@@ -49,12 +49,13 @@ export function networkGroup(key: string): string {
 	return key;
 }
 
-/** Each network group's revenue per day, largest first; null when no day carries the split. */
-export function dailyByNetwork(days: { date: string; networks?: Record<string, number> }[]): { name: string; byDay: Map<string, number>; total: number }[] | null {
+/** Each network group's revenue per day, largest first; null when no day carries the split. A paid day without
+ *  its split counts under « autre », so no revenue drops out of the bars. */
+export function dailyByNetwork(days: { date: string; revenue?: number; networks?: Record<string, number> }[]): { name: string; byDay: Map<string, number>; total: number }[] | null {
 	if (!days.some((d) => d.networks)) return null;
 	const groups = new Map<string, { name: string; byDay: Map<string, number>; total: number }>();
 	for (const d of days)
-		for (const [key, v] of Object.entries(d.networks ?? {})) {
+		for (const [key, v] of Object.entries(d.networks ?? (d.revenue ? { '?': d.revenue } : {}))) {
 			if (!v) continue;
 			const name = networkGroup(key);
 			const g = groups.get(name) ?? { name, byDay: new Map(), total: 0 };
@@ -63,4 +64,39 @@ export function dailyByNetwork(days: { date: string; networks?: Record<string, n
 			groups.set(name, g);
 		}
 	return [...groups.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
+
+const NETWORK_COLORS: Record<string, string> = { AdMob: '#3f7fd0', 'Unity Ads': '#8a8f99', 'ironSource Ads': '#e08a3c', autre: '#a98bd6' };
+const SPARE_COLORS = ['#4fa38a', '#d06a8a', '#c9a227'];
+
+/** A network group's colour: fixed for the known ones, from the name for the others, so it is the same on every card. */
+export function networkColor(name: string): string {
+	if (NETWORK_COLORS[name]) return NETWORK_COLORS[name];
+	let h = 0;
+	for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+	return SPARE_COLORS[h % SPARE_COLORS.length];
+}
+
+interface AdPart {
+	month: number;
+	last30: number;
+	days: { date: string; revenue: number; networks?: Record<string, number> }[];
+	networks?: RevenueNetwork[];
+}
+
+/** The ad totals without LevelPlay's day still running (the report's last day), like the summary's « jusqu'à hier »:
+ *  the month, the 30 days and their split by network. The days stay: the chart shows that one as partial. */
+export function settledRevenue<P extends AdPart, T extends { to: string; monthStart: string; total: P; apps: P[] }>(rev: T): T {
+	const r2 = (n: number) => Math.round(n * 100) / 100;
+	const inMonth = rev.to >= rev.monthStart;
+	const cut = (p: P): P => {
+		const today = p.days.find((d) => d.date === rev.to);
+		if (!today) return p;
+		const networks = p.networks?.map((n) => {
+			const v = today.networks?.[n.network] ?? 0;
+			return { ...n, month: r2(n.month - (inMonth ? v : 0)), last30: r2(n.last30 - v) };
+		});
+		return { ...p, month: r2(p.month - (inMonth ? today.revenue : 0)), last30: r2(p.last30 - today.revenue), ...(networks ? { networks } : {}) };
+	};
+	return { ...rev, total: cut(rev.total), apps: rev.apps.map(cut) };
 }

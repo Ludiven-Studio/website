@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyByNetwork, isUnityAds, networkGroup, networkLabel, networkSplit, unityShare } from './adNetworks';
+import { dailyByNetwork, isUnityAds, networkColor, networkGroup, networkLabel, networkSplit, settledRevenue, unityShare } from './adNetworks';
 import { revenueSummary } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const net = (network: string, month: number, last30 = month) => ({ network, name: network, month, last30 });
@@ -77,5 +77,37 @@ describe('ad revenue per day and network', () => {
 
 	it('gives null for a report cached before the split', () => {
 		expect(dailyByNetwork([{ date: '2026-12-16' }])).toBeNull();
+	});
+});
+
+describe('ad revenue edge cases (17-12-2026)', () => {
+	it('keeps a paid day without its split in the bars, under « autre »', () => {
+		const split = dailyByNetwork([{ date: '2026-12-15', revenue: 5 }, { date: '2026-12-16', revenue: 3, networks: { AdMob: 3 } }])!;
+		expect(split.map((g) => [g.name, Object.fromEntries(g.byDay)])).toEqual([['autre', { '2026-12-15': 5 }], ['AdMob', { '2026-12-16': 3 }]]);
+	});
+
+	it('gives a network the same colour on every card, whatever its rank', () => {
+		expect(networkColor('AdMob')).toBe('#3f7fd0');
+		const a = ['Meta', 'AppLovin', 'Mintegral', 'Pangle'].map(networkColor);
+		const b = ['Pangle', 'Mintegral', 'AppLovin', 'Meta'].map(networkColor).reverse();
+		expect(a).toEqual(b);
+	});
+
+	it('stops the ad totals at yesterday, network split included, and keeps the days for the chart', () => {
+		const NOW = new Date('2026-12-17T10:00:00Z');
+		const rows = [
+			{ date: '2026-12-16', appName: 'Nino Rush', adNetwork: 'unityAds', revenue: 10 },
+			{ date: '2026-12-17', appName: 'Nino Rush', adNetwork: 'AdMob', revenue: 3 },
+			{ date: '2026-12-16', appName: 'Dragon Gems', adNetwork: 'AdMob', revenue: 2 },
+		];
+		const r = settledRevenue(revenueSummary(rows, NOW));
+		expect([r.total.month, r.total.last30]).toEqual([12, 12]);
+		expect(r.total.networks?.map((n) => [n.network, n.month, n.last30])).toEqual([['unityAds', 10, 10], ['AdMob', 2, 2]]);
+		const nino = r.apps.find((a) => a.name === 'Nino Rush')!;
+		expect([nino.month, nino.last30]).toEqual([10, 10]);
+		expect(networkSplit(nino.networks, 'last30')).toEqual([{ name: 'Unity Ads', amount: 10, percent: 100 }]);
+		expect(nino.days.at(-1)).toMatchObject({ date: '2026-12-17', revenue: 3 });
+		// An app with nothing today is left as it is.
+		expect(r.apps.find((a) => a.name === 'Dragon Gems')?.last30).toBe(2);
 	});
 });

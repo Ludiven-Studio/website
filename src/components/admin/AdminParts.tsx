@@ -82,7 +82,8 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 	const [pick, setPick] = useState<number | null>(null);
 	const totals = days.map((d) => series.reduce((s, x) => s + (x.byDay.get(d) ?? 0), 0));
 	const top = Math.max(0, ...totals);
-	const max = top || 1;
+	// Bars stack the positive parts only: a correction below zero shows in the figures, never as a bar past the top.
+	const max = Math.max(0, ...days.map((d) => series.reduce((s, x) => s + Math.max(0, x.byDay.get(d) ?? 0), 0))) || 1;
 	const last = days.length - 1;
 	const W = 6, GAP = 5, H = 48;
 	const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -100,10 +101,11 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
 							{series.map((s) => {
 								const v = s.byDay.get(d) ?? 0;
-								if (!v) return null;
+								if (v <= 0) return null;
 								const h = (v / max) * (H - 4);
 								y -= h;
-								return <rect key={s.key} x={i * (W + GAP)} y={y} width={W} height={Math.max(0, h - 1)} rx="1.5" fill={s.color} />;
+								// The 1-unit gap between parts only when the part is tall enough to keep some colour.
+								return <rect key={s.key} x={i * (W + GAP)} y={y} width={W} height={h > 2 ? h - 1 : h} rx="1.5" fill={s.color} />;
 							})}
 						</g>
 					);
