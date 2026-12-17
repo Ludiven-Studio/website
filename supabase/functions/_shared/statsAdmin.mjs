@@ -941,6 +941,8 @@ const money = (v) => {
 };
 const round2 = (n) => Math.round(n * 100) / 100;
 const str = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 120) : '');
+/** The first of the values that is not blank: an empty field never hides the next one. */
+const firstStr = (...vs) => vs.map(str).find(Boolean) ?? '';
 
 /** The report's dates: from the earlier of the month's first day and 29 days ago, to today (UTC, as LevelPlay). */
 export function revenueRange(now) {
@@ -959,7 +961,7 @@ export function readRevenueRow(row) {
 	const key = str(row.appKey ?? row.app_key ?? row.applicationKey ?? row.appId);
 	const name = str(row.appName ?? row.app_name ?? row.applicationName ?? row.app ?? row.title) || key || '?';
 	const platform = str(row.platform ?? row.os).toLowerCase();
-	const network = str(row.networkName ?? row.adNetwork ?? row.network ?? row.adSource ?? row.adSourceName ?? row.providerName ?? row.instanceName);
+	const network = firstStr(row.networkName, row.adNetwork, row.network, row.adSource, row.adSourceName, row.providerName, row.instanceName);
 	const format = adFormat(row.adFormat ?? row.adUnits ?? row.adUnit ?? row.format);
 	return { date, key, name, platform, network, format, revenue: money(row.revenue), impressions: money(row.impressions) };
 }
@@ -1022,6 +1024,10 @@ export function revenueSummary(rows, now) {
 	const read = rows.map(readRevenueRow).filter(Boolean);
 	const appName = appNamer(read.map((x) => x.name));
 	for (const row of read) {
+		const inMonth = row.date >= r.monthStart && row.date <= r.today;
+		const in30 = row.date >= r.from30 && row.date <= r.today;
+		// A row read only for the kept history (before both periods) makes no card of its own.
+		if (!inMonth && !in30) continue;
 		const id = plainKey(appName(row.name));
 		let app = apps.get(id);
 		if (!app) {
@@ -1029,12 +1035,8 @@ export function revenueSummary(rows, now) {
 			apps.set(id, app);
 		}
 		if (row.key) app.keys.add(row.key);
-		const inMonth = row.date >= r.monthStart && row.date <= r.today;
-		const in30 = app.byDay.has(row.date);
-		if (inMonth || in30) {
-			addNetwork(app.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
-			addNetwork(total.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
-		}
+		addNetwork(app.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
+		addNetwork(total.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
 		if (inMonth) {
 			app.month += row.revenue;
 			total.month += row.revenue;
@@ -1121,7 +1123,7 @@ const ADS_SPAN = 'ads-span';
 /** The revenue summary plus `older`: each app's kept days before the report's first day, since HISTORY_FROM.
  *  Each complete past day read is kept, one row a month; a gap (none yet, or no read for a month) is read once. */
 export async function revenueWithHistory(env, fetchFn, now, cache, read = levelPlayRows) {
-	const { startDate, today } = revenueRange(now);
+	const { startDate, today, from30 } = revenueRange(now);
 	const get = async (key) => (await Promise.resolve().then(() => cache.get(key)).catch(() => null))?.body ?? null;
 	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).catch(() => undefined);
 	const span = await get(ADS_SPAN);
@@ -1151,15 +1153,20 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 	for (let t = Date.parse(`${from}T00:00:00Z`); isoDay(t) < today; t += DAY) {
 		const d = isoDay(t);
 		if (d < HISTORY_FROM) continue;
-		(await month(d.slice(0, 7))).days[d] = [...(perDay.get(d) ?? [])].map(([name, a]) => ({ name, revenue: round2(a.revenue), ...netsOf(a.nets) }));
+		const store = await month(d.slice(0, 7));
+		const list = [...(perDay.get(d) ?? [])].map(([name, a]) => ({ name, revenue: round2(a.revenue), ...netsOf(a.nets) }));
+		// A read with no row for a day that had some is a gap in LevelPlay's answer, not the day's figures: keep them.
+		if (!list.length && store.days[d]?.length) continue;
+		store.days[d] = list;
 	}
 	await Promise.all([...months].map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
 	const kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: isoDay(Date.parse(`${today}T00:00:00Z`) - DAY) };
 	await put(ADS_SPAN, kept);
 	const older = [];
-	for (const m of monthsBetween(kept.from, startDate)) {
+	// Up to the first of the 30 days, not the report's first day: on the 31st, the 1st was in neither list.
+	for (const m of monthsBetween(kept.from, from30)) {
 		for (const [d, list] of Object.entries((await month(m)).days))
-			if (d < startDate) for (const a of list) if (a.revenue) older.push({ date: d, ...a });
+			if (d < from30) for (const a of list) if (a.revenue) older.push({ date: d, ...a });
 	}
 	older.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
 	return { ...data, older, historyFrom: kept.from };

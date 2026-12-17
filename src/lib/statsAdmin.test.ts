@@ -787,6 +787,23 @@ describe('the revenue action', () => {
 		expect(readRevenueRow('nope')).toBeNull();
 	});
 
+	it('takes the first network field that is not blank (17-12-2026)', () => {
+		expect(readRevenueRow({ date: '2026-12-17', appName: 'Nino Rush', networkName: '', adNetwork: 'unityAds', revenue: 2 })?.network).toBe('unityAds');
+		expect(readRevenueRow({ date: '2026-12-17', appName: 'Nino Rush', networkName: '  ', network: 'AdMob', revenue: 2 })?.network).toBe('AdMob');
+		expect(readRevenueRow({ date: '2026-12-17', appName: 'Nino Rush', networkName: '', revenue: 2 })?.network).toBe('');
+	});
+
+	it('makes no app card from rows read only for the kept history (17-12-2026)', () => {
+		const now = new Date('2026-12-17T10:00:00Z');
+		const rows = [
+			{ date: '2026-11-02', appName: 'Old App', networkName: 'unityAds', revenue: 4 },
+			{ date: '2026-12-16', appName: 'Nino Rush', networkName: 'unityAds', revenue: 1 },
+		];
+		const r = revenueSummary(rows, now);
+		expect(r.apps.map((a) => a.name)).toEqual(['Nino Rush']);
+		expect(r.total.networks).toEqual([{ network: 'unityAds', name: 'Unity Ads', month: 1, last30: 1 }]);
+	});
+
 	it('sums each app over its platforms, this month and the last 30 days, day by day', () => {
 		const r = revenueSummary(REV_ROWS, NOW);
 		expect([r.from, r.to, r.monthStart, r.currency]).toEqual(['2026-10-22', '2026-11-20', '2026-11-01', 'USD']);
@@ -1027,6 +1044,41 @@ describe('the purchases action', () => {
 		expect(asked[1]).toBeUndefined();
 		expect(next.older).toHaveLength(17);
 		expect(next.older?.[0].date).toBe('2026-11-17');
+	});
+
+	it('keeps a kept day when LevelPlay answers with no row for it (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		let empty = false;
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) => {
+			if (empty) return [];
+			const from = since ?? day(at.getTime() - 29 * DAY);
+			return every.filter((r) => r.date >= from && r.date <= day(at.getTime()));
+		};
+		const cache = fakeCache();
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-16T10:00:00Z'), cache, read);
+		// One answer with no row at all: the days it covered keep what was read before.
+		empty = true;
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
+		empty = false;
+		const third = await revenueWithHistory(ENV, fetch, new Date('2026-12-18T10:00:00Z'), cache, read);
+		// 18 Nov left the 30 days on the 18th: it comes from the kept days, as read on the 16th.
+		expect(third.older?.find((d) => d.date === '2026-11-18')?.revenue).toBe(1);
+		expect(third.older).toHaveLength(18);
+	});
+
+	it('keeps the 1st as a kept day on the 31st, when the report starts on the 1st and the 30 days on the 2nd (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) =>
+			every.filter((r) => r.date >= (since ?? '2026-12-01') && r.date <= day(at.getTime()));
+		const last = await revenueWithHistory(ENV, fetch, new Date('2026-12-31T10:00:00Z'), fakeCache(), read);
+		expect(last.total.days[0].date).toBe('2026-12-02');
+		expect(last.older?.[0]).toMatchObject({ date: '2026-12-01', revenue: 1 });
 	});
 
 	it('keeps each past day of purchases, reads the gap from 1 November once, then only the 30 days (16-12-2026)', async () => {
