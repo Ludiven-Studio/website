@@ -5076,3 +5076,17 @@
   de Raphaël.
 - 16:27 : commité et poussé sur l'accord de Raphaël relayé par le Producer (« et ok pour les tuiles admin », après la
   planche avant | après) : mes 12 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-18 — Pétanque Game : journal des parties classées dans la politique (branche pg-ranked-log) (session website)
+- Statut : en cours (2026-12-18T21:58+01:00). Demande de l'utilisateur : Producer (Raphaël, 18/12, « Ok » dans le
+  Producer) : ajouter au §parties classées de la confidentialité de Pétanque Game la phrase du journal de 72 h (5
+  langues) et la mettre en ligne ce soir
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-ranked-log).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:00 : 5 pages écrites (§4 Classement : la phrase du journal de 72 h ; §13 Parties classées : le journal, 72 h ;
+  mise à jour du 18 décembre) ; lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree
+  pg-ranked-log…
+- 22:03 : Build complet OK (astro check 0 erreur, 279 pages, precache 467, liens OK) ; planche avant | après FR :
+  shots/pg-ranked-log/avant-apres.png
+- 22:03 : commité et poussé (b36183d0) sur la décision de Raphaël relayée par le Producer (« Ok » dans le Producer) :
+  mes 5 pages et cette section seulement. Statut : terminé. Réservations libérées.
