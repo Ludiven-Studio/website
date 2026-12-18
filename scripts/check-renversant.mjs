@@ -233,6 +233,34 @@ try {
 	ok(/Défi/.test(slTitle), `a tab picked while the progression loads stays picked (${slTitle})`);
 	await slow.close();
 
+	// 8. The daily board, on a fake server: one trophy, and the win goes in under renversant-t as moves, then time.
+	const posts = [];
+	const fake = await freshContext(async (r) => {
+		const req = r.request();
+		if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+		if (/stats\.ludiven-studio\.fr/.test(req.url())) return r.fulfill({ status: 503, body: '' });
+		if (/functions\/v1\/submit-score/.test(req.url())) posts.push(JSON.parse(req.postData() || '{}'));
+		if (/functions\//.test(req.url())) return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: '{"ok":true}' });
+		return r.fulfill({ status: 200, contentType: 'application/json', headers: { ...CORS, 'access-control-expose-headers': 'content-range', 'content-range': '*/0' }, body: '[]' });
+	});
+	const fp = await fake.newPage();
+	await fp.goto(`http://localhost:${PORT}${PATH}?defi`, { waitUntil: 'networkidle' });
+	await fp.waitForSelector('.rv-chip');
+	ok((await fp.locator('.lbc-pill').count()) === 1, 'the daily has its board behind one trophy');
+	await playSteps(daySteps, fp);
+	await fp.waitForSelector('.rv-done', { timeout: 5000 });
+	const nameBox = fp.locator('.lb-name input');
+	await nameBox.waitFor({ timeout: 5000 });
+	await nameBox.fill('Testeur');
+	await nameBox.press('Enter');
+	for (let i = 0; i < 30 && !posts.length; i++) await fp.waitForTimeout(100);
+	const sent = posts[0];
+	ok(
+		sent?.game_id === 'renversant-t' && Math.floor(sent.score / 10_000_000) === daySteps.length && sent.score % 10_000_000 >= 1 && sent.is_daily_challenge === true,
+		`the win is sent as moves then time (${sent ? `${sent.game_id} ${sent.score}` : 'nothing sent'})`,
+	);
+	await fake.close();
+
 	// 6. Desktop, dark: the board is bounded.
 	const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });
 	await deskCtx.route((u) => OFFLINE.test(u.href), (r) => r.fulfill({ status: 503, body: '' }));

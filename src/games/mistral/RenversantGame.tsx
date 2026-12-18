@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { dailyDifficultyIndex, dailyTierOrdinal, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
 import { useLevels } from '../../lib/useLevels';
+import { usePlayClock } from '../../lib/usePlayClock';
+import { encodePacked, fmtCentis, formatScore } from '../../lib/scoreFormat';
+import { DAILY_LB } from '../../data/dailyLb';
+import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelOutcome from '../../components/LevelOutcome';
 import LevelSelect from '../../components/LevelSelect';
 import ModeToggle from '../../components/ModeToggle';
@@ -13,10 +17,16 @@ import { thumbUrl } from './thumb';
 import { sfx } from './sound';
 
 const MUTE_KEY = 'renversant:mute';
+// The daily board: moves first, then the play time in centiseconds (ascending is better).
+const LB_ID = `${GAME_ID}-t`;
+const lbFormat = (v: number) => formatScore(DAILY_LB.renversant.fmt, v);
+const centisOf = (run: { state?: unknown } | null): number => Number((run?.state as { cs?: number } | undefined)?.cs) || 0;
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 interface DailyResult {
 	moves: number;
+	/** Play time from the first move to the win, in centiseconds; 0 when unknown. */
+	cs: number;
 	stars: number;
 	solUsed: boolean;
 	/** Won before today, on an earlier visit. */
@@ -58,8 +68,9 @@ export default function RenversantGame() {
 		} else if (mode === 'daily') {
 			const run = loadDailyRun(GAME_ID);
 			if (run?.done) return;
-			saveDailyRun(GAME_ID, { startedAt: startedRef.current || Date.now(), done: true, finalTime: w.moves, abandoned: w.solUsed || undefined });
-			setDailyDone({ moves: w.moves, stars: w.solUsed ? 0 : starsFor(w.moves, pic?.par ?? 0), solUsed: w.solUsed, earlier: false });
+			const cs = startedRef.current ? Math.max(1, Math.round((Date.now() - startedRef.current) / 10)) : 0;
+			saveDailyRun(GAME_ID, { startedAt: startedRef.current || Date.now(), done: true, finalTime: w.moves, state: { cs }, abandoned: w.solUsed || undefined });
+			setDailyDone({ moves: w.moves, cs, stars: w.solUsed ? 0 : starsFor(w.moves, pic?.par ?? 0), solUsed: w.solUsed, earlier: false });
 		} else setFreeWin(w);
 	};
 
@@ -116,7 +127,7 @@ export default function RenversantGame() {
 		const run = loadDailyRun(GAME_ID);
 		setDailyDone(
 			run?.done
-				? { moves: run.finalTime ?? 0, stars: run.abandoned ? 0 : starsFor(run.finalTime ?? 0, p.par), solUsed: !!run.abandoned, earlier: true }
+				? { moves: run.finalTime ?? 0, cs: centisOf(run), stars: run.abandoned ? 0 : starsFor(run.finalTime ?? 0, p.par), solUsed: !!run.abandoned, earlier: true }
 				: null,
 		);
 		startedRef.current = run?.startedAt ?? 0;
@@ -158,7 +169,7 @@ export default function RenversantGame() {
 		// Another tab may have finished it since this one opened.
 		const run = loadDailyRun(GAME_ID);
 		if (run?.done) {
-			setDailyDone({ moves: run.finalTime ?? 0, stars: run.abandoned ? 0 : starsFor(run.finalTime ?? 0, pic?.par ?? 0), solUsed: !!run.abandoned, earlier: true });
+			setDailyDone({ moves: run.finalTime ?? 0, cs: centisOf(run), stars: run.abandoned ? 0 : starsFor(run.finalTime ?? 0, pic?.par ?? 0), solUsed: !!run.abandoned, earlier: true });
 			return;
 		}
 		startedRef.current = Date.now();
@@ -176,12 +187,16 @@ export default function RenversantGame() {
 				return;
 			}
 			saveDailyRun(GAME_ID, { startedAt: startedRef.current || Date.now(), done: true, finalTime: bs.moves, abandoned: true });
-			setDailyDone({ moves: bs.moves, stars: 0, solUsed: true, earlier: false });
+			setDailyDone({ moves: bs.moves, cs: 0, stars: 0, solUsed: true, earlier: false });
 			trackGame(GAME_ID, 'daily_revealed', { mode: 'daily', moves: bs.moves });
 		}
 		setSolArmed(false);
 		b.openSolution();
 	};
+
+	// The daily's chrono stops while the page is hidden; it starts with the first move.
+	usePlayClock(startedRef, daily && !dailyDone && (bs?.moves ?? 0) > 0, daily && !dailyDone ? GAME_ID : null);
+	const dailyScore = dailyDone && !dailyDone.solUsed && dailyDone.cs ? encodePacked(10_000_000, [dailyDone.moves, Math.min(9_999_999, dailyDone.cs)]) : undefined;
 
 	// Nothing under the level grid takes focus or keys.
 	const menuOpen = lv.active && lv.menu;
@@ -397,7 +412,8 @@ export default function RenversantGame() {
 								{dailyDone.earlier ? 'Défi du jour déjà relevé : ' : '🎉 Défi relevé : '}
 								<strong>
 									{dailyDone.moves} coup{dailyDone.moves > 1 ? 's' : ''}
-								</strong>{' '}
+								</strong>
+								{dailyDone.cs ? ` en ${fmtCentis(dailyDone.cs)}` : ''}{' '}
 								{stars(dailyDone.stars)}. Nouvelle image demain !
 							</p>
 							<p className="rv-share-line">{shareLine}</p>
@@ -408,6 +424,9 @@ export default function RenversantGame() {
 					)}
 				</div>
 			)}
+
+			{daily && <LeaderboardCorner game={LB_ID} metric="time" actions submitValue={dailyScore} format={lbFormat} />}
+			{!daily && !lv.active && <LeaderboardCorner game={LB_ID} metric="time" format={lbFormat} />}
 
 			<p className="rv-help">
 				Choisissez une couleur (touchez un cube ou une pastille), puis soufflez-la à gauche ou à droite : ses cubes

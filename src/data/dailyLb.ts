@@ -97,6 +97,7 @@ export const DAILY_LB: Record<string, DailyLbCfg> = {
 	tectonique: { lbId: 'tectonique-t', fmt: packed('ratés') },
 	// Souffle: fewest gusts to clear the meadow, chrono tiebreak, logged under `<id>-t`.
 	souffle: { lbId: 'souffle-t', fmt: packed('souffles') },
+	renversant: { lbId: 'renversant-t', fmt: packed('coups') },
 	// Feuilles: chrono to reach the day's leaf target.
 	feuilles: { fmt: centis },
 	// Bolides: best % of the arena controlled, stored as tenths of a percent (0..1000).
