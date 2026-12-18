@@ -10,7 +10,7 @@ const [what, arg] = Deno.args;
 const journal = new Journal(Deno.env.get('RATED_JOURNAL') || '/data/rated-journal.sqlite', true);
 const time = (at: number) => new Date(at).toISOString().replace('T', ' ').slice(0, 19);
 if (what === 'session' && arg) {
-	for (const e of journal.session(arg)) console.log(time(e.at), e.kind.padEnd(10), e.player ?? '-', JSON.stringify(e.data));
+	for (const e of journal.session(arg, Date.now())) console.log(time(e.at), e.kind.padEnd(10), e.player ?? '-', JSON.stringify(e.data));
 } else if (what === 'deserters') {
 	const hours = Math.min(Number(arg) || KEEP_MS / 3600_000, KEEP_MS / 3600_000);
 	for (const d of journal.deserters(Date.now() - hours * 3600_000)) console.log(d.abandons, d.player, 'last', time(d.last));

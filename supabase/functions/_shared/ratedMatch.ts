@@ -20,6 +20,9 @@ export const MAX_ENDS = 99;
  *  that dropped says its word only once back, and its win then came of the other's leave; the side that stayed says its
  *  own at its verdict, some 30 to 55 s after the drop, so the dropped phone's word is never this far ahead of it. */
 export const AHEAD_MS = 60_000;
+
+/** How long score reports of ends the sayer's phone never reached hold a word's clock back (since). */
+export const PUSH_MS = 60 * 60_000;
 /** A ruled match's ranking lines are written again this long after, over the figure each phone wrote at its end. */
 export const AGAIN_MS = 3 * 60_000;
 export const MAX_RATING = 5000, MAX_GAMES = 100_000;
@@ -69,6 +72,14 @@ export interface Score {
 	at: number;
 }
 
+/** The latest end both phones reported alike: its number, each side's points, when the later of the two reports came. */
+export interface Agreed {
+	end: number;
+	one: number;
+	two: number;
+	at: number;
+}
+
 export interface Match {
 	startedAt: number;
 	one: Side;
@@ -77,6 +88,8 @@ export interface Match {
 	other: string;
 	/** The mode's target, 7 or 13; absent, no score counts. */
 	target?: number;
+	/** The latest end both phones reported alike, read from the journal's history; absent, from their last reports. */
+	agreed?: Agreed | null;
 }
 
 export const BOARDS: Record<Mode, string> = { short: 'elo_short', classic: 'elo_classic' };
@@ -137,15 +150,18 @@ function winnerBy(side: Side, other: string): string | null {
 }
 
 /** A word said alone gives the match to: its own word's winner, and for a void the side that said it, the one that stayed
- *  while the other went silent (Raphaël, 18/12: « celui qui reste connecté gagne »); a void its sayer left on, nobody. */
-function loneWinner(said: Side, other: string): string | null {
-	if (said.word === 'won') return said.player;
+ *  while the other went silent (Raphaël, 18/12: « celui qui reste connecté gagne »); a void its sayer left on, nobody; a
+ *  win the agreed score makes impossible, nobody (Codex, 18/12). */
+function loneWinner(m: Match, said: Side, other: string): string | null {
+	if (said.word === 'won') return outOfReach(m, said) ? null : said.player;
 	if (said.word === 'lost') return other;
 	return said.how === 'left' || said.how === 'closed' ? null : said.player;
 }
 
-/** Both phones' last reports when they are of the same end and agree: each side's points then, and when the later came. */
-export function agreedScore(m: Match): { end: number; one: number; two: number; at: number } | null {
+/** The latest end both phones reported alike: each side's points then, and when the later report came. From the journal
+ *  (Match.agreed) when the server has it, else both phones' last reports when they are of the same end and agree. */
+export function agreedScore(m: Match): Agreed | null {
+	if (m.agreed !== undefined) return m.agreed;
 	const a = m.one.score, b = m.two?.score;
 	if (!a || !b || a.end !== b.end || a.me !== b.them || a.them !== b.me) return null;
 	return { end: a.end, one: a.me, two: b.me, at: Math.max(a.at, b.at) };
@@ -170,28 +186,35 @@ export const waitFor = (m: Match, silent: Side): number => outOfReach(m, silent)
 
 /** From when a word counts as said alone: its time, or the other side's last score report if that came later. A word said
  *  while the other phone still reported ends was said in a match still played (a forged early « won »: F14), and its
- *  clock starts again with each report. */
-const since = (s: Side, o: Side): number => Math.max(s.wordAt ?? 0, o.score?.at ?? 0);
+ *  clock starts again with each report. Reports of ends the sayer's phone never reached hold it back PUSH_MS at most:
+ *  ends one phone reports alone must not hold a ruling back for ever (Codex, 18/12). */
+function since(s: Side, o: Side): number {
+	const at = s.wordAt ?? 0;
+	if (!o.score) return at;
+	const theirs = s.score && o.score.end <= s.score.end + 1 ? o.score.at : Math.min(o.score.at, at + PUSH_MS);
+	return Math.max(at, theirs);
+}
 
 /** A word a void cannot overrule: a result played to its end, or a loss its loser said itself (Pétanque Game's
  *  docs/classement-fins.md, M05, M22; 17/12). A void says only that its phone could not tell who won. A win « played »
  *  the agreed score makes impossible (its sayer out of reach of the target in the next end) does not stand. */
 const stands = (m: Match, s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.how === 'played' && !outOfReach(m, s);
 
-/** A win said AHEAD_MS or more before the other word, which does not stand on its own: the side that stayed. */
+/** A win said AHEAD_MS or more before the other word, which does not stand on its own: the side that stayed. Never a win
+ *  the agreed score makes impossible (Codex, 18/12). */
 const ahead = (m: Match, s: Side, o: Side): boolean =>
-	s.word === 'won' && !stands(m, o) && s.wordAt !== null && o.wordAt !== null && o.wordAt - since(s, o) >= AHEAD_MS;
+	s.word === 'won' && !outOfReach(m, s) && !stands(m, o) && s.wordAt !== null && o.wordAt !== null && o.wordAt - since(s, o) >= AHEAD_MS;
 
 /** A word said alone for as long as a lone word waits before the other came: a pass then would have ruled on it alone. The
  *  other's score reports count only up to then: the server takes none once the match is due (rated-match keepScore). */
 const aloneFirst = (m: Match, s: Side, o: Side): boolean =>
 	s.wordAt !== null && o.wordAt !== null && o.wordAt - since(s, o) >= waitFor(m, o);
 
-/** When a match nobody has said a word on is ruled on its agreed score: BOTH_SILENT_MS after the later report; null
- *  without one. */
+/** When a match nobody has said a word on is ruled on its agreed score: BOTH_SILENT_MS after the last report of either
+ *  phone (a match still reported is still played); null without an agreed score. */
 function silentDue(m: Match): number | null {
 	const s = agreedScore(m);
-	return s === null ? null : s.at + BOTH_SILENT_MS;
+	return s === null ? null : Math.max(s.at, m.one.score?.at ?? 0, m.two?.score?.at ?? 0) + BOTH_SILENT_MS;
 }
 
 /** Whether the match is ruled on its agreed score: no word came before that score's deadline. A word that comes after
@@ -221,8 +244,8 @@ function atTarget(m: Match): string | null {
  *  the agreed score puts at the target; else undefined. */
 function agreed(m: Match): Ruled | undefined {
 	const one = m.one, two = m.two!;
-	if (aloneFirst(m, one, two)) return { winner: loneWinner(one, two.player), by: 'alone first' };
-	if (aloneFirst(m, two, one)) return { winner: loneWinner(two, one.player), by: 'alone first' };
+	if (aloneFirst(m, one, two)) return { winner: loneWinner(m, one, two.player), by: 'alone first' };
+	if (aloneFirst(m, two, one)) return { winner: loneWinner(m, two, one.player), by: 'alone first' };
 	const a = winnerBy(one, two.player), b = winnerBy(two, one.player);
 	if (a === b) return { winner: a, by: 'same' };
 	if (one.word === 'void' && stands(m, two)) return { winner: b, by: 'void yields' };
@@ -273,6 +296,9 @@ export function decide(m: Match, now: number): Ruled | undefined {
 		if (one.word) return now - (one.wordAt ?? now) < ALONE_MS ? undefined : { winner: null, by: 'one start' };
 		return now - m.startedAt >= STALE_MS ? { winner: null, by: 'stale' } : undefined;
 	}
+	// Both phones reported the match's last end: its result is known, whatever is said (Codex, 18/12).
+	const done = atTarget(m);
+	if (done !== null) return { winner: done, by: 'at target' };
 	if (bySilence(m) || !one.word && !two.word && silentDue(m) !== null) {
 		return now >= silentDue(m)! ? { winner: leader(m), by: 'silence' } : undefined;
 	}
@@ -282,7 +308,7 @@ export function decide(m: Match, now: number): Ruled | undefined {
 		const silent = said === one ? two : one;
 		const wait = waitFor(m, silent);
 		if (now - since(said, silent) < wait) return undefined;
-		return { winner: loneWinner(said, silent.player), by: wait === CLEAR_MS ? 'alone, out of reach' : 'alone' };
+		return { winner: loneWinner(m, said, silent.player), by: wait === CLEAR_MS ? 'alone, out of reach' : 'alone' };
 	}
 	return now - m.startedAt >= STALE_MS ? { winner: null, by: 'stale' } : undefined;
 }
@@ -333,14 +359,19 @@ export function seeds(m: Match, held: Map<string, Tally>, firsts: Map<string, Ta
  * the other saw them go. Their own connection failing is no abandon (the match stays lost); nor is anything in a match
  * counted for nobody. A host gone while its board may have ended the match (the guest's « unsure ») abandoned it only
  * when the agreed score says it could not have won that end: else it may have won and failed to say so (Codex, 18/12).
+ * `by` is the rule that ruled it (decide).
  */
-export function abandoner(m: Match, winner: string | null): string | null {
+export function abandoner(m: Match, winner: string | null, by?: string): string | null {
 	const two = m.two;
-	if (!winner || !two) return null;
+	// Ruled on the score after half an hour without a word: a word said after that tells nothing of who left (Codex, 18/12).
+	if (!winner || !two || by === 'silence') return null;
 	const loser = winner === m.one.player ? two : m.one;
 	const stayer = loser === m.one ? two : m.one;
 	if (loser.how === 'left' || loser.how === 'closed') return loser.player;
-	if (loser.word) return null;
+	// A loser's word said after the other's had waited its time alone counts as unsaid, as a pass at that deadline read it,
+	// but for their own connection failing (abandonLifted): the abandon never hangs on when a pass ran (Codex, 18/12).
+	const late = by === 'alone first' && (loser.wordAt ?? 0) > (stayer.wordAt ?? 0) && loser.how !== 'cut';
+	if (loser.word && !late) return null;
 	return stayer.how === 'gone' || stayer.how === 'unsure' && outOfReach(m, loser) ? loser.player : null;
 }
 

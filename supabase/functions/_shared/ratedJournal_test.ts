@@ -59,14 +59,62 @@ Deno.test('the journal keeps 72 hours, then deletes', () => {
 	assertEquals(j.session('new').length, 1);
 });
 
-Deno.test('a deleted account: every event it said or that names it goes', () => {
+Deno.test("a deleted account: every event of it goes, found by its id as the event's player only", () => {
 	const j = fresh();
 	j.add({ at: 1, session: 's1', player: H, kind: 'start', data: { mode: 'short', side: 'one' } });
 	j.add({ at: 2, session: 's1', player: G, kind: 'start', data: { mode: 'short', side: 'two' } });
 	j.add({ at: 3, session: 's1', player: H, kind: 'ruling', data: { winner: 'two', by: 'alone, out of reach', abandon: true } });
-	j.add({ at: 4, session: 's1', player: null, kind: 'ruling', data: { note: H } });
-	assertEquals(j.forget(H), 3);
-	assertEquals(j.session('s1').map((e) => e.player), [G]);
+	j.add({ at: 4, session: 's1', player: null, kind: 'ruling', data: { by: H } }); // never written so; an event of nobody
+	assertEquals(j.forget(H), 2);
+	assertEquals(j.session('s1').map((e) => e.player), [G, null]);
+});
+
+Deno.test('the agreed score: the latest end both reported alike, each by its first report, whatever one phone says alone after', () => {
+	const j = fresh();
+	score(j, 's1', H, 8, 3, 5, 800);
+	score(j, 's1', G, 8, 5, 3, 850);
+	score(j, 's1', H, 9, 3, 6, 1000);
+	score(j, 's1', G, 9, 6, 3, 1100);
+	assertEquals(j.agreed('s1', H, G), { end: 9, one: 3, two: 6, at: 1100 });
+	score(j, 's1', H, 99, 7, 6, 2000); // a lone report, far ahead (Codex, 18/12)
+	score(j, 's1', G, 10, 7, 3, 2100); // the next end, told apart
+	score(j, 's1', H, 10, 3, 7, 2200);
+	assertEquals(j.agreed('s1', H, G), { end: 10, one: 3, two: 7, at: 2200 });
+	score(j, 's1', G, 11, 7, 4, 2300);
+	score(j, 's1', H, 11, 9, 9, 2400); // told apart: end 10 stands
+	score(j, 's1', H, 11, 4, 7, 2500); // the same end again: its first report stands
+	assertEquals(j.agreed('s1', H, G), { end: 10, one: 3, two: 7, at: 2200 });
+	assertEquals(j.agreed('s1', G, H), { end: 10, one: 7, two: 3, at: 2200 }, 'from the other side');
+	assertEquals(j.agreed('s2', H, G), null);
+});
+
+Deno.test("the sweep's matches: those with no agreed score never take its places", () => {
+	const j = fresh();
+	for (let i = 0; i < 30; i++) {
+		score(j, 'lone' + i, H, 5, 3, 6, 100 + i);
+		score(j, 'apart' + i, H, 5, 3, 6, 100 + i);
+		score(j, 'apart' + i, G, 5, 5, 3, 100 + i);
+	}
+	score(j, 'agreed', H, 9, 3, 6, 1000);
+	score(j, 'agreed', G, 9, 6, 3, 1000);
+	score(j, 'agreed', H, 99, 6, 6, 1100); // a lone report after it hides nothing
+	assertEquals(j.silent(5000, 1), ['agreed']);
+});
+
+Deno.test("an abandon lifted (the player's own connection failed, said late) is no deserter's", () => {
+	const j = fresh();
+	j.add({ at: 10, session: 's1', player: H, kind: 'ruling', data: { abandon: true } });
+	j.add({ at: 20, session: 's2', player: H, kind: 'ruling', data: { abandon: true } });
+	j.add({ at: 30, session: 's2', player: H, kind: 'lift', data: {} });
+	assertEquals(j.deserters(0), [{ player: H, abandons: 1, last: 10 }]);
+});
+
+Deno.test('a match read before the purge shows nothing past 72 hours', () => {
+	const j = fresh();
+	score(j, 's1', H, 1, 1, 0, 0);
+	score(j, 's1', H, 2, 2, 0, 10);
+	assertEquals(j.session('s1').length, 2);
+	assertEquals(j.session('s1', KEEP_MS + 5).map((e) => e.at), [10]);
 });
 
 Deno.test('the deserters: the abandons the rulings counted, most first', () => {
@@ -84,6 +132,8 @@ Deno.test('the facts a phone may add, and nothing else', () => {
 	});
 	assertEquals(factsOf({ version: 'x'.repeat(40), stop: 'a b', cutS: -1 }), {});
 	assertEquals(factsOf({ version: '1.0.34-beta', cutS: 1.5 }), { version: '1.0.34-beta' });
+	assertEquals(factsOf({ version: '192.168.1.1', stop: 'Raphael' }), {}, 'no free text under a technical name (Codex, 18/12)');
+	assertEquals(factsOf({ version: '1.0.34 ', stop: 'endunsure' }), {});
 });
 
 Deno.test('a ruling names its rule, for the journal', () => {

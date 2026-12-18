@@ -2,8 +2,8 @@
 // PetanqueGame's docs/classement-failles.md). Side one is the host, side two the guest, in a 7-point tête-à-tête.
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import {
-	abandoner, agreedScore, ALONE_MS, BOTH_SILENT_MS, CLEAR_MS, disputed, type How, type Match, outOfReach, parseScore, ruling,
-	type Score, scoresDiffer, type Tally, type Word,
+	abandoner, agreedScore, AHEAD_MS, ALONE_MS, BOTH_SILENT_MS, CLEAR_MS, decide, disputed, type How, type Match, outOfReach, parseScore,
+	PUSH_MS, ruling, type Score, scoresDiffer, type Tally, type Word,
 } from './ratedMatch.ts';
 
 const T = (rating: number): Tally => ({ rating, games: 20, wins: 0, losses: 0, best: rating });
@@ -131,6 +131,54 @@ Deno.test('a win « played » the score makes impossible does not stand over a v
 	assertEquals(ruling(m, 5000), null);
 	const fair = match(['won', 'played', 5000], ['void', 'unsure', 5000], S(9, 4, 6, 1000), S(9, 6, 4, 1000));
 	assertEquals(ruling(fair, 5000), HOST, '4 + 3 reaches 7');
+});
+
+Deno.test('the agreed score from the history stands when one phone then reports ends alone (Codex, 18/12)', () => {
+	const m = match(null, ['void', 'unsure', 2000], S(99, 7, 3, 1500), S(9, 6, 3, 1000));
+	m.agreed = { end: 9, one: 3, two: 6, at: 1000 };
+	assert(outOfReach(m, m.one), 'still 3-6 for the rules');
+	assertEquals(ruling(m, 2000 + CLEAR_MS), GUEST);
+	assertEquals(abandoner(m, GUEST, decide(m, 2000 + CLEAR_MS)!.by), HOST);
+	const none = match(null, null, S(99, 7, 3, 1500), S(9, 6, 3, 1000));
+	none.agreed = { end: 9, one: 3, two: 6, at: 1000 };
+	assertEquals(ruling(none, 1500 + BOTH_SILENT_MS - 1), undefined, 'still reported: still played');
+	assertEquals(ruling(none, 1500 + BOTH_SILENT_MS), GUEST, 'the agreed 6-3, not a void a day on');
+});
+
+Deno.test('a win the agreed score makes impossible never wins, however long before the other word (Codex, 18/12)', () => {
+	for (const after of [AHEAD_MS - 1, AHEAD_MS, AHEAD_MS + 1]) {
+		const m = trailing(match(['won', 'played', 5000], ['void', 'unsure', 5000 + after]));
+		assertEquals(ruling(m, 5000 + after), null, `the void ${after} ms after`);
+	}
+	assertEquals(ruling(trailing(match(['won', 'played', 5000], null)), 5000 + ALONE_MS), null, 'alone: nobody');
+	assertEquals(ruling(trailing(match(['won', 'gone', 5000], null)), 5000 + ALONE_MS), null);
+	const done = match(['won', 'played', 5000], ['void', 'unsure', 5000 + AHEAD_MS + 1], S(10, 3, 7, 4000), S(10, 7, 3, 4000));
+	assertEquals(decide(done, 5000), { winner: GUEST, by: 'at target' }, 'the last end both reported, played out at 3-7');
+	assertEquals(decide(match(['won', 'played', 5000], null, S(10, 3, 7, 4000), S(10, 7, 3, 4000)), 5000), { winner: GUEST, by: 'at target' });
+});
+
+Deno.test("ends one phone reports alone hold a word's clock back an hour at most (Codex, 18/12)", () => {
+	const m = match(['won', 'gone', 1000], null, S(3, 2, 1, 900), S(20, 9, 4, 1000 + 2 * 3600_000));
+	assertEquals(ruling(m, 1000 + PUSH_MS + ALONE_MS - 1), undefined);
+	assertEquals(ruling(m, 1000 + PUSH_MS + ALONE_MS), HOST);
+});
+
+Deno.test("the abandon is the same whether a pass ruled at the deadline or after the loser's late word (Codex, 18/12)", () => {
+	const at = 2000 + CLEAR_MS + 1000;
+	const alone = trailing(match(null, ['void', 'unsure', 2000]));
+	const want = abandoner(alone, GUEST, decide(alone, at)!.by);
+	assertEquals(want, HOST);
+	for (const [word, how, left] of [['won', 'played', HOST], ['void', null, HOST], ['lost', 'closed', HOST], ['lost', 'cut', null]] as
+		[Word, How | null, string | null][]) {
+		const late = trailing(match([word, how, at], ['void', 'unsure', 2000]));
+		const d = decide(late, at)!;
+		assertEquals(d, { winner: GUEST, by: 'alone first' }, `${word}/${how}`);
+		assertEquals(abandoner(late, d.winner, d.by), left, `${word}/${how}: as a pass at the deadline, a cut lifted`);
+	}
+	const silent = trailing(match(['lost', 'left', 1000 + BOTH_SILENT_MS + 5], null));
+	const d = decide(silent, 1000 + BOTH_SILENT_MS + 10)!;
+	assertEquals(d, { winner: GUEST, by: 'silence' });
+	assertEquals(abandoner(silent, GUEST, d.by), null, 'a word after half an hour of silence tells nothing of who left');
 });
 
 Deno.test('a score a phone sends', () => {
