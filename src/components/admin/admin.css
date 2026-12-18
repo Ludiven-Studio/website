@@ -397,6 +397,8 @@
 .rb-net small { font-size: 0.7rem; padding: 0 0.3rem; border-radius: 999px; font-weight: 600; }
 .rb-exact { background: color-mix(in srgb, var(--st-good, #2e7d32) 18%, transparent); }
 .rb-est { background: color-mix(in srgb, var(--st-warn) 22%, transparent); }
+/* A purchase an app saw, not in the store's report yet: said in ink, not in the muted grey. */
+.rb-where.rb-wait { color: var(--sc-ink); font-style: italic; }
 .rb-more { margin-top: 0.75rem; }
 .rb-note { margin: 0.75rem 0 0; font-size: 0.8rem; }
 .rb-months td { line-height: 1.35; }
@@ -412,6 +414,8 @@
 	.rb-list li { grid-template-columns: 1fr auto; grid-template-areas: 'app net' 'what paid' 'when where'; }
 	.rb-app { grid-area: app; } .rb-net { grid-area: net; } .rb-what { grid-area: what; } .rb-paid { grid-area: paid; color: var(--sc-muted); }
 	.rb-when { grid-area: when; color: var(--sc-muted); font-size: 0.8rem; } .rb-where { grid-area: where; text-align: right; font-size: 0.8rem; }
+	/* A long « en attente du relevé » wraps rather than widen the column and squeeze the game's name. */
+	.rb-list .rb-where { max-width: 11rem; justify-self: end; }
 }
 
 /* /admin/classements/ */

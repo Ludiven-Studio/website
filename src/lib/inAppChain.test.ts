@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { byApp, inAppLines, sumChain, weekOf, weeks } from './inAppChain';
-import { income } from './income';
+import { awaitsReport, byApp, inAppLines, sumChain, weekOf, weeks } from './inAppChain';
+import { income, periodLine } from './income';
+import { where } from '../components/admin/AdminRecentBuys';
 import type { AppStoreSales, PlayOrders, Purchase, Purchases, Rates } from './statsAdmin';
 
 const RATES: Rates = { generatedAt: '', date: '2026-12-05', perEur: { EUR: 1, USD: 1.25 } };
@@ -76,5 +77,53 @@ describe('in-app sales, from paid to net', () => {
 		expect(weekOf('2026-12-07')).toBe('2026-12-07');
 		expect(weekOf('2026-12-06')).toBe('2026-11-30');
 		expect(weeks(['2026-12-06', '2026-12-01', '2026-12-07'])).toEqual(['2026-11-30', '2026-12-07']);
+	});
+});
+
+describe('a purchase an app saw that the store’s report does not hold yet (18-12-2026)', () => {
+	// Raphaël's 18 December: Google's report ends with an order of the 17th; the app saw « Sans publicité » at 15:06
+	// Paris on the 18th. Apple's report is not read: its purchases come from the apps, without a country.
+	const NOW = new Date('2026-12-18T15:30:00Z');
+	const at = (iso: string, app: string, item: string, store: string): Purchase => ({ at: iso, app, item, store, later: false, kind: 'real', buyer: null });
+	const order = (iso: string, app = 'Pétanque Game'): PlayOrders['orders'][number] =>
+		({ at: iso, app, package: '', product: 'no_ads', status: 'charged', currency: 'EUR', price: 2.49, charged: 2.99, country: 'FR' });
+	const report = (...orders: PlayOrders['orders']): PlayOrders => ({ generatedAt: '', from: '', errors: [], totals: [], orders });
+	const seen = (...purchases: Purchase[]): Purchases => ({ generatedAt: '', from: '', counted: purchases.length, buyers: 1, errors: [], purchases });
+
+	it('counts it at once, marked, and its line names where it comes from', () => {
+		const today = at('2026-12-18T14:06:00Z', 'Pétanque Game', 'no_ads', 'play');
+		const apple = at('2026-12-18T11:16:00Z', 'Pétanque Game', 'coins_m', 'appstore');
+		const r = inAppLines({ orders: report(order('2026-12-17T20:00:00Z')), apple: null, seen: seen(today, apple), rates: RATES, now: NOW });
+		expect(r.from).toEqual({ play: 'report', appstore: 'apps' });
+		expect(r.lines.map((l) => [l.store, l.from, !!l.pending])).toEqual([['play', 'apps', true], ['appstore', 'apps', false], ['play', 'report', false]]);
+		expect(r.lines.map(where)).toEqual(['en attente du relevé', "vu par l'appli", 'France']);
+		// The totals count it too, and say so.
+		const inc = income({ revenue: null, orders: report(order('2026-12-17T20:00:00Z')), apple: null, seen: seen(today), rates: RATES, now: NOW });
+		expect(inc.month.play.gross).toBe(5.98);
+		expect(inc.pending.month).toEqual({ play: 1, appstore: 0 });
+		expect(periodLine(inc, 'month').paid.find((l) => l.startsWith('Google Play'))?.replace(/\s/g, ' '))
+			.toBe("Google Play : 5,98 € payés, 4,24 € net (relevé Google ; dont 1 achat vu par l'appli, en attente du relevé)");
+	});
+
+	it('never counts twice a purchase the report may already hold', () => {
+		const p = at('2026-12-18T14:06:00Z', 'Pétanque Game', 'no_ads', 'play');
+		// Google's order a few seconds before the app's event: the report holds it.
+		expect(awaitsReport(p, 'play', report(order('2026-12-18T14:05:50Z')), null, NOW)).toBe(false);
+		// Any later order: the report covers that time.
+		expect(awaitsReport(p, 'play', report(order('2026-12-18T15:00:00Z', 'Dragon Gems')), null, NOW)).toBe(false);
+		// Another app's order just before does not hold it.
+		expect(awaitsReport(p, 'play', report(order('2026-12-18T14:05:50Z', 'Dragon Gems')), null, NOW)).toBe(true);
+		// Past 3 days, the report is the truth: a purchase it never got is left out.
+		expect(awaitsReport({ ...p, at: '2026-12-14T14:06:00Z' }, 'play', report(), null, NOW)).toBe(false);
+		// Apple: only a later Pacific day than its newest sale. 01:00 UTC on the 18th is still the 17th in California.
+		const sale = (date: string): AppStoreSales => ({ ...APPLE, sales: [{ ...APPLE.sales[0], date }] });
+		const a = at('2026-12-18T01:00:00Z', 'Dragon Gems', 'coins1', 'appstore');
+		expect(awaitsReport(a, 'appstore', null, sale('2026-12-17'), NOW)).toBe(false);
+		expect(awaitsReport(a, 'appstore', null, sale('2026-12-16'), NOW)).toBe(true);
+	});
+
+	it('keeps testers and simulated purchases out, as before', () => {
+		const t = { ...at('2026-12-18T14:06:00Z', 'Pétanque Game', 'no_ads', 'play'), kind: 'tester' as const };
+		expect(inAppLines({ orders: report(), apple: null, seen: seen(t), rates: RATES, now: NOW }).lines).toHaveLength(0);
 	});
 });
