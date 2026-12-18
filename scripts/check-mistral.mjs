@@ -2,7 +2,8 @@
 // is not one, a save cut or edited, storage blocked, a restart / a back / a reload in the second between the
 // last cube leaving and the win card, a double tap and a held arrow, Annuler or a tap while cubes still move,
 // reduced motion, a phone turned mid-move, the solution left by another colour or by Annuler, and ?niveau=
-// following the level shown. The move-time cases run on Playwright's clock, paused mid-animation.
+// following the level shown; the public page's tabs, gallery and daily. The move-time cases run on Playwright's
+// clock, paused mid-animation.
 // Usage: node scripts/check-mistral.mjs [--url http://localhost:4471]
 import { chromium } from 'playwright';
 import { startServer } from './preview-server.mjs';
@@ -400,6 +401,38 @@ try {
 		await p.clock.runFor(2000);
 		check('Gravité: a tap on the board while it turns is no move', (await moves(p)).startsWith('Coups : 1'), await moves(p));
 		await p.context().close();
+	}
+	// The public page: its tabs, the picture gallery, and the daily played to its card with nothing sent out.
+	{
+		const ctx = await browser.newContext({ viewport: { width: 400, height: 860 } });
+		const p = await ctx.newPage();
+		const errors = [];
+		const sent = [];
+		p.on('pageerror', (e) => /mistral/i.test(`${e.stack ?? ''}`) && errors.push(e.message));
+		p.on('request', (r) => /\.supabase\.co\//.test(r.url()) && sent.push(r.url()));
+		await p.addInitScript(() => { window.umami = { track() {} }; });
+		await p.goto(`${BASE}/jeux/mistral/`, { waitUntil: 'networkidle' });
+		check('the bare page shows the tabs and the 100 levels, no rule switch', await p.locator('.ms-tabs').isVisible() && await p.locator('.ms-tile').count() === 100 && await p.locator('.ms-rule').isHidden());
+		await p.goto(`${BASE}/jeux/mistral/?images`, { waitUntil: 'networkidle' });
+		const tiles = await p.locator('.ms-tile').count();
+		check('?images lists every picture with its thumbnail', tiles >= 90 && await p.locator('.ms-tile .ms-thumb').count() === tiles, `${tiles} tiles`);
+		await p.goto(`${BASE}/jeux/mistral/?defi`, { waitUntil: 'networkidle' });
+		check('the daily is titled by its day, not a level number', /^Défi /.test(await p.textContent('.ms-head-level')), await p.textContent('.ms-head-level'));
+		await p.locator('.ms-sol').click();
+		for (let i = 0; i < 80 && !(await p.locator('.ms-win').isVisible()); i++) {
+			if (await p.locator('.ms-sol-next').isEnabled()) await p.locator('.ms-sol-next').click();
+			else if (await p.locator('.ms-wind.ms-hint').count()) await p.locator('.ms-wind.ms-hint').click();
+			await p.waitForTimeout(450);
+		}
+		await p.waitForTimeout(1500);
+		const line = await p.textContent('.ms-share-line');
+		check('the daily won with the solution gives its share line', /^Le Mistral · Défi .* coups \(par \d+\) · avec la solution$/.test(line ?? ''), line);
+		// The board is a lazy React island: the dev server compiles it on first use.
+		await p.locator('.ms-lb .lb-root').first().waitFor({ timeout: 20000 }).catch(() => {});
+		const boards = await p.locator('.ms-lb .lb-root').count();
+		check('the day\'s board is shown once and nothing is sent', boards === 1 && !sent.length, `${boards} board(s) ${sent.join(' ')}`);
+		check('the public page throws nothing', !errors.length, errors.join(' | '));
+		await ctx.close();
 	}
 	await browser.close();
 } finally {
