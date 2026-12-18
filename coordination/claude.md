@@ -4984,3 +4984,57 @@
   sur téléphone
 - 08:58 : commité et poussé sur la phrase de Raphaël tapée dans la session : mes 5 pages et cette section seulement.
   Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pétanque Game : test SQL de la purge des parties en différé (session PetanqueGame)
+- Statut : en cours (2026-12-11T00:51+01:00). Demande de l'utilisateur : Raphaël (via le Producer) : « ok pour 30 jours
+  », test de async_expire
+- Réservations actives : `supabase/tests/async_expire_test.sql`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 00:51 : test écrit, passé sur une base Postgres 16 locale jetable (port 55433), branche pg-async-purge depuis
+  hetzner-c ; aucune migration ni déploiement
+- 00:51 : commité et poussé sur la branche pg-async-purge (pas main) : mon fichier de test et cette section seulement.
+  Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pétanque Game : coups des parties en différé dans une fonction SQL (session website)
+- Statut : en cours (2026-12-11T09:09+01:00). Demande de l'utilisateur : Écris la fonction SQL des coups des parties en
+  différé ; Merge pg-async-fixes dans hetzner-c et déploie async-game
+- Réservations actives : `supabase/migrations/20261211180000_async_move.sql`, `supabase/tests/async_move_test.sql`,
+  `supabase/functions/async-game/index.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:09 : pg-async-fixes (7e394f4d) fusionné dans hetzner-c et poussé ; async-game déployé depuis 7e394f4d sur le
+  serveur de stats (OPTIONS 204, POST sans jeton 401, GET 405).
+- 09:11 : async_move(): verrou sur la partie, contrôle, remplacement d'une ligne jamais comptée du même côté, insertion
+  et compteur en une transaction ; move() d'async-game n'est plus qu'un appel. Tests : async_move_test.sql ok,
+  async_move_twins.sh ok (deux sessions réelles ; échoue sans le verrou), async_expire_test ok, deno check,
+  asyncGames_test 17/17. Commité sur la branche async-move ; db push, fusion dans hetzner-c et déploiement sur la
+  parole de Raphaël.
+
+## 2026-12-15 — Pétanque Game : classement noté par le serveur (rated-match) (session PetanqueGame)
+- Statut : en cours (2026-12-15T22:16+01:00). Demande de l'utilisateur : Raphaël, 15/12 : « Dans la 1.0.29 » le serveur
+  note chaque partie classée ; il reste 20 %, on y va maintenant
+- Réservations actives : `supabase/functions/rated-match/`, `supabase/functions/_shared/ratedMatch*.ts`,
+  `supabase/migrations/20261216090000_rated_matches.sql` (branche pg-rated-match).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:26 : Fonction rated-match (start, end, mine), règles dans _shared/ratedMatch.ts (7 tests Deno), migration
+  rated_matches + ratings ; deno check OK. Commité sur la branche pg-rated-match, poussée sans fusion : déploiement et
+  migration sur la phrase de Raphaël.
+
+## 2026-12-17 — Pétanque Game : rated-match sans plafond de départ et notes coupées corrigées (session PetanqueGame)
+- Statut : en cours (2026-12-17T13:51+01:00). Demande de l'utilisateur : Raphaël, tapé : « Déploie rated-match sans
+  plafond de départ et corrige sur le serveur les notes coupées à 1300 »
+- Réservations actives : `supabase/functions/_shared/ratedMatch*.ts`, `supabase/migrations/20261217*_rated_uncap.sql`,
+  `supabase/tests/rated_uncap_test.sql` (branche hetzner-c).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:54 : seeded() sans plafond (plancher 700 gardé), test Deno qui échoue sur l'ancien code ; migration 20261217160000
+  (rating_fixes, une fois par joueur et mode) ; rated_uncap_test, rated_apply_test et rated_fairplay_test verts sur
+  Postgres jetable ; deno check OK
+
+## 2026-12-17 — Pétanque Game : les coupures ne comptent plus comme litiges (session PetanqueGame)
+- Statut : en cours (2026-12-17T13:58+01:00). Demande de l'utilisateur : Raphaël, tapé : « Ne compte plus les coupures
+  comme litiges dans le fair-play de Pétanque Game »
+- Réservations actives : `supabase/migrations/20261217170000_rated_disputes_cuts.sql`,
+  `supabase/tests/rated_disputes_cuts_test.sql` (branche hetzner-c).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:59 : migration 20261217170000 (vue rated_disputes : un côté « gone » ou « cut » ne compte plus) ; test qui échoue
+  sur l'ancienne vue (5 litiges chacun) et passe sur la nouvelle (2) ; rated_apply, fair-play, uncap verts sur Postgres
+  neuf
