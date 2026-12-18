@@ -4,7 +4,8 @@
 // never undoes a finished daily, a tab picked while the progression loads stays picked, nothing under the grid reacts.
 //   node scripts/check-renversant.mjs            (on the build: astro preview)
 //   MODE=dev node scripts/check-renversant.mjs   (on the dev server)
-import { chromium } from 'playwright';
+//   BROWSER=webkit …                             (Safari's engine: errors only, its canvas shots are not to be trusted)
+import { chromium, webkit } from 'playwright';
 import { startServer } from './preview-server.mjs';
 
 const PORT = Number(process.env.PORT || 4472);
@@ -17,7 +18,7 @@ const ok = (cond, what) => {
 };
 
 const server = await startServer(PORT, { mode: MODE });
-const browser = await chromium.launch();
+const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch();
 try {
 	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
 	await ctx.addInitScript(() => {
