@@ -147,7 +147,10 @@ export async function readBody(req: Request, max = MAX_BODY): Promise<Record<str
 	}
 	const all = new Uint8Array(size);
 	let at = 0;
-	for (const p of parts) (all.set(p, at), at += p.length);
+	for (const p of parts) {
+		all.set(p, at);
+		at += p.length;
+	}
 	try {
 		const v = JSON.parse(new TextDecoder().decode(all));
 		return v && typeof v === 'object' && !Array.isArray(v) ? v : null;

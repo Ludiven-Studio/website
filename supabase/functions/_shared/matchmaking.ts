@@ -60,7 +60,7 @@ export const isTicket = (s: unknown): s is string => typeof s === 'string' && TI
 export function cleanNick(n: unknown): string {
 	if (typeof n !== 'string') return '';
 	// deno-lint-ignore no-control-regex
-	return [...n.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()].slice(0, MAX_NICK).join('');
+	return [...n.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()].slice(0, MAX_NICK).join(''); // eslint-disable-line no-control-regex
 }
 
 /** A search's body, else null. A rated search needs an account and a tête-à-tête, as the game rates only those. */
