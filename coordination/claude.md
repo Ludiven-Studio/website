@@ -5038,3 +5038,21 @@
 - 13:59 : migration 20261217170000 (vue rated_disputes : un côté « gone » ou « cut » ne compte plus) ; test qui échoue
   sur l'ancienne vue (5 litiges chacun) et passe sur la nouvelle (2) ; rated_apply, fair-play, uncap verts sur Postgres
   neuf
+
+## 2026-12-18 — Fusion de hetzner-c dans main (serveurs de Pétanque Game) (session website)
+- Statut : en cours (2026-12-18T09:34+01:00). Demande de l'utilisateur : Producer : amener hetzner-c (rated-match,
+  matchmaker, async-game, suppression de compte, déployés depuis hetzner-c 21eb8fd7) sur main avant la sortie de PG
+  1.0.33, main vert ; pousser sur la phrase de Raphaël
+- Réservations actives : `supabase/functions/{rated-match,matchmaker,async-game}/`, `supabase/functions/_shared/`,
+  `supabase/migrations/`, `supabase/tests/`, `src/lib/statsAdmin*.ts` (worktree hetzner-merge).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:39 : Fusion cfb96f9a (conflits : journal = celui de main + 5 sections de hetzner-c ; import de
+  statsAdmin.test.ts), eaf144cd (pages admin gardées sur le stats-admin de Supabase : celui du serveur Hetzner n'est
+  pas installé), c391b5d3 (2 erreurs eslint de hetzner-c qui bloqueraient le déploiement). npm test 2421 OK, lint 0
+  erreur, deno test 126 OK, deno check OK. Lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le
+  worktree hetzner-merge…
+- 10:10 : Build complet OK (279 pages, precache 467, liens OK ; les pages admin appellent toujours le stats-admin de
+  Supabase). Phrase de Raphaël tapée dans la session : « Pousse sur main la fusion de hetzner-c »
+- 10:10 : commité et poussé sur la phrase de Raphaël tapée dans la session : la fusion, ses 2 corrections et cette
+  section seulement ; aucune fonction redéployée, aucune migration appliquée ; hetzner-c gardée (session PG). Statut :
+  terminé. Réservations libérées.
