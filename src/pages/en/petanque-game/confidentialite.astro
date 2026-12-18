@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Pétanque Game mobile app</strong>
 			(<code>com.ludivenstudio.petanquegame</code>). The pétanque game on the website
 			(<a href="/jeux/petanque/">ludiven-studio.fr/jeux/petanque</a>) and the rest of the website have their
-			<a href="/confidentialite/">own policy</a>. Last updated: 16 December 2026 (version 1.0.32: once we switch it on, our matchmaking server to find an opponent online; our rated games server, which moves both players' ratings, counts abandons and compensates the player left alone; on iPhone, Google's consent form, where Google asks the question, before Apple's question; the end of a game also gives its format, the kind of opponent and how smoothly the game ran; how an attempt to join an online game ends; ready-made messages in online games; version 1.0.28: the report email also gives the player's ID, and our database's encrypted backups keep erased games over days for 30 more days; version 1.0.26: friends and friends' parties, games over days, online play without an account, blocking and reporting a player, the count of players online through Unity, one rating per mode, the classic shooting challenge and the series' time, our videos between games after a refusal, where the install came from on Android; version 1.0.20: Google AdMob among the ad networks; on Android, Google's consent form; on iPhone, Apple's tracking question as the only question about ads; the paid shooting challenge after the day's first series; when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics; version 1.0.15: presence during online play, an ad before a cup final, the rated match under way, the game's own time, sign-in cancels and failures in the statistics; the screens opened and your choice about ads, counted in the statistics; version 1.0.14: the opponent search shown to the other players, coins to win in the shooting challenge rankings, the number of players online right now, the shooting challenge and its rankings, coins and purchases without an account; version 1.0.8: our own ads, new "Personalised advertising" window, no more Google backup on Android).
+			<a href="/confidentialite/">own policy</a>. Last updated: 18 December 2026 (our server finishes the deletion of your account, ratings and ranking lines included; version 1.0.32: once we switch it on, our matchmaking server to find an opponent online; our rated games server, which moves both players' ratings, counts abandons and compensates the player left alone; on iPhone, Google's consent form, where Google asks the question, before Apple's question; the end of a game also gives its format, the kind of opponent and how smoothly the game ran; how an attempt to join an online game ends; ready-made messages in online games; version 1.0.28: the report email also gives the player's ID, and our database's encrypted backups keep erased games over days for 30 more days; version 1.0.26: friends and friends' parties, games over days, online play without an account, blocking and reporting a player, the count of players online through Unity, one rating per mode, the classic shooting challenge and the series' time, our videos between games after a refusal, where the install came from on Android; version 1.0.20: Google AdMob among the ad networks; on Android, Google's consent form; on iPhone, Apple's tracking question as the only question about ads; the paid shooting challenge after the day's first series; when you made your ad choice and, on an iPhone, your answer to Apple's tracking question, counted in the statistics; version 1.0.15: presence during online play, an ad before a cup final, the rated match under way, the game's own time, sign-in cancels and failures in the statistics; the screens opened and your choice about ads, counted in the statistics; version 1.0.14: the opponent search shown to the other players, coins to win in the shooting challenge rankings, the number of players online right now, the shooting challenge and its rankings, coins and purchases without an account; version 1.0.8: our own ads, new "Personalised advertising" window, no more Google backup on Android).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -497,16 +497,32 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</ul>
 			<p>
 				Your coins, your boules, your items and your trophies are lost, on all your phones. "No ads" stays tied
-				to your Google Play or App Store account: "Restore purchases" gives it back. If the deletion cannot go through (no connection, server unavailable), the game tells you and finishes it by itself the next time you open it or sign in to that account; until then nothing more is sent to that account, and the home screen tells you when it is done. In that case Apple's window does not open: if you signed in with Apple, remove the access yourself (see below).
+				to your Google Play or App Store account: "Restore purchases" gives it back. Once our server has taken your request, it finishes the deletion itself, even if your phone stops halfway (see below). If it has not taken it (no connection, server unavailable), the game tells you and finishes it by itself the next time you open it or sign in to that account; until then nothing more is sent to that account, and the home screen tells you when it is done. In that case Apple's window does not open: if you signed in with Apple, remove the access yourself (see below).
 			</p>
-			{/* TODO legal: the in-app deletion does not erase the « elo » leaderboard entry yet (docs/store.md, contradiction 6). Once it does, say it is erased with the account. */}
 			<p>
-				<strong>Your lines in the rankings</strong> (one per mode: your name and your rating) are not erased by
-				this button yet. Write to us to have them removed: we erase them within one month.
+				<strong>Our server finishes the deletion.</strong> When you confirm, the game tells our rated games server
+				(see §4), with your Unity sign-in token. It erases at once your rating in each mode (with your numbers of
+				games, wins and losses, your best rating and your name), removes your id and your name from the rated
+				games it keeps (they are erased 30 days after their result) and makes your ranking lines anonymous (zero
+				score, no name). 15 minutes later, it erases by itself, through Unity's admin tools, whatever would be
+				left if your phone had stopped halfway: <strong>your lines in every current ranking</strong> (each mode's
+				and the shooting challenge's), your progress in Unity Cloud Save, what our tables keep of you (rated games,
+				games over days, shooting challenge winning places), then your Unity account. If something fails, it tries
+				again. Your Unity id stays on our server <strong>48 hours at most</strong>; if a failure kept it from
+				finishing in that time, write to us.
 			</p>
-			<p><strong>Your rating kept by our rated games server</strong> (see §4) is not erased by this button yet either: write to us to have it removed, and we erase it within a month. The rated games you appear in are erased on their own 30 days after their result.</p>
 			<p>
-				<strong>Your lines in the shooting challenge rankings</strong>: when you delete your account, the game sends them a zero score, without your name, marked as deleted; as these rankings keep the best score, your line may stay visible, with your name, until they reset (midnight UTC for the day's, Monday for the week's). Write to us to have it removed sooner.
+				<strong>What stays 30 days</strong>: from your request, our server keeps a fingerprint of your Unity id (a
+				SHA-256 hash: the id cannot be read back from it, it can only be compared with a known id) and its date,
+				with no name, e-mail address or rating. It is only there so that no rated game starts and no ranking line is
+				written again for that account. It is erased after 30 days.
+			</p>
+			<p>
+				Unity Friends offers no admin tool: if your phone stops before erasing your friends, your friend links stay
+				at Unity under your deleted id, without your name.
+			</p>
+			<p>
+				<strong>Your lines in the shooting challenge rankings</strong>: when you delete your account, the game sends them a zero score, without your name, marked as deleted; as these rankings keep the best score, your line may stay visible, with your name, until our server erases it, usually 15 minutes later, or until they reset if that comes first (midnight UTC for the day's, Monday for the week's).
 			</p>
 			<p><strong>Your winning places kept by our server</strong> (see §13) are deleted with your account; if that fails at the time, they go by themselves after 30 days. If you delete your account before a ranking ends while you hold a winning place, that place may still be recorded, without your name, and is kept 30 days at most. They do not carry your name. Your place in the public file of the shooting challenge prizes goes at the file's next update.</p>
 			<p>
@@ -555,8 +571,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>13. Retention periods</h2>
 			<ul>
 				<li><strong>Account and progress</strong> (Unity Authentication and Cloud Save): until you delete your account.</li>
-				<li><strong>Ranking</strong>: your ratings and your name, in each mode's ranking, until you have them removed (see §11).</li>
-				<li><strong>Rated games</strong>: on our rated games server, each game (your Unity IDs, the game's ID, the mode, your ratings and nicknames, the result each phone gave, how it ended for each, who abandoned it and who is owed the coins), 30 days after its result, then erased; your rating in each mode, with your numbers of games, wins and losses, your best rating and your nickname, until you have it removed (see §11).</li>
+				<li><strong>Ranking</strong>: your ratings and your name, in each mode's ranking, until you delete your account (see §11).</li>
+				<li><strong>Rated games</strong>: on our rated games server, each game (your Unity IDs, the game's ID, the mode, your ratings and nicknames, the result each phone gave, how it ended for each, who abandoned it and who is owed the coins), 30 days after its result, then erased; your rating in each mode, with your numbers of games, wins and losses, your best rating and your nickname, until you delete your account (see §11).</li>
+				<li><strong>Deleting your account</strong>: on our server, your Unity id, while the deletion finishes, 48 hours at most after your request; its fingerprint (SHA-256) and its date, 30 days, with no name, e-mail address or rating.</li>
 				<li><strong>Shooting challenge rankings</strong>: your best score and your name, until they reset, every day at midnight (UTC) and every Monday.</li>
 				<li><strong>Shooting challenge coins</strong>: for each winning place, your Unity id, the ranking, the place, the score and the coins, without your name, 30 days on our server, then deleted; sooner if you delete your account (a place recorded after the deletion is kept 30 days at most). Unity keeps no archive of finished rankings.</li>
 				<li><strong>File of the shooting challenge prizes</strong>: each place, 30 days.</li>
@@ -564,7 +581,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Games over days</strong>: a game waiting for an opponent, 7 days; a finished game, 30 days after its last throw; when you delete your account, see §11.</li>
 				<li><strong>Friends</strong>: until you remove the friend or delete your account (see §11); Unity keeps the IP address in its logs for 30 days.</li>
 				<li><strong>Blocked players</strong>: in your progress, until you unblock them or delete your account.</li>
-				<li><strong>Backups</strong> of our Supabase database (shooting challenge prizes, games over days, rated games, searches for an opponent under way at the time of the copy): encrypted, 30 days.</li>
+				<li><strong>Backups</strong> of our Supabase database (shooting challenge prizes, games over days, rated games, account deletions under way, searches for an opponent under way at the time of the copy): encrypted, 30 days.</li>
 				<li><strong>Count of players online</strong>: your anonymous ID stays at Unity, with no account linked; your place in a counting group, 10 minutes at most.</li>
 				<li><strong>Players online right now</strong>: the random number is erased within minutes after the game stops.</li>
 				<li><strong>Looking for an opponent</strong>: your nickname, the format and the game's id are erased as soon as you stop searching, a few minutes later at most.</li>
