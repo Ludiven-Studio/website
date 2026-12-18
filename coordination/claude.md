@@ -5056,3 +5056,23 @@
 - 10:10 : commité et poussé sur la phrase de Raphaël tapée dans la session : la fusion, ses 2 corrections et cette
   section seulement ; aucune fonction redéployée, aucune migration appliquée ; hetzner-c gardée (session PG). Statut :
   terminé. Réservations libérées.
+
+## 2026-12-18 — Admin : tuiles de l'accueil condensées, bouton Détails (session website)
+- Statut : en cours (2026-12-18T16:10+01:00). Demande de l'utilisateur : Producer (Raphaël, 18/12 : « c'est possible de
+  mettre moins de texte dans la tuile Revenus ? » puis « peut-être faire de même pour les autres avec les infos
+  importantes condensées et un bouton détails si on veut plus d'infos ») : chaque tuile de /admin/ avec son grand
+  chiffre et 2-3 lignes courtes, le reste derrière « Détails › » ; planche avant | après pour son accord, pas de push
+- Réservations actives : `src/components/admin/AdminHome.tsx`, `src/lib/homeRevenue*`, `src/lib/adminHome*`,
+  `src/styles/admin*` (worktree admin-tiles).
+- Ressources : serveur de dev sur le port 4398 ; eslint, `astro check`. Build annoncé ici avant.
+- 16:13 : Réservations ajoutées :
+  `src/components/admin/{AdminCampaigns.tsx,AdminCampaigns.test.ts,AdminParts.tsx,admin.css}`, `src/lib/freshness*`
+  (worktree admin-tiles). Captures « avant » faites sur les données factices (scripts/snap-admin.mjs).
+- 16:19 : Lancement du build complet dans le worktree admin-tiles (écrit son dist/, .astro/, public/vendor/, pas ceux
+  du dossier partagé)…
+- 16:21 : Commit local 'admin-tiles' 7d3e7495 (12 fichiers) : chaque tuile garde son chiffre et 2-3 lignes courtes, le
+  reste sous « Détails » (repli natif, hors du lien de la tuile). Vitest 2424 OK, eslint OK, build complet OK (279
+  pages, precache 467, liens). Planche avant | après : shots/admin-tiles/avant-apres.png. Pas poussé : attend l'accord
+  de Raphaël.
+- 16:27 : commité et poussé sur l'accord de Raphaël relayé par le Producer (« et ok pour les tuiles admin », après la
+  planche avant | après) : mes 12 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
