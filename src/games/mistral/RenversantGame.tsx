@@ -34,7 +34,13 @@ export default function RenversantGame() {
 	const [freeWin, setFreeWin] = useState<Win | null>(null);
 	const [muted, setMuted] = useState(false);
 	const [copied, setCopied] = useState(false);
+	const copiedTimer = useRef(0);
+	// In the daily, the first tap on Solution only warns: seeing it spends the day's attempt.
+	const [solArmed, setSolArmed] = useState(false);
 	const startedRef = useRef(0);
+	// A tab picked while the progression still loads wins over the landing resume() would choose.
+	const pickedRef = useRef(false);
+	const playRef = useRef<HTMLDivElement>(null);
 	const lv = useLevels(GAME_ID, renversantLevels);
 	const modeRef = useRef<'levels' | 'daily' | 'free'>('levels');
 	modeRef.current = lv.active ? 'levels' : daily ? 'daily' : 'free';
@@ -75,6 +81,7 @@ export default function RenversantGame() {
 		const ro = new ResizeObserver(() => b.layout());
 		ro.observe(canvasRef.current!.parentElement!);
 		return () => {
+			clearTimeout(copiedTimer.current);
 			ro.disconnect();
 			b.destroy();
 			boardRef.current = null;
@@ -88,6 +95,7 @@ export default function RenversantGame() {
 	}, []);
 
 	const startLevel = useCallback((level: number) => {
+		pickedRef.current = true;
 		const p = lv.play(level);
 		setDaily(false);
 		show(p);
@@ -95,12 +103,14 @@ export default function RenversantGame() {
 	}, [lv, show]);
 
 	const newFree = useCallback(() => {
+		pickedRef.current = true;
 		setDaily(false);
 		show(freePicture());
 		trackGame(GAME_ID, 'game_started', { mode: 'free' });
 	}, [show]);
 
 	const startDaily = useCallback(() => {
+		pickedRef.current = true;
 		setDaily(true);
 		const p = dailyPicture(dailyDifficultyIndex(), dailyTierOrdinal());
 		const run = loadDailyRun(GAME_ID);
@@ -115,6 +125,7 @@ export default function RenversantGame() {
 	}, [show]);
 
 	const armLevels = useCallback(() => {
+		pickedRef.current = true;
 		setDaily(false);
 		lv.enter();
 	}, [lv]);
@@ -130,6 +141,11 @@ export default function RenversantGame() {
 			return;
 		}
 		void lv.resume().then((next) => {
+			if (pickedRef.current) {
+				// Every level cleared opens the grid by itself: not over a game the player has started elsewhere.
+				if (next == null && modeRef.current !== 'levels') lv.exit();
+				return;
+			}
 			if (next != null) startLevel(next);
 			else show(freePicture());
 		});
@@ -139,9 +155,39 @@ export default function RenversantGame() {
 	// The daily's attempt starts with its first move: that is when it counts as played today.
 	useEffect(() => {
 		if (!daily || dailyDone || !bs || bs.moves !== 1 || startedRef.current) return;
+		// Another tab may have finished it since this one opened.
+		const run = loadDailyRun(GAME_ID);
+		if (run?.done) {
+			setDailyDone({ moves: run.finalTime ?? 0, stars: run.abandoned ? 0 : starsFor(run.finalTime ?? 0, pic?.par ?? 0), solUsed: !!run.abandoned, earlier: true });
+			return;
+		}
 		startedRef.current = Date.now();
 		saveDailyRun(GAME_ID, { startedAt: startedRef.current, done: false });
-	}, [daily, dailyDone, bs]);
+	}, [daily, dailyDone, bs, pic]);
+
+	useEffect(() => setSolArmed(false), [daily, pic, bs?.moves]);
+
+	const openSolution = () => {
+		const b = boardRef.current;
+		if (!b || !bs) return;
+		if (daily && !dailyDone) {
+			if (!solArmed) {
+				setSolArmed(true);
+				return;
+			}
+			saveDailyRun(GAME_ID, { startedAt: startedRef.current || Date.now(), done: true, finalTime: bs.moves, abandoned: true });
+			setDailyDone({ moves: bs.moves, stars: 0, solUsed: true, earlier: false });
+			trackGame(GAME_ID, 'daily_revealed', { mode: 'daily', moves: bs.moves });
+		}
+		setSolArmed(false);
+		b.openSolution();
+	};
+
+	// Nothing under the level grid takes focus or keys.
+	const menuOpen = lv.active && lv.menu;
+	useEffect(() => {
+		if (playRef.current) playRef.current.inert = menuOpen;
+	}, [menuOpen]);
 
 	const toggleMute = () => {
 		sfx.on = !sfx.on;
@@ -165,7 +211,8 @@ export default function RenversantGame() {
 			else {
 				await navigator.clipboard.writeText(`${shareLine}\n${url}`);
 				setCopied(true);
-				setTimeout(() => setCopied(false), 1800);
+				clearTimeout(copiedTimer.current);
+				copiedTimer.current = window.setTimeout(() => setCopied(false), 1800);
 			}
 		} catch {
 			/* share sheet closed */
@@ -220,6 +267,7 @@ export default function RenversantGame() {
 					thumb={(l) => <img src={thumbUrl(renversantLevels.config(l))} alt="" width={32} height={32} />}
 				/>}
 
+			<div className="rv-play" ref={playRef}>
 			<div className="rv-stage edge-safe">
 				<div className="rv-wrap">
 					<canvas
@@ -320,7 +368,7 @@ export default function RenversantGame() {
 			)}
 
 			<p className="rv-msg" aria-live="polite">
-				{s?.msg}
+				{solArmed ? 'Voir la solution abandonne le défi du jour : il ne comptera pas aujourd’hui.' : s?.msg}
 			</p>
 
 			<div className="rv-row">
@@ -330,27 +378,34 @@ export default function RenversantGame() {
 				<button className="rv-act" onClick={() => b?.restart()} disabled={!s?.moves}>
 					Recommencer
 				</button>
-				<button className="rv-act" onClick={() => b?.openSolution()} disabled={ended || solOpen}>
-					Solution
+				<button className="rv-act" onClick={openSolution} disabled={ended || solOpen}>
+					{solArmed ? 'Voir quand même' : 'Solution'}
 				</button>
 				<button className="rv-btn" onClick={toggleMute} aria-pressed={muted} aria-label={muted ? 'Remettre le son' : 'Couper le son'}>
 					{muted ? '🔇' : '🔊'}
 				</button>
 			</div>
+			</div>
 
 			{daily && dailyDone && (
 				<div className="rv-done">
-					<p>
-						{dailyDone.earlier ? 'Défi du jour déjà relevé : ' : '🎉 Défi relevé : '}
-						<strong>
-							{dailyDone.moves} coup{dailyDone.moves > 1 ? 's' : ''}
-						</strong>{' '}
-						{dailyDone.solUsed ? 'avec la solution' : stars(dailyDone.stars)}. Nouvelle image demain !
-					</p>
-					<p className="rv-share-line">{shareLine}</p>
-					<button className="rv-act primary" onClick={() => void share()}>
-						{copied ? 'Copié !' : 'Partager'}
-					</button>
+					{dailyDone.solUsed ? (
+						<p>Solution affichée : le défi du jour ne compte pas aujourd’hui. Nouvelle image demain !</p>
+					) : (
+						<>
+							<p>
+								{dailyDone.earlier ? 'Défi du jour déjà relevé : ' : '🎉 Défi relevé : '}
+								<strong>
+									{dailyDone.moves} coup{dailyDone.moves > 1 ? 's' : ''}
+								</strong>{' '}
+								{stars(dailyDone.stars)}. Nouvelle image demain !
+							</p>
+							<p className="rv-share-line">{shareLine}</p>
+							<button className="rv-act primary" onClick={() => void share()}>
+								{copied ? 'Copié !' : 'Partager'}
+							</button>
+						</>
+					)}
 				</div>
 			)}
 
@@ -409,6 +464,9 @@ const CSS = `
 }
 .rv-solbar { width: 100%; max-width: 540px; text-align: center; border: 1.5px dashed var(--gray-700); border-radius: 14px; padding: 8px; margin-bottom: 0.6rem; }
 .rv-solbar p { margin: 0 0 6px; font-weight: 600; font-size: 14px; }
+.rv-play { display: contents; }
+.rv-overlay { animation: rv-in 0.3s ease 0.9s both; }
+@keyframes rv-in { from { opacity: 0; } }
 .rv-overlay { position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; }
 .rv-card { background: var(--gray-999); color: var(--gray-0); border: 2px solid var(--accent-regular); border-radius: 20px; padding: 16px 26px; text-align: center; box-shadow: var(--shadow-lg); max-width: 320px; }
 .rv-card h2 { margin: 0 0 4px; font-size: 20px; }
@@ -418,5 +476,5 @@ const CSS = `
 .rv-done strong { color: var(--accent-regular); }
 .rv-share-line { color: var(--gray-300); font-size: 13px; }
 .rv-help { max-width: 460px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
-@media (prefers-reduced-motion: reduce) { .rv-wind.hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-wind.hint, .rv-overlay { animation: none; } }
 `;

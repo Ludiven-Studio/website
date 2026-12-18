@@ -293,13 +293,11 @@ export class PictureBoard {
 		this.keepSel();
 		if (!left) {
 			this.won = true;
-			const w: Win = { moves: this.moves, solUsed: this.solUsed, bestChain: this.bestChain };
-			// The card waits for the last cubes to fly off.
+			// Recorded at once: a restart or another mode before the card must not lose it or move it. Only the
+			// fanfare waits for the last cubes; the cards wait on their own.
+			this.hooks.win({ moves: this.moves, solUsed: this.solUsed, bestChain: this.bestChain });
 			this.winTimer = window.setTimeout(() => {
-				if (this.won && this.pic) {
-					sfx.win();
-					this.hooks.win(w);
-				}
+				if (this.won) sfx.win();
 			}, this.reduced ? 200 : animDur * 1000 + 700);
 		}
 		this.emit();

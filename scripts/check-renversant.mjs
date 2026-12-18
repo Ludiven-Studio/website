@@ -1,5 +1,7 @@
 // Plays Renversant in a real browser: a level cleared by hand with the par's moves (3 stars, next level), the level
 // grid, the daily cleared and remembered, a swipe, a key, undo, no horizontal scroll on a phone, no console error.
+// Also: a win counts at its move (Recommencer right after keeps it), the daily's solution spends the day, a second tab
+// never undoes a finished daily, a tab picked while the progression loads stays picked, nothing under the grid reacts.
 //   node scripts/check-renversant.mjs            (on the build: astro preview)
 //   MODE=dev node scripts/check-renversant.mjs   (on the dev server)
 import { chromium } from 'playwright';
@@ -45,25 +47,33 @@ try {
 
 	// Reads the par's moves from the solution walk, without playing its last one (that would win with the solution
 	// shown), then starts the picture again: the attempt no longer counts the solution.
-	const learnSolution = async () => {
-		await page.locator('.rv-row button', { hasText: 'Solution' }).click();
+	const learnSolution = async (p = page) => {
+		await p.locator('.rv-row button', { hasText: 'Solution' }).click();
 		const steps = [];
 		for (;;) {
-			const t = await page.locator('.rv-solbar p').innerText();
+			const t = await p.locator('.rv-solbar p').innerText();
 			const m = t.match(/Coup (\d+)\/(\d+) : (.+) (←|→) (gauche|droite)$/);
 			if (!m) throw new Error(`solution text: ${t}`);
 			steps.push({ name: m[3], dir: m[4] === '←' ? 0 : 1 });
 			if (Number(m[1]) === Number(m[2])) break;
-			await page.locator('.rv-solbar button', { hasText: 'Suivant' }).click();
+			await p.locator('.rv-solbar button', { hasText: 'Suivant' }).click();
 		}
-		await page.locator('.rv-row button', { hasText: 'Recommencer' }).click();
+		await p.locator('.rv-row button', { hasText: 'Recommencer' }).click();
 		return steps;
 	};
-	const playSteps = async (steps) => {
+	const playSteps = async (steps, p = page) => {
 		for (const s of steps) {
-			await page.locator(`.rv-chip[aria-label^="Couleur ${s.name} ("]`).click();
-			await page.locator('.rv-wind').nth(s.dir).click();
+			await p.locator(`.rv-chip[aria-label^="Couleur ${s.name} ("]`).click();
+			await p.locator('.rv-wind').nth(s.dir).click();
 		}
+	};
+	const dailyRuns = (p) =>
+		p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ludiven-dailyrun-renversant-')).map((k) => JSON.parse(localStorage.getItem(k))));
+	const freshContext = async (route) => {
+		const c = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+		await c.route((u) => OFFLINE.test(u.href), route ?? ((r) => r.fulfill({ status: 503, body: '' })));
+		await c.addInitScript(() => localStorage.setItem('ludiven-tuto-seen', JSON.stringify(['renversant'])));
+		return c;
 	};
 
 	// 1. A new player lands on level 1 and clears it by hand at the par.
@@ -85,6 +95,12 @@ try {
 	await page.waitForFunction(() => /^Niveau 2 · /.test(document.querySelector('.rv-title')?.textContent ?? ''));
 	ok(true, 'next level opens level 2');
 
+	// 1b. The win counts at the winning move: Recommencer at once does not take it back.
+	const steps2 = await learnSolution();
+	await playSteps(steps2);
+	await page.locator('.rv-row button', { hasText: 'Recommencer' }).dispatchEvent('click');
+	await page.waitForTimeout(800);
+
 	// 2. The level grid: every picture, level 1 done.
 	await page.locator('[role="tab"]', { hasText: 'Niveaux' }).click();
 	await page.waitForSelector('.ls-tile');
@@ -92,8 +108,12 @@ try {
 	ok(tiles >= 90, `level grid lists the pictures (${tiles})`);
 	const first = await page.locator('.ls-tile').first().evaluate((e) => `${e.className} | ${e.getAttribute('aria-label')}`);
 	ok(/\bdone\b/.test(first), `level 1 shows as done (${first})`);
+	const second = await page.locator('.ls-tile').nth(1).evaluate((e) => `${e.className} | ${e.getAttribute('aria-label')}`);
+	ok(/\bdone\b/.test(second), `level 2, restarted right after its winning move, still counts (${second})`);
+	ok(await page.evaluate(() => document.querySelector('.rv-play')?.inert === true), 'nothing under the level grid takes focus or keys');
 	await page.keyboard.press('Escape');
 	await page.waitForSelector('.ls-tile', { state: 'detached', timeout: 3000 }).catch(() => {});
+	ok(await page.evaluate(() => document.querySelector('.rv-play')?.inert === false), 'the board takes keys again once the grid is closed');
 
 	// 3. Keys: 1 picks the first colour, an arrow blows it; undo keeps the move counted.
 	await page.goto(`http://localhost:${PORT}${PATH}`, { waitUntil: 'networkidle' });
@@ -134,20 +154,83 @@ try {
 		ok(m1 === m0 + 1 || /Rien ne bouge/.test(said), `a swipe blows the cube's colour (${m0} → ${m1}, « ${said} »)`);
 	}
 
-	// 5. The daily: cleared by hand, then remembered.
+	// 5. The daily. Another player (own storage) looks at the solution: the first tap only warns, the second spends
+	// the day, and a win replayed after it still earns nothing.
+	const spoil = await freshContext();
+	const sp = await spoil.newPage();
+	await sp.goto(`http://localhost:${PORT}${PATH}?defi`, { waitUntil: 'networkidle' });
+	await sp.waitForSelector('.rv-chip');
+	await sp.locator('.rv-row button', { hasText: 'Solution' }).click();
+	const warn = await sp.locator('.rv-msg').innerText();
+	ok(/abandonne le défi/.test(warn) && (await sp.locator('.rv-solbar').count()) === 0, `the daily's first tap on Solution only warns (« ${warn} »)`);
+	const confirmBtn = sp.locator('.rv-row button', { hasText: 'Voir quand même' });
+	if (await confirmBtn.count()) await confirmBtn.click();
+	const daySteps = [];
+	for (;;) {
+		const t = await sp.locator('.rv-solbar p').innerText();
+		const m = t.match(/Coup (\d+)\/(\d+) : (.+) (←|→) (gauche|droite)$/);
+		if (!m) throw new Error(`solution text: ${t}`);
+		daySteps.push({ name: m[3], dir: m[4] === '←' ? 0 : 1 });
+		if (Number(m[1]) === Number(m[2])) break;
+		await sp.locator('.rv-solbar button', { hasText: 'Suivant' }).click();
+	}
+	const spRun = await dailyRuns(sp);
+	ok(spRun.length === 1 && spRun[0].done === true && spRun[0].abandoned === true, 'seeing the solution spends the day');
+	await sp.locator('.rv-row button', { hasText: 'Recommencer' }).click();
+	await playSteps(daySteps, sp);
+	await sp.waitForTimeout(600);
+	const spAfter = await dailyRuns(sp);
+	const spDone = async () => ((await sp.locator('.rv-done').count()) ? sp.locator('.rv-done').innerText() : '');
+	ok(/Solution affichée/.test(await spDone()) && spAfter[0]?.abandoned === true, 'a win replayed after the solution still earns nothing');
+	await sp.reload({ waitUntil: 'networkidle' });
+	await sp.waitForSelector('.rv-chip');
+	await sp.waitForTimeout(300);
+	ok(/Solution affichée/.test(await spDone()), 'a reload remembers the solution was seen');
+	await spoil.close();
+
+	// The player: two tabs on the daily; the first clears it by hand, the second's first move must not undo it.
 	await page.goto(`http://localhost:${PORT}${PATH}?defi`, { waitUntil: 'networkidle' });
 	await page.waitForSelector('.rv-chip');
 	ok(/Défi/.test(await title()), `?defi opens the daily (${await title()})`);
-	const daySteps = await learnSolution();
+	const tabB = await ctx.newPage();
+	await tabB.goto(`http://localhost:${PORT}${PATH}?defi`, { waitUntil: 'networkidle' });
+	await tabB.waitForSelector('.rv-chip');
 	await playSteps(daySteps);
 	await page.waitForSelector('.rv-done', { timeout: 5000 });
 	const done = await page.locator('.rv-done').innerText();
 	ok(/Défi relevé/.test(done) && /★★★/.test(done), `daily cleared at the par (« ${done.split('\n')[0]} »)`);
-	const run = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ludiven-dailyrun-renversant-')).map((k) => JSON.parse(localStorage.getItem(k))));
+	const run = await dailyRuns(page);
 	ok(run.length === 1 && run[0].done === true && run[0].finalTime === daySteps.length && !run[0].abandoned, 'daily run saved as done, with its moves');
+	await tabB.keyboard.press('1');
+	const bCounts = await tabB.locator('.rv-wind .rv-count').allInnerTexts();
+	await tabB.locator('.rv-wind').nth(bCounts[0] !== '–' ? 0 : 1).click();
+	await tabB.waitForTimeout(300);
+	const runB = await dailyRuns(page);
+	ok(runB[0].done === true && runB[0].finalTime === daySteps.length, 'a second tab opened before the win does not undo it');
+	ok((await tabB.locator('.rv-done').count()) === 1, 'the second tab shows the daily as done after its first move');
+	await tabB.close();
 	await page.reload({ waitUntil: 'networkidle' });
-	await page.waitForSelector('.rv-done');
-	ok(/déjà relevé/.test(await page.locator('.rv-done').innerText()), 'a reload remembers the daily');
+	await page.waitForSelector('.rv-chip');
+	await page.waitForTimeout(300);
+	ok((await page.locator('.rv-done').count()) === 1 && /déjà relevé/.test(await page.locator('.rv-done').innerText()), 'a reload remembers the daily');
+
+	// 7. A tab picked while the progression still loads stays picked.
+	const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+	const slow = await freshContext(async (r) => {
+		if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+		if (/rpc\/get_progress/.test(r.request().url())) {
+			await new Promise((f) => setTimeout(f, 2500));
+			return r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: '[]' }).catch(() => {});
+		}
+		return r.fulfill({ status: 503, body: '' });
+	});
+	const sl = await slow.newPage();
+	await sl.goto(`http://localhost:${PORT}${PATH}`, { waitUntil: 'domcontentloaded' });
+	await sl.locator('[role="tab"]', { hasText: 'Défi' }).click();
+	await sl.waitForTimeout(3500);
+	const slTitle = await sl.locator('.rv-title').innerText();
+	ok(/Défi/.test(slTitle), `a tab picked while the progression loads stays picked (${slTitle})`);
+	await slow.close();
 
 	// 6. Desktop, dark: the board is bounded.
 	const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });
