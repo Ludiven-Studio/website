@@ -1,11 +1,12 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import MistralBoard from '../../games/mistral/MistralBoard';
+import { GAME_NAME } from '../../games/mistral/settings';
 ---
 
 <BaseLayout
-	title="Le Mistral | Ludiven Studio"
-	description="Le Mistral : choisissez une couleur, soufflez à gauche ou à droite, et défaites l'image en le moins de coups possible."
+	title={`${GAME_NAME} | Ludiven Studio`}
+	description={`${GAME_NAME} : choisissez une couleur, soufflez à gauche ou à droite, et défaites l'image en le moins de coups possible.`}
 	noindex
 >
 	<div class="ms-root" id="mistral">
@@ -47,7 +48,7 @@ import MistralBoard from '../../games/mistral/MistralBoard';
 
 		<section class="ms-list">
 			<header class="ms-top">
-				<h1>Le Mistral</h1>
+				<h1>{GAME_NAME}</h1>
 				<button class="ms-mute ms-round" type="button">🔊</button>
 			</header>
 			<ul class="ms-rules">

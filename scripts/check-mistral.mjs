@@ -426,7 +426,7 @@ try {
 		}
 		await p.waitForTimeout(1500);
 		const line = await p.textContent('.ms-share-line');
-		check('the daily won with the solution gives its share line', /^Le Mistral · Défi .* coups \(par \d+\) · avec la solution$/.test(line ?? ''), line);
+		check('the daily won with the solution gives its share line', /^Renversant · Défi .* coups \(par \d+\) · avec la solution$/.test(line ?? ''), line);
 		// The board is a lazy React island: the dev server compiles it on first use.
 		await p.locator('.ms-lb .lb-root').first().waitFor({ timeout: 20000 }).catch(() => {});
 		const boards = await p.locator('.ms-lb .lb-root').count();

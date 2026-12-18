@@ -1,9 +1,9 @@
-// Le Mistral's choices that are Raphaël's to make, one line each. The test variants (?regle=, ?test) keep their own.
+// Renversant's choices (code name and URL: mistral) that are Raphaël's to make, one line each. The test variants (?regle=, ?test) keep their own.
 
 export type PlayRule = 'classique' | 'tour' | 'gravite' | 'filtre';
 
 /** The game's name in the page, the share line and the daily. */
-export const GAME_NAME = 'Le Mistral';
+export const GAME_NAME = 'Renversant';
 
 /** The rule the game plays without ?regle: its levels, its pictures and its daily. */
 export const PLAY_RULE: PlayRule = 'classique';
