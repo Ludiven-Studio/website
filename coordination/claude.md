@@ -4964,3 +4964,23 @@
 - 21:14 : poussé sur « ok admin » de Raphaël (relayé par le Producer) : les 10 commits de page et cette section. Les 3
   commits serveur (7d94edd0, 4ceebd15, 3da321ff) restent sur la branche ad-edges, pour le déploiement de stats-admin
   sur sa ligne.. Statut : terminé. Réservations libérées.
+
+## 2026-12-18 — Pétanque Game : politique, suppression de compte finie par le serveur (branche pg-privacy-erase) (session website)
+- Statut : en cours (2026-12-18T08:36+01:00). Demande de l'utilisateur : Producer (PetanqueGame, 17/12) : la page de
+  confidentialité dit la suppression finie par le serveur sous 48 h et l'empreinte SHA-256 gardée 30 jours, avant le
+  déploiement serveur ; pousser sur la phrase de Raphaël
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-privacy-erase).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 08:41 : 5 pages écrites (§11 et §13 : serveur qui finit la suppression, 48 h au plus, empreinte SHA-256 30 jours,
+  Unity Friends, défi de tir effacé par le serveur ; date du 18 décembre) ; lancement du build complet (écrit dist/,
+  .astro/, public/vendor/) dans le worktree pg-privacy-erase…
+- 08:44 : Build complet OK (astro check 0 erreur, 279 pages, precache 467, liens OK). Commité cc47c269 sur la branche
+  locale pg-privacy-erase (5 pages), pas poussé : main sur la phrase de Raphaël, avant le déploiement serveur.
+- 08:52 : Corrections PG (480743c8 : 15 à 25 min, sauvegardes chiffrées ; b44ecf87 : 1.0.33 seule, account_delete,
+  iap_result). Phrase de Raphaël tapée dans la session : « Pousse sur le site la politique de confidentialité de
+  Pétanque Game pour la suppression finie par le serveur ». Lancement du build complet (écrit dist/, .astro/,
+  public/vendor/) dans le worktree pg-privacy-erase…
+- 08:58 : Build complet OK sur b44ecf87 (astro check 0 erreur, 279 pages, precache 467, liens OK) ; §11 regardé en FR
+  sur téléphone
+- 08:58 : commité et poussé sur la phrase de Raphaël tapée dans la session : mes 5 pages et cette section seulement.
+  Statut : terminé. Réservations libérées.
