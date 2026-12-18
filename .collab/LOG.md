@@ -65,3 +65,4 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2026-12-18 · 0069 · Le Mistral, pixel arts lot 6 (Codex, images) · 10 retenues sur 11, dans le jeu (images-codex.json)
 - 2026-12-18 · 0070 · Le Mistral, pixel arts lot 7 (Codex, images) · 10 retenues sur 11, dans le jeu (images-codex.json)
 - 2026-12-18 · 0071 · Le Mistral, pixel arts lot 8 (Codex, images) · 9 retenues sur 10, dans le jeu (images-codex.json)
+- 2026-12-18 · 0072 · Renversant, relecture du diff (Codex) · 7 points retenus sur 8, corrigés avec leurs contrôles (check-renversant.mjs)
