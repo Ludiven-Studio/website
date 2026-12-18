@@ -5090,3 +5090,25 @@
   shots/pg-ranked-log/avant-apres.png
 - 22:03 : commité et poussé (b36183d0) sur la décision de Raphaël relayée par le Producer (« Ok » dans le Producer) :
   mes 5 pages et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-18 — Admin : achats en attente du relevé du store (Revenus = Stats) (session website)
+- Statut : en cours (2026-12-18T17:21+01:00). Demande de l'utilisateur : Producer (Raphaël, 18/12 : « je ne comprends
+  pas, dans stats et dans revenus on n'a pas les mêmes infos ») : l'achat Google Play vu par l'appli manque dans
+  Revenus tant que le relevé de Google ne l'a pas ; le montrer tout de suite, marqué « en attente du relevé », et dire
+  la source de chaque ligne ; planche avant | après, pas de push
+- Réservations actives : `src/lib/inAppChain*`, `src/lib/income.ts`, `src/components/admin/AdminRecentBuys.tsx`,
+  `src/components/admin/AdminRevenue.tsx`, `src/components/admin/admin.css` (worktree revenue-pending).
+- Ressources : serveur de dev sur le port 4398 ; eslint, `astro check`. Build annoncé ici avant.
+- 17:26 : Lancement du build complet dans le worktree revenue-pending (son dist/ seulement)…
+- 17:29 : Commit local revenue-pending 94c37eed (6 fichiers) : un achat vu par l'appli que le relevé lu du store n'a
+  pas encore (plus récent que sa dernière ligne, 3 jours au plus, aucun ordre Google de la même appli dans la
+  demi-heure d'avant) est compté tout de suite, marqué « en attente du relevé » ; les lignes venues des applis disent «
+  vu par l'appli » au lieu de « – ». Vitest 2427 OK, eslint OK, build complet OK. Planche :
+  shots/revenue-pending/avant-apres.png. Pas poussé.
+- 22:13 : Phrase de Raphaël tapée dans la session : « Pousse sur le site les achats en attente du relevé dans Revenus
+  ». Commit remis sur origin/main ; lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree
+  revenue-pending…
+- 22:16 : Build complet OK sur e89bc5b6 (astro check 0 erreur, 279 pages, precache 467, liens 308), vitest inAppChain +
+  income 15/15
+- 22:16 : commité et poussé (e89bc5b6) sur la phrase de Raphaël tapée dans la session : mes 6 fichiers et cette section
+  seulement. Statut : terminé. Réservations libérées.
