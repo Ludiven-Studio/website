@@ -248,7 +248,7 @@ export default function RenversantGame() {
 				<p className="rv-title">
 					{lv.active
 						? lv.menu && !lv.level
-							? 'Choisissez une image'
+							? 'Choisis une image'
 							: `Niveau ${lv.level} · ${pic?.title ?? ''}`
 						: daily
 							? `${dayTitle} · ${dailyWeekdayLabel()}`
@@ -273,7 +273,7 @@ export default function RenversantGame() {
 					<canvas
 						className="rv-board"
 						ref={canvasRef}
-						aria-label="L'image : touchez un cube pour choisir sa couleur, glissez-le à gauche ou à droite pour la souffler"
+						aria-label="L'image : touche un cube pour choisir sa couleur, glisse-le à gauche ou à droite pour la souffler"
 					/>
 				</div>
 
@@ -286,7 +286,7 @@ export default function RenversantGame() {
 						detail={
 							lv.won
 								? `${s?.moves ?? 0} coups · par ${pic?.par ?? '?'}${(s?.moves ?? 0) <= (pic?.par ?? 0) ? ' : parfait !' : ''}`
-								: 'Défaite avec la solution : rejouez-la sans pour gagner les étoiles.'
+								: 'Défaite avec la solution : rejoue-la sans pour gagner les étoiles.'
 						}
 						onNext={() => startLevel(lv.level + 1)}
 						onReplay={() => startLevel(lv.level)}
@@ -410,8 +410,8 @@ export default function RenversantGame() {
 			)}
 
 			<p className="rv-help">
-				Choisissez une couleur (touchez un cube ou une pastille), puis soufflez-la à gauche ou à droite : ses cubes
-				glissent jusqu'à buter, ceux qui passent le bord s'envolent, puis ce qui n'a plus d'appui tombe. Défaites toute
+				Choisis une couleur (touche un cube ou une pastille), puis souffle-la à gauche ou à droite : ses cubes
+				glissent jusqu'à buter, ceux qui passent le bord s'envolent, puis ce qui n'a plus d'appui tombe. Défais toute
 				l'image. Les flèches disent combien de cubes sortiraient. 3 étoiles à la par (le moins de coups trouvé), 2 à deux
 				coups près. Annuler remet l'image, mais le coup reste compté. Bloqué ? « Solution » montre les coups un par un ;
 				le niveau ne compte alors pas. Au clavier : ← →, 1 à 9 pour les couleurs, U pour annuler, R pour recommencer.

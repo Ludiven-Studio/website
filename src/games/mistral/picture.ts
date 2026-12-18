@@ -214,7 +214,7 @@ export class PictureBoard {
 		this.sel = c;
 		this.autoSel = false;
 		sfx.pick();
-		this.msg = `Couleur : ${PALETTE[this.chars[c]][1]}. Soufflez à gauche ou à droite.`;
+		this.msg = `Couleur : ${PALETTE[this.chars[c]][1]}. Souffle-la à gauche ou à droite.`;
 		this.emit();
 		this.draw();
 	}
@@ -226,7 +226,7 @@ export class PictureBoard {
 		if (!fromSol && this.solStep >= 0) this.closeSolution();
 		if (this.sel < 0) {
 			sfx.bonk();
-			this.say('Choisissez d’abord une couleur.');
+			this.say('Choisis d’abord une couleur.');
 			return false;
 		}
 		if (this.anim) this.finishAnim();
@@ -387,7 +387,7 @@ export class PictureBoard {
 		this.won = false;
 		this.sel = this.present().indexOf(true);
 		this.autoSel = false;
-		this.msg = 'Choisissez une couleur, puis soufflez-la à gauche ou à droite.';
+		this.msg = 'Choisis une couleur, puis souffle-la à gauche ou à droite.';
 		this.layout();
 		this.emit();
 	}
