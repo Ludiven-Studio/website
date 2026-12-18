@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import MistralBoard from '../../games/mistral/MistralBoard';
 ---
 
 <BaseLayout
@@ -121,7 +122,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 					<div class="ms-daily" hidden>
 						<p class="ms-share-line"></p>
 						<button class="ms-btn ms-share" type="button">Partager</button>
-						<div class="ms-lb"></div>
+						<div class="ms-lb"><MistralBoard client:visible /></div>
 					</div>
 					<div class="ms-rate" hidden>
 						<p>Vous aimez ce jeu ?</p>
@@ -287,6 +288,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	.ms-lb {
 		margin-top: 0.6rem;
 		text-align: left;
+	}
+	.ms-lb :global(.ms-lb-wait) {
+		min-height: 1px;
 	}
 	.ms-rule-note {
 		margin: 0 0 0.8rem;

@@ -366,7 +366,6 @@ export function start(root: HTMLElement): void {
 	/** The daily: no win yet today, so this one goes to the board; the line to share; the board's React root. */
 	let dailyFirst = false;
 	let shareText = '';
-	let lbRoot: { render(n: unknown): void } | null = null;
 	sfx.on = !saved.mute;
 
 	let li = 0;
@@ -1612,17 +1611,15 @@ export function start(root: HTMLElement): void {
 
 	/** The daily's win: a line to share, and the day's board. Only the day's first win is ranked, without the solution. */
 	function showDaily(st: number): void {
-		const box = $('.ms-daily');
-		box.hidden = false;
 		const lv = LEVELS[0];
 		shareText = `${GAME_NAME} · ${lv.title} · ${moves} coup${moves > 1 ? 's' : ''} (par ${lv.par}) ${solUsed ? '· avec la solution' : '★'.repeat(st) + '☆'.repeat(3 - st)}`;
 		$('.ms-share-line').textContent = shareText;
 		const ranked = dailyFirst && !solUsed ? moves : undefined;
 		dailyFirst = false;
-		void Promise.all([import('react-dom/client'), import('react'), import('./MistralBoard')]).then(([{ createRoot }, { createElement }, { default: Board }]) => {
-			lbRoot ??= createRoot($('.ms-lb'));
-			lbRoot.render(createElement(Board, { value: ranked }));
-		});
+		// The board is an island (MistralBoard, client:visible): it reads the value here, and again on this event.
+		$('.ms-lb').dataset.value = ranked === undefined ? '' : String(ranked);
+		dispatchEvent(new CustomEvent('mistral:board'));
+		$('.ms-daily').hidden = false;
 	}
 
 	async function shareDaily(): Promise<void> {
