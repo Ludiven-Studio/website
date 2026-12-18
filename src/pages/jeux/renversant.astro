@@ -1,0 +1,14 @@
+---
+import GamePage from '../../layouts/GamePage.astro';
+import RenversantGame from '../../games/mistral/RenversantGame.tsx';
+---
+
+<GamePage
+	title="Renversant | Jeux Ludiven Studio"
+	description="Renversant : une image de 32×32 cubes à défaire. Choisissez une couleur et soufflez-la à gauche ou à droite : ses cubes glissent jusqu'à buter, ceux qui passent le bord s'envolent, puis ce qui n'a plus d'appui tombe. Défaites l'image en le moins de coups possible. 93 images, un défi du jour. Un casse-tête signé Ludiven Studio."
+	heading="Renversant"
+	tagline="Choisissez une couleur, soufflez-la, défaites l'image"
+	gameId="renversant"
+>
+	<RenversantGame client:only="react" />
+</GamePage>

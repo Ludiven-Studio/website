@@ -345,6 +345,15 @@ export const games: GameTile[] = [
 		category: 'grilles',
 	},
 	{
+		id: 'renversant',
+		title: 'Renversant',
+		pitch: 'Une image de 32×32 cubes à défaire. Choisis une couleur et souffle-la à gauche ou à droite : ses cubes glissent jusqu\'à buter, ceux qui passent le bord s\'envolent, puis ce qui n\'a plus d\'appui tombe. Défais l\'image en le moins de coups possible. 93 images et un défi du jour.',
+		icon: 'renversant',
+		href: '/jeux/renversant/',
+		status: 'play',
+		added: '2026-12-18',
+	},
+	{
 		id: 'feuilles',
 		title: 'Feuilles',
 		pitch: 'L\'automne fait pleuvoir les feuilles sur le pré. Dessine des courants d\'air persistants, coupe-les et fais-les converger en rivières de vent pour porter les feuilles jusqu\'au tourbillon qui les avale. Atteins l\'objectif le plus vite possible — le chrono, c\'est le score.',
