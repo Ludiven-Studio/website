@@ -1,8 +1,12 @@
 import { trackEvent } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
+import { dailyDifficultyIndex, dailyTierOrdinal } from '../../lib/leaderboard';
+import { dailyNumber, loadDailyPools, pickDaily, type DailyBoard } from './daily';
 import { after, colorsPresent, count, drain, drop, parseRows, play, roll, settleRoll, slide, squareBoard, turnGrid, type Dir, type Rolled, type Rule, type Step, type Trace } from './engine';
 import { PALETTE, RULES, starsFor } from './levels';
-import { levelsFor, readTest, TEST_KEY, testUrl, writeTest, type TestPrefs } from './variants';
+import NIVEAUX from './niveaux.json';
+import { GAME_NAME, HOW_TO, HOW_TO_END, PLAY_RULE } from './settings';
+import { levelsFor, readTest, TEST_KEY, testUrl, writeTest, type AnyLevel, type TestPrefs } from './variants';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
 
@@ -10,9 +14,10 @@ import { note, sfx } from './sound';
 // ?regle=tour: « Tour complet », a test where the board rolls a quarter turn onto the chosen side (engine.ts roll).
 // ?regle=gravite: « Gravité », a test where everything is glued and a tapped colour comes loose and falls.
 // ?regle=filtre: « Filtre », everything falls, and only the chosen colour passes the grille at the bottom.
+// Without ?regle the game plays PLAY_RULE (settings.ts), with its 100 levels, its pictures (?images) and its daily (?defi).
 const RULE: Rule | 'tour' | 'gravite' | 'filtre' = (() => {
 	const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('regle');
-	return q === 'roule' || q === 'rassemble' || q === 'tour' || q === 'gravite' || q === 'filtre' ? q : 'classique';
+	return q === 'classique' || q === 'roule' || q === 'rassemble' || q === 'tour' || q === 'gravite' || q === 'filtre' ? q : PLAY_RULE;
 })();
 const TOUR = RULE === 'tour';
 /** Gravité and Filtre share their play: taps, quarter turns, the square frame and the tray. */
@@ -29,10 +34,20 @@ const params = new URLSearchParams(typeof location === 'undefined' ? '' : locati
 const NOBAC = GRAVITE && params.has('sansbac');
 // ?test: a panel to switch rule, marbles, tray and board on the same level; the choices are kept in this browser.
 const TEST = params.has('test');
-// ?grand: the test mode's big pictures (24, 32 and 48 cubes a side), with their own progress.
-const GRAND = typeof location !== 'undefined' && new URLSearchParams(location.search).has('grand');
-const STORE = `mistral:v2:${RULE}${BILLES ? ':billes' : ''}${GRAND ? ':grand' : ''}`;
-const LEVELS = levelsFor(RULE, GRAND, BILLES);
+/** The game as players will see it: no ?regle, no ?test. */
+const PUBLIC = !TEST && !params.has('regle');
+// ?grand (tests) or ?images: the 32×32 pictures, with their own progress.
+const GRAND = params.has('grand') || params.has('images');
+// ?defi: the day's board, for the rules that have daily pools.
+const DEFI = params.has('defi') && !GRAND;
+const DAILY_POOLS: Partial<Record<string, () => Promise<DailyBoard[][]>>> = { classique: loadDailyPools };
+/** The 100 levels exist for the classique rule; the other rules play their 20 test levels until theirs are made. */
+const HUNDRED = PUBLIC && !GRAND && !DEFI && RULE === 'classique';
+const STORE = DEFI
+	? `mistral:v2:${RULE}:defi:${typeof location === 'undefined' ? 0 : dailyNumber()}`
+	: `mistral:v2:${RULE}${BILLES ? ':billes' : ''}${GRAND ? ':grand' : ''}${HUNDRED ? ':cent' : ''}`;
+/** The day's board is added once its pool is loaded. */
+const LEVELS: AnyLevel[] = DEFI ? [] : HUNDRED ? NIVEAUX.map((l) => ({ ...l, chain: 0 })) : levelsFor(RULE, GRAND, BILLES);
 const RATE_AFTER = 5;
 
 /** Tour complet: a cube during a roll, in the board's frame before the turn; x runs along its row toward the side. */
@@ -348,6 +363,10 @@ export function start(root: HTMLElement): void {
 	trayEl.hidden = !GRAVITE || NOBAC;
 
 	const saved = load();
+	/** The daily: no win yet today, so this one goes to the board; the line to share; the board's React root. */
+	let dailyFirst = false;
+	let shareText = '';
+	let lbRoot: { render(n: unknown): void } | null = null;
 	sfx.on = !saved.mute;
 
 	let li = 0;
@@ -414,12 +433,37 @@ export function start(root: HTMLElement): void {
 			b.dataset.level = String(i + 1);
 			const stars = d ? '★'.repeat(d.stars) + '☆'.repeat(3 - d.stars) : '';
 			b.innerHTML = `<span class="ms-tile-n">${i + 1}</span><span class="ms-tile-t">${lv.title}</span><span class="ms-tile-s" aria-hidden="true">${stars}</span><span class="ms-tile-b">${d ? `${d.best} coups · par ${lv.par}` : `par ${lv.par}`}</span>`;
+			if (GRAND) {
+				b.classList.add('ms-tile-img');
+				b.prepend(thumb(lv.rows));
+			}
 			b.setAttribute('aria-label', `Niveau ${i + 1}, ${lv.title}${d ? `, ${d.stars} étoiles, meilleur ${d.best} coups` : ''}`);
 			b.addEventListener('click', () => open(i));
 			grid.appendChild(b);
 		});
 		const n = Object.keys(saved.done).length;
 		$('.ms-progress').textContent = n ? `${n} niveau${n > 1 ? 'x' : ''} sur ${LEVELS.length} réussi${n > 1 ? 's' : ''}.` : '';
+	}
+
+	/** A picture drawn small, a few pixels a cube, for the gallery. */
+	function thumb(rows: string[]): HTMLCanvasElement {
+		const c = document.createElement('canvas');
+		const n = Math.max(rows.length, ...rows.map((r) => r.length));
+		const k = Math.max(1, Math.floor(96 / n));
+		c.width = c.height = n * k;
+		c.className = 'ms-thumb';
+		c.setAttribute('aria-hidden', 'true');
+		const g = c.getContext('2d');
+		if (!g) return c;
+		rows.forEach((r, y) => {
+			for (let x = 0; x < r.length; x++) {
+				const p = PALETTE[r[x]];
+				if (!p) continue;
+				g.fillStyle = p[0];
+				g.fillRect(x * k, y * k, k, k);
+			}
+		});
+		return c;
 	}
 
 	function showList(): void {
@@ -471,7 +515,7 @@ export function start(root: HTMLElement): void {
 		autoSel = false;
 		loose = 0;
 		tray = Array.from({ length: W }, () => []);
-		head.textContent = `Niveau ${li + 1} · ${LEVELS[li].title}`;
+		head.textContent = DEFI ? LEVELS[li].title : `Niveau ${li + 1} · ${LEVELS[li].title}`;
 		say(FILTRE ? 'Touchez une couleur : seule celle-là traverse la grille du bas. Tournez le cadre (← →) : tout retombe vers le nouveau bas.' : GRAVITE ? 'Touchez une couleur : elle se décolle et tombe. Tournez le cadre (← →) pour qu’elle continue de couler.' : TOUR ? 'Glissez un cube à gauche ou à droite : l’image roule de ce côté.' : 'Glissez un cube à gauche ou à droite : toute sa couleur suit le vent.');
 		renderChips();
 		layout();
@@ -1241,7 +1285,9 @@ export function start(root: HTMLElement): void {
 			(bestChain ? ` Plus longue chaîne : ${bestChain} cube${bestChain > 1 ? 's' : ''}.` : '');
 		const next = $<HTMLButtonElement>('.ms-next');
 		next.hidden = li + 1 >= LEVELS.length;
-		$('.ms-win-end').hidden = li + 1 < LEVELS.length;
+		$('.ms-win-end').hidden = DEFI || li + 1 < LEVELS.length;
+		$('.ms-back-win').textContent = DEFI ? 'Retour' : 'Niveaux';
+		if (DEFI) showDaily(st);
 		const rate = $('.ms-rate');
 		rate.hidden = !(li + 1 >= RATE_AFTER && !saved.rated);
 		win.hidden = false;
@@ -1513,17 +1559,87 @@ export function start(root: HTMLElement): void {
 		if (a.dataset.rule === RULE) a.setAttribute('aria-current', 'true');
 		if (GRAND) a.href = `?regle=${a.dataset.rule}&grand`;
 	});
-	if (GRAND) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
+	if (GRAND && !PUBLIC) $('.ms-note').textContent = 'Mode test : des images de 32 cubes de côté, de la plus facile à la plus dure. Un ciel vide en roulé et en rassemblé.';
 	$('.ms-rule-note').textContent = BILLES ? FILT_NOTE + BILLES_NOTE : FILTRE ? FILT_NOTE : GRAVITE ? GRAV_NOTE : TOUR ? TOUR_NOTE : RULES[rule];
+	if (PUBLIC) {
+		// The game as it will ship: three tabs, the rule's own how-to, no test switches.
+		$('.ms-rule').hidden = true;
+		$('.ms-rule-note').hidden = true;
+		const tabs = $('.ms-tabs');
+		tabs.hidden = false;
+		const here = DEFI ? 'defi' : GRAND ? 'images' : 'niveaux';
+		tabs.querySelectorAll<HTMLAnchorElement>('a').forEach((a) => {
+			if (a.dataset.tab === here) a.setAttribute('aria-current', 'page');
+			if (a.dataset.tab === 'defi' && !DAILY_POOLS[RULE]) a.hidden = true;
+		});
+		const how = $('.ms-rules');
+		how.innerHTML = '';
+		for (const line of [...(HOW_TO[RULE as keyof typeof HOW_TO] ?? []), ...HOW_TO_END]) how.appendChild(Object.assign(document.createElement('li'), { textContent: line }));
+	}
 	renderList();
 	window.addEventListener('storage', (e) => {
 		if (e.key !== STORE) return;
 		mergeSaved(saved, load());
 		if (playView.hidden) renderList();
 	});
-	const q = levelParam(location.search, LEVELS.length);
-	if (q >= 0) open(q);
+	if (DEFI) startDaily();
+	else {
+		const q = levelParam(location.search, LEVELS.length);
+		if (q >= 0) open(q);
+	}
 	if (TEST) setupTest();
+
+	// ---------- the daily ----------
+	function startDaily(): void {
+		const pools = DAILY_POOLS[RULE];
+		if (!pools) {
+			$('.ms-progress').textContent = 'Le défi du jour viendra avec la règle choisie.';
+			return;
+		}
+		pools().then((all) => {
+			const b = pickDaily(all, dailyDifficultyIndex(), dailyTierOrdinal());
+			const n = dailyNumber();
+			const day = new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+			LEVELS.push({ title: n >= 1 ? `Défi n° ${n}` : `Défi du ${day}`, rows: b.rows, par: b.par, greedy: b.greedy, sol: b.sol, chain: 0 });
+			mergeSaved(saved, load());
+			dailyFirst = !saved.done[0];
+			renderList();
+			open(0);
+		}, () => {
+			$('.ms-progress').textContent = 'Le défi du jour n’a pas pu se charger. Rechargez la page.';
+		});
+	}
+
+	/** The daily's win: a line to share, and the day's board. Only the day's first win is ranked, without the solution. */
+	function showDaily(st: number): void {
+		const box = $('.ms-daily');
+		box.hidden = false;
+		const lv = LEVELS[0];
+		shareText = `${GAME_NAME} · ${lv.title} · ${moves} coup${moves > 1 ? 's' : ''} (par ${lv.par}) ${solUsed ? '· avec la solution' : '★'.repeat(st) + '☆'.repeat(3 - st)}`;
+		$('.ms-share-line').textContent = shareText;
+		const ranked = dailyFirst && !solUsed ? moves : undefined;
+		dailyFirst = false;
+		void Promise.all([import('react-dom/client'), import('react'), import('./MistralBoard')]).then(([{ createRoot }, { createElement }, { default: Board }]) => {
+			lbRoot ??= createRoot($('.ms-lb'));
+			lbRoot.render(createElement(Board, { value: ranked }));
+		});
+	}
+
+	async function shareDaily(): Promise<void> {
+		const url = `${location.origin}${location.pathname}?defi`;
+		const btn = $<HTMLButtonElement>('.ms-share');
+		try {
+			if (navigator.share) await navigator.share({ title: GAME_NAME, text: shareText, url });
+			else {
+				await navigator.clipboard.writeText(`${shareText}\n${url}`);
+				btn.textContent = 'Copié !';
+				setTimeout(() => (btn.textContent = 'Partager'), 1800);
+			}
+		} catch {
+			/* share sheet closed */
+		}
+	}
+	$('.ms-share').addEventListener('click', () => void shareDaily());
 
 	// ---------- ?test: one panel for every variant ----------
 	function setupTest(): void {

@@ -56,6 +56,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<li>3 étoiles seulement à la par, le minimum de coups. Annuler remet l'image, mais le coup reste compté.</li>
 				<li>Bloqué ? « Solution » montre les coups un par un ; le niveau ne donne alors pas d'étoile.</li>
 			</ul>
+			<nav class="ms-tabs" aria-label="Modes" hidden>
+				<a href="./" data-tab="niveaux">Niveaux</a>
+				<a href="?images" data-tab="images">Images</a>
+				<a href="?defi" data-tab="defi">Défi du jour</a>
+			</nav>
 			<nav class="ms-rule" aria-label="Règle">
 				<span>Règle :</span>
 				<a href="?regle=classique" data-rule="classique">Classique</a>
@@ -113,6 +118,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 					<p class="ms-win-stars"></p>
 					<p class="ms-win-text"></p>
 					<p class="ms-win-end" hidden>C'était le dernier niveau. Merci d'avoir joué !</p>
+					<div class="ms-daily" hidden>
+						<p class="ms-share-line"></p>
+						<button class="ms-btn ms-share" type="button">Partager</button>
+						<div class="ms-lb"></div>
+					</div>
 					<div class="ms-rate" hidden>
 						<p>Vous aimez ce jeu ?</p>
 						<div class="ms-rate-row">
@@ -223,6 +233,60 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		background: var(--ms-ink);
 		color: var(--ms-paper);
 		border-color: var(--ms-ink);
+	}
+	.ms-tabs {
+		display: flex;
+		gap: 0.4rem;
+		margin-bottom: 0.8rem;
+	}
+	.ms-tabs[hidden],
+	.ms-tabs a[hidden],
+	.ms-rule[hidden],
+	.ms-rule-note[hidden] {
+		display: none;
+	}
+	.ms-tabs a {
+		flex: 1;
+		padding: 0.55rem 0.4rem;
+		border: 1px solid var(--ms-line);
+		border-radius: 0.7rem;
+		background: var(--ms-btn);
+		color: var(--ms-ink);
+		text-align: center;
+		text-decoration: none;
+		font-weight: 600;
+	}
+	.ms-tabs a[aria-current='page'] {
+		background: var(--ms-ink);
+		color: var(--ms-paper);
+		border-color: var(--ms-ink);
+	}
+	.ms-levels :global(.ms-tile-img) {
+		align-items: center;
+		text-align: center;
+	}
+	.ms-levels :global(.ms-thumb) {
+		width: 100%;
+		max-width: 6rem;
+		aspect-ratio: 1;
+		image-rendering: pixelated;
+		border-radius: 0.3rem;
+		margin-bottom: 0.2rem;
+	}
+	.ms-daily {
+		margin: 0.6rem 0;
+		text-align: center;
+	}
+	.ms-daily[hidden] {
+		display: none;
+	}
+	.ms-share-line {
+		margin: 0 0 0.5rem;
+		font-weight: 600;
+	}
+	.ms-lb {
+		margin-top: 0.6rem;
+		text-align: left;
 	}
 	.ms-rule-note {
 		margin: 0 0 0.8rem;

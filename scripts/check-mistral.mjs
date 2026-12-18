@@ -29,7 +29,9 @@ async function page(browser, path, { init, clock, ...opts } = {}) {
 	await p.addInitScript(() => { window.umami = { track() {} }; });
 	if (init) await p.addInitScript(init);
 	if (clock) await p.clock.install();
-	await p.goto(`${BASE}/jeux/mistral/${path}`, { waitUntil: 'networkidle' });
+	// The 20 classique levels these cases were written on: the bare page now opens the game's 100 levels.
+	const q = path.includes('regle=') ? path : path ? `?regle=classique&${path.slice(1)}` : '?regle=classique';
+	await p.goto(`${BASE}/jeux/mistral/${q}`, { waitUntil: 'networkidle' });
 	return p;
 }
 const saved = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), KEY);
@@ -216,7 +218,7 @@ try {
 		await a.evaluate((k) => localStorage.removeItem(k), KEY);
 		const b = await a.context().newPage();
 		await b.addInitScript(() => { window.umami = { track() {} }; });
-		await b.goto(`${BASE}/jeux/mistral/`, { waitUntil: 'networkidle' });
+		await b.goto(`${BASE}/jeux/mistral/?regle=classique`, { waitUntil: 'networkidle' });
 		await blow(a, YELLOW);
 		await blow(a, GREEN);
 		await a.waitForTimeout(1500);
