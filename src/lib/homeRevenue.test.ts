@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeIncome, revenueTile, weekLine, type HomeMoney } from './homeRevenue';
+import { brief, homeIncome, revenueTile, weekLine, weekShort, type HomeMoney } from './homeRevenue';
 import { approx, income, periodLine, since, withToday } from './income';
 import { NET_SHARE } from './inAppWeek';
 import type { PlayOrders, Purchase, Purchases, Rates, Revenue } from './statsAdmin';
@@ -44,8 +44,11 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(page.paid.map(nbsp)).toEqual(["Pubs : 2,06 $US versés par LevelPlay jusqu'à hier", "Achats : 17,47 € payés",
 			"Google Play : 17,47 € payés, 12,37 € net (vus par l'appli, pas le relevé Google)", "App Store : 0,00 € (vus par l'appli, non confirmés par Apple)"]);
 		expect(nbsp(page.net)).toBe('net = payé − TVA (20 %) − commission du store (15 %) ; les pubs sont nettes telles quelles (ni TVA ni commission)');
-		expect(home.lines.map(nbsp)).toEqual(['net depuis le 1er novembre', nbsp(page.sum), ...page.paid.map(nbsp), nbsp(page.net)]);
+		// The tile keeps the parts on one short line; the sum, what was paid and how net is counted go under « Détails ».
+		expect(home.lines.map(nbsp)).toEqual(['net depuis le 1er novembre', 'Pubs 1,88 € · Achats 12,37 €']);
+		expect(home.more.map(nbsp)).toEqual([nbsp(page.sum), ...page.paid.map(nbsp), nbsp(page.net)]);
 		expect(nbsp(weekLine(homeIncome(NOVEMBER), ''))).toBe('Achats intégrés des 7 derniers jours : 12,37 € net (17,47 € payés)');
+		expect(nbsp(weekShort(homeIncome(NOVEMBER), ''))).toBe('Achats sur 7 jours : 12,37 € net');
 	});
 
 	it('keeps LevelPlay’s current day out of the periods and names it partial', () => {
@@ -75,7 +78,8 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(nbsp(home.figure)).toBe('≈ 28,90 €');
 		// The badge follows the figure shown.
 		expect(home.total).toBe(28.9);
-		expect(home.lines.map(nbsp)).toEqual(["estimatif, aujourd'hui inclus · net depuis le 1er novembre", nbsp(m.estimate?.split), nbsp(m.sum), ...m.paid.map(nbsp), nbsp(m.net)]);
+		expect(home.lines.map(nbsp)).toEqual(['net depuis le 1er novembre', 'Pubs 1,88 € · Achats 12,37 €', "Aujourd'hui +14,65 € (partiel)"]);
+		expect(home.more.map(nbsp)).toEqual([nbsp(m.sum), ...m.paid.map(nbsp), nbsp(m.net)]);
 	});
 
 	it('gives no estimate when today has nothing yet, or the dollar no rate', () => {
@@ -147,8 +151,16 @@ describe('one count for the admin home and /admin/revenus/', () => {
 	it('names what did not come', () => {
 		const none = homeIncome({ ...NOVEMBER, seen: null });
 		expect(nbsp(periodLine(none, 'month').sum)).toBe('Pubs 1,88 € = 1,88 € net · achats non relevés');
-		expect(revenueTile(none).lines).toContain('net = ce que LevelPlay verse (ni TVA ni commission)');
+		expect(nbsp(revenueTile(none).lines[1])).toBe('Pubs 1,88 € · achats non relevés');
+		expect(revenueTile(none).more).toContain('net = ce que LevelPlay verse (ni TVA ni commission)');
 		expect(weekLine(none, 'statistiques non branchées')).toBe('Achats intégrés : statistiques non branchées');
-		expect(revenueTile(homeIncome({ money: null, orders: null, apple: null, seen: null, rates: null, now: NOW }))).toEqual({ lines: [] });
+		expect(weekShort(none, 'statistiques non branchées')).toBe('Achats : statistiques non branchées');
+		expect(revenueTile(homeIncome({ money: null, orders: null, apple: null, seen: null, rates: null, now: NOW }))).toEqual({ lines: [], more: [] });
+	});
+
+	it('drops the cents of a short amount from 100 up, as on the figure', () => {
+		expect(nbsp(brief(175.32))).toBe('175 €');
+		expect(nbsp(brief(99.5))).toBe('99,50 €');
+		expect(nbsp(brief(1.85))).toBe('1,85 €');
 	});
 });

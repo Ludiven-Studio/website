@@ -36,10 +36,12 @@ export function ago(ms: number): string {
 	return `il y a ${Math.floor(h / 24)} j`;
 }
 
-/** The line under a figure; null without a valid reading time. The next reading is left out once it is due. */
-export function freshLine(generatedAt: string | null | undefined, source: CachedSource, now: Date, label = 'Relevé'): string | null {
+/** The line under a figure; null without a valid reading time. The next reading is left out once it is due.
+ *  `brief`: the time only, « Relevé à 22:05 », for the admin home's tiles. */
+export function freshLine(generatedAt: string | null | undefined, source: CachedSource, now: Date, label = 'Relevé', brief = false): string | null {
 	const t = generatedAt ? new Date(generatedAt) : null;
 	if (!t || Number.isNaN(t.getTime())) return null;
+	if (brief) return `${label} ${at(t, now)}`;
 	const next = new Date(t.getTime() + CACHE_MINUTES[source] * MIN);
 	const read = `${label} ${at(t, now)} (${ago(now.getTime() - t.getTime())})`;
 	return next.getTime() > now.getTime() ? `${read} · prochain vers ${clock.format(next)}` : read;

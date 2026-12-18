@@ -496,7 +496,7 @@ try {
 			// A full-page shot would paint the fixed tab bar in the middle of the page.
 			await page.addStyleTag({ content: 'astro-dev-toolbar, nav.tb { display: none !important; }' });
 			await page.waitForTimeout(800);
-			// SNAP_OPEN=1: the folded failure tables open.
+			// SNAP_OPEN=1: the folded failure tables open, and the home tiles' « Détails ».
 			// SNAP_CLICK=<text>: the button with that text is clicked first (a period switch, a toggle).
 			if (process.env.SNAP_CLICK) {
 				await page.getByRole('button', { name: process.env.SNAP_CLICK, exact: true }).first().click();
@@ -509,7 +509,7 @@ try {
 				await page.locator(process.env.SNAP_TAP).nth(-2).dispatchEvent('click');
 				await page.waitForTimeout(300);
 			}
-			if (process.env.SNAP_OPEN) await page.$$eval('details.ak-fails', (ds) => ds.forEach((d) => { d.open = true; }));
+			if (process.env.SNAP_OPEN) await page.$$eval('details.ak-fails, details.ah-more', (ds) => ds.forEach((d) => { d.open = true; }));
 			// SNAP_EDIT=1: two weights changed, then the screen as it is, the save bar at its bottom over the weights table.
 			const edit = !!process.env.SNAP_EDIT && (await page.locator('.pw-root:not(.pm-root) .pw-table input[type="number"]').count()) > 0;
 			if (edit) {

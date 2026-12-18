@@ -18,11 +18,24 @@
 /* /admin/: one tile per page, its key figure large. */
 .ah-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 .ah-tiles li { display: grid; }
-.ah-tile { color: var(--sc-ink); text-decoration: none; min-height: 7.5rem; transition: box-shadow 0.15s; }
-.ak-tile.ah-tile > span { font-weight: 700; font-size: var(--text-base); color: var(--sc-ink); }
+/* A column, so each tile's « Détails » sits at its bottom, level across a row. */
+.ak-tile.ah-tile { display: flex; flex-direction: column; color: var(--sc-ink); text-decoration: none; min-height: 7.5rem; transition: box-shadow 0.15s; }
+.ak-tile.ah-tile > span, .ah-main > span:first-child { font-weight: 700; font-size: var(--text-base); color: var(--sc-ink); }
 .ah-tile em { font-style: normal; font-size: var(--text-sm); color: var(--sc-muted); }
-a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent); outline: none; }
+/* The tile's link covers its title, figure and short lines; « Détails » stays outside it. */
+.ah-main { display: grid; gap: 0.2rem; align-content: start; color: inherit; text-decoration: none; }
+.ah-main:focus-visible { outline: none; }
+.ah-tile:has(> .ah-main:hover), .ah-tile:has(> .ah-main:focus-visible) { box-shadow: 0 0 0 2px var(--sc-accent); }
 .ah-figure { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem; }
+/* « ≈ 64,89 € » no longer runs into the next tile on a 6-column row. */
+.ak-tile .ah-figure--long strong { font-size: var(--text-xl); }
+.ah-more { margin-top: auto; padding-top: 0.3rem; font-size: var(--text-sm); }
+.ah-more summary { list-style: none; cursor: pointer; color: var(--sc-link); min-height: 1.75rem; display: inline-flex; align-items: center; gap: 0.3rem; }
+.ah-more summary::-webkit-details-marker { display: none; }
+.ah-more summary::after { content: '›'; display: inline-block; font-size: 1.1em; line-height: 1; transition: transform 0.15s; }
+.ah-more[open] summary::after { transform: rotate(90deg); }
+.ah-more summary:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; border-radius: 0.3rem; }
+.ah-more > div { display: grid; gap: 0.2rem; padding-top: 0.1rem; }
 /* The change since the reading before: up in a calm accent tint, down neutral; the ink stays a text colour. */
 .ah-delta { font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0.05rem 0.45rem; border-radius: 999px; color: var(--sc-muted); background: color-mix(in srgb, var(--sc-muted) 14%, transparent); }
 .ah-delta--up { color: var(--sc-ink); background: color-mix(in srgb, var(--sc-accent) 18%, transparent); }

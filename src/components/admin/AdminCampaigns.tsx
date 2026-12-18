@@ -49,7 +49,7 @@ export function campaignTotals(c: CampaignStats) {
 }
 
 /** The home tile: the latest campaign's taps, and its key figures in a few lines. */
-export function campaignTile(list: CampaignStats[]): { taps: number; figure: string; lines: string[] } | null {
+export function campaignTile(list: CampaignStats[]): { taps: number; figure: string; lines: string[]; more: string[] } | null {
 	const c = list.filter((x) => x.days.length).sort((a, b) => b.start.localeCompare(a.start))[0];
 	if (!c) return null;
 	const t = campaignTotals(c);
@@ -63,10 +63,13 @@ export function campaignTile(list: CampaignStats[]): { taps: number; figure: str
 		figure: int.format(t.taps),
 		lines: [
 			`appui${s(t.taps)} sur un store · depuis le ${since}`,
-			`${int.format(t.visits)} visite${s(t.visits)} de la pub${t.visits ? ` · ${tapsPerVisit(t.taps, t.visits)}` : ''}`,
-			`~${euro(t.spent, c.currency)} (budget ${euro(c.dailySpend, c.currency)}/j × ${c.days.length} j, pas la facture Meta) sur ${euro(c.budget, c.currency)}${t.perTap === null ? '' : ` · ~${euro(t.perTap, c.currency)} par appui`}`,
-			...(perDay === null ? [] : [`premières ouvertures de l'appli : ${count(perDay)} par jour depuis le ${since}${before === null ? '' : `, contre ${count(before)} les ${PLAYERS_BEFORE_DAYS} jours d'avant`} (pub ou non)`]),
+			`~${euro(t.spent, c.currency)} dépensés${t.perTap === null ? '' : ` · ~${euro(t.perTap, c.currency)} par appui`}`,
 			`${c.name}, ${c.days.length < length ? `jour ${c.days.length} sur ${length}` : 'terminée'}`,
+		],
+		more: [
+			`${int.format(t.visits)} visite${s(t.visits)} de la pub${t.visits ? ` · ${tapsPerVisit(t.taps, t.visits)}` : ''}`,
+			`~${euro(t.spent, c.currency)} : budget ${euro(c.dailySpend, c.currency)}/j × ${c.days.length} j sur ${euro(c.budget, c.currency)}, pas la facture Meta`,
+			...(perDay === null ? [] : [`premières ouvertures de l'appli : ${count(perDay)} par jour depuis le ${since}${before === null ? '' : `, contre ${count(before)} les ${PLAYERS_BEFORE_DAYS} jours d'avant`} (pub ou non)`]),
 		],
 	};
 }

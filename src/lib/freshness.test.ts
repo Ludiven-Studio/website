@@ -29,6 +29,13 @@ describe('freshness', () => {
 		expect(freshLine('2026-12-07T21:05:00Z', 'reviews', now)).toBe('Relevé le 7 déc. à 22:05 (il y a 10 h 55)');
 	});
 
+	it('gives the time only on a brief line, with the day when it is not today', () => {
+		const now = new Date('2026-12-08T21:17:00Z');
+		expect(freshLine('2026-12-08T21:05:00Z', 'orders', now, 'Relevé', true)).toBe('Relevé à 22:05');
+		expect(freshLine('2026-12-07T21:05:00Z', 'reviews', now, 'Relevé', true)).toBe('Relevé le 7 déc. à 22:05');
+		expect(freshLine(undefined, 'reviews', now, 'Relevé', true)).toBeNull();
+	});
+
 	it('counts the Paris day, not the UTC one', () => {
 		// 23:30 UTC on the 7th is already 00:30 on the 8th in Paris.
 		expect(freshLine('2026-12-07T23:30:00Z', 'rates', new Date('2026-12-08T00:00:00Z'))).toMatch(/^Relevé à 00:30 \(il y a 30 min\)/);
