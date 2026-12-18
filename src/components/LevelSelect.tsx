@@ -2,6 +2,7 @@
    Expert pack is bought: locked (🔒), unlocked (playable), and cleared (1-3 ★).
    Game-agnostic — each game feeds its own GameProgress and handles onPick(level). */
 
+import type { ReactNode } from 'react';
 import type { GameProgress } from '../lib/progression';
 import { LEVEL_COUNT, unlockedUpTo } from '../lib/progression';
 import ErrorBoundary from './ErrorBoundary';
@@ -19,9 +20,11 @@ interface Props {
 	onClose?: () => void;
 	/** Optional headings over runs of levels (a game's worlds), each placed before level `from`. */
 	sections?: { from: number; title: string }[];
+	/** Optional picture of an unlocked level, shown above its number (a game whose levels are pictures). */
+	thumb?: (level: number) => ReactNode;
 }
 
-function LevelSelectInner({ progress, onPick, title, lang = 'fr', sections }: Props) {
+function LevelSelectInner({ progress, onPick, title, lang = 'fr', sections, thumb }: Props) {
 	const count = progress.count ?? LEVEL_COUNT;
 	const unlocked = unlockedUpTo(progress);
 	const totalStars = Object.values(progress.stars).reduce((a, b) => a + b, 0);
@@ -30,7 +33,7 @@ function LevelSelectInner({ progress, onPick, title, lang = 'fr', sections }: Pr
 		<div className="ls-wrap">
 			<style>{CSS}</style>
 			<p className="ls-caption">{title ?? `${totalStars} / ${count * 3} ⭐`}</p>
-			<div className="ls-grid" role="list">
+			<div className={`ls-grid${thumb ? ' thumbs' : ''}`} role="list">
 				{Array.from({ length: count }, (_, i) => {
 					const level = i + 1;
 					const stars: 0 | 1 | 2 | 3 = progress.stars[level] ?? 0;
@@ -51,6 +54,7 @@ function LevelSelectInner({ progress, onPick, title, lang = 'fr', sections }: Pr
 								<span className="ls-lock">🔒</span>
 							) : (
 								<>
+									{thumb && <span className="ls-thumb" aria-hidden="true">{thumb(level)}</span>}
 									<span className="ls-num">{level}</span>
 									<span className="ls-stars">
 										{[1, 2, 3].map((s) => (
@@ -115,6 +119,14 @@ const CSS = `
 .ls-lock { font-size: 17px; opacity: 0.7; }
 .ls-stars { display: inline-flex; gap: 1px; font-size: 10px; line-height: 1; color: var(--gray-600); }
 .ls-stars .on { color: #f5a623; }
+.ls-grid.thumbs { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.ls-grid.thumbs .ls-tile { aspect-ratio: auto; padding: 7px 4px 6px; gap: 4px; }
+.ls-grid.thumbs .ls-tile.locked { min-height: 92px; }
+.ls-grid.thumbs .ls-num { font-size: 13px; }
+/* The number sits low, on the light end of the done gradient: keep it plain in dark. */
+:root.theme-dark .ls-grid.thumbs .ls-tile.done { background: var(--gray-999); }
+.ls-thumb { display: block; width: 46px; height: 46px; }
+.ls-thumb > * { display: block; width: 100%; height: 100%; image-rendering: pixelated; border-radius: 4px; }
 .ls-section { grid-column: 1 / -1; margin: 10px 0 0; font-family: var(--font-brand); font-size: 14px; font-weight: 700; color: var(--gray-100); }
 .ls-section:first-child { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .ls-tile { transition: none; } }

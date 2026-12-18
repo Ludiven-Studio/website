@@ -9,6 +9,7 @@ import { starsFor } from './levels';
 import { PictureBoard, type BoardState, type Picture, type Win } from './picture';
 import { dailyNumber, dailyPicture, freePicture, GAME_ID, renversantLevels } from './renversant';
 import { GAME_NAME } from './settings';
+import { thumbUrl } from './thumb';
 import { sfx } from './sound';
 
 const MUTE_KEY = 'renversant:mute';
@@ -212,7 +213,12 @@ export default function RenversantGame() {
 				</p>
 			</div>
 
-			{lv.active && lv.menu && <LevelSelect progress={lv.progress} onPick={startLevel} onClose={closeLevels} />}
+			{lv.active && lv.menu && <LevelSelect
+					progress={lv.progress}
+					onPick={startLevel}
+					onClose={closeLevels}
+					thumb={(l) => <img src={thumbUrl(renversantLevels.config(l))} alt="" width={32} height={32} />}
+				/>}
 
 			<div className="rv-stage edge-safe">
 				<div className="rv-wrap">
