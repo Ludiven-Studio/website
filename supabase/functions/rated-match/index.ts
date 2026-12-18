@@ -4,12 +4,19 @@
 // Players are known by their Unity player id, proved by their Unity access token.
 //
 // POST header x-unity-token, body { action, ... }:
-//   start { session, mode, other, tally, theirs, nick }   -> { ok }   mode 'short' | 'classic'; tally { rating, games,
-//                                       wins, losses, best } of this player in that mode; theirs: the other's rating as
+//   start { session, mode, other, tally, theirs, nick, version? }   -> { ok }   mode 'short' | 'classic'; tally { rating,
+//                                       games, wins, losses, best } of this player in that mode; theirs: the other's rating as
 //                                       read from their kit; sent as the other's kit comes (Rating.Begin)
-//   end   { session, word, how? }       -> { ok, ruled }   word 'won' | 'lost' | 'void', as this phone ended it; how 'played' |
-//                                       'left' | 'closed' | 'cut' | 'gone' (fair play); ruled: the match is ruled, now or
-//                                       before (a repeat after a lost reply says so too)
+//   end   { session, word, how?, ends?, me?, them?, version?, stop?, cutS? }   -> { ok, ruled }   word 'won' | 'lost' |
+//                                       'void', as this phone ended it; how 'played' | 'left' | 'closed' | 'cut' | 'gone' |
+//                                       'unsure' (fair play); ends, me, them: the last score it saw, as `score`; ruled: the match
+//                                       is ruled, now or before (a repeat after a lost reply says so too)
+//   score { session, end, me, them }    -> { ok }   after each end (1.0.34): the end's number, this player's points and the
+//                                       other's; only a later end replaces the last kept. The server rules from it only when
+//                                       both phones' last reports are of one end and agree (ratedMatch.ts agreedScore)
+// What each phone says of a match and how the server rules it go to the match's journal, kept 72 hours on the stats
+// server and then deleted (_shared/ratedJournal.ts, the file RATED_JOURNAL); the scores live there only. version, stop
+// (how the phone's match stopped) and cutS (seconds from the cut to the word) are kept there and nowhere else.
 //   mine  { sessions? }                 -> { ratings: { short?, classic? }, pending, fairPlay: { abandons, closedUntil },
 //                                       owed: [{ session, coins, nick }], ruled: [{ session, result }] }   the tallies the
 //                                       server keeps, this player's matches not ruled yet, their abandons of the week, the
@@ -24,11 +31,12 @@
 //                                       request is filed (account_erase_ask): 15 min on, the sweep deletes what Unity and
 //                                       our tables still keep of the player, should the phone stop (_shared/accountErase.ts):
 //                                       finishes true says so, and the phone may then forget the account at once
-// POST header x-cron-key, body { action: 'sweep' }   -> { ok, finished }   pg_cron, every 10 minutes: the matches due and
+// POST header x-cron-key, body { action: 'sweep' }   -> { ok, finished }   pg_cron, every 2 minutes: the matches due and
 //                                       up to three deletions due
 // While rated play is closed to a player (fair play), their start answers 409 and the match counts for nobody. A deleted
 // account's start answers 410, and no line of it is written again (M38, M41: its hash is kept 30 days).
-// A call first rules the matches due (one word alone ten minutes old, or nothing said in a day: ratedMatch.ts) and writes
+// A call first rules the matches due (a word alone two or five minutes old, an agreed score with no word half an hour old,
+// or nothing said in a day: ratedMatch.ts) and writes
 // again the ranking lines Unity did not take, and those of matches ruled AGAIN_MS ago over the figure each phone wrote at
 // its end (rated_board_again), at most every SWEEP_MS per worker.
 //
@@ -37,9 +45,11 @@
 //          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
 //          20261217180000_rated_void_yields.sql, 20261217200000_rated_board_again.sql, 20261217210000_rated_ahead.sql,
 //          20261218090000_rated_forget.sql, 20261218100000_rated_apply_players.sql, 20261218120000_account_erase.sql,
-//          20261218130000_rated_alone_first.sql,
+//          20261218130000_rated_alone_first.sql, 20261218170000_rated_scores.sql,
 //          applied first
-// Tests:   supabase/tests/rated_*_test.sql, account_erase_test.sql and rated_apply_race.sh, on a throwaway Postgres
+// Tests:   supabase/tests/rated_*_test.sql, account_erase_test.sql and rated_apply_race.sh, on a throwaway Postgres;
+//          _shared/ratedJournal_test.ts
+// Journal: RATED_JOURNAL, default /data/rated-journal.sqlite (the container's own volume); read with journal.ts
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file; the
 //          service account with the roles accountErase.ts names), RATED_CRON_KEY (also in the vault as « rated_cron_key »)
 
@@ -50,9 +60,11 @@ import {
 	adminAuth, ERASE_DELAY_S, ERASE_PER_CALL, ERASE_PER_SWEEP, eraseCalls, eraseOne, erasedBy, type EraseStep, sameSecret,
 } from '../_shared/accountErase.ts';
 import {
-	ABANDON_WINDOW_MS, abandoner, abandonLifted, AGAIN_MS, againLines, ALONE_MS, askedSessions, BOARDS, COMP_COINS, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord,
-	LAST_BOARD, type Match, MAX_RATING, type Mode, parseTally, resultFor, results, ruling, seeds, type Side, STALE_MS, type Tally, type Word,
+	ABANDON_WINDOW_MS, abandoner, abandonLifted, agreedScore, AGAIN_MS, againLines, askedSessions, BOARDS, BOTH_SILENT_MS, CLEAR_MS, COMP_COINS,
+	decide, disputed, fairPlay, type How, isGone, isHow, isMode, isPlayer, isSession, isWord, LAST_BOARD, type Match, MAX_RATING, type Mode,
+	parseScore, parseTally, resultFor, results, ruling, type Score, scoresDiffer, seeds, type Side, STALE_MS, type Tally, TARGET, type Word,
 } from '../_shared/ratedMatch.ts';
+import { factsOf, type Journal, type Kind, openJournal } from '../_shared/ratedJournal.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -66,6 +78,29 @@ const json = (body: unknown, status = 200): Response =>
 const env = (name: string): string => Deno.env.get(name) ?? '';
 
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+
+/** The matches' journal, or null when its file cannot be opened: the matches are then ruled on their words alone. */
+const journal: Journal | null = openJournal(env('RATED_JOURNAL') || '/data/rated-journal.sqlite', Date.now());
+
+/** One event in the journal; a failure there never fails the call. */
+function note(session: string, player: string | null, kind: Kind, data: Record<string, unknown>, now: number): void {
+	if (!journal) return;
+	try {
+		journal.add({ at: now, session, player, kind, data });
+	} catch (e) {
+		console.error('rated journal', e instanceof Error ? e.message : e);
+	}
+}
+
+/** Each player's last score report of a match, from the journal. */
+function scoresOf(session: string): Map<string, Score> {
+	try {
+		return journal?.scores(session) ?? new Map();
+	} catch (e) {
+		console.error('rated journal', e instanceof Error ? e.message : e);
+		return new Map();
+	}
+}
 
 const ISSUER = 'https://player-auth.services.api.unity.com';
 const JWKS = createRemoteJWKSet(new URL(ISSUER + '/.well-known/jwks.json'));
@@ -181,14 +216,19 @@ interface Row {
 
 const ms = (t: string | null): number | null => (t ? Date.parse(t) : null);
 
-function matchOf(r: Row): Match {
+/** The match as the rules read it: its row, and each side's last score report from the journal. */
+function matchOf(r: Row, scores = scoresOf(r.session)): Match {
 	const one: Side = {
 		player: r.one_player, tally: r.one_tally, theirs: r.one_theirs, word: r.one_word, wordAt: ms(r.one_word_at), how: r.one_how,
+		score: scores.get(r.one_player) ?? null,
 	};
 	const two: Side | null = r.two_player && r.two_tally
-		? { player: r.two_player, tally: r.two_tally, theirs: r.two_theirs ?? 0, word: r.two_word, wordAt: ms(r.two_word_at), how: r.two_how }
+		? {
+			player: r.two_player, tally: r.two_tally, theirs: r.two_theirs ?? 0, word: r.two_word, wordAt: ms(r.two_word_at), how: r.two_how,
+			score: scores.get(r.two_player) ?? null,
+		}
 		: null;
-	return { startedAt: Date.parse(r.started_at), one, two, other: r.other };
+	return { startedAt: Date.parse(r.started_at), one, two, other: r.other, target: TARGET[r.mode] };
 }
 
 const readMatch = async (session: string): Promise<Row | undefined> =>
@@ -202,8 +242,9 @@ async function rule(session: string, now: number): Promise<boolean> {
 		if (!r) return false;
 		if (r.ruled_at) return true;
 		const m = matchOf(r);
-		const winner = ruling(m, now);
-		if (winner === undefined) return false;
+		const decided = decide(m, now);
+		if (decided === undefined) return false;
+		const winner = decided.winner;
 		const players = m.two ? [m.one.player, m.two.player] : [m.one.player];
 		const kept = must(await db.from('ratings').select('player, rating, games, wins, losses, best').eq('mode', r.mode)
 			.in('player', players), 'ratings') as (Tally & { player: string })[];
@@ -212,14 +253,27 @@ async function rule(session: string, now: number): Promise<boolean> {
 		const rows = (winner !== null && m.two ? results(m, winner, held, firsts) : seeds(m, held, firsts)).map(({ player, tally }) => ({
 			player, ...tally, nick: player === r.one_player ? r.one_nick : r.two_nick, from_games: held.get(player)?.games ?? null,
 		}));
+		const left = abandoner(m, winner);
 		const said = must(await db.rpc('rated_apply', {
 			p_session: session, p_winner: winner, p_at: new Date(now).toISOString(),
-			p_words: { one: r.one_word, two: r.two_word, one_player: r.one_player, two_player: r.two_player }, p_rows: rows, p_abandon: abandoner(m, winner),
+			p_words: { one: r.one_word, two: r.two_word, one_player: r.one_player, two_player: r.two_player }, p_rows: rows, p_abandon: left,
 		}), 'apply') as string;
 		if (said === 'retry') continue;
 		if (said === 'ruled') {
-			// Counted for nobody, and against both in rated_disputes, which the fair-play pass reads (Raphaël's B3, 16/12).
-			if (disputed(m)) console.warn('rated-match dispute', session);
+			// Counted for nobody, and against both in rated_disputes, which the fair-play pass reads (Raphaël's B3, 16/12): the
+			// flag ratedMatch.ts computes, so the view never has to follow its rules in SQL. A failed write leaves it null, and
+			// the view then reads the match by the rules of before.
+			const flagged = disputed(m);
+			if (flagged) console.warn('rated-match dispute', session);
+			const mark = await db.from('rated_matches').update({ disputed: flagged }).eq('session', session);
+			if (mark.error) console.error('rated-match dispute flag', mark.error.message);
+			// The abandon is the event's player, so the journal's deserters read it (journal.ts deserters). The winner as a side,
+			// never an id: forget() finds a player by their id.
+			const agreed = agreedScore(m);
+			note(session, left, 'ruling', {
+				winner: winner === null ? null : winner === r.one_player ? 'one' : 'two', by: decided.by, abandon: left !== null,
+				disputed: flagged, scoresDiffer: scoresDiffer(m), score: agreed && { end: agreed.end, one: agreed.one, two: agreed.two },
+			}, now);
 			const held = new Set([...kept.map((k) => k.player), ...rows.map((x) => x.player)]);
 			await again(r.mode, againLines(m, held).map((a) => ({ ...a, nick: a.player === r.one_player ? r.one_nick : r.two_nick })), now);
 			for (const { player } of rows) {
@@ -277,16 +331,25 @@ async function writeAgain(e: { player: string; mode: Mode; rating: number | null
 		.eq('player', e.player).eq('mode', e.mode), 'again retry');
 }
 
-/** The matches due, oldest first: a word alone ten minutes old, or a day without any word. Only those, so matches still
- *  played or still waiting for a word never hold the sweep's places. Then the ranking lines Unity did not take. */
+/** The matches due, oldest first: a word alone two minutes old (ruling() then says whether its wait is over), an agreed
+ *  score with no word half an hour old (from the journal), or a day without any word. Only those, so matches still played or
+ *  still waiting for a word never hold the sweep's places. Then the ranking lines Unity did not take, and the journal's
+ *  events past 72 hours. */
 async function sweep(now: number, erase = ERASE_PER_CALL): Promise<number> {
 	if (now - swept < SWEEP_MS) return 0;
 	swept = now;
-	const alone = new Date(now - ALONE_MS).toISOString(), stale = new Date(now - STALE_MS).toISOString();
+	const alone = new Date(now - CLEAR_MS).toISOString(), stale = new Date(now - STALE_MS).toISOString();
 	const due = must(await db.from('rated_matches').select('session').is('ruled_at', null)
 		.or(`one_word_at.lt."${alone}",two_word_at.lt."${alone}",and(started_at.lt."${stale}",one_word_at.is.null,two_word_at.is.null)`)
 		.order('started_at').limit(20), 'sweep') as { session: string }[];
-	for (const { session } of due) {
+	let silent: string[] = [];
+	try {
+		silent = journal?.silent(now - BOTH_SILENT_MS, 20) ?? [];
+		journal?.purge(now);
+	} catch (e) {
+		console.error('rated journal', e instanceof Error ? e.message : e);
+	}
+	for (const session of new Set([...due.map((d) => d.session), ...silent])) {
 		try {
 			await rule(session, now);
 		} catch (e) {
@@ -377,7 +440,10 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 			const ins = await db.from('rated_matches').insert({
 				session: b.session, mode: b.mode, one_player: player, other: b.other, one_tally: tally, one_theirs: theirs, one_nick: nick,
 			});
-			if (!ins.error) return json({ ok: true });
+			if (!ins.error) {
+				note(b.session, player, 'start', { mode: b.mode, side: 'one', ...factsOf(b) }, Date.now());
+				return json({ ok: true });
+			}
 			continue; // the other phone's start came in between
 		}
 		if (r.one_player === player || r.two_player === player) return json({ ok: true });
@@ -386,6 +452,7 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 		if (r.two_player || r.other !== player || b.other !== r.one_player || r.mode !== b.mode) throw new Refused('not this match', 409);
 		must(await db.from('rated_matches').update({ two_player: player, two_tally: tally, two_theirs: theirs, two_nick: nick })
 			.eq('session', b.session).is('two_player', null), 'second start');
+		note(b.session, player, 'start', { mode: b.mode, side: 'two', ...factsOf(b) }, Date.now());
 		return json({ ok: true });
 	}
 	throw new Refused('busy', 409);
@@ -393,6 +460,8 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 
 async function end(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
 	if (!isSession(b.session) || !isWord(b.word) || (b.how !== undefined && !isHow(b.how))) throw new Refused('bad end');
+	// The score it last saw, when it says one: kept as a report, never a reason to refuse the word.
+	const told = b.ends === undefined ? null : parseScore(b, 'ends');
 	const r = await readMatch(b.session);
 	if (!r && await seen(b.session)) return json({ ok: true, ruled: true });
 	// 410, not 404: the phone keeps a report while the address itself answers 404 (the function not installed yet).
@@ -400,8 +469,14 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	const one = r.one_player === player;
 	if (!one && r.two_player !== player) throw new Refused('not this match', 409);
 	const at = new Date(now).toISOString();
+	// Its score first, read on the match before this word: once the word is in, the match may be due and take no score.
+	if (told) keepScore(r, player, told, now);
+	const first = (one ? r.one_word : r.two_word) === null;
+	note(b.session, player, 'end', {
+		word: b.word, how: b.how ?? null, ...factsOf(b), ...(first ? {} : { again: true }), ...(r.ruled_at ? { late: true } : {}),
+	}, now);
 	// The first word stands: a phone sending its end again changes nothing.
-	if ((one ? r.one_word : r.two_word) === null) {
+	if (first) {
 		const column = one ? 'one_word' : 'two_word';
 		must(await db.from('rated_matches').update({ [column]: b.word, [column + '_at']: at, [one ? 'one_how' : 'two_how']: b.how ?? null })
 			.eq('session', b.session)
@@ -418,6 +493,29 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	if (r.ruled_at) await again(r.mode, [{ player, rating: null, nick: one ? r.one_nick : r.two_nick }], now);
 	// Ruled on the match read again: the other phone's word may have come in since this one read it.
 	return json({ ok: true, ruled: await rule(b.session, now) });
+}
+
+/** A side's report of an end, kept when it is of a later end than the one kept: one end's report never changes, and an
+ *  older one coming late never replaces a newer. Once the match is ruled or due it is only noted, as « score late »: a pass
+ *  may have ruled it on what was said before, and the ruling must not change with what came after (ratedMatch.ts
+ *  aloneFirst, bySilence). */
+function keepScore(r: Row, player: string, s: { end: number; me: number; them: number }, now: number): void {
+	const scores = scoresOf(r.session);
+	const kept = scores.get(player);
+	if (kept && kept.end >= s.end) return;
+	const late = r.ruled_at !== null || ruling(matchOf(r, scores), now) !== undefined;
+	note(r.session, player, late ? 'score late' : 'score', { end: s.end, me: s.me, them: s.them }, now);
+}
+
+/** After each end, this phone's score: kept for the rulings (ratedMatch.ts agreedScore). A match ruled, unknown or not this
+ *  player's answers ok all the same: the phone sends it and forgets it. */
+async function score(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
+	const s = parseScore(b);
+	if (!isSession(b.session) || !s) throw new Refused('bad score');
+	const r = await readMatch(b.session);
+	if (!r || (r.one_player !== player && r.two_player !== player)) return json({ ok: true });
+	keepScore(r, player, s, now);
+	return json({ ok: true });
 }
 
 /** Each player's tally at their first start in `mode`, the oldest match kept: where a player the server keeps nothing of
@@ -447,6 +545,11 @@ async function forget(player: string): Promise<Response> {
 	// Filed first: its hash keeps every write of the player out from now on, and the sweep finishes the deletion.
 	must(await db.rpc('account_erase_ask', { p_player: player, p_delay_s: ERASE_DELAY_S }), 'erase ask');
 	const said = must(await db.rpc('rated_forget', { p_player: player }), 'forget') as { modes: Mode[]; matches: number };
+	try {
+		journal?.forget(player);
+	} catch (e) {
+		console.error('rated journal', e instanceof Error ? e.message : e);
+	}
 	const boards = said.modes.map((m) => BOARDS[m]);
 	if (boards.length > 0) boards.push(LAST_BOARD);
 	let hidden = true;
@@ -484,8 +587,9 @@ async function owedTo(player: string): Promise<{ session: string; coins: number;
 
 async function claim(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
 	if (!isSession(b.session)) throw new Refused('bad claim');
-	must(await db.from('rated_matches').update({ comp_claimed_at: new Date(now).toISOString() }).eq('session', b.session)
-		.eq('comp_to', player).is('comp_claimed_at', null), 'claim');
+	const claimed = must(await db.from('rated_matches').update({ comp_claimed_at: new Date(now).toISOString() }).eq('session', b.session)
+		.eq('comp_to', player).is('comp_claimed_at', null).select('session'), 'claim') as unknown[];
+	if (claimed.length > 0) note(b.session, player, 'claim', {}, now);
 	return json({ ok: true });
 }
 
@@ -540,6 +644,8 @@ Deno.serve(async (req) => {
 				return await start(player, body);
 			case 'end':
 				return await end(player, body, now);
+			case 'score':
+				return await score(player, body, now);
 			case 'mine':
 				return await mine(player, body, now);
 			case 'claim':

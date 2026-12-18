@@ -4516,3 +4516,16 @@
 - 13:59 : migration 20261217170000 (vue rated_disputes : un côté « gone » ou « cut » ne compte plus) ; test qui échoue
   sur l'ancienne vue (5 litiges chacun) et passe sur la nouvelle (2) ; rated_apply, fair-play, uncap verts sur Postgres
   neuf
+
+## 2026-12-18 — Pétanque Game : rated-match, mot seul et scores par mène (session PetanqueGame)
+- Statut : en cours (2026-12-18T16:31+01:00). Demande de l'utilisateur : Raphaël (via le Producer) : un mot seul et
+  l'autre muet donnent la partie à celui qui a parlé ; scores envoyés après chaque mène
+- Réservations actives : `supabase/functions/rated-match/`, `supabase/functions/_shared/ratedMatch*.ts`,
+  `supabase/migrations/20261218170000_rated_scores.sql`, `supabase/tests/rated_scores_test.sql` (branche hetzner-c,
+  worktree).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 17:21 : Journal des parties classées (SQLite sur /data, 72 h) : les scores par mène y vivent, plus dans Supabase ; la
+  migration 20261218170000 réduite à « unsure », « disputed » et le balayage toutes les 2 min ; journal.ts pour lire
+  une partie. Deno 147 tests OK, tests SQL rated OK sur base neuve, serveur local 204/405/401/413/403 et fichier créé.
+- 17:21 : commité sur la branche hetzner-c (rien ne se déploie) : mes 8 fichiers et cette section seulement ; le
+  déploiement attend la phrase de Raphaël. Statut : terminé. Réservations libérées.
