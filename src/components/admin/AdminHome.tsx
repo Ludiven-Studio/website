@@ -1,7 +1,8 @@
 // /admin/: one tile per admin page. Once signed in, the tiles show each page's key figure: the visitors from
 // stats-admin with the in-app sales of the last 7 days, the month's revenue in euros (ads and in-app purchases, the
 // same count as /admin/revenus/), what waits on the studio board, the stores' ratings, and the house ads from the
-// catalogue online.
+// catalogue online. Two or three short lines under each figure, the rest folded under « Détails » (Raphaël,
+// 18-12-2026: « les infos importantes condensées et un bouton détails si on veut plus d'infos »).
 // « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible tab, keep their figures while they do, and badge what moved.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
@@ -10,8 +11,8 @@ import { STATS_LOCAL, StatsError, appStore, board, campaigns, live, overview, pl
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
-import { homeIncome, revenueTile, weekLine, type HomeMoney } from '../../lib/homeRevenue';
-import { LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines, type Track } from '../../lib/adminHome';
+import { homeIncome, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
+import { LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import type { Live, Overview } from '../../lib/statsAdmin';
@@ -20,21 +21,25 @@ import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs
 import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
 import { AppName, Fresh, Help } from './AdminParts';
-import { projectHref, projectKey, topProjects, type TopBy } from '../../lib/adminProject';
+import { shownAppName } from '../../lib/appColors';
+import { projectHref, projectKey, topProjects, type TopBy, type TopRow as Ranked } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
 const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 // The studio's apps in the order of their colours.
-const APPS = ['Pétanque Game', "Dragon's Gems", 'Pétanque Meet', 'Nino Rush', 'Pétanque Scan'];
+const APPS = ['Pétanque Game', 'Dragon Gems', 'Pétanque Meet', 'Nino Rush', 'Pétanque Scan'];
 // With « presence »: « lobby », Pétanque Game 1.0.26 on counts in Unity's sessions and no longer beats app-presence.
 const LOBBY = (pgVersion as { presence?: string }).presence === 'lobby' ? ['Pétanque Game'] : [];
 
 const PLAY_INTERNAL = TEST_APPS.filter((a) => a.playInternal);
 
-interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; fresh?: ReactNode; top?: boolean; links?: { label: string; href: string }[] }
+/** `lines`: two or three short ones under the figure; `more`: the rest, folded under « Détails ». */
+interface Tile { href: string; title: string; text: string; figure?: ReactNode; delta?: string; up?: boolean; lines?: (string | undefined)[]; more?: (string | undefined)[]; fresh?: ReactNode; top?: boolean; links?: { label: string; href: string }[] }
 type Build = { name: string; version: string; date: Date | null };
 type Money = HomeMoney & { why: string };
 const TICK_MS = 60_000;
+// The Projets tile's ranks shown; the others are under « Détails ».
+const TOP_SHOWN = 3;
 /** Why the purchases did not come: the stats not set up, the function not redeployed, or no answer. */
 export function whyMissing(e: unknown): string {
 	if (e instanceof StatsError && e.status === 503) return 'statistiques non branchées';
@@ -48,6 +53,7 @@ export default function AdminHome() {
 	// undefined until the db action answers: no line rather than a false « pas lue ».
 	const [dbSize, setDbSize] = useState<DbFigures['size'] | undefined>(undefined);
 	const [waitList, setWaitList] = useState<string[]>([]);
+	const [waitMore, setWaitMore] = useState<string[]>([]);
 	const [builds, setBuilds] = useState<Build[]>([]);
 	const [moved, setMoved] = useState<Track>(NO_TRACK);
 	const lastAt = useRef(0);
@@ -117,7 +123,8 @@ export default function AdminHome() {
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);
 				setWaits(n);
-				setWaitList(waitLines(b));
+				setWaitList(waitLines(b, 1));
+				setWaitMore(waitLines(b, Infinity).slice(1));
 				note('waits', n);
 			}).catch(() => undefined);
 			// The testers' manifests the /tests/ page reads: public, one small file per app.
@@ -167,7 +174,7 @@ export default function AdminHome() {
 	}, [signedIn]);
 
 	const counted = money ? homeIncome(money) : null;
-	const month = counted ? revenueTile(counted) : { lines: [] };
+	const month = counted ? revenueTile(counted) : { lines: [], more: [] };
 	const stats = ov ? totals(ov) : null;
 	const tests = testLines(builds);
 	const stars = rated ? reviewTile(rated, new Date()) : null;
@@ -182,45 +189,53 @@ export default function AdminHome() {
 		{
 			href: '/admin/stats/', title: 'En ce moment', text: 'Les personnes dans chaque appli, à la minute.',
 			figure: present ? int.format(present.total) : undefined,
-			lines: present ? [`personne${present.total > 1 ? 's' : ''} en ce moment`, ...present.lines] : [liveError ?? undefined],
+			lines: present && now ? [`personne${present.total > 1 ? 's' : ''} en ce moment`, ...liveShort(now, LOBBY)] : [liveError ?? undefined],
+			more: present?.lines,
 		},
 		{ href: '/admin/projet/', title: 'Projets', text: 'Chaque projet sur une page : versions, base de données, statistiques, revenus et avis.', top: true },
 		{
 			href: '/admin/stats/', title: 'Statistiques', text: 'Visiteurs, achats, connexions et pubs maison, appli par appli.',
 			figure: stats ? int.format(stats.visitors7) : undefined, ...badge('visitors'),
 			lines: [
-				stats ? `visiteurs des 7 derniers jours · ${stats.apps} applis` : statsError ?? undefined,
+				...(ov ? statsShort(ov) : [statsError ?? undefined]),
 				ov?.pending?.length ? `encore en lecture : ${ov.pending.map((p) => p.name).join(', ')}` : undefined,
-				...(ov ? statsLines(ov) : []),
-				counted && money ? weekLine(counted, money.why) : undefined,
-				dbSize === undefined ? undefined : dbSizeLine(dbSize),
+				counted && money ? weekShort(counted, money.why) : undefined,
+				// A base nearly full shows on the tile itself.
+				dbSize?.warn ? dbSizeLine(dbSize) : undefined,
 			],
-			fresh: ov && <Fresh at={ov.generatedAt} source="overview" />,
+			more: [
+				ov ? trendLine(ov) ?? undefined : undefined,
+				stats ? `${stats.apps} applis comptées` : undefined,
+				counted && money ? weekLine(counted, money.why) : undefined,
+				dbSize === undefined || dbSize?.warn ? undefined : dbSizeLine(dbSize),
+			],
+			fresh: ov && <Fresh at={ov.generatedAt} source="overview" brief />,
 		},
 		{
 			href: '/admin/revenus/', title: 'Revenus', text: 'La publicité et les achats intégrés, en euros.',
-			figure: month.figure, ...(counted ? badge(`revenue:${counted.monthStart}`, '€') : {}), lines: month.lines,
-			fresh: money?.money && <Fresh at={money.money.generatedAt} source="revenue" label="Pubs relevées" />,
+			figure: month.figure, ...(counted ? badge(`revenue:${counted.monthStart}`, '€') : {}), lines: month.lines, more: month.more,
+			fresh: money?.money && <Fresh at={money.money.generatedAt} source="revenue" brief />,
 		},
 		{
 			href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.',
-			figure: ad?.figure, ...badge('taps'), lines: ad?.lines ?? [],
-			fresh: ad && <Fresh at={adAt} source="campaigns" />,
+			figure: ad?.figure, ...badge('taps'), lines: ad?.lines ?? [], more: ad?.more,
+			fresh: ad && <Fresh at={adAt} source="campaigns" brief />,
 		},
 		{
 			href: '/admin/versions/', title: 'Versions', text: 'Chaque appli sur les stores, chez les testeurs et sur main.',
 			figure: waits === null ? undefined : <span className={waits ? 'ak-warn-text' : undefined}>{waits}</span>, ...badge('waits'),
 			lines: [waits === null ? undefined : waits ? `chose${waits > 1 ? 's' : ''} t'attend${waits > 1 ? 'ent' : ''}` : "rien ne t'attend", ...waitList],
+			more: waitMore,
 		},
 		{
 			href: '/admin/avis/', title: 'Avis', text: 'Les notes et les avis des stores, appli par appli.',
 			figure: stars?.figure, ...badge('reviews'), lines: stars?.lines ?? [],
-			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" />,
+			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" brief />,
 		},
 		{
 			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées à l'ouverture de l'admin, toutes les 8 h au plus.",
 			figure: charts?.figure, lines: charts?.lines ?? [],
-			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" />,
+			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" brief />,
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.',
@@ -229,7 +244,7 @@ export default function AdminHome() {
 		},
 		{
 			href: '/tests/', title: 'Versions de test', text: 'Les APK de test des applis et les prototypes, au même endroit.', lines: tests.length ? ['Les plus récentes :', ...tests] : [],
-			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${a.name}`, href: a.playInternal! })),
+			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${shownAppName(a.name)}`, href: a.playInternal! })),
 		},
 	];
 
@@ -261,46 +276,41 @@ export default function AdminHome() {
 											<button key={by} type="button" aria-pressed={topBy === by} onClick={() => setTopBy(by)}>{by === 'visitors' ? 'Visiteurs' : 'Revenus'}</button>
 										))}
 									</span>
-									<ol>
-										{top.map((r) => (
-											<li key={r.key}>
-												<a href={projectHref(r.key)}><AppName name={r.name} of={r.key} /></a>
-												<small title="Visiteurs sur 7 jours · revenus nets sur 30 jours">
-													{[
-														r.visitors !== null && <span key="v" className={topBy === 'visitors' ? 'ah-key' : undefined}>{int.format(r.visitors)} visit.</span>,
-														r.revenue !== null && <span key="r" className={topBy === 'revenue' ? 'ah-key' : undefined}>{eur.format(r.revenue)}</span>,
-													].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}
-												</small>
-											</li>
-										))}
-									</ol>
+									<ol>{top.slice(0, TOP_SHOWN).map((r) => <TopRow key={r.key} r={r} by={topBy} />)}</ol>
 								</>
 							)}
 							<a className="ah-all" href={t.href}>{top.length ? 'Tous les projets' : t.text}</a>
+							{top.length > TOP_SHOWN && (
+								<More>
+									<ol start={TOP_SHOWN + 1}>{top.slice(TOP_SHOWN).map((r) => <TopRow key={r.key} r={r} by={topBy} />)}</ol>
+								</More>
+							)}
 						</div>
 					</li>
 				) : t.links?.length ? (
 					<li key={t.title}>
 						<div className="ak-tile ah-tile ah-links">
 							<a className="ah-head" href={t.href}>{t.title}</a>
-							<em>{t.text}</em>
-							{t.lines?.filter(Boolean).map((l) => <small key={l}>{l}</small>)}
-							{t.links.map((l) => <a key={l.href} className="ah-all" href={l.href} rel="noopener">{l.label}</a>)}
+							{t.lines?.length ? t.lines.filter(Boolean).map((l) => <small key={l}>{l}</small>) : <em>{t.text}</em>}
+							<More>{t.links.map((l) => <a key={l.href} className="ah-all" href={l.href} rel="noopener">{l.label}</a>)}</More>
 						</div>
 					</li>
 				) : (
 					<li key={t.title}>
-						<a className="ak-tile ah-tile" href={t.href}>
-							<span>{t.title}</span>
-							{t.figure !== undefined ? (
-								<span className="ah-figure">
-									<strong>{t.figure}</strong>
-									{t.delta && <b className={`ah-delta${t.up ? ' ah-delta--up' : ''}`} title="Écart avec la lecture d'avant">{t.delta}</b>}
-								</span>
-							) : <em>{t.text}</em>}
-							{t.lines?.filter(Boolean).map((l) => <small key={l}>{l}</small>)}
-							{t.fresh}
-						</a>
+						<div className="ak-tile ah-tile">
+							<a className="ah-main" href={t.href}>
+								<span>{t.title}</span>
+								{t.figure !== undefined ? (
+									<span className={`ah-figure${typeof t.figure === 'string' && t.figure.length > 7 ? ' ah-figure--long' : ''}`}>
+										<strong>{t.figure}</strong>
+										{t.delta && <b className={`ah-delta${t.up ? ' ah-delta--up' : ''}`} title="Écart avec la lecture d'avant">{t.delta}</b>}
+									</span>
+								) : <em>{t.text}</em>}
+								{t.lines?.filter(Boolean).map((l) => <small key={l}>{l}</small>)}
+								{t.fresh}
+							</a>
+							{!!t.more?.some(Boolean) && <More>{t.more.filter(Boolean).map((l) => <small key={l}>{l}</small>)}</More>}
+						</div>
 					</li>
 				))}
 			</ul>
@@ -316,5 +326,30 @@ export default function AdminHome() {
 				{APPS.map((a) => <a key={a} href={projectHref(projectKey(a) ?? '')}><AppName name={a} /></a>)}
 			</p>
 		</div>
+	);
+}
+
+/** One project of the Projets tile: its name, then its visitors and revenue, the one it is ranked by in bold. */
+function TopRow({ r, by }: { r: Ranked; by: TopBy }) {
+	return (
+		<li>
+			<a href={projectHref(r.key)}><AppName name={r.name} of={r.key} /></a>
+			<small title="Visiteurs sur 7 jours · revenus nets sur 30 jours">
+				{[
+					r.visitors !== null && <span key="v" className={by === 'visitors' ? 'ah-key' : undefined}>{int.format(r.visitors)} visit.</span>,
+					r.revenue !== null && <span key="r" className={by === 'revenue' ? 'ah-key' : undefined}>{eur.format(r.revenue)}</span>,
+				].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]))}
+			</small>
+		</li>
+	);
+}
+
+/** A tile's « Détails », folded until tapped, outside the tile's link. */
+function More({ children }: { children: ReactNode }) {
+	return (
+		<details className="ah-more">
+			<summary>Détails</summary>
+			<div>{children}</div>
+		</details>
 	);
 }

@@ -9,6 +9,7 @@ import { usageLine } from '../../lib/versionShares';
 import { ratingOf, starLabel } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Pill, Tile, appStyle, type Tone } from './AdminParts';
+import { shownAppName } from '../../lib/appColors';
 import { liveVersion, readVersionJson, versionFile, versionGaps, type VersionJson } from '../../lib/versionBoard';
 
 /** An app's version.json: read, unreadable, or on its way. */
@@ -84,7 +85,7 @@ function boardMessage(e: unknown): string {
 	return statsMessage(e);
 }
 
-export function AppCard({ app, now, rated, title = app.name, vj, usage }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj; usage?: string | null }) {
+export function AppCard({ app, now, rated, title = shownAppName(app.name), vj, usage }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj; usage?: string | null }) {
 	const stale = !!app.updatedAt && now - Date.parse(app.updatedAt) > STALE_HOURS * HOUR;
 	return (
 		<article className="pa-card ak-appcard" id={`app-${app.app}`} style={appStyle(app.name, app.app)}>

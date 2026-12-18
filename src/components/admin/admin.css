@@ -18,11 +18,24 @@
 /* /admin/: one tile per page, its key figure large. */
 .ah-tiles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 .ah-tiles li { display: grid; }
-.ah-tile { color: var(--sc-ink); text-decoration: none; min-height: 7.5rem; transition: box-shadow 0.15s; }
-.ak-tile.ah-tile > span { font-weight: 700; font-size: var(--text-base); color: var(--sc-ink); }
+/* A column, so each tile's « Détails » sits at its bottom, level across a row. */
+.ak-tile.ah-tile { display: flex; flex-direction: column; color: var(--sc-ink); text-decoration: none; min-height: 7.5rem; transition: box-shadow 0.15s; }
+.ak-tile.ah-tile > span, .ah-main > span:first-child { font-weight: 700; font-size: var(--text-base); color: var(--sc-ink); }
 .ah-tile em { font-style: normal; font-size: var(--text-sm); color: var(--sc-muted); }
-a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent); outline: none; }
+/* The tile's link covers its title, figure and short lines; « Détails » stays outside it. */
+.ah-main { display: grid; gap: 0.2rem; align-content: start; color: inherit; text-decoration: none; }
+.ah-main:focus-visible { outline: none; }
+.ah-tile:has(> .ah-main:hover), .ah-tile:has(> .ah-main:focus-visible) { box-shadow: 0 0 0 2px var(--sc-accent); }
 .ah-figure { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.4rem; }
+/* « ≈ 64,89 € » no longer runs into the next tile on a 6-column row. */
+.ak-tile .ah-figure--long strong { font-size: var(--text-xl); }
+.ah-more { margin-top: auto; padding-top: 0.3rem; font-size: var(--text-sm); }
+.ah-more summary { list-style: none; cursor: pointer; color: var(--sc-link); min-height: 1.75rem; display: inline-flex; align-items: center; gap: 0.3rem; }
+.ah-more summary::-webkit-details-marker { display: none; }
+.ah-more summary::after { content: '›'; display: inline-block; font-size: 1.1em; line-height: 1; transition: transform 0.15s; }
+.ah-more[open] summary::after { transform: rotate(90deg); }
+.ah-more summary:focus-visible { outline: 2px solid var(--sc-accent); outline-offset: 2px; border-radius: 0.3rem; }
+.ah-more > div { display: grid; gap: 0.2rem; padding-top: 0.1rem; }
 /* The change since the reading before: up in a calm accent tint, down neutral; the ink stays a text colour. */
 .ah-delta { font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0.05rem 0.45rem; border-radius: 999px; color: var(--sc-muted); background: color-mix(in srgb, var(--sc-muted) 14%, transparent); }
 .ah-delta--up { color: var(--sc-ink); background: color-mix(in srgb, var(--sc-accent) 18%, transparent); }
@@ -88,7 +101,13 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-grow:hover, .ak-grow:focus-visible, .ak-days:hover .ak-grow { opacity: 1; color: inherit; }
 .ak-days rect[fill="transparent"]:hover { fill: var(--sc-surface-2); }
 .ak-base { stroke: var(--sc-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ak-days g { cursor: pointer; }
+.ak-days g.is-pick rect[fill="transparent"] { fill: var(--sc-surface-2); }
+.ak-pick { margin: 0; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.ak-pick i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; margin-right: 0.25rem; vertical-align: baseline; }
 .ak-days figcaption { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.75rem; color: var(--sc-muted); }
+/* A date never breaks; the legend between them wraps instead. */
+.ak-days figcaption > span:not(.ak-legend) { white-space: nowrap; }
 .ak-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; justify-content: center; }
 .ak-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
 .ak-legend i, .ak-app i, .ak-appcard h2 i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--app, currentColor); flex: none; }
@@ -128,7 +147,7 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 .ak-appcard h2 { display: flex; align-items: center; gap: 0.5rem; }
 .ak-appcard h2 i { width: 0.75rem; height: 0.75rem; }
 .ak-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.ak-nums div { display: grid; gap: 0.1rem; }
+.ak-nums div { display: grid; gap: 0.1rem; align-content: start; }
 .ak-nums strong { font-size: var(--text-xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ak-nums span { font-size: var(--text-sm); color: var(--sc-muted); }
 .ak-nums small { font-size: 0.75rem; color: var(--sc-muted); }
@@ -193,6 +212,8 @@ a.ah-tile:hover, a.ah-tile:focus-visible { box-shadow: 0 0 0 2px var(--sc-accent
 	.ak-split { grid-template-columns: minmax(0, 1fr); }
 	.ak-bars li { grid-template-columns: minmax(4rem, 7rem) minmax(0, 1fr) 4rem; }
 	.ak-nums strong { font-size: var(--text-lg); }
+	/* « 113,96 $US » never wraps: three columns ran it into the next one. */
+	.ak-appcard .ak-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.75rem; }
 	.ak-wide { display: none; }
 	.ak-rows div { grid-template-columns: 6.5rem minmax(0, 1fr); }
 	.ak-waits li { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -694,6 +694,27 @@ describe('the stats-admin function', () => {
 	});
 });
 
+describe('the token look before auth', () => {
+	const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+	const jwt = (claims: unknown) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}.c2ln`;
+	const now = Date.UTC(2026, 11, 8);
+	const later = now / 1000 + 3600;
+
+	it("sends only the admin's live token on to Supabase", () => {
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), 'raph', now)).toBe('check');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: now / 1000 - 1 }), 'raph', now)).toBe('expired');
+		expect(adminJwtLook(jwt({ sub: 'raph' }), 'raph', now)).toBe('expired');
+	});
+
+	it('refuses strangers and garbage without a network call', () => {
+		for (const bad of ['', 'abc', 'a.b', 'a.b.c.d', 'a.$$$.c', `x.${b64('not json')}x.y`, jwt({ sub: 'eve', exp: later }), jwt(null), jwt([1])])
+			expect(adminJwtLook(bad, 'raph', now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), '', now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), undefined, now)).toBe('other');
+		expect(adminJwtLook(null, 'raph', now)).toBe('other');
+	});
+});
+
 describe('the board action', () => {
 	const ROWS = [
 		{ app: 'scan', data: { name: 'Pétanque Scan', order: 2, play_prod: '1.2.15 (102015)', ios: '1.2.15', waits: ['Build iOS 1.2.16'] }, updated_at: '2026-11-22T10:00:00Z' },
@@ -787,6 +808,23 @@ describe('the revenue action', () => {
 		expect(readRevenueRow('nope')).toBeNull();
 	});
 
+	it('takes the first network field that is not blank (17-12-2026)', () => {
+		expect(readRevenueRow({ date: '2026-12-17', appName: 'Nino Rush', networkName: '', adNetwork: 'unityAds', revenue: 2 })?.network).toBe('unityAds');
+		expect(readRevenueRow({ date: '2026-12-17', appName: 'Nino Rush', networkName: '  ', network: 'AdMob', revenue: 2 })?.network).toBe('AdMob');
+		expect(readRevenueRow({ date: '2026-12-17', appName: 'Nino Rush', networkName: '', revenue: 2 })?.network).toBe('');
+	});
+
+	it('makes no app card from rows read only for the kept history (17-12-2026)', () => {
+		const now = new Date('2026-12-17T10:00:00Z');
+		const rows = [
+			{ date: '2026-11-02', appName: 'Old App', networkName: 'unityAds', revenue: 4 },
+			{ date: '2026-12-16', appName: 'Nino Rush', networkName: 'unityAds', revenue: 1 },
+		];
+		const r = revenueSummary(rows, now);
+		expect(r.apps.map((a) => a.name)).toEqual(['Nino Rush']);
+		expect(r.total.networks).toEqual([{ network: 'unityAds', name: 'Unity Ads', month: 1, last30: 1 }]);
+	});
+
 	it('sums each app over its platforms, this month and the last 30 days, day by day', () => {
 		const r = revenueSummary(REV_ROWS, NOW);
 		expect([r.from, r.to, r.monthStart, r.currency]).toEqual(['2026-10-22', '2026-11-20', '2026-11-01', 'USD']);
@@ -795,7 +833,8 @@ describe('the revenue action', () => {
 		const [dg, pg] = r.apps;
 		expect([dg.name, dg.month, dg.last30, dg.impressions30]).toEqual(['Dragon Gems Swipe', 0, 4, 300]);
 		expect([pg.name, pg.month, pg.last30, pg.keys]).toEqual(['Pétanque Game', 3.75, 3.75, ['k-pg-a', 'k-pg-i']]);
-		expect(pg.platforms).toEqual([{ platform: 'android', month: 3.5 }, { platform: 'ios', month: 0.25 }]);
+		// The platforms stop at yesterday (the 20th is LevelPlay's today, still partial).
+		expect(pg.platforms).toEqual([{ platform: 'android', month: 2 }]);
 		expect(pg.days.find((d) => d.date === '2026-11-20')?.revenue).toBe(1.75);
 		expect(dg.days[0]).toEqual({ date: '2026-10-22', revenue: 0 });
 		// Rows without a network fall under « ? ».
@@ -834,7 +873,7 @@ describe('the revenue action', () => {
 		];
 		const r = revenueSummary(rows, NOW);
 		expect(r.apps.map((a) => [a.name, a.month])).toEqual([['Pétanque Game', 3], ["Dragon's Gems", 2], ['Dragon Gems Swipe', 0.75]]);
-		expect(r.apps[2].platforms.map((p) => p.platform).sort()).toEqual(['android', 'ios']);
+		expect(revenueSummary(rows, new Date('2026-11-21T12:00:00Z')).apps[2].platforms.map((p) => p.platform).sort()).toEqual(['android', 'ios']);
 	});
 
 	it('keeps apart two apps that only share the part before a colon', () => {
@@ -1020,11 +1059,98 @@ describe('the purchases action', () => {
 		// The report starts 17 Nov (29 days back): 1-16 Nov are the kept days, both platforms under one name.
 		expect(first.older).toHaveLength(16);
 		expect(first.older?.every((d) => d.name === 'Pétanque Game' && d.revenue === 2)).toBe(true);
+		// The rows name no network: the kept days still carry the split, under '?'.
+		expect(first.older?.[0].networks).toEqual({ '?': 2 });
 		expect(first.apps[0].last30).toBe(60);
 		const next = await revenueWithHistory(ENV, fetch, new Date(now.getTime() + DAY), cache, read);
 		expect(asked[1]).toBeUndefined();
 		expect(next.older).toHaveLength(17);
 		expect(next.older?.[0].date).toBe('2026-11-17');
+	});
+
+	it('keeps a kept day when LevelPlay answers with no row for it (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		let empty = false;
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) => {
+			if (empty) return [];
+			const from = since ?? day(at.getTime() - 29 * DAY);
+			return every.filter((r) => r.date >= from && r.date <= day(at.getTime()));
+		};
+		const cache = fakeCache();
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-16T10:00:00Z'), cache, read);
+		// One answer with no row at all: the days it covered keep what was read before.
+		empty = true;
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
+		empty = false;
+		const third = await revenueWithHistory(ENV, fetch, new Date('2026-12-18T10:00:00Z'), cache, read);
+		// 18 Nov left the 30 days on the 18th: it comes from the kept days, as read on the 16th.
+		expect(third.older?.find((d) => d.date === '2026-11-18')?.revenue).toBe(1);
+		expect(third.older).toHaveLength(18);
+	});
+
+	it('takes a kept day back to nothing when a report with other rows has none for it (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		let drop = '';
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) => {
+			const from = since ?? day(at.getTime() - 29 * DAY);
+			return every.filter((r) => r.date >= from && r.date <= day(at.getTime()) && r.date !== drop);
+		};
+		const cache = fakeCache();
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-16T10:00:00Z'), cache, read);
+		// LevelPlay takes back 18 Nov's payment: its rows go, the others stay.
+		drop = '2026-11-18';
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
+		const third = await revenueWithHistory(ENV, fetch, new Date('2026-12-18T10:00:00Z'), cache, read);
+		expect(third.older?.find((d) => d.date === '2026-11-18')).toBeUndefined();
+		expect(third.older).toHaveLength(17);
+	});
+
+	it('never writes back a month the cache could not read, nor claims its days (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) =>
+			every.filter((r) => r.date >= (since ?? day(at.getTime() - 29 * DAY)) && r.date <= day(at.getTime()));
+		const cache = fakeCache();
+		await revenueWithHistory(ENV, fetch, new Date('2026-12-16T10:00:00Z'), cache, read);
+		// November's row cannot be read once: it stays as it was, and the answer does not vouch for the kept days.
+		let down = true;
+		const flaky = { ...cache, get: async (key: string) => (down && key === 'ads-2026-11' ? Promise.reject(new Error('db down')) : cache.get(key)) };
+		const hurt = await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), flaky, read);
+		expect(hurt.historyFrom).toBeUndefined();
+		down = false;
+		const next = await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
+		expect(next.historyFrom).toBe('2026-11-01');
+		expect(next.older?.filter((d) => d.date.startsWith('2026-11'))).toHaveLength(17);
+	});
+
+	it('counts each platform up to yesterday, like the month the page shows (17-12-2026)', () => {
+		const rows = [
+			{ date: '2026-12-16', appName: 'Nino Rush (Android)', platform: 'android', revenue: 3 },
+			{ date: '2026-12-17', appName: 'Nino Rush (iOS)', platform: 'ios', revenue: 2 },
+		];
+		const app = revenueSummary(rows, new Date('2026-12-17T10:00:00Z')).apps[0];
+		expect(app.platforms).toEqual([{ platform: 'android', month: 3 }]);
+		expect(app.month).toBe(5);
+	});
+
+	it('keeps the 1st as a kept day on the 31st, when the report starts on the 1st and the 30 days on the 2nd (17-12-2026)', async () => {
+		const DAY = 86_400_000;
+		const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const every = Array.from({ length: 61 }, (_, i) => day(Date.parse('2026-11-01T00:00:00Z') + i * DAY))
+			.map((date) => ({ date, appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		const read = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) =>
+			every.filter((r) => r.date >= (since ?? '2026-12-01') && r.date <= day(at.getTime()));
+		const last = await revenueWithHistory(ENV, fetch, new Date('2026-12-31T10:00:00Z'), fakeCache(), read);
+		expect(last.total.days[0].date).toBe('2026-12-02');
+		expect(last.older?.[0]).toMatchObject({ date: '2026-12-01', revenue: 1 });
 	});
 
 	it('keeps each past day of purchases, reads the gap from 1 November once, then only the 30 days (16-12-2026)', async () => {

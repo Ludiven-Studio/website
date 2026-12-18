@@ -4,6 +4,7 @@
 // and for Google Play an estimate, the price before tax less Google's commission. Each store's own report is used when
 // it answers; without it, the purchases its apps saw, at the French catalogue price less 20 % VAT then the store's
 // commission (`inAppFrom` says which). The in-app figures are inAppChain's lines, the ones /admin/revenus/ lists.
+import { extraAdDay, settledRevenue } from './adNetworks';
 import { DEFAULT_CUTS, appOf, inAppLines, toEur, type Cuts } from './inAppChain';
 import type { AppStoreSales, PlayOrders, Purchases, Rates, Revenue } from './statsAdmin';
 
@@ -26,14 +27,16 @@ export interface Income {
 	byDay: Record<Source, Map<string, number>>;
 	month: Record<Source, Amount>;
 	last30: Record<Source, Amount>;
-	/** The last 7 of the 30 days, today included. */
+	/** The last 7 of the 30 days, today included; for the ads, the 7 whole days before LevelPlay's today. */
 	last7: Record<Source, Amount>;
 	/** Net over 30 days, largest first. */
 	apps: IncomeApp[];
 	/** Currencies met without a rate: their amounts are left out. */
 	unconverted: string[];
 	/** The ads in their own currency, as LevelPlay gives them. */
-	adsPaid: { currency: string; month: number; last30: number; last7: number } | null;
+	adsPaid: { currency: string; month: number; last30: number; last7: number; today: number } | null;
+	/** LevelPlay's partial today in euros: 0 when nothing came in yet or the dollar has no rate. */
+	adsToday: number;
 	/** Where each store's figures come from: its own report, the purchases its apps saw, or nowhere. */
 	inAppFrom: { play: InAppFrom; appstore: InAppFrom };
 	/** The stores' commissions the in-app net was counted with. */
@@ -55,6 +58,10 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 	for (let t = Date.parse(`${from}T00:00:00Z`); isoDay(t) <= to; t += DAY) days.push(isoDay(t));
 	const in30 = new Set(days);
 	const in7 = new Set(days.slice(-7));
+	// The ads' periods end yesterday (LevelPlay's today is partial): 7 whole days, and 30 with the kept day before.
+	const extra = revenue ? extraAdDay(revenue) : null;
+	const ads30 = new Set([...(extra ? [extra] : []), ...days.slice(0, -1)]);
+	const ads7 = new Set(days.slice(-8, -1));
 	const zero = (): Amount => ({ net: 0, gross: 0 });
 	const sold = inAppLines({ orders, apple, seen, rates, cuts });
 	const out: Income = {
@@ -66,6 +73,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		apps: [],
 		unconverted: [],
 		adsPaid: null,
+		adsToday: 0,
 		inAppFrom: sold.from,
 		cuts,
 	};
@@ -81,15 +89,20 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		const a = apps.get(app.key) ?? { ...app, ads: 0, play: 0, appstore: 0, total: 0, inApp: { month: 0, last30: 0, paid30: 0, days: new Map<string, number>() } };
 		apps.set(app.key, a);
 		const store = source !== 'ads';
+		// LevelPlay's current day fills in hours late: its bar shows, the periods stop at yesterday.
+		if (source === 'ads' && revenue && date === revenue.to) {
+			out.byDay.ads.set(date, (out.byDay.ads.get(date) ?? 0) + n);
+			return;
+		}
 		if (date >= monthStart && date <= to) {
 			out.month[source].net += n;
 			out.month[source].gross += g;
 			if (store) a.inApp.month += n;
 		}
-		if (!in30.has(date)) return;
+		if (!(source === 'ads' ? ads30 : in30).has(date)) return;
 		out.last30[source].net += n;
 		out.last30[source].gross += g;
-		if (in7.has(date)) {
+		if ((source === 'ads' ? ads7 : in7).has(date)) {
 			out.last7[source].net += n;
 			out.last7[source].gross += g;
 		}
@@ -125,9 +138,12 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 	/* The periods' ads from LevelPlay's own totals, as the Publicité block shows them: each app's days are rounded
 	   to the cent, and their sum drifted a few cents from it. The days still draw the bars and the apps. */
 	if (revenue) {
-		const last7 = round(revenue.total.days.filter((d) => in7.has(d.date)).reduce((n, d) => n + d.revenue, 0));
-		out.adsPaid = { currency: revenue.currency, month: revenue.total.month, last30: revenue.total.last30, last7 };
-		for (const [period, usd] of [['month', revenue.total.month], ['last30', revenue.total.last30], ['last7', last7]] as const) {
+		const today = revenue.total.days.find((d) => d.date === revenue.to)?.revenue ?? 0;
+		const last7 = round(revenue.total.days.filter((d) => ads7.has(d.date)).reduce((n, d) => n + d.revenue, 0));
+		const { month, last30 } = settledRevenue(revenue).total;
+		out.adsPaid = { currency: revenue.currency, month, last30, last7, today };
+		out.adsToday = today > 0 ? round(toEur(today, revenue.currency, rates) ?? 0) : 0;
+		for (const [period, usd] of [['month', month], ['last30', last30], ['last7', last7]] as const) {
 			const e = toEur(usd, revenue.currency, rates);
 			if (e !== null) out[period].ads = { net: round(e), gross: round(e) };
 		}
@@ -148,6 +164,22 @@ export interface PeriodLine {
 	paid: string[];
 	/** How net is counted. */
 	net: string;
+	/** The month only, once LevelPlay has a figure for today: the total with that partial day added, and its split. */
+	estimate?: { total: number; split: string };
+}
+
+/** « ≈ 297 € »: an estimate drops its cents from 100 up; below, they still tell (« ≈ 1,91 € », not « ≈ 2 € »). */
+export function approx(n: number, currency = 'EUR'): string {
+	const digits = Math.abs(n) >= 100 ? 0 : 2;
+	return `≈${NBSP}${n.toLocaleString('fr-FR', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+/** A month-to-date ads figure stopped at yesterday, with LevelPlay's partial today added as an estimate when there is
+ *  one (Raphaël, 17-12-2026: « je préfère avoir un estimatif total en grand »). */
+export function withToday(month: number, today: number, currency: string): { value: string; split?: string } {
+	const fmt = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency });
+	if (!(today > 0)) return { value: fmt(month) };
+	return { value: approx(month + today, currency), split: `${fmt(month)} jusqu'à hier + ${fmt(today)} aujourd'hui (partiel)` };
 }
 
 /** A period's net total as the sum of its parts, what was paid, and how net is counted. The home and
@@ -158,6 +190,7 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 	const buyNet = round(p.play.net + p.appstore.net), buyPaid = round(p.play.gross + p.appstore.gross);
 	const total = round(p.ads.net + buyNet);
 	const ads = r.adsPaid;
+	const usdOf = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: ads?.currency ?? 'USD' });
 	const { play, appstore } = r.inAppFrom;
 	const buys = !!(play || appstore);
 
@@ -165,13 +198,17 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 	const missing = [!ads && 'pubs non relevées', !buys && 'achats non relevés'].filter(Boolean);
 	const sum = [terms.length ? `${terms.join(' + ')} = ${eur(total)} net` : '', ...missing].filter(Boolean).join(' · ');
 
-	const word = (f: InAppFrom) => (f === 'report' ? "d'après son relevé" : f === 'apps' ? "d'après les achats vus par l'appli" : 'non relevé');
-	const how = play === appstore
-		? (play === 'report' ? "d'après les relevés Google/Apple" : "d'après les achats vus par les applis, pas les relevés Google/Apple")
-		: `Google Play ${word(play)}, App Store ${word(appstore)}`;
+	// Each store on its own line: Raphaël wants to see which part a store vouches for (17-12-2026).
+	const source = { play: { report: 'relevé Google', apps: "vus par l'appli, pas le relevé Google" }, appstore: { report: 'relevé Apple', apps: "vus par l'appli, non confirmés par Apple" } };
+	const storeLine = (s: 'play' | 'appstore', label: string) => {
+		const f = r.inAppFrom[s];
+		if (!f) return `${label} : non relevé`;
+		// Nothing paid can also be a sale and its refund: the figure, not « no purchase ».
+		return p[s].gross || p[s].net ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${source[s][f]})` : `${label} : ${eur(0)} (${source[s][f]})`;
+	};
 	const paid = [
-		ads && `Pubs : ${ads[period].toLocaleString('fr-FR', { style: 'currency', currency: ads.currency })} versés par LevelPlay`,
-		buys && `Achats : ${eur(buyPaid)} payés, ${how}`,
+		ads && `Pubs : ${usdOf(ads[period])} versés par LevelPlay jusqu'à hier${ads.today ? ` · aujourd'hui, chiffres partiels LevelPlay : ${usdOf(ads.today)}` : ''}`,
+		...(buys ? [`Achats : ${eur(buyPaid)} payés`, storeLine('play', 'Google Play'), storeLine('appstore', 'App Store')] : []),
 	].filter((l): l is string => !!l);
 
 	const fromApps = play === 'apps' || appstore === 'apps';
@@ -181,5 +218,10 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 		buys && (fromApps ? `net = payé − TVA ${pct(0.2)} − commission du store ${cut}` : "net = payé − TVA du pays de l'acheteur − commission du store"),
 		ads && (buys ? 'les pubs sont nettes telles quelles (ni TVA ni commission)' : 'net = ce que LevelPlay verse (ni TVA ni commission)'),
 	].filter(Boolean).join(' ; ');
-	return { total, sum, paid, net };
+	// Only the month runs up to today: the 30 and 7 days are whole days, and adding today would make them 31 and 8.
+	const today = period === 'month' ? r.adsToday : 0;
+	const estimate = today > 0
+		? { total: round(total + today), split: `${eur(total)} net, pubs jusqu'à hier + ${eur(today)} de pubs aujourd'hui (partiel)` }
+		: undefined;
+	return { total, sum, paid, net, ...(estimate ? { estimate } : {}) };
 }

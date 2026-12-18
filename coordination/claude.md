@@ -4848,3 +4848,231 @@
   erreur, tests eclats 95/95, build complet OK, captures desk et téléphone. Attend le mot de Raphaël pour pousser.
 - 10:47 : poussé à la demande de Raphaël (« oui vas y ») : 3960b6d9, ?glisse=pousse. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-16 — Pétanque Game : politique, version 1.0.32 et fair-play des parties classées (branche pg-privacy-1032) (session PetanqueGame)
+- Statut : en cours (2026-12-16T22:14+01:00). Demande de l'utilisateur : Producer : renommer 1.0.31 en 1.0.32 et
+  ajouter le fair-play (abandons comptés, parties classées fermées un temps, 100 pièces au joueur resté seul), 5
+  langues, sur une branche ; pousser seulement sur la phrase de Raphaël
+- Réservations actives : `src/pages/petanque-game/confidentialite.astro`,
+  `src/pages/{en,es,de,it}/petanque-game/confidentialite.astro` (worktree pg-privacy-1032).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:18 : 5 pages : 1.0.31 renommé 1.0.32 partout (19/19/18/19/19), fair-play ajouté (liste des versions, sauvegarde,
+  classement, tableau, conservation) ; lancement de astro check
+- 11:14 : 17/12 : feu vert de Raphaël relayé par le Producer (« ok », 11:20) : politique 1.0.32 en ligne avant la
+  sortie ; remise sur main f7a2b7d6 (aucun conflit, main n'avait pas touché ces pages) ; lancement du build complet
+  (écrit dist/, .astro/, public/vendor/) dans le worktree pg-privacy-1032…
+- 11:16 : Build complet OK sur la branche remise sur main (astro check 0 erreur, 279 pages, precache 467, liens OK).
+- 11:16 : commité et poussé sur le feu vert de Raphaël relayé par le Producer (« ok », 17/12 vers 11:20) : mes 5 pages
+  et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-16 — Pétanque Game : version.json pour la sortie de la 1.0.32 (branche pg-version-1032) (session PetanqueGame)
+- Statut : en cours (2026-12-16T22:21+01:00). Demande de l'utilisateur : Producer : préparer le version.json du jour de
+  la sortie (latest 1.0.32 et online_min 1.0.32 sur les deux plateformes, le reste inchangé) sur une branche ; pousser
+  seulement sur la phrase de Raphaël
+- Réservations actives : `public/jeux/petanque/version.json` (worktree pg-version-1032).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:22 : commité sur la branche pg-version-1032 et poussé (branche seulement) : latest et online_min 1.0.32 sur les
+  deux plateformes, le reste inchangé ; main sur la phrase de Raphaël, une fois la 1.0.32 publiée sur les deux stores
+- 11:17 : 17/12 : feu vert de Raphaël relayé par le Producer (« ok », vers 11:20) ; 1.0.32 sur les deux fiches
+  publiques (Play, et l'App Store depuis 11:17) ; remise sur main (version.json inchangé sur main depuis) ; matchmaking
+  déjà « server », presence « lobby », pas d'online_open ; lancement du build complet (écrit dist/, .astro/,
+  public/vendor/) dans le worktree pg-version-1032…
+- 11:20 : npm ci puis build complet OK sur la branche remise sur main (astro check 0 erreur, 279 pages, precache 467,
+  liens OK).
+- 11:20 : commité et poussé sur le feu vert de Raphaël relayé par le Producer (« ok », 17/12), la 1.0.32 visible sur
+  les deux fiches publiques : mon fichier et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Dragon Gems : modes du test pousser (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-17T12:09+01:00). Demande de l'utilisateur : ça saccade dans un sens et glisse dans l'autre
+  ; je préfère que ça s'empile au bord plutôt que la rotation ; sinon toute la ligne tourne et on s'arrête où on veut
+  comme si c'était plein ; tester différents modes avec des options comme avant
+- Réservations actives : `src/games/eclats/engine.ts`, `src/games/eclats/EclatsGame.tsx`,
+  `src/games/eclats/pushMove.test.ts` (worktree website-worktrees/eclats-modes).
+- Ressources : serveur de dev sur le port 4527 ; eslint, `astro check`. Build annoncé ici avant.
+- 12:18 : eslint OK, tests eclats 102/102 (7 nouveaux : s'empile, tourne) ; saccade mesurée dans un navigateur : en
+  ligne la gemme tenue saute d'une case vers le bas (2 noeuds déplacés), corrigé (ordre fixe des gemmes, 0 noeud
+  déplacé, 0,19 case par image au plus) ; lancement du build complet dans le worktree eclats-modes (écrit dist/,
+  .astro/, public/vendor/)
+- 12:33 : build complet OK (279 pages, precache et liens OK). Ajouts demandés pendant son test en local (serveur de dev
+  port 4527, --host) : mode « S'empile, ligne pleine tourne », option « Nouvelles gemmes : sur la ligne bougée / 3 au
+  hasard », effet portail pour les gemmes qui passent d'un bord à l'autre ; eslint OK, tests eclats 106/106, vérifiés
+  dans le navigateur. Rien de poussé : Raphaël teste en local.
+- 12:50 : corrigé : copies du portail restées affichées (un lâcher annulait leur animation ; 18 copies après 60 coups
+  joués par script, 0 après 100 coups une fois corrigé) ; gemmes au hasard passées de 3 à 5 à sa demande ; eslint OK,
+  tests eclats 106/106.
+- 12:55 : annuler : case de départ en pointillés pendant la prise, et le plateau ne dépend plus que de la distance du
+  doigt à cette case (revenir dessus remet le plateau comme avant, lâcher ne compte aucun coup) ; vérifié dans le
+  navigateur pour les 3 modes ; eslint OK, tests 106/106.
+- 13:04 : option « sur la ligne, complétées au hasard jusqu'à 3 » ajoutée à sa demande ; eslint OK, tests 109/109, 40
+  coups joués par script sans erreur.
+- 13:13 : lien testeur ajouté (pousse=, gemmes=, niveaux= : réglage fixé, aide du jeu masquée sur ce test) ; classe du
+  repère de départ renommée ec-from (ec-start est celle des boutons du jeu) ; serveur de dev arrêté ; lancement du
+  build complet dans le worktree eclats-modes (écrit dist/, .astro/, public/vendor/)
+- 13:16 : commité (49c967fe) et poussé à la demande de l'utilisateur (un lien en ligne pour faire tester sa mère) : mes
+  3 fichiers et cette section seulement. Réservations libérées.. Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Admin pubs : régies par jour, journée LevelPlay partielle, Dragon Gems (session website)
+- Statut : en cours (2026-12-17T14:09+01:00). Demande de l'utilisateur : barres par régie et par jour sur le graphe
+  Publicité LevelPlay, option (a) pour la journée en cours, écrire Dragon Gems ; push : « oui tu peux pousser la page
+  admin » (Raphaël, relais Producer, 17-12)
+- Réservations actives : `src/components/admin/*`, `src/lib/adNetworks.ts`, `src/lib/appColors.ts`,
+  `src/lib/income.ts`, `src/lib/adminHome.ts`, `supabase/functions/_shared/statsAdmin.*`, `scripts/snap-admin.mjs`.
+- Ressources : serveur de dev sur le port 4485 ; eslint, `astro check`. Build annoncé ici avant.
+- 14:09 : branche ad-daily-split (worktree website-worktrees/ad-daily) ; stats-admin déployé le 17-12 sur la parole de
+  Raphaël ; eslint, astro check 0, vitest src/lib 899 OK ; lancement du build complet du worktree (écrit son dist/,
+  .astro/, public/vendor/)
+- 14:11 : build complet OK (astro check 0, precache, liens) ; commité et poussé sur la parole de Raphaël relayée par le
+  Producer (« oui tu peux pousser la page admin ») : la branche ad-daily-split (6 commits) et cette section seulement.
+  Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Admin pubs : cas limites des régies par jour (session website)
+- Statut : en cours (2026-12-17T17:05+01:00). Demande de l'utilisateur : Producer (Raphaël, 17:00 : « je te laisse
+  refaire des tests et correctifs en itérant avec codex et en trouvant de nouveaux cas tordus ») : revue Codex du code
+  régies par jour (serveur stats-admin et graphique), cas limites, correctifs testés sur une branche, ni push ni
+  déploiement
+- Réservations actives : `src/lib/adNetworks*`, `src/lib/income*`, `src/components/admin/AdminRevenue.tsx`,
+  `src/components/admin/AdminParts.tsx`, `supabase/functions/_shared/statsAdmin.*` (branche ad-edges, worktree
+  website-worktrees/ad-edges).
+- Ressources : serveur de dev sur le port 4472 ; eslint, `astro check`. Build annoncé ici avant.
+- 17:26 : revue Codex (14 points) vérifiée dans le code ; branche ad-edges : 7d94edd0 serveur stats-admin (réponse
+  LevelPlay vide ne vide plus les jours gardés, le 1er gardé le 31, champ régie vide, lignes d'historique sans carte
+  fantôme ; 4 tests, chacun échoue sur l'ancien code) et c5329b15 page (tuiles et régies arrêtées à hier comme le
+  résumé, jours sans ventilation gardés dans les barres sous « autre », couleurs de régie stables, petits segments
+  visibles, négatifs hors échelle ; 4 tests, chacun échoue sur l'ancien code). eslint OK, astro check 0/0, vitest
+  src/lib + admin 912 + 4 attendus. Ni push ni déploiement : le serveur demande un redéploiement de stats-admin sur sa
+  parole
+- 17:36 : 2e passe Codex : 4ceebd15 serveur (seule une réponse sans aucune ligne garde les jours gardés ; plateformes
+  comptées jusqu'à hier) et a0852648 page (30 et 7 jours entiers jusqu'à hier, le 30e pris dans les jours gardés ; pas
+  de ventilation par régie depuis une copie d'avant le découpage). Chaque nouveau test échoue sur le code précédent ;
+  vitest src/lib + admin 917 + 4 attendus, astro check 0/0. Ni push ni déploiement
+- 17:47 : 3e passe Codex : 3da321ff serveur (un mois que le cache n'a pas pu lire n'est jamais réécrit et ne donne pas
+  de historyFrom) et d197a71c page (jours gardés rattachés à leur appli quelle que soit l'écriture du nom ; pas de
+  ventilation tirée d'une copie ancienne, même quand aujourd'hui fait 0 net). Puis 683c91e6, demande de Raphaël relayée
+  par le Producer : achats payés et nets par store, chacun avec sa source (relevé Google, relevé Apple, ou vus par
+  l'appli, non confirmés par Apple), avant | après dans shots/admin-buys-split/. Ni push ni déploiement
+- 17:54 : 505720c3 (revue Codex de la ligne par store) : une vente et son remboursement montrent le chiffre, plus «
+  aucun achat ». Suite complète 2414 OK + 4 attendus
+- 21:02 : Estimatif du mois (demande de Raphaël via le Producer) sur ad-edges : 00e1fc4d (le mois = jusqu'à hier + pubs
+  partielles du jour, marqué ≈, détail dessous ; accueil, Tout compris, Publicité, cartes par appli ; page projet
+  arrêtée à hier), f911f6d5 (cartes pub sur téléphone en 2 colonnes), dcda9f4d (SNAP_ADS_X). Suite complète 2417 + 4
+  échecs attendus, astro check 0. Pas poussé.
+- 21:04 : Revue Codex de l'estimatif : 1 point corrigé (25e639f7, la répartition par régie dit « jusqu'à hier »), 2
+  laissés avec leur raison. Planches dans shots/admin-estimate/, envoyées au Producer. Pas poussé.
+- 21:11 : « ok admin » de Raphaël relayé par le Producer : les 10 commits de page de ad-edges repris sur origin/main
+  (branche admin-page, worktree ad-edges), sans les 3 commits serveur (déploiement de stats-admin à part). Lancement
+  des tests et du build complet dans le worktree (écrit son dist/, pas celui du dossier partagé).
+- 21:14 : poussé sur « ok admin » de Raphaël (relayé par le Producer) : les 10 commits de page et cette section. Les 3
+  commits serveur (7d94edd0, 4ceebd15, 3da321ff) restent sur la branche ad-edges, pour le déploiement de stats-admin
+  sur sa ligne.. Statut : terminé. Réservations libérées.
+
+## 2026-12-18 — Pétanque Game : politique, suppression de compte finie par le serveur (branche pg-privacy-erase) (session website)
+- Statut : en cours (2026-12-18T08:36+01:00). Demande de l'utilisateur : Producer (PetanqueGame, 17/12) : la page de
+  confidentialité dit la suppression finie par le serveur sous 48 h et l'empreinte SHA-256 gardée 30 jours, avant le
+  déploiement serveur ; pousser sur la phrase de Raphaël
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-privacy-erase).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 08:41 : 5 pages écrites (§11 et §13 : serveur qui finit la suppression, 48 h au plus, empreinte SHA-256 30 jours,
+  Unity Friends, défi de tir effacé par le serveur ; date du 18 décembre) ; lancement du build complet (écrit dist/,
+  .astro/, public/vendor/) dans le worktree pg-privacy-erase…
+- 08:44 : Build complet OK (astro check 0 erreur, 279 pages, precache 467, liens OK). Commité cc47c269 sur la branche
+  locale pg-privacy-erase (5 pages), pas poussé : main sur la phrase de Raphaël, avant le déploiement serveur.
+- 08:52 : Corrections PG (480743c8 : 15 à 25 min, sauvegardes chiffrées ; b44ecf87 : 1.0.33 seule, account_delete,
+  iap_result). Phrase de Raphaël tapée dans la session : « Pousse sur le site la politique de confidentialité de
+  Pétanque Game pour la suppression finie par le serveur ». Lancement du build complet (écrit dist/, .astro/,
+  public/vendor/) dans le worktree pg-privacy-erase…
+- 08:58 : Build complet OK sur b44ecf87 (astro check 0 erreur, 279 pages, precache 467, liens OK) ; §11 regardé en FR
+  sur téléphone
+- 08:58 : commité et poussé sur la phrase de Raphaël tapée dans la session : mes 5 pages et cette section seulement.
+  Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pétanque Game : test SQL de la purge des parties en différé (session PetanqueGame)
+- Statut : en cours (2026-12-11T00:51+01:00). Demande de l'utilisateur : Raphaël (via le Producer) : « ok pour 30 jours
+  », test de async_expire
+- Réservations actives : `supabase/tests/async_expire_test.sql`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 00:51 : test écrit, passé sur une base Postgres 16 locale jetable (port 55433), branche pg-async-purge depuis
+  hetzner-c ; aucune migration ni déploiement
+- 00:51 : commité et poussé sur la branche pg-async-purge (pas main) : mon fichier de test et cette section seulement.
+  Statut : terminé. Réservations libérées.
+
+## 2026-12-11 — Pétanque Game : coups des parties en différé dans une fonction SQL (session website)
+- Statut : en cours (2026-12-11T09:09+01:00). Demande de l'utilisateur : Écris la fonction SQL des coups des parties en
+  différé ; Merge pg-async-fixes dans hetzner-c et déploie async-game
+- Réservations actives : `supabase/migrations/20261211180000_async_move.sql`, `supabase/tests/async_move_test.sql`,
+  `supabase/functions/async-game/index.ts`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:09 : pg-async-fixes (7e394f4d) fusionné dans hetzner-c et poussé ; async-game déployé depuis 7e394f4d sur le
+  serveur de stats (OPTIONS 204, POST sans jeton 401, GET 405).
+- 09:11 : async_move(): verrou sur la partie, contrôle, remplacement d'une ligne jamais comptée du même côté, insertion
+  et compteur en une transaction ; move() d'async-game n'est plus qu'un appel. Tests : async_move_test.sql ok,
+  async_move_twins.sh ok (deux sessions réelles ; échoue sans le verrou), async_expire_test ok, deno check,
+  asyncGames_test 17/17. Commité sur la branche async-move ; db push, fusion dans hetzner-c et déploiement sur la
+  parole de Raphaël.
+
+## 2026-12-15 — Pétanque Game : classement noté par le serveur (rated-match) (session PetanqueGame)
+- Statut : en cours (2026-12-15T22:16+01:00). Demande de l'utilisateur : Raphaël, 15/12 : « Dans la 1.0.29 » le serveur
+  note chaque partie classée ; il reste 20 %, on y va maintenant
+- Réservations actives : `supabase/functions/rated-match/`, `supabase/functions/_shared/ratedMatch*.ts`,
+  `supabase/migrations/20261216090000_rated_matches.sql` (branche pg-rated-match).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:26 : Fonction rated-match (start, end, mine), règles dans _shared/ratedMatch.ts (7 tests Deno), migration
+  rated_matches + ratings ; deno check OK. Commité sur la branche pg-rated-match, poussée sans fusion : déploiement et
+  migration sur la phrase de Raphaël.
+
+## 2026-12-17 — Pétanque Game : rated-match sans plafond de départ et notes coupées corrigées (session PetanqueGame)
+- Statut : en cours (2026-12-17T13:51+01:00). Demande de l'utilisateur : Raphaël, tapé : « Déploie rated-match sans
+  plafond de départ et corrige sur le serveur les notes coupées à 1300 »
+- Réservations actives : `supabase/functions/_shared/ratedMatch*.ts`, `supabase/migrations/20261217*_rated_uncap.sql`,
+  `supabase/tests/rated_uncap_test.sql` (branche hetzner-c).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:54 : seeded() sans plafond (plancher 700 gardé), test Deno qui échoue sur l'ancien code ; migration 20261217160000
+  (rating_fixes, une fois par joueur et mode) ; rated_uncap_test, rated_apply_test et rated_fairplay_test verts sur
+  Postgres jetable ; deno check OK
+
+## 2026-12-17 — Pétanque Game : les coupures ne comptent plus comme litiges (session PetanqueGame)
+- Statut : en cours (2026-12-17T13:58+01:00). Demande de l'utilisateur : Raphaël, tapé : « Ne compte plus les coupures
+  comme litiges dans le fair-play de Pétanque Game »
+- Réservations actives : `supabase/migrations/20261217170000_rated_disputes_cuts.sql`,
+  `supabase/tests/rated_disputes_cuts_test.sql` (branche hetzner-c).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 13:59 : migration 20261217170000 (vue rated_disputes : un côté « gone » ou « cut » ne compte plus) ; test qui échoue
+  sur l'ancienne vue (5 litiges chacun) et passe sur la nouvelle (2) ; rated_apply, fair-play, uncap verts sur Postgres
+  neuf
+
+## 2026-12-18 — Fusion de hetzner-c dans main (serveurs de Pétanque Game) (session website)
+- Statut : en cours (2026-12-18T09:34+01:00). Demande de l'utilisateur : Producer : amener hetzner-c (rated-match,
+  matchmaker, async-game, suppression de compte, déployés depuis hetzner-c 21eb8fd7) sur main avant la sortie de PG
+  1.0.33, main vert ; pousser sur la phrase de Raphaël
+- Réservations actives : `supabase/functions/{rated-match,matchmaker,async-game}/`, `supabase/functions/_shared/`,
+  `supabase/migrations/`, `supabase/tests/`, `src/lib/statsAdmin*.ts` (worktree hetzner-merge).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:39 : Fusion cfb96f9a (conflits : journal = celui de main + 5 sections de hetzner-c ; import de
+  statsAdmin.test.ts), eaf144cd (pages admin gardées sur le stats-admin de Supabase : celui du serveur Hetzner n'est
+  pas installé), c391b5d3 (2 erreurs eslint de hetzner-c qui bloqueraient le déploiement). npm test 2421 OK, lint 0
+  erreur, deno test 126 OK, deno check OK. Lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le
+  worktree hetzner-merge…
+- 10:10 : Build complet OK (279 pages, precache 467, liens OK ; les pages admin appellent toujours le stats-admin de
+  Supabase). Phrase de Raphaël tapée dans la session : « Pousse sur main la fusion de hetzner-c »
+- 10:10 : commité et poussé sur la phrase de Raphaël tapée dans la session : la fusion, ses 2 corrections et cette
+  section seulement ; aucune fonction redéployée, aucune migration appliquée ; hetzner-c gardée (session PG). Statut :
+  terminé. Réservations libérées.
+
+## 2026-12-18 — Admin : tuiles de l'accueil condensées, bouton Détails (session website)
+- Statut : en cours (2026-12-18T16:10+01:00). Demande de l'utilisateur : Producer (Raphaël, 18/12 : « c'est possible de
+  mettre moins de texte dans la tuile Revenus ? » puis « peut-être faire de même pour les autres avec les infos
+  importantes condensées et un bouton détails si on veut plus d'infos ») : chaque tuile de /admin/ avec son grand
+  chiffre et 2-3 lignes courtes, le reste derrière « Détails › » ; planche avant | après pour son accord, pas de push
+- Réservations actives : `src/components/admin/AdminHome.tsx`, `src/lib/homeRevenue*`, `src/lib/adminHome*`,
+  `src/styles/admin*` (worktree admin-tiles).
+- Ressources : serveur de dev sur le port 4398 ; eslint, `astro check`. Build annoncé ici avant.
+- 16:13 : Réservations ajoutées :
+  `src/components/admin/{AdminCampaigns.tsx,AdminCampaigns.test.ts,AdminParts.tsx,admin.css}`, `src/lib/freshness*`
+  (worktree admin-tiles). Captures « avant » faites sur les données factices (scripts/snap-admin.mjs).
+- 16:19 : Lancement du build complet dans le worktree admin-tiles (écrit son dist/, .astro/, public/vendor/, pas ceux
+  du dossier partagé)…
+- 16:21 : Commit local 'admin-tiles' 7d3e7495 (12 fichiers) : chaque tuile garde son chiffre et 2-3 lignes courtes, le
+  reste sous « Détails » (repli natif, hors du lien de la tuile). Vitest 2424 OK, eslint OK, build complet OK (279
+  pages, precache 467, liens). Planche avant | après : shots/admin-tiles/avant-apres.png. Pas poussé : attend l'accord
+  de Raphaël.
+- 16:27 : commité et poussé sur l'accord de Raphaël relayé par le Producer (« et ok pour les tuiles admin », après la
+  planche avant | après) : mes 12 fichiers et cette section seulement. Statut : terminé. Réservations libérées.

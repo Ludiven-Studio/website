@@ -56,6 +56,7 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2026-11-06 · 0060 · refonte de l'accueil, direction à l'aveugle (Codex, critique et 3 maquettes) · direction B « Escales ludiques » sur la planche de Raphaël ; retenus pour la recommandation : la barre du bas avec « Défi du jour », les badges des seuls stores réels ; 5 erreurs d'image signalées
 - 2026-11-06 · 0062 · politique de la 1.0.1 de Dragon Gems (session website) · faite sur main (dg-1.0.1, 601870d et 804c5f6, avec les deux précisions de la session Dragon Gems), poussée avec les CGU et /publicite/societes/ (7d5cc44)
 - 2026-11-16 · 0063 · revue Codex des commits du site du 16/11 (session website) · 7 constats serveur (4 major, 3 minor) + 1 vu par Claude, aucun corrigé : à arbitrer par Raphaël (rapport du matin)
+- 2026-12-14 · 0064 · revue Codex du serveur de rencontres de Pétanque Game (session Pétanque Game) · 16 constats, 15 corrigés sur pg-matchmaker avec leurs tests (verrou commun, ordre d'arrivée, une partie par session, appels liés au ticket) ; account déclaré par le téléphone laissé tel quel
 - 2026-12-17 · 0064 · Le Mistral, lot 1 de pixel arts (Codex, 12 images) · les 12 retenues, converties en 32 × 32 (par 18-31, écart au glouton +7 à +24) ; la suite attend l'avis de Raphaël sur le style
 - 2026-12-18 · 0065 · Le Mistral, pixel arts lot 2 (Codex, images) · 10 retenues sur 11, dans le jeu (images-codex.json)
 - 2026-12-18 · 0066 · Le Mistral, pixel arts lot 3 (Codex, images) · 10 retenues sur 11, dans le jeu (images-codex.json)

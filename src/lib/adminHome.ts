@@ -1,6 +1,6 @@
 // The admin home's short lines under each figure, read off answers the page already has (overview, board):
 // what matters first on each card, two or three lines at most.
-import { APP_NAMES, appKey } from './appColors';
+import { APP_NAMES, appKey, shownAppName } from './appColors';
 import type { Board, Live, Overview } from './statsAdmin';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -16,21 +16,41 @@ const signed = (change: number) => `${change > 0 ? '+' : change < 0 ? '−' : ''
  *  An answer cached before stats-admin read those (no `prev7`) compares the visits with the 28 days' weekly
  *  average instead: Umami counts visitors once per period, so only visits add up across weeks. */
 export function statsLines(o: Overview): string[] {
-	const lines: string[] = [];
-	const top = [...o.apps].sort((a, b) => (b.periods.d7?.visitors ?? 0) - (a.periods.d7?.visitors ?? 0))[0];
-	const topVisitors = top?.periods.d7?.visitors ?? 0;
-	if (top && topVisitors) lines.push(`${top.name} en tête : ${int.format(topVisitors)} visiteurs`);
-	const withPrev = o.apps.filter((a) => a.periods.prev7 && a.periods.d7);
-	const before = withPrev.reduce((n, a) => n + (a.periods.prev7?.visitors ?? 0), 0);
-	if (before > 0) {
-		const now = withPrev.reduce((n, a) => n + (a.periods.d7?.visitors ?? 0), 0);
-		lines.push(`Visiteurs : ${signed(Math.round((now / before - 1) * 100))} par rapport aux 7 jours d'avant (${int.format(before)})`);
-		return lines;
-	}
+	const top = topApp(o);
+	const trend = trendLine(o);
+	return [...(top ? [`${top.name} en tête : ${int.format(top.visitors)} visiteurs`] : []), ...(trend ? [trend] : [])];
+}
+
+/** The Statistiques tile's short lines: the figure's label with the change against the 7 days before, then the app
+ *  most visited. */
+export function statsShort(o: Overview): string[] {
+	const top = topApp(o);
+	const change = visitorsChange(o);
+	return [`visiteurs sur 7 jours${change ? ` · ${signed(change.pct)}` : ''}`, ...(top ? [`${top.name} en tête : ${int.format(top.visitors)}`] : [])];
+}
+
+/** The trend in full, under « Détails »: the visitors against the 7 days before, or the visits against the 28 days'
+ *  weekly average. */
+export function trendLine(o: Overview): string | null {
+	const change = visitorsChange(o);
+	if (change) return `Visiteurs : ${signed(change.pct)} par rapport aux 7 jours d'avant (${int.format(change.before)})`;
 	const v7 = o.apps.reduce((n, a) => n + (a.periods.d7?.visits ?? 0), 0);
 	const v28 = o.apps.reduce((n, a) => n + (a.periods.d28?.visits ?? 0), 0);
-	if (v28 > 0) lines.push(`Visites : ${signed(Math.round((v7 / (v28 / 4) - 1) * 100))} par rapport à la moyenne des 28 derniers jours`);
-	return lines;
+	return v28 > 0 ? `Visites : ${signed(Math.round((v7 / (v28 / 4) - 1) * 100))} par rapport à la moyenne des 28 derniers jours` : null;
+}
+
+function topApp(o: Overview): { name: string; visitors: number } | null {
+	const top = [...o.apps].sort((a, b) => (b.periods.d7?.visitors ?? 0) - (a.periods.d7?.visitors ?? 0))[0];
+	const visitors = top?.periods.d7?.visitors ?? 0;
+	return top && visitors ? { name: top.name, visitors } : null;
+}
+
+function visitorsChange(o: Overview): { pct: number; before: number } | null {
+	const withPrev = o.apps.filter((a) => a.periods.prev7 && a.periods.d7);
+	const before = withPrev.reduce((n, a) => n + (a.periods.prev7?.visitors ?? 0), 0);
+	if (!(before > 0)) return null;
+	const now = withPrev.reduce((n, a) => n + (a.periods.d7?.visitors ?? 0), 0);
+	return { pct: Math.round((now / before - 1) * 100), before };
 }
 
 /** The database's size on the Statistiques card, in MB of the Free plan's 500; null when stats-admin gave no db answer. */
@@ -43,7 +63,7 @@ export function dbSizeLine(size: { bytes: number; limit: number; warn: boolean }
 
 /** The Versions card: the first waits of the board, in its order, each with its app; then how many more. */
 export function waitLines(b: Board, max = 3): string[] {
-	const all = b.apps.flatMap((a) => a.waits.map((w) => `${a.name} : ${w}`));
+	const all = b.apps.flatMap((a) => a.waits.map((w) => `${shownAppName(a.name)} : ${w}`));
 	const more = all.length - max;
 	return [...all.slice(0, max), ...(more > 0 ? [`et ${more} autre${more > 1 ? 's' : ''}`] : [])];
 }
@@ -55,7 +75,7 @@ export function testLines(builds: { name: string; version: string; date: Date | 
 		.filter((b): b is { name: string; version: string; date: Date } => !!b.date && Number.isFinite(b.date.getTime()))
 		.sort((a, b) => b.date.getTime() - a.date.getTime())
 		.slice(0, max)
-		.map((b) => `${b.name} ${b.version}, le ${b.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}`);
+		.map((b) => `${shownAppName(b.name)} ${b.version}, le ${b.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' })}`);
 }
 
 /** The Pubs maison card: shows and tap rate over 28 days, and the ad tapped most. */
@@ -100,6 +120,23 @@ export function liveTile(l: Live, lobby: readonly string[] = []): { total: numbe
 	const quiet = l.apps.filter((a) => a.live === 0 && a.source !== 'presence').length;
 	if (quiet) lines.push(`${quiet} autre${quiet > 1 ? 's' : ''} site${quiet > 1 ? 's' : ''} sans personne`);
 	return { total, lines };
+}
+
+/** The « En ce moment » tile's short lines: the `max` busiest apps with what each adds to the total, then the others
+ *  in one figure, and the apps not read. The lines of `liveTile` go under « Détails ». */
+export function liveShort(l: Live, lobby: readonly string[] = [], max = 2): string[] {
+	const counted = l.apps
+		.filter((a) => a.live !== null)
+		.map((a) => ({ name: nameOf(a.name), n: a.source === 'presence' && lobby.includes(a.name) && a.umami != null ? Math.max(a.live ?? 0, a.umami) : a.live ?? 0 }))
+		.filter((a) => a.n > 0)
+		.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+	const rest = counted.slice(max).reduce((n, a) => n + a.n, 0);
+	const unread = l.apps.filter((a) => a.live === null).length;
+	return [
+		...counted.slice(0, max).map((a) => `${a.name} : ${int.format(a.n)}`),
+		...(rest ? [`+${int.format(rest)} ailleurs`] : []),
+		...(unread ? [`${unread} appli${unread > 1 ? 's' : ''} non lue${unread > 1 ? 's' : ''}`] : []),
+	];
 }
 
 /** The live card reloads every minute, in a visible tab: its count is for the last few minutes. */

@@ -9,9 +9,9 @@ const buy = (at: string, app: string, item: string, store: string, kind: Purchas
 const SEEN: Purchases = {
 	generatedAt: '', from: '', counted: 4, buyers: 3, errors: [],
 	purchases: [
-		buy('2026-12-06', "Dragon's Gems", 'hearts', 'play'),
-		buy('2026-12-05', "Dragon's Gems", 'coins1', 'appstore'),
-		buy('2026-12-05', "Dragon's Gems", 'coins1', 'appstore'),
+		buy('2026-12-06', 'Dragon Gems', 'hearts', 'play'),
+		buy('2026-12-05', 'Dragon Gems', 'coins1', 'appstore'),
+		buy('2026-12-05', 'Dragon Gems', 'coins1', 'appstore'),
 		buy('2026-12-04', 'Pétanque Game', 'no_ads', 'play'),
 		buy('2026-12-04', 'Pétanque Game', 'no_ads', 'play', 'tester'),
 		buy('2026-12-03', 'Pétanque Game', 'mystery', 'play'),
@@ -26,7 +26,7 @@ const ORDERS: PlayOrders = {
 };
 const APPLE: AppStoreSales = {
 	generatedAt: '', from: '', to: '', errors: [],
-	sales: [{ date: '2026-12-05', app: "Dragon's Gems", units: 2, proceeds: 2.83, currency: 'EUR', gross: 3.98, grossCurrency: 'EUR' }],
+	sales: [{ date: '2026-12-05', app: 'Dragon Gems', units: 2, proceeds: 2.83, currency: 'EUR', gross: 3.98, grossCurrency: 'EUR' }],
 };
 
 describe('in-app sales, from paid to net', () => {
@@ -64,7 +64,7 @@ describe('in-app sales, from paid to net', () => {
 		const r = inAppLines({ orders: null, apple: null, seen: SEEN, rates: RATES, cuts });
 		const days = new Set(['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
 		const apps = byApp(r.lines, days);
-		expect(apps.map((a) => [a.name, a.units])).toEqual([["Dragon's Gems", 3], ['Pétanque Game', 1]]);
+		expect(apps.map((a) => [a.name, a.units])).toEqual([['Dragon Gems', 3], ['Pétanque Game', 1]]);
 		expect(apps[0].products.map((p) => [p.product, p.units])).toEqual([['Cœurs illimités', 1], ['2 000 pièces', 2]]);
 		const all = sumChain(apps);
 		const inc = income({ revenue: null, orders: null, apple: null, seen: SEEN, rates: RATES, now: new Date('2026-12-07T12:00:00Z'), cuts });

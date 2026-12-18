@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveTile, statsLines, testLines, track, waitLines } from './adminHome';
+import { NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsLines, statsShort, testLines, track, trendLine, waitLines } from './adminHome';
 import type { Board, BoardApp, Overview } from './statsAdmin';
 
 const nbsp = (s: string) => s.replace(/\s/g, ' ');
@@ -23,6 +23,9 @@ describe('admin home lines', () => {
 			'Pétanque Game en tête : 640 visiteurs',
 			"Visiteurs : −4 % par rapport aux 7 jours d'avant (1 100)",
 		]);
+		// The tile's short lines; the trend in full goes under « Détails ».
+		expect(statsShort(prev(OVERVIEW, [200, 700, 200])).map(nbsp)).toEqual(['visiteurs sur 7 jours · −4 %', 'Pétanque Game en tête : 640']);
+		expect(nbsp(trendLine(prev(OVERVIEW, [200, 700, 200])) ?? '')).toBe("Visiteurs : −4 % par rapport aux 7 jours d'avant (1 100)");
 	});
 
 	it('falls back on the 28 days’ average for an answer cached without the week before', () => {
@@ -31,25 +34,27 @@ describe('admin home lines', () => {
 			'Pétanque Game en tête : 640 visiteurs',
 			'Visites : +62 % par rapport à la moyenne des 28 derniers jours',
 		]);
+		expect(statsShort(OVERVIEW).map(nbsp)).toEqual(['visiteurs sur 7 jours', 'Pétanque Game en tête : 640']);
+		expect(statsShort({ generatedAt: '', apps: [] } as unknown as Overview)).toEqual(['visiteurs sur 7 jours']);
 	});
 
 	it('lists the first three waits with their app, then how many more', () => {
 		const row = (name: string, waits: string[]) => ({ name, waits }) as BoardApp;
-		const board: Board = { generatedAt: '', apps: [row('Pétanque Game', ['Soumettre la 1.0.19 à Apple']), row('Nino Rush', []), row("Dragon's Gems", ['Data safety', 'Fiche App Store', 'Prix'])] };
-		expect(waitLines(board)).toEqual(["Pétanque Game : Soumettre la 1.0.19 à Apple", "Dragon's Gems : Data safety", "Dragon's Gems : Fiche App Store", 'et 1 autre']);
+		const board: Board = { generatedAt: '', apps: [row('Pétanque Game', ['Soumettre la 1.0.19 à Apple']), row('Nino Rush', []), row('Dragon Gems', ['Data safety', 'Fiche App Store', 'Prix'])] };
+		expect(waitLines(board)).toEqual(["Pétanque Game : Soumettre la 1.0.19 à Apple", "Dragon Gems : Data safety", "Dragon Gems : Fiche App Store", 'et 1 autre']);
 		expect(waitLines({ generatedAt: '', apps: [] })).toEqual([]);
 	});
 
 	it('lists the two newest test builds', () => {
 		const b = (name: string, version: string, at: string | null) => ({ name, version, date: at ? new Date(at) : null });
-		expect(testLines([b('Dominoland', '0.4.0', '2026-11-20T10:00:00Z'), b('Pétanque Game', '1.0.19', '2026-11-25T18:00:00Z'), b('Drone Battle', '0.2', null), b("Dragon's Gems", '1.1.9', '2026-11-24T09:00:00Z')]))
-			.toEqual(['Pétanque Game 1.0.19, le 25 nov.', "Dragon's Gems 1.1.9, le 24 nov."]);
+		expect(testLines([b('Dominoland', '0.4.0', '2026-11-20T10:00:00Z'), b('Pétanque Game', '1.0.19', '2026-11-25T18:00:00Z'), b('Drone Battle', '0.2', null), b('Dragon Gems', '1.1.9', '2026-11-24T09:00:00Z')]))
+			.toEqual(['Pétanque Game 1.0.19, le 25 nov.', "Dragon Gems 1.1.9, le 24 nov."]);
 	});
 
 	it('sums the house ads over every app and names the one tapped most', () => {
 		expect(houseAdLines(OVERVIEW).map(nbsp)).toEqual([
 			'10 830 affichages, 1,4 % de clics sur les 28 derniers jours',
-			"La plus cliquée : Dragon's Gems (70 clics)",
+			"La plus cliquée : Dragon Gems (70 clics)",
 		]);
 		expect(houseAdLines({ generatedAt: '', apps: [] } as unknown as Overview)).toEqual([]);
 	});
@@ -102,6 +107,21 @@ describe('admin home live card', () => {
 			'Pétanque Meet : non lu',
 			'2 autres sites sans personne',
 		]);
+	});
+
+	it('keeps the two busiest apps on the tile, the others in one figure, and says what was not read', () => {
+		const l = { generatedAt: '', errors: [], apps: [
+			{ name: 'Nino Rush', live: 1, source: 'umami' as const, minutes: 5 },
+			{ name: 'Pétanque Game', live: 4, source: 'presence' as const, minutes: 6, umami: 9 },
+			{ name: "Dragon's Gems", live: 2, source: 'umami' as const, minutes: 5 },
+			{ name: 'Ludiven Studio', live: 3, source: 'umami' as const, minutes: 5 },
+			{ name: 'Pétanque Meet', live: null, source: 'umami' as const, minutes: 5 },
+			{ name: 'Pétanque Scan', live: 0, source: 'umami' as const, minutes: 5 },
+		] };
+		// Pétanque Game counts Umami's 9 actives, as in the total.
+		expect(liveShort(l, ['Pétanque Game']).map(nbsp)).toEqual(['Pétanque Game : 9', 'Ludiven Studio : 3', '+3 ailleurs', '1 appli non lue']);
+		expect(liveShort(l).map(nbsp)).toEqual(['Pétanque Game : 4', 'Ludiven Studio : 3', '+3 ailleurs', '1 appli non lue']);
+		expect(liveShort({ generatedAt: '', errors: [], apps: [{ name: 'Nino Rush', live: 0, source: 'umami', minutes: 5 }] })).toEqual([]);
 	});
 
 	it('says when the beats come only from versions before Lobby', () => {

@@ -10,6 +10,7 @@ import {
 import { PROJECTS, projectData, projectFrom, projectHref, projectLine, type Project, type ProjectData } from '../../lib/adminProject';
 import { LIVE_RELOAD_MS } from '../../lib/adminHome';
 import { income } from '../../lib/income';
+import { settledRevenue } from '../../lib/adNetworks';
 import { startsLine } from '../../lib/adFormats';
 import { appColor } from '../../lib/appColors';
 import { STORE_NAMES } from '../../lib/reviews';
@@ -152,7 +153,8 @@ function SectionsCard({ paths }: { paths: { key: string; count: number }[] | nul
 
 function ProjectPage({ project, data, catalog, problems }: { project: Project; data: Loaded; catalog: Catalog | null; problems: Record<string, string | null> }) {
 	const r = income({ revenue: data.revenue, orders: data.orders, apple: data.apple, seen: data.purchases, rates: data.rates, now: new Date() });
-	const d = projectData(project.key, { ...data, income: r.apps });
+	// The ads card stops at yesterday as on /admin/revenus/, LevelPlay's today added to the month as an estimate.
+	const d = projectData(project.key, { ...data, revenue: data.revenue && settledRevenue(data.revenue), income: r.apps });
 	const bought = data.purchases && { ...data.purchases, purchases: d.purchases, counted: d.purchases.filter((p) => COUNTED_KINDS.includes(p.kind)).length };
 	const sold = data.orders && { ...data.orders, orders: d.orders };
 	const now = data.board ? Date.parse(data.board.generatedAt) : Date.now();
@@ -198,7 +200,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			{extra && <ScreensCard p={extra} color={color} />}
 			{extra && <RewardedCard p={extra} color={color} />}
 			{d.revenue && data.revenue && (
-				<RevenueCard app={d.revenue} fmt={usd(data.revenue.currency)} monthStart={data.revenue.monthStart} starts={startsLine(d.stats?.adStarts ?? null)} title="Publicité LevelPlay" />
+				<RevenueCard app={d.revenue} fmt={usd(data.revenue.currency)} currency={data.revenue.currency} to={data.revenue.to} monthStart={data.revenue.monthStart} starts={startsLine(d.stats?.adStarts ?? null)} title="Publicité LevelPlay" />
 			)}
 			{!d.revenue && NO_ADS.includes(project.key) && money && money.inApp.last30 > 0 && (
 				<InAppCard name={project.name} app={money} days={r.days} monthStart={r.monthStart} shows={houseShows} />

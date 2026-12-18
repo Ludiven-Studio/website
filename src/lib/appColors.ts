@@ -5,7 +5,7 @@ export type AppKey = (typeof APP_KEYS)[number];
 
 /** Each studio app's name as the admin pages write it. */
 export const APP_NAMES: Record<AppKey, string> = {
-	'petanque-game': 'Pétanque Game', 'dragon-gems': "Dragon's Gems", 'petanque-meet': 'Pétanque Meet', 'nino-rush': 'Nino Rush', 'petanque-scan': 'Pétanque Scan',
+	'petanque-game': 'Pétanque Game', 'dragon-gems': 'Dragon Gems', 'petanque-meet': 'Pétanque Meet', 'nino-rush': 'Nino Rush', 'petanque-scan': 'Pétanque Scan',
 };
 
 const MATCH: [RegExp, AppKey][] = [
@@ -26,6 +26,12 @@ export function appKey(...names: (string | null | undefined)[]): AppKey | null {
 		if (hit) return hit[1];
 	}
 	return null;
+}
+
+/** A name from a source (LevelPlay, Umami, a store, the board) as the admin pages write it: « Dragon Gems », never
+ *  « Dragon's Gems » (Raphaël, 2026-12-17). */
+export function shownAppName(name: string): string {
+	return name.replace(/Dragon['’]s Gems/g, 'Dragon Gems');
 }
 
 /** The CSS colour of an app, grey when it is none of the studio's known apps. */

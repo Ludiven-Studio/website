@@ -899,6 +899,21 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	return { generatedAt: now.toISOString(), apps, errors };
 }
 
+/** A cheap look at the session token before asking Supabase: off Supabase's gateway, anyone can reach the function,
+ *  and each token sent to auth is one call. 'check' only for a well-formed JWT of the admin, not expired. */
+export function adminJwtLook(jwt, adminId, nowMs) {
+	const parts = String(jwt ?? '').split('.');
+	if (parts.length !== 3 || parts.some((p) => !/^[A-Za-z0-9_-]+$/.test(p))) return 'other';
+	let claims;
+	try {
+		claims = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+	} catch {
+		return 'other';
+	}
+	if (!adminId || claims?.sub !== adminId) return 'other';
+	return typeof claims.exp === 'number' && claims.exp * 1000 > nowMs ? 'check' : 'expired';
+}
+
 /** What a failed getUser means: 401 for a token Supabase refused (400, 401, 403), so the page asks to sign in
  *  again; 502 for anything else (a 429, a 5xx, no status): the server did not answer. */
 export function authStatus(error) {
@@ -941,6 +956,8 @@ const money = (v) => {
 };
 const round2 = (n) => Math.round(n * 100) / 100;
 const str = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, 120) : '');
+/** The first of the values that is not blank: an empty field never hides the next one. */
+const firstStr = (...vs) => vs.map(str).find(Boolean) ?? '';
 
 /** The report's dates: from the earlier of the month's first day and 29 days ago, to today (UTC, as LevelPlay). */
 export function revenueRange(now) {
@@ -959,7 +976,7 @@ export function readRevenueRow(row) {
 	const key = str(row.appKey ?? row.app_key ?? row.applicationKey ?? row.appId);
 	const name = str(row.appName ?? row.app_name ?? row.applicationName ?? row.app ?? row.title) || key || '?';
 	const platform = str(row.platform ?? row.os).toLowerCase();
-	const network = str(row.networkName ?? row.adNetwork ?? row.network ?? row.adSource ?? row.adSourceName ?? row.providerName ?? row.instanceName);
+	const network = firstStr(row.networkName, row.adNetwork, row.network, row.adSource, row.adSourceName, row.providerName, row.instanceName);
 	const format = adFormat(row.adFormat ?? row.adUnits ?? row.adUnit ?? row.format);
 	return { date, key, name, platform, network, format, revenue: money(row.revenue), impressions: money(row.impressions) };
 }
@@ -996,6 +1013,16 @@ function addNetwork(map, network, month, last30) {
 	n.last30 += last30;
 	map.set(key, n);
 }
+/** A day's revenue per network key ('?' when the row named none). */
+function addNetDay(map, date, network, revenue) {
+	const day = map.get(date) ?? new Map();
+	const key = network || '?';
+	day.set(key, (day.get(key) ?? 0) + revenue);
+	map.set(date, day);
+}
+/** `{ networks }` for a day that has rows, nothing for an empty day. */
+const netsOf = (day) => (day?.size ? { networks: Object.fromEntries([...day].map(([k, v]) => [k, round2(v)])) } : {});
+
 const networkList = (map) => [...map.values()]
 	.map((n) => ({ ...n, month: round2(n.month), last30: round2(n.last30) }))
 	.sort((a, b) => b.last30 - a.last30 || b.month - a.month || a.name.localeCompare(b.name));
@@ -1008,31 +1035,34 @@ export function revenueSummary(rows, now) {
 	const days = [];
 	for (let t = new Date(`${r.from30}T00:00:00Z`).getTime(); isoDay(t) <= r.today; t += DAY) days.push(isoDay(t));
 	const apps = new Map();
-	const total = { month: 0, last30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map() };
+	const total = { month: 0, last30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), netDay: new Map() };
 	const read = rows.map(readRevenueRow).filter(Boolean);
 	const appName = appNamer(read.map((x) => x.name));
 	for (const row of read) {
+		const inMonth = row.date >= r.monthStart && row.date <= r.today;
+		const in30 = row.date >= r.from30 && row.date <= r.today;
+		// A row read only for the kept history (before both periods) makes no card of its own.
+		if (!inMonth && !in30) continue;
 		const id = plainKey(appName(row.name));
 		let app = apps.get(id);
 		if (!app) {
-			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), formats: new Map() };
+			app = { name: appName(row.name), keys: new Set(), platforms: new Map(), month: 0, last30: 0, impressions30: 0, byDay: new Map(days.map((d) => [d, 0])), networks: new Map(), netDay: new Map(), formats: new Map() };
 			apps.set(id, app);
 		}
 		if (row.key) app.keys.add(row.key);
-		const inMonth = row.date >= r.monthStart && row.date <= r.today;
-		const in30 = app.byDay.has(row.date);
-		if (inMonth || in30) {
-			addNetwork(app.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
-			addNetwork(total.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
-		}
+		addNetwork(app.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
+		addNetwork(total.networks, row.network, inMonth ? row.revenue : 0, in30 ? row.revenue : 0);
 		if (inMonth) {
 			app.month += row.revenue;
 			total.month += row.revenue;
-			if (row.platform) app.platforms.set(row.platform, (app.platforms.get(row.platform) ?? 0) + row.revenue);
+			// Up to yesterday, like the month the page shows: LevelPlay's today is partial.
+			if (row.platform && row.date < r.today) app.platforms.set(row.platform, (app.platforms.get(row.platform) ?? 0) + row.revenue);
 		}
 		if (in30) {
 			app.byDay.set(row.date, app.byDay.get(row.date) + row.revenue);
 			total.byDay.set(row.date, total.byDay.get(row.date) + row.revenue);
+			addNetDay(app.netDay, row.date, row.network, row.revenue);
+			addNetDay(total.netDay, row.date, row.network, row.revenue);
 			app.last30 += row.revenue;
 			app.impressions30 += row.impressions;
 			if (row.format) {
@@ -1045,7 +1075,7 @@ export function revenueSummary(rows, now) {
 			total.last30 += row.revenue;
 		}
 	}
-	const series = (m) => days.map((date) => ({ date, revenue: round2(m.get(date)) }));
+	const series = (m, net) => days.map((date) => ({ date, revenue: round2(m.get(date)), ...netsOf(net.get(date)) }));
 	return {
 		generatedAt: now.toISOString(),
 		currency: 'USD',
@@ -1054,7 +1084,7 @@ export function revenueSummary(rows, now) {
 		monthStart: r.monthStart,
 		from: r.from30,
 		to: r.today,
-		total: { month: round2(total.month), last30: round2(total.last30), days: series(total.byDay), networks: networkList(total.networks) },
+		total: { month: round2(total.month), last30: round2(total.last30), days: series(total.byDay, total.netDay), networks: networkList(total.networks) },
 		apps: [...apps.values()]
 			.map((a) => ({
 				name: a.name,
@@ -1063,7 +1093,7 @@ export function revenueSummary(rows, now) {
 				month: round2(a.month),
 				last30: round2(a.last30),
 				impressions30: Math.round(a.impressions30),
-				days: series(a.byDay),
+				days: series(a.byDay, a.netDay),
 				networks: networkList(a.networks),
 				// Only when LevelPlay gave the format: the page then shows impressions per format and network.
 				...(a.formats.size ? { formats: [...a.formats.values()].map((f) => ({ ...f, impressions: Math.round(f.impressions), revenue: round2(f.revenue) })).sort((x, y) => FORMAT_ORDER.indexOf(x.format) - FORMAT_ORDER.indexOf(y.format) || y.impressions - x.impressions) } : {}),
@@ -1109,8 +1139,9 @@ const ADS_SPAN = 'ads-span';
 /** The revenue summary plus `older`: each app's kept days before the report's first day, since HISTORY_FROM.
  *  Each complete past day read is kept, one row a month; a gap (none yet, or no read for a month) is read once. */
 export async function revenueWithHistory(env, fetchFn, now, cache, read = levelPlayRows) {
-	const { startDate, today } = revenueRange(now);
-	const get = async (key) => (await Promise.resolve().then(() => cache.get(key)).catch(() => null))?.body ?? null;
+	const { startDate, today, from30 } = revenueRange(now);
+	const tryGet = (key) => Promise.resolve().then(() => cache.get(key)).then((r) => r?.body ?? null);
+	const get = (key) => tryGet(key).catch(() => null);
 	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).catch(() => undefined);
 	const span = await get(ADS_SPAN);
 	const gapFrom = !span || span.from > HISTORY_FROM ? HISTORY_FROM : span.to < startDate ? span.to : null;
@@ -1123,30 +1154,50 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 	for (const row of parsed) {
 		const day = perDay.get(row.date) ?? new Map();
 		const name = appName(row.name);
-		day.set(name, (day.get(name) ?? 0) + row.revenue);
+		const a = day.get(name) ?? { revenue: 0, nets: new Map() };
+		a.revenue += row.revenue;
+		const key = row.network || '?';
+		a.nets.set(key, (a.nets.get(key) ?? 0) + row.revenue);
+		day.set(name, a);
 		perDay.set(row.date, day);
 	}
 	const months = new Map();
+	// A month the cache could not read is not a month with no kept day: it is never written back (its kept days would
+	// be lost), the span does not move, and the answer gives no historyFrom (its days are not all there).
+	const failed = new Set();
 	const month = async (m) => {
-		if (!months.has(m)) months.set(m, (await get(`${ADS_MONTH}${m}`)) ?? { days: {} });
+		if (!months.has(m)) {
+			try {
+				months.set(m, (await tryGet(`${ADS_MONTH}${m}`)) ?? { days: {} });
+			} catch {
+				failed.add(m);
+				months.set(m, { days: {} });
+			}
+		}
 		return months.get(m);
 	};
 	const from = since ?? startDate;
 	for (let t = Date.parse(`${from}T00:00:00Z`); isoDay(t) < today; t += DAY) {
 		const d = isoDay(t);
 		if (d < HISTORY_FROM) continue;
-		(await month(d.slice(0, 7))).days[d] = [...(perDay.get(d) ?? [])].map(([name, revenue]) => ({ name, revenue: round2(revenue) }));
+		const store = await month(d.slice(0, 7));
+		const list = [...(perDay.get(d) ?? [])].map(([name, a]) => ({ name, revenue: round2(a.revenue), ...netsOf(a.nets) }));
+		// A report with no row at all is a gap in LevelPlay's answer, not the figures: the days keep what they had. A day
+		// alone without rows in a report that has others is the day's own answer (a payment taken back), so it is kept.
+		if (!parsed.length && store.days[d]?.length) continue;
+		store.days[d] = list;
 	}
-	await Promise.all([...months].map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
+	await Promise.all([...months].filter(([m]) => !failed.has(m)).map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
 	const kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: isoDay(Date.parse(`${today}T00:00:00Z`) - DAY) };
-	await put(ADS_SPAN, kept);
+	if (!failed.size) await put(ADS_SPAN, kept);
 	const older = [];
-	for (const m of monthsBetween(kept.from, startDate)) {
+	// Up to the first of the 30 days, not the report's first day: on the 31st, the 1st was in neither list.
+	for (const m of monthsBetween(kept.from, from30)) {
 		for (const [d, list] of Object.entries((await month(m)).days))
-			if (d < startDate) for (const a of list) if (a.revenue) older.push({ date: d, ...a });
+			if (d < from30) for (const a of list) if (a.revenue) older.push({ date: d, ...a });
 	}
 	older.sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
-	return { ...data, older, historyFrom: kept.from };
+	return { ...data, older, ...(failed.size ? {} : { historyFrom: kept.from }) };
 }
 
 async function reportRows(fetchFn, token, startDate, today, breakdowns) {

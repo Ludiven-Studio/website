@@ -19,7 +19,7 @@ function revenue(): Revenue {
 		total: { month: 3.75, last30: 5, days: [{ date: '2026-10-30', revenue: 1.25 }, { date: '2026-11-20', revenue: 2.5 }, { date: '2026-11-21', revenue: 1.25 }] },
 		apps: [
 			{ name: 'Pétanque Game', keys: [], platforms: [], month: 0, last30: 0, impressions30: 0, days: days([['2026-11-20', 2.5], ['2026-10-30', 1.25]]) },
-			{ name: "Dragon's Gems", keys: [], platforms: [], month: 0, last30: 0, impressions30: 0, days: days([['2026-11-21', 1.25]]) },
+			{ name: 'Dragon Gems', keys: [], platforms: [], month: 0, last30: 0, impressions30: 0, days: days([['2026-11-21', 1.25]]) },
 		],
 	};
 }
@@ -85,7 +85,7 @@ describe('the studio income in euros', () => {
 			['Pétanque Game', 3, 8.5, 2, 13.5],
 			['Pétanque Scan', 0, 0, 7, 7],
 			['Nino Rush', 0, 6.8, 0, 6.8],
-			["Dragon's Gems", 1, 0, 0, 1],
+			['Dragon Gems', 1, 0, 0, 1],
 		]);
 	});
 

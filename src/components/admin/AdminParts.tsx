@@ -1,13 +1,13 @@
 // The admin pages' small visual pieces: key-figure tiles, labelled bars, a stacked bar per day, state pills.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { freshLine, type CachedSource } from '../../lib/freshness';
-import { appColor } from '../../lib/appColors';
+import { appColor, shownAppName } from '../../lib/appColors';
 
 /** The style that gives an element its app's colour as --app. */
 export const appStyle = (...names: (string | null | undefined)[]) => ({ '--app': appColor(...names) }) as CSSProperties;
 
 export function AppName({ name, of }: { name: string; of?: string }) {
-	return <span className="ak-app" style={appStyle(of ?? name, name)}><i aria-hidden="true" />{name}</span>;
+	return <span className="ak-app" style={appStyle(of ?? name, name)}><i aria-hidden="true" />{shownAppName(name)}</span>;
 }
 
 export function Help({ children, label = 'Comment lire' }: { children: ReactNode; label?: string }) {
@@ -31,11 +31,15 @@ export function Pill({ tone, children, title }: { tone: Tone; children: ReactNod
 	);
 }
 
+/** « 186,50 $US » with a plain space before its unit: on a narrow phone tile the unit goes under the figure instead of
+ *  running out of the tile. The no-break spaces inside the number stay. */
+export const breakableUnit = (s: string): string => s.replace(/[\u00a0\u202f](?=[^\s\d\u00a0\u202f]+$)/u, ' ');
+
 export function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
 	return (
 		<div className="ak-tile">
 			<span>{label}</span>
-			<strong>{value}</strong>
+			<strong>{typeof value === 'string' ? breakableUnit(value) : value}</strong>
 			{sub && <small>{sub}</small>}
 		</div>
 	);
@@ -53,8 +57,8 @@ export function Bars({ rows, format, empty = 'rien' }: { rows: Bar[]; format: (n
 	return (
 		<ul className="ak-bars">
 			{shown.map((r) => (
-				<li key={r.key} title={`${r.label} : ${format(r.value)}${r.note ? ` (${r.note})` : ''}`}>
-					<span className="ak-bar-label">{r.label}</span>
+				<li key={r.key} title={`${shownAppName(r.label)} : ${format(r.value)}${r.note ? ` (${r.note})` : ''}`}>
+					<span className="ak-bar-label">{shownAppName(r.label)}</span>
 					<span className="ak-bar-track">
 						{r.parts ? (
 							<span className="ak-bar ak-bar--parts" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }}>
@@ -76,42 +80,55 @@ export interface DaySeries { key: string; label: string; color: string; byDay: M
 
 /** A bar per day, stacked by series, with its legend. Days are YYYY-MM-DD, oldest first; partial lightens the
  *  last day, still running. */
-export function DayStack({ days, series, unit, partial = false }: { days: string[]; series: DaySeries[]; unit: (n: number) => string; partial?: boolean }) {
+export function DayStack({ days, series, unit, partial = false, partialNote = 'journée en cours' }: { days: string[]; series: DaySeries[]; unit: (n: number) => string; partial?: boolean; partialNote?: string }) {
 	const [big, setBig] = useState(false);
+	// The day tapped or hovered: its values show under the chart, since a phone shows no tooltip.
+	const [pick, setPick] = useState<number | null>(null);
 	const totals = days.map((d) => series.reduce((s, x) => s + (x.byDay.get(d) ?? 0), 0));
 	const top = Math.max(0, ...totals);
-	const max = top || 1;
+	// Bars stack the positive parts only: a correction below zero shows in the figures, never as a bar past the top.
+	const max = Math.max(0, ...days.map((d) => series.reduce((s, x) => s + Math.max(0, x.byDay.get(d) ?? 0), 0))) || 1;
 	const last = days.length - 1;
 	const W = 6, GAP = 5, H = 48;
 	const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 	return (
 		<figure className={big ? 'ak-days is-big' : 'ak-days'}>
 			<button type="button" className="ak-grow" aria-pressed={big} onClick={() => setBig(!big)}>{big ? 'Réduire' : 'Agrandir'}</button>
-			<svg viewBox={`0 0 ${days.length * (W + GAP)} ${H}`} preserveAspectRatio="none" role="img" aria-label="Par jour">
+			<svg onMouseLeave={() => setPick(null)} viewBox={`0 0 ${days.length * (W + GAP)} ${H}`} preserveAspectRatio="none" role="img" aria-label="Par jour">
 				<line x1="0" x2={days.length * (W + GAP)} y1={H - 0.5} y2={H - 0.5} className="ak-base" />
 				{days.map((d, i) => {
 					let y = H;
 					return (
-						<g key={d} className={partial && i === last ? 'ak-partial' : undefined}>
-							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ' (journée en cours)' : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${s.label} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
+						<g key={d} className={[partial && i === last ? 'ak-partial' : '', pick === i ? 'is-pick' : ''].join(' ').trim() || undefined}
+							onClick={() => setPick(i)} onMouseEnter={() => setPick(i)}>
+							<title>{`${day(d)} : ${unit(totals[i])}${partial && i === last ? ` (${partialNote})` : ''}${series.filter((s) => s.byDay.get(d)).map((s) => `\n${shownAppName(s.label)} : ${unit(s.byDay.get(d) ?? 0)}`).join('')}`}</title>
 							<rect x={i * (W + GAP)} y="0" width={W + GAP} height={H} fill="transparent" />
 							{series.map((s) => {
 								const v = s.byDay.get(d) ?? 0;
-								if (!v) return null;
+								if (v <= 0) return null;
 								const h = (v / max) * (H - 4);
 								y -= h;
-								return <rect key={s.key} x={i * (W + GAP)} y={y} width={W} height={Math.max(0, h - 1)} rx="1.5" fill={s.color} />;
+								// The 1-unit gap between parts only when the part is tall enough to keep some colour.
+								return <rect key={s.key} x={i * (W + GAP)} y={y} width={W} height={h > 2 ? h - 1 : h} rx="1.5" fill={s.color} />;
 							})}
 						</g>
 					);
 				})}
 			</svg>
+			{pick !== null && days[pick] && (
+				<p className="ak-pick" aria-live="polite">
+					<strong>{day(days[pick])} : {unit(totals[pick])}</strong>{partial && pick === last ? ` (${partialNote})` : ''}
+					{series.length > 1 && series.filter((s) => s.byDay.get(days[pick])).map((s) => (
+						<span key={s.key}> · <i style={{ background: s.color } as CSSProperties} />{shownAppName(s.label)} {unit(s.byDay.get(days[pick]) ?? 0)}</span>
+					))}
+				</p>
+			)}
 			<figcaption>
 				<span>{day(days[0])}</span>
 				{series.length > 1 ? (
 					<span className="ak-legend">
 						{series.map((s) => (
-							<span key={s.key}><i style={{ background: s.color } as CSSProperties} />{s.label}</span>
+							<span key={s.key}><i style={{ background: s.color } as CSSProperties} />{shownAppName(s.label)}</span>
 						))}
 					</span>
 				) : <span>au plus {unit(top)} / jour</span>}
@@ -163,12 +180,12 @@ export function ShortTable({ head, rows, more }: { head: string[]; rows: { key: 
 }
 
 /** When a cached figure was read and when the next reading comes, kept current every minute. */
-export function Fresh({ at, source, label, className = 'as-fresh' }: { at: string | null | undefined; source: CachedSource; label?: string; className?: string }) {
+export function Fresh({ at, source, label, className = 'as-fresh', brief = false }: { at: string | null | undefined; source: CachedSource; label?: string; className?: string; brief?: boolean }) {
 	const [now, setNow] = useState(() => new Date());
 	useEffect(() => {
 		const id = window.setInterval(() => setNow(new Date()), 60_000);
 		return () => window.clearInterval(id);
 	}, []);
-	const line = freshLine(at, source, now, label);
+	const line = freshLine(at, source, now, label, brief);
 	return line ? <small className={className}>{line}</small> : null;
 }

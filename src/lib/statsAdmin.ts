@@ -20,6 +20,8 @@ export type { ApplePage, CountryRating, Review, ReviewApp, ReviewStore, Reviews,
 export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, FunnelLevel, FunnelWorld, GameDay, GameDays, LevelFunnel, ReachLand, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork, VersionFigures } from '../../supabase/functions/_shared/statsAdmin.mjs';
 
 const LOCAL = import.meta.env.PUBLIC_STATS_ADMIN_URL as string | undefined;
+// Supabase's stats-admin until the stats server runs its own (ops hetzner-c stats-admin/, not installed on 2026-12-18);
+// then `${UMAMI_HOST}/fn/stats-admin` (hetzner-c 68c44277).
 export const STATS_URL = LOCAL || `${SUPABASE_URL}/functions/v1/stats-admin`;
 export const STATS_LOCAL = !!LOCAL;
 
