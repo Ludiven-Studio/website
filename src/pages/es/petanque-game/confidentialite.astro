@@ -513,12 +513,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				puntuación de cada modo (con tus números de partidas, victorias y derrotas, tu mejor puntuación y tu
 				apodo), quita tu identificador y tu apodo de las partidas clasificadas que guarda (se borran 30 días
 				después de su resultado) y deja anónimas tus líneas en las clasificaciones (puntuación cero, sin apodo).
-				15 minutos después, borra él mismo, con las herramientas de administración de Unity, lo que quedaría si
+				Entre 15 y 25 minutos después, borra él mismo, con las herramientas de administración de Unity, lo que quedaría si
 				tu teléfono se hubiera detenido a medias: <strong>tus líneas en todas las clasificaciones en curso</strong>
 				(las de cada modo y las del desafío de tiro), tu progreso en Unity Cloud Save, lo que nuestras tablas
 				guardan de ti (partidas clasificadas, partidas por turnos, puestos premiados del desafío de tiro) y, por
 				último, tu cuenta de Unity. Si algo falla, lo vuelve a intentar. Tu identificador de Unity se queda en
-				nuestro servidor <strong>48 horas como máximo</strong>; si un fallo le impidiera terminarlo todo en ese
+				nuestro servidor <strong>48 horas como máximo</strong> (salvo en las copias de seguridad cifradas, ver §13); si un fallo le impidiera terminarlo todo en ese
 				plazo, escríbenos.
 			</p>
 			<p>
@@ -533,7 +533,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				amigos, tus vínculos de amistad se quedan en Unity con tu identificador eliminado, sin tu apodo.
 			</p>
 			<p>
-				<strong>Tus líneas en las clasificaciones del desafío de tiro</strong>: cuando eliminas tu cuenta, el juego les envía una puntuación de cero, sin apodo, marcada como eliminada; como esas clasificaciones guardan la mejor puntuación, tu línea puede seguir visible, con tu apodo, hasta que nuestro servidor la borre, normalmente 15 minutos después, o hasta que se reinicien si ocurre antes (medianoche UTC la del día, el lunes la de la semana).
+				<strong>Tus líneas en las clasificaciones del desafío de tiro</strong>: cuando eliminas tu cuenta, el juego les envía una puntuación de cero, sin apodo, marcada como eliminada; como esas clasificaciones guardan la mejor puntuación, tu línea puede seguir visible, con tu apodo, hasta que nuestro servidor la borre, entre 15 y 25 minutos después, o hasta que se reinicien si ocurre antes (medianoche UTC la del día, el lunes la de la semana).
 			</p>
 			<p><strong>Tus puestos premiados guardados por nuestro servidor</strong> (ver §13) se borran con tu cuenta; si no es posible en ese momento, desaparecen solos a los 30 días. Si eliminas tu cuenta antes de que termine una clasificación en la que ocupas un puesto premiado, ese puesto aún puede registrarse, sin apodo, y se guarda 30 días como máximo. No llevan tu apodo. Tu puesto en el archivo público de los premios del desafío de tiro desaparece en la siguiente actualización del archivo.</p>
 			<p>
@@ -583,7 +583,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Cuenta y progreso</strong> (Unity Authentication y Cloud Save): hasta que elimines tu cuenta.</li>
 				<li><strong>Clasificación</strong>: tus puntuaciones y tu apodo, en cada clasificación por modo, hasta que elimines tu cuenta (ver §11).</li>
 				<li><strong>Partidas clasificadas</strong>: en nuestro servidor de partidas clasificadas, cada partida (vuestros identificadores de Unity, el identificador de la partida, el modo, vuestras puntuaciones y apodos, el resultado que dio cada teléfono, cómo terminó para cada uno, quién la abandonó y a quién se deben las monedas), 30 días después de su resultado, y luego se borra; tu puntuación de cada modo, con tus números de partidas, victorias y derrotas, tu mejor puntuación y tu apodo, hasta que elimines tu cuenta (ver §11).</li>
-				<li><strong>Eliminación de tu cuenta</strong>: en nuestro servidor, tu identificador de Unity, mientras termina el borrado, 48 horas como máximo después de tu solicitud; su huella (SHA-256) y su fecha, 30 días, sin apodo, dirección de correo ni puntuación.</li>
+				<li><strong>Eliminación de tu cuenta</strong>: en nuestro servidor, tu identificador de Unity, mientras termina el borrado, 48 horas como máximo después de tu solicitud (30 días en las copias de seguridad cifradas); su huella (SHA-256) y su fecha, 30 días, sin apodo, dirección de correo ni puntuación.</li>
 				<li><strong>Clasificaciones del desafío de tiro</strong>: tu mejor puntuación y tu apodo, hasta que se reinician, cada día a medianoche (UTC) y cada lunes.</li>
 				<li><strong>Monedas del desafío de tiro</strong>: por cada puesto premiado, tu identificador Unity, la clasificación, el puesto, la puntuación y las monedas, sin apodo, 30 días en nuestro servidor, y después se borran; antes si eliminas tu cuenta (un puesto registrado después de la eliminación se guarda 30 días como máximo). Unity no guarda ningún archivo de las clasificaciones terminadas.</li>
 				<li><strong>Archivo de los premios del desafío de tiro</strong>: cada puesto, 30 días.</li>

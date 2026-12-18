@@ -512,12 +512,12 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				parties classées (voir §4), avec ton jeton de connexion Unity. Il efface aussitôt ta note de chaque mode
 				(avec tes nombres de parties, de victoires et de défaites, ta meilleure note et ton pseudo), retire ton
 				identifiant et ton pseudo des parties classées qu'il garde (elles sont effacées 30 jours après leur
-				résultat) et rend tes lignes aux classements anonymes (score nul, sans pseudo). 15 minutes plus tard, il
+				résultat) et rend tes lignes aux classements anonymes (score nul, sans pseudo). 15 à 25 minutes plus tard, il
 				efface lui-même, par les outils d'administration de Unity, ce qui resterait si ton téléphone s'était
 				arrêté en route&nbsp;: <strong>tes lignes à tous les classements en cours</strong> (ceux de chaque mode et
 				ceux du défi de tir), ta progression dans Unity Cloud Save, ce que nos tables gardent de toi (parties
 				classées, parties en différé, places gagnantes du défi de tir), puis ton compte Unity. En cas de panne, il
-				réessaie. Ton identifiant Unity ne reste chez lui que <strong>48 heures au plus</strong>&nbsp;; si une panne
+				réessaie. Ton identifiant Unity ne reste chez lui que <strong>48 heures au plus</strong> (hors copies de sauvegarde chiffrées, voir §13)&nbsp;; si une panne
 				l'empêchait de tout finir dans ce délai, écris-nous.
 			</p>
 			<p>
@@ -532,7 +532,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				tes amis, tes liens d'amis restent chez Unity sous ton identifiant supprimé, sans ton pseudo.
 			</p>
 			<p>
-				<strong>Tes lignes aux classements du défi de tir</strong>&nbsp;: quand tu supprimes ton compte, le jeu leur envoie un score nul, sans pseudo, marqué comme supprimé&nbsp;; ces classements gardant le meilleur score, ta ligne peut rester visible, avec ton pseudo, jusqu'à ce que notre serveur l'efface, en général 15 minutes plus tard, ou jusqu'à leur remise à zéro si elle vient avant (minuit UTC pour celui du jour, le lundi pour celui de la semaine).
+				<strong>Tes lignes aux classements du défi de tir</strong>&nbsp;: quand tu supprimes ton compte, le jeu leur envoie un score nul, sans pseudo, marqué comme supprimé&nbsp;; ces classements gardant le meilleur score, ta ligne peut rester visible, avec ton pseudo, jusqu'à ce que notre serveur l'efface, 15 à 25 minutes plus tard, ou jusqu'à leur remise à zéro si elle vient avant (minuit UTC pour celui du jour, le lundi pour celui de la semaine).
 			</p>
 			<p><strong>Tes places gagnantes relevées par notre serveur</strong> (voir §13) sont effacées avec ton compte&nbsp;; si ce n'est pas possible sur le moment, elles disparaissent d'elles-mêmes au bout de 30 jours. Si tu supprimes ton compte avant la fin d'un classement où tu es à une place gagnante, cette place peut encore être relevée, sans pseudo, et reste 30 jours au plus. Elles ne portent pas ton pseudo. Ta place dans le fichier public des prix du défi de tir disparaît à la prochaine mise à jour du fichier.</p>
 			<p>
@@ -583,7 +583,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><strong>Compte et progression</strong> (Unity Authentication et Cloud Save)&nbsp;: jusqu'à ce que tu supprimes ton compte.</li>
 				<li><strong>Classement</strong>&nbsp;: tes notes et ton pseudo, sur chaque classement par mode, jusqu'à la suppression de ton compte (voir §11).</li>
 				<li><strong>Parties classées</strong>&nbsp;: chez notre serveur des parties classées, chaque partie (vos identifiants Unity, l'identifiant de la partie, le mode, vos notes et vos pseudos, le résultat dit par chaque téléphone, comment elle a fini pour chacun, qui l'a abandonnée et à qui les pièces sont dues), 30 jours après son résultat, puis effacée&nbsp;; ta note de chaque mode, avec tes nombres de parties, de victoires et de défaites, ta meilleure note et ton pseudo, jusqu'à la suppression de ton compte (voir §11).</li>
-				<li><strong>Suppression de ton compte</strong>&nbsp;: chez notre serveur, ton identifiant Unity, le temps de finir l'effacement, 48 heures au plus après ta demande&nbsp;; son empreinte (SHA-256) et sa date, 30 jours, sans pseudo, adresse mail ni note.</li>
+				<li><strong>Suppression de ton compte</strong>&nbsp;: chez notre serveur, ton identifiant Unity, le temps de finir l'effacement, 48 heures au plus après ta demande (30 jours dans les copies de sauvegarde chiffrées)&nbsp;; son empreinte (SHA-256) et sa date, 30 jours, sans pseudo, adresse mail ni note.</li>
 				<li><strong>Classements du défi de tir</strong>&nbsp;: ton meilleur score et ton pseudo, jusqu'à leur remise à zéro, chaque jour à minuit (UTC) et chaque lundi.</li>
 				<li><strong>Pièces du défi de tir</strong>&nbsp;: pour chaque place gagnante, ton identifiant Unity, le classement, la place, le score et les pièces, sans pseudo, 30 jours sur notre serveur, puis effacés&nbsp;; plus tôt si tu supprimes ton compte (une place relevée après la suppression reste 30 jours au plus). Unity ne garde aucune archive des classements terminés.</li>
 				<li><strong>Fichier des prix du défi de tir</strong>&nbsp;: chaque place, 30 jours.</li>

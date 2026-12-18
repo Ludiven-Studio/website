@@ -521,12 +521,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Modus (mit deinen Zahlen an Partien, Siegen und Niederlagen, deiner besten Wertung und deinem
 				Spitznamen), entfernt deine ID und deinen Spitznamen aus den gewerteten Partien, die er aufbewahrt (sie
 				werden 30 Tage nach ihrem Ergebnis gelöscht), und macht deine Einträge in den Ranglisten anonym
-				(Punktzahl null, ohne Spitznamen). 15 Minuten später löscht er selbst, über die Verwaltungswerkzeuge von
+				(Punktzahl null, ohne Spitznamen). 15 bis 25 Minuten später löscht er selbst, über die Verwaltungswerkzeuge von
 				Unity, was übrig wäre, falls dein Handy mittendrin aufgehört hätte: <strong>deine Einträge in allen
 				laufenden Ranglisten</strong> (denen jedes Modus und denen der Schuss-Challenge), deinen Fortschritt in
 				Unity Cloud Save, was unsere Tabellen von dir aufbewahren (gewertete Partien, Partien über mehrere Tage,
 				Gewinnplätze der Schuss-Challenge) und zuletzt dein Unity-Konto. Geht etwas schief, versucht er es
-				erneut. Deine Unity-ID bleibt <strong>höchstens 48 Stunden</strong> auf unserem Server; sollte ein Fehler
+				erneut. Deine Unity-ID bleibt <strong>höchstens 48 Stunden</strong> auf unserem Server (außer in den verschlüsselten Sicherungen, siehe §13); sollte ein Fehler
 				ihn daran hindern, in dieser Zeit alles abzuschließen, schreib uns.
 			</p>
 			<p>
@@ -541,7 +541,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				bleiben deine Freundschaftsverbindungen bei Unity unter deiner gelöschten ID, ohne deinen Spitznamen.
 			</p>
 			<p>
-				<strong>Deine Einträge in den Ranglisten der Schuss-Challenge</strong>: Wenn du dein Konto löschst, sendet das Spiel ihnen eine Punktzahl von null, ohne Spitznamen, als gelöscht markiert; da diese Ranglisten die beste Punktzahl behalten, kann dein Eintrag mit deinem Spitznamen sichtbar bleiben, bis unser Server ihn löscht, meist 15 Minuten später, oder bis sie zurückgesetzt werden, falls das früher kommt (Mitternacht UTC für die Tagesrangliste, montags für die Wochenrangliste).
+				<strong>Deine Einträge in den Ranglisten der Schuss-Challenge</strong>: Wenn du dein Konto löschst, sendet das Spiel ihnen eine Punktzahl von null, ohne Spitznamen, als gelöscht markiert; da diese Ranglisten die beste Punktzahl behalten, kann dein Eintrag mit deinem Spitznamen sichtbar bleiben, bis unser Server ihn löscht, 15 bis 25 Minuten später, oder bis sie zurückgesetzt werden, falls das früher kommt (Mitternacht UTC für die Tagesrangliste, montags für die Wochenrangliste).
 			</p>
 			<p><strong>Deine von unserem Server festgehaltenen Gewinnplätze</strong> (siehe §13) werden mit deinem Konto gelöscht; klappt das nicht sofort, verschwinden sie nach 30 Tagen von selbst. Löschst du dein Konto, bevor eine Rangliste endet, in der du auf einem Gewinnplatz stehst, kann dieser Platz noch erfasst werden, ohne Spitznamen, und bleibt höchstens 30 Tage. Sie enthalten deinen Spitznamen nicht. Dein Platz in der öffentlichen Datei der Preise der Schuss-Challenge verschwindet bei der nächsten Aktualisierung der Datei.</p>
 			<p>
@@ -593,7 +593,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Konto und Spielstand</strong> (Unity Authentication und Cloud Save): bis du dein Konto löschst.</li>
 				<li><strong>Rangliste</strong>: deine Wertungen und dein Spitzname, in der Rangliste jedes Modus, bis du dein Konto löschst (siehe §11).</li>
 				<li><strong>Gewertete Partien</strong>: bei unserem Server für gewertete Partien jede Partie (eure Unity-IDs, die ID der Partie, der Modus, eure Wertungen und Spitznamen, das Ergebnis, das jedes Handy gemeldet hat, wie sie für jeden ausging, wer sie abgebrochen hat und wem die Münzen zustehen) 30 Tage nach ihrem Ergebnis, dann gelöscht; deine Wertung in jedem Modus, mit deiner Zahl der Partien, Siege und Niederlagen, deiner besten Wertung und deinem Spitznamen, bis du dein Konto löschst (siehe §11).</li>
-				<li><strong>Löschen deines Kontos</strong>: auf unserem Server deine Unity-ID, bis das Löschen abgeschlossen ist, höchstens 48 Stunden nach deiner Anfrage; ihr Fingerabdruck (SHA-256) und sein Datum 30 Tage, ohne Spitznamen, E-Mail-Adresse oder Wertung.</li>
+				<li><strong>Löschen deines Kontos</strong>: auf unserem Server deine Unity-ID, bis das Löschen abgeschlossen ist, höchstens 48 Stunden nach deiner Anfrage (30 Tage in den verschlüsselten Sicherungen); ihr Fingerabdruck (SHA-256) und sein Datum 30 Tage, ohne Spitznamen, E-Mail-Adresse oder Wertung.</li>
 				<li><strong>Ranglisten der Schuss-Challenge</strong>: deine beste Punktzahl und dein Spitzname, bis sie zurückgesetzt werden, jeden Tag um Mitternacht (UTC) und jeden Montag.</li>
 				<li><strong>Münzen der Schuss-Challenge</strong>: für jeden Gewinnplatz deine Unity-ID, die Rangliste, der Platz, die Punktzahl und die Münzen, ohne Spitznamen, 30 Tage auf unserem Server, danach gelöscht; früher, wenn du dein Konto löschst (ein nach der Löschung erfasster Platz bleibt höchstens 30 Tage). Unity bewahrt keine Archive abgeschlossener Ranglisten auf.</li>
 				<li><strong>Datei der Preise der Schuss-Challenge</strong>: jeder Platz 30 Tage.</li>

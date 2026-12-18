@@ -519,12 +519,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				punteggio di ogni modalità (con i tuoi numeri di partite, vittorie e sconfitte, il tuo miglior punteggio e
 				il tuo nickname), toglie il tuo identificativo e il tuo nickname dalle partite classificate che conserva
 				(vengono cancellate 30 giorni dopo il loro risultato) e rende anonime le tue righe nelle classifiche
-				(punteggio zero, senza nickname). 15 minuti dopo, cancella da sé, con gli strumenti di amministrazione di
+				(punteggio zero, senza nickname). Da 15 a 25 minuti dopo, cancella da sé, con gli strumenti di amministrazione di
 				Unity, ciò che resterebbe se il tuo telefono si fosse fermato a metà: <strong>le tue righe in tutte le
 				classifiche in corso</strong> (quelle di ogni modalità e quelle della sfida di bocciata), i tuoi progressi
 				in Unity Cloud Save, ciò che le nostre tabelle conservano di te (partite classificate, partite per
 				corrispondenza, posti premiati della sfida di bocciata) e, per ultimo, il tuo account Unity. Se qualcosa
-				non va, riprova. Il tuo identificativo Unity resta sul nostro server <strong>48 ore al massimo</strong>; se
+				non va, riprova. Il tuo identificativo Unity resta sul nostro server <strong>48 ore al massimo</strong> (tranne nei backup cifrati, vedi §13); se
 				un guasto gli impedisse di completare tutto entro questo tempo, scrivici.
 			</p>
 			<p>
@@ -540,7 +540,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				il tuo nickname.
 			</p>
 			<p>
-				<strong>Le tue righe nelle classifiche della sfida di bocciata</strong>: quando elimini il tuo account, il gioco invia loro un punteggio zero, senza nickname, segnato come eliminato; poiché queste classifiche tengono il punteggio migliore, la tua riga può restare visibile, con il tuo nickname, finché il nostro server non la cancella, di solito 15 minuti dopo, o fino al loro azzeramento se arriva prima (mezzanotte UTC per quella del giorno, il lunedì per quella della settimana).
+				<strong>Le tue righe nelle classifiche della sfida di bocciata</strong>: quando elimini il tuo account, il gioco invia loro un punteggio zero, senza nickname, segnato come eliminato; poiché queste classifiche tengono il punteggio migliore, la tua riga può restare visibile, con il tuo nickname, finché il nostro server non la cancella, da 15 a 25 minuti dopo, o fino al loro azzeramento se arriva prima (mezzanotte UTC per quella del giorno, il lunedì per quella della settimana).
 			</p>
 			<p><strong>I tuoi posti premiati conservati dal nostro server</strong> (vedi §13) vengono cancellati con il tuo account; se non è possibile sul momento, spariscono da soli dopo 30 giorni. Se elimini il tuo account prima della fine di una classifica in cui occupi un posto premiato, quel posto può ancora essere registrato, senza nickname, e resta al massimo 30 giorni. Non contengono il tuo nickname. Il tuo posto nel file pubblico dei premi della sfida di bocciata sparisce al prossimo aggiornamento del file.</p>
 			<p>
@@ -592,7 +592,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Account e progressi</strong> (Unity Authentication e Cloud Save): finché non elimini il tuo account.</li>
 				<li><strong>Classifica</strong>: i tuoi punteggi e il tuo nickname, in ogni classifica per modalità, finché non elimini il tuo account (vedi §11).</li>
 				<li><strong>Partite classificate</strong>: presso il nostro server delle partite classificate, ogni partita (i vostri identificativi Unity, l'identificativo della partita, la modalità, i vostri punteggi e nickname, il risultato dato da ogni telefono, come è finita per ciascuno, chi l'ha abbandonata e a chi sono dovute le monete), 30 giorni dopo il suo risultato, poi cancellata; il tuo punteggio di ogni modalità, con i tuoi numeri di partite, vittorie e sconfitte, il tuo miglior punteggio e il tuo nickname, finché non elimini il tuo account (vedi §11).</li>
-				<li><strong>Eliminazione del tuo account</strong>: sul nostro server, il tuo identificativo Unity, il tempo di completare la cancellazione, 48 ore al massimo dopo la tua richiesta; la sua impronta (SHA-256) e la sua data, 30 giorni, senza nickname, indirizzo e-mail né punteggio.</li>
+				<li><strong>Eliminazione del tuo account</strong>: sul nostro server, il tuo identificativo Unity, il tempo di completare la cancellazione, 48 ore al massimo dopo la tua richiesta (30 giorni nei backup cifrati); la sua impronta (SHA-256) e la sua data, 30 giorni, senza nickname, indirizzo e-mail né punteggio.</li>
 				<li><strong>Classifiche della sfida di bocciata</strong>: il tuo punteggio migliore e il tuo nickname, fino al loro azzeramento, ogni giorno a mezzanotte (UTC) e ogni lunedì.</li>
 				<li><strong>Monete della sfida di bocciata</strong>: per ogni posto premiato, il tuo ID Unity, la classifica, il posto, il punteggio e le monete, senza nickname, 30 giorni sul nostro server, poi cancellati; prima se elimini il tuo account (un posto registrato dopo l'eliminazione resta al massimo 30 giorni). Unity non conserva archivi delle classifiche concluse.</li>
 				<li><strong>File dei premi della sfida di bocciata</strong>: ogni posto, 30 giorni.</li>
