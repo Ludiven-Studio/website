@@ -5295,3 +5295,18 @@
 - Ressources : serveur de dev sur le port 4386 ; eslint, `astro check`. Build annoncé ici avant.
 - 18:49 : vidéos 9:16 et 1:1 livrées dans shots/renversant-promo (ignoré), rien de publié ; scripts sur la branche
   renversant-promo (495bfa6e), pas sur main. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Renversant : scripts de la vidéo sur main, planche avant | après de « Rejouer » (session website)
+- Statut : en cours (2026-12-19T19:04+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : « c'est bon
+  pour les 2 points » (scripts de la vidéo sur main ; planche avant | après de Rejouer avant de décider)
+- Réservations actives : `scripts/promo-renversant.mjs`, `scripts/promo-renversant-edit.mjs`,
+  `scripts/promo-renversant-music.py`, dans le worktree website-worktrees/renversant-promo ; planche dans
+  `shots/renversant-promo/` (ignoré).
+- Ressources : serveur de dev sur le port 4387 ; eslint, `astro check`. Build annoncé ici avant.
+- 19:04 : Lancement du build complet dans le worktree renversant-promo (écrit son dist/, .astro/, public/vendor/
+  seulement)…
+- 19:14 : Build OK (281 pages, précache, liens). Poussé sur main bd4a06ce..ed66b177 sur la décision de Raphaël relayée
+  par le Producer (« c'est bon pour les 2 points ») ; en ligne, run 50521445278 ; branche renversant-promo supprimée.
+  Planche avant | après de Rejouer : shots/renversant-promo/rejouer-avant-apres.png, envoyée ; level-retry attend sa
+  décision.
+- 19:14 : scripts sur main, worktree renversant-promo retiré. Statut : terminé. Réservations libérées.
