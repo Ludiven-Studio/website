@@ -5380,3 +5380,18 @@
 - 21:55 : poussé sur la décision de Raphaël relayée par le Producer (« Oui ») : mes 3 scripts et cette section
   seulement ; les échecs du mode libre de check-eclats laissés à la session DragonsGemsSwipe. Statut : terminé.
   Réservations libérées.
+
+## 2026-12-19 — Éclats : check-eclats redonne une partie libre perdue trop tôt (session website)
+- Statut : en cours (2026-12-19T22:51+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : « Oui » à «
+  Fais-tu corriger le test d'Éclats par SiteWeb, en relançant la partie quand elle est perdue trop tôt (option 1), puis
+  le mettre sur main ? »
+- Réservations actives : `scripts/check-eclats.mjs` (worktree website-worktrees/eclats-check, branche
+  eclats-check-redeal).
+- Ressources : serveur de dev sur le port 4473 ; eslint, `astro check`. Build annoncé ici avant.
+- 23:11 : fb073888 : le bloc libre redonne une partie (carte de fin « Rejouer » ou pastille de difficulté active) quand
+  elle est perdue avant la jauge pleine ou sans coup qui explose, 5 essais au plus ; relu par la session Dragon Gems (2
+  retouches reprises). 3 passages complets OK (jauge pleine à la 4e, 2e et 5e donne). Mesuré sur 48 donnes « Facile » :
+  9 perdues (19 %), donc 5 essais ratent environ 0,03 % du temps. La route functions/ de 5c8ba412 reste : rien n'est
+  écrit en production.
+- 23:11 : poussé sur la décision de Raphaël relayée par le Producer (« Oui ») : mon script et cette section seulement.
+  Statut : terminé. Réservations libérées.
