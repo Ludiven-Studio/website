@@ -375,7 +375,7 @@ export default function SouffleGame() {
 				<span className="sf-chip">🌼 {total - left}/{total}</span>
 				{daily && <span className="sf-chip">⏱ {fmtCentis(elapsed)}</span>}
 				<button className="sf-btn" onClick={undo} disabled={locked || hist.length < 2 || won} aria-label="Annuler le dernier souffle">↩</button>
-				<button className="sf-btn" onClick={restart} disabled={locked || hist.length < 2 || (daily && won)} aria-label="Recommencer ce pré">↻</button>
+				<button className="sf-btn" onClick={lv.done ? () => startLevel(lv.level) : restart} disabled={locked || hist.length < 2 || (daily && won)} aria-label="Recommencer ce pré">↻</button>
 				{!daily && !lv.active && (
 					<button className="sf-act" onClick={() => newGame(diff)}>Nouveau pré</button>
 				)}
