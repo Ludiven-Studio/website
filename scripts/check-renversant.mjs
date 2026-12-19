@@ -19,9 +19,11 @@ const ok = (cond, what) => {
 };
 
 const server = await startServer(PORT, { mode: MODE });
-const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch();
+// A dead proxy for everything but the local server and fonts: a request the fake routes miss fails instead of writing
+// to production (in WebKit the site's service worker made page requests skip the routes, 19-12-2026).
+const browser = await (process.env.BROWSER === 'webkit' ? webkit : chromium).launch({ proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1,fonts.googleapis.com,fonts.gstatic.com' } });
 try {
-	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+	const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce', serviceWorkers: 'block' });
 	await ctx.addInitScript(() => {
 		if (!localStorage.getItem('ludiven-tuto-seen')) localStorage.setItem('ludiven-tuto-seen', JSON.stringify(['renversant']));
 	});
@@ -79,7 +81,7 @@ try {
 	const dailyRuns = (p) =>
 		p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ludiven-dailyrun-renversant-')).map((k) => JSON.parse(localStorage.getItem(k))));
 	const freshContext = async (route) => {
-		const c = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+		const c = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
 		await c.route((u) => OFFLINE.test(u.href), route ?? ((r) => r.fulfill({ status: 503, body: '' })));
 		await c.addInitScript(() => localStorage.setItem('ludiven-tuto-seen', JSON.stringify(['renversant'])));
 		return c;
@@ -243,7 +245,8 @@ try {
 	ok((await page.locator('.rv-done').count()) === 1 && /déjà relevé/.test(await page.locator('.rv-done').innerText()), 'a reload remembers the daily');
 
 	// 7. A tab picked while the progression still loads stays picked.
-	const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+	// A wildcard never covers Authorization: WebKit drops the score post without it.
+	const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, *', 'access-control-allow-methods': '*' };
 	const slow = await freshContext(async (r) => {
 		if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
 		if (/rpc\/get_progress/.test(r.request().url())) {
@@ -309,7 +312,7 @@ try {
 	await exp.close();
 
 	// 6. Desktop, dark: the board is bounded.
-	const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+	const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' });
 	await deskCtx.route((u) => OFFLINE.test(u.href), (r) => r.fulfill({ status: 503, body: '' }));
 	const desk = await deskCtx.newPage();
 	await desk.addInitScript(() => localStorage.setItem('ludiven-tuto-seen', JSON.stringify(['renversant'])));
