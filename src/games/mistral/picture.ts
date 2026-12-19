@@ -3,7 +3,7 @@
 // classique only: the drawing, the move's animation, the flying cubes, taps and swipes, undo and the solution.
 
 import { isTypingTarget } from '../../lib/keyboard';
-import { BATCH_BELOW, batchCube, drawCube, flushCubes, lum, setRound } from './draw';
+import { BATCH_BELOW, batchCube, flushCubes, lum, setRound, stampCube } from './draw';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Trace } from './engine';
 import { PALETTE } from './levels';
 import { note, sfx } from './sound';
@@ -60,14 +60,16 @@ interface Flyer {
 	rot: number;
 	spin: number;
 	falling: boolean;
+	/** Seconds it still sits in place before it goes. */
+	wait: number;
 }
 
 interface Anim {
 	t: number;
 	slideDur: number;
-	/** Each cube's cell before the move, after the slide, then after each tick of falls. */
-	start: Map<number, number>;
-	frames: Map<number, number>[];
+	/** Each cube's cell by id (-1 once gone) before the move, after the slide, then after each tick of falls. */
+	start: Int16Array;
+	frames: Int16Array[];
 	/** Cubes drawn by the animation, not from the grid. */
 	ids: Set<number>;
 	/** Leaving cubes not launched yet: at which tick, from which cell. */
@@ -84,6 +86,10 @@ interface Snap {
 const GRAV = 60; // cells / s²
 const SLIDE_SPEED = 30; // cells / s
 const TICK = 0.055; // s per cell of fall
+/** Blown cubes leave one after the other, the nearest the edge first: a few ms per cell behind it, the last within
+ *  STAGGER_MAX so it is gone before a cube falls into its cell. */
+const STAGGER = 0.006;
+const STAGGER_MAX = 0.08;
 /** The board's largest side on screen, px. */
 const MAX_PX = 512;
 
@@ -136,6 +142,9 @@ export class PictureBoard {
 	private s = 10;
 	private cssW = 0;
 	private cssH = 0;
+	private dpr = 1;
+	private emitQueued = false;
+	private destroyed = false;
 	private raf = 0;
 	private last = 0;
 	private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -175,6 +184,7 @@ export class PictureBoard {
 	}
 
 	destroy(): void {
+		this.destroyed = true;
 		clearTimeout(this.winTimer);
 		cancelAnimationFrame(this.raf);
 		this.raf = 0;
@@ -205,6 +215,7 @@ export class PictureBoard {
 		this.cssW = W * this.s;
 		this.cssH = H * this.s;
 		const dpr = Math.min(2, window.devicePixelRatio || 1);
+		this.dpr = dpr;
 		canvas.style.width = `${this.cssW}px`;
 		canvas.style.height = `${this.cssH}px`;
 		canvas.width = Math.round(this.cssW * dpr);
@@ -249,8 +260,10 @@ export class PictureBoard {
 		if (this.anim) this.finishAnim();
 		const { W, H, sel } = this;
 		const g = this.cells.slice();
-		const nid = this.ids.slice();
-		const before = cellsOf(nid);
+		const pre = this.ids;
+		const nid = pre.slice();
+		const n = this.idColor.length;
+		const before = posOf(pre, n);
 		const st = slide(g, W, H, sel, d, nid);
 		if (!st) {
 			sfx.bonk();
@@ -260,7 +273,7 @@ export class PictureBoard {
 			this.kick();
 			return false;
 		}
-		const mid = cellsOf(nid);
+		const mid = posOf(nid, n);
 		const trace: Trace = { frames: [], exits: [], bursts: [] };
 		st.chain = after(g, W, H, d, 'classique', nid, trace);
 		st.gone += st.chain;
@@ -270,15 +283,22 @@ export class PictureBoard {
 		this.ids = nid;
 		this.moves++;
 
-		const frames = [mid, ...trace.frames.map(cellsOf)];
+		const frames = [mid, ...trace.frames.map((f) => posOf(f, n))];
 		const moving = new Set<number>();
 		let maxSlide = 0;
-		for (const [id, at] of before) {
-			const m = mid.get(id);
-			if (m !== undefined && m !== at) maxSlide = Math.max(maxSlide, Math.abs((m % W) - (at % W)));
+		// Cell order, as the cubes are drawn.
+		for (let at = 0; at < pre.length; at++) {
+			const id = pre[at];
+			if (id < 0) continue;
+			const m = mid[id];
+			if (m >= 0 && m !== at) maxSlide = Math.max(maxSlide, Math.abs((m % W) - (at % W)));
+			let prev = at;
 			for (let k = 0; k < frames.length; k++) {
-				const prev = k ? frames[k - 1].get(id) : at;
-				if (frames[k].get(id) !== prev) moving.add(id);
+				if (frames[k][id] !== prev) {
+					moving.add(id);
+					break;
+				}
+				prev = frames[k][id];
 			}
 		}
 		for (const e of [...trace.exits, ...trace.bursts]) moving.add(e.id);
@@ -291,8 +311,12 @@ export class PictureBoard {
 			this.anim = null;
 			for (const e of pending) this.launch(e.id, e.from, d, e.burst);
 		}
-		// The cubes blown off roll to the edge, then tumble off the screen.
-		for (const e of st.exits) this.launch(e.id, e.from, d, false);
+		// The cubes blown off roll to the edge, then tumble off the screen: the nearest the edge go first.
+		const step = Math.min(STAGGER, STAGGER_MAX / W);
+		for (const e of st.exits) {
+			const behind = d < 0 ? e.from % W : W - 1 - (e.from % W);
+			this.launch(e.id, e.from, d, false, behind * step + (((e.id * 2654435761) >>> 0) % 4) * 0.003);
+		}
 
 		if (st.gone > 0) {
 			sfx.whoosh();
@@ -317,9 +341,21 @@ export class PictureBoard {
 				if (this.won) sfx.win();
 			}, this.reduced ? 200 : animDur * 1000 + 700);
 		}
-		this.emit();
 		this.kick();
+		this.emitAfterFrame();
 		return true;
+	}
+
+	/** After a move the panel (counts, colours) follows a frame later: the board's first frame is not kept waiting. */
+	private emitAfterFrame(): void {
+		if (this.emitQueued) return;
+		this.emitQueued = true;
+		requestAnimationFrame(() =>
+			setTimeout(() => {
+				this.emitQueued = false;
+				if (!this.destroyed) this.emit();
+			}, 0),
+		);
 	}
 
 	/** Puts the board back one move; the move stays counted. */
@@ -494,7 +530,7 @@ export class PictureBoard {
 	}
 
 	/** A cube leaving the board: blown or rolled off an edge (it tumbles away), or burst (it pops). */
-	private launch(id: number, from: number, d: Dir, burst: boolean): void {
+	private launch(id: number, from: number, d: Dir, burst: boolean, wait = 0): void {
 		if (this.reduced) return;
 		const { W } = this;
 		this.flyers.push({
@@ -508,6 +544,7 @@ export class PictureBoard {
 			rot: 0,
 			spin: burst ? (Math.random() - 0.5) * 14 : 0,
 			falling: burst,
+			wait,
 		});
 	}
 
@@ -516,7 +553,7 @@ export class PictureBoard {
 	}
 
 	private draw(): void {
-		const { ctx, s, W, cells, ids, sel, anim: a } = this;
+		const { ctx, s, W, cells, ids, sel, anim: a, dpr } = this;
 		const dk = this.dark();
 		ctx.clearRect(0, 0, this.cssW, this.cssH);
 		let ox = 0;
@@ -526,12 +563,12 @@ export class PictureBoard {
 			if (c < 0 || (a && a.ids.has(ids[i]))) continue;
 			const x = i % W;
 			const y = (i / W) | 0;
-			drawCube(ctx, (x + 0.5) * s + (c === sel ? ox : 0), (y + 0.5) * s, s, this.idColor[ids[i]], dk, ids[i]);
+			stampCube(ctx, x * s + (c === sel ? ox : 0), y * s, s, dpr, this.idColor[ids[i]], dk, ids[i]);
 		}
 		if (a)
 			for (const id of a.ids) {
 				const at = this.animAt(a, id);
-				if (at) drawCube(ctx, (at[0] + 0.5) * s, (at[1] + 0.5) * s, s, this.idColor[id], dk, id, 0, false);
+				if (at) stampCube(ctx, at[0] * s, at[1] * s, s, dpr, this.idColor[id], dk, id);
 			}
 		this.drawHighlight(!a && this.shake <= 0 && !this.won ? sel : -1);
 	}
@@ -589,33 +626,37 @@ export class PictureBoard {
 	/** Where a moving cube is drawn now, in cells; null once it has left the board. */
 	private animAt(a: Anim, id: number): [number, number] | null {
 		const { W } = this;
-		let p0: number | undefined;
-		let p1: number | undefined;
+		let p0: number;
+		let p1: number;
 		let e: number;
 		if (a.t < a.slideDur) {
-			p0 = a.start.get(id);
-			p1 = a.frames[0].get(id);
-			if (p1 === undefined) return null;
+			p0 = a.start[id];
+			p1 = a.frames[0][id];
+			if (p1 < 0) return null;
 			e = 1 - Math.pow(1 - a.t / a.slideDur, 3);
 		} else {
 			const k = (a.t - a.slideDur) / TICK;
 			const i0 = Math.min(a.frames.length - 1, Math.floor(k));
 			e = Math.min(1, k - i0);
-			p0 = a.frames[i0].get(id);
-			p1 = i0 + 1 < a.frames.length ? a.frames[i0 + 1].get(id) : p0;
+			p0 = a.frames[i0][id];
+			p1 = i0 + 1 < a.frames.length ? a.frames[i0 + 1][id] : p0;
 		}
-		if (p0 === undefined) return null;
-		if (p1 === undefined) p1 = p0;
+		if (p0 < 0) return null;
+		if (p1 < 0) p1 = p0;
 		return [(p0 % W) + ((p1 % W) - (p0 % W)) * e, ((p0 / W) | 0) + (((p1 / W) | 0) - ((p0 / W) | 0)) * e];
 	}
 
 	private drawFx(dt: number): void {
-		const { fxCtx, s } = this;
-		fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+		const { fxCtx, s, dpr } = this;
+		// Read once a frame: a window getter per flyer cost more than drawing it.
+		const iw = window.innerWidth;
+		const ih = window.innerHeight;
+		fxCtx.clearRect(0, 0, iw, ih);
 		const dk = this.dark();
 		const r = this.canvas.getBoundingClientRect();
 		for (const f of this.flyers) {
-			if (!f.falling) {
+			if (f.wait > 0) f.wait -= dt;
+			else if (!f.falling) {
 				f.x += f.vx * dt;
 				if ((f.dir < 0 && f.x < f.edge) || (f.dir > 0 && f.x > f.edge)) {
 					f.falling = true;
@@ -630,15 +671,17 @@ export class PictureBoard {
 				f.rot += f.spin * dt;
 			}
 			if (s < BATCH_BELOW) batchCube(f.color, 0, dk, r.left + (f.x + 0.5) * s, r.top + (f.y + 0.5) * s, f.rot);
-			else drawCube(fxCtx, r.left + (f.x + 0.5) * s, r.top + (f.y + 0.5) * s, s, f.color, dk, 0, f.rot, false);
+			else stampCube(fxCtx, r.left + f.x * s, r.top + f.y * s, s, dpr, f.color, dk, 0, f.rot);
 		}
 		flushCubes(fxCtx, s);
-		this.flyers = this.flyers.filter((f) => r.top + f.y * s < window.innerHeight + s * 2 && r.left + f.x * s > -s * 3 && r.left + f.x * s < window.innerWidth + s * 3);
+		this.flyers = this.flyers.filter((f) => r.top + f.y * s < ih + s * 2 && r.left + f.x * s > -s * 3 && r.left + f.x * s < iw + s * 3);
 	}
 
 	private frame = (t: number): void => {
 		const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000));
 		this.last = t;
+		// The board is drawn while it moves and once as it stops: the blown cubes' long fall runs over a still board.
+		const moving = !!this.anim || this.shake > 0;
 		if (this.shake > 0) this.shake = Math.max(0, this.shake - dt);
 		const a = this.anim;
 		if (a) {
@@ -654,7 +697,7 @@ export class PictureBoard {
 				this.anim = null;
 			}
 		}
-		this.draw();
+		if (moving) this.draw();
 		this.drawFx(dt);
 		if (this.anim || this.shake > 0 || this.flyers.length) this.raf = requestAnimationFrame(this.frame);
 		else this.raf = 0;
@@ -724,8 +767,9 @@ export class PictureBoard {
 	}
 }
 
-function cellsOf(g: Int16Array): Map<number, number> {
-	const m = new Map<number, number>();
-	for (let i = 0; i < g.length; i++) if (g[i] >= 0) m.set(g[i], i);
-	return m;
+/** Each cube's cell by id, -1 for the ones gone: arrays, as a move reads them a few hundred thousand times. */
+function posOf(ids: Int16Array, n: number): Int16Array {
+	const p = new Int16Array(n).fill(-1);
+	for (let i = 0; i < ids.length; i++) if (ids[i] >= 0) p[ids[i]] = i;
+	return p;
 }

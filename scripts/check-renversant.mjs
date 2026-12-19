@@ -46,6 +46,13 @@ try {
 
 	const title = () => page.locator('.rv-title').innerText();
 	const moves = async () => Number((await page.locator('.rv-moves').innerText()).match(/Coups : (\d+)/)?.[1] ?? -1);
+	// The panel follows a move a frame after the board: wait for the count to leave prev, a second at most.
+	const movesFrom = async (prev) => {
+		await page
+			.waitForFunction((p) => !new RegExp(`Coups : ${p}\\b`).test(document.querySelector('.rv-moves')?.textContent ?? ''), prev, { timeout: 1000 })
+			.catch(() => {});
+		return moves();
+	};
 
 	// Reads the par's moves from the solution walk, without playing its last one (that would win with the solution
 	// shown), then starts the picture again: the attempt no longer counts the solution.
@@ -127,7 +134,7 @@ try {
 	const counts = await page.locator('.rv-wind .rv-count').allInnerTexts();
 	const dir = counts[0] !== '–' ? 'ArrowLeft' : 'ArrowRight';
 	await page.keyboard.press(dir);
-	const after = await moves();
+	const after = await movesFrom(before);
 	const msg = await page.locator('.rv-msg').innerText();
 	ok(after === before + 1 || /Rien ne bouge/.test(msg), `an arrow key blows the colour (${before} → ${after}, « ${msg} »)`);
 	if (after === before + 1) {
@@ -151,7 +158,7 @@ try {
 		await page.mouse.down();
 		await page.mouse.move(at.x + 70, at.y, { steps: 6 });
 		await page.mouse.up();
-		const m1 = await moves();
+		const m1 = await movesFrom(m0);
 		const said = await page.locator('.rv-msg').innerText();
 		ok(m1 === m0 + 1 || /Rien ne bouge/.test(said), `a swipe blows the cube's colour (${m0} → ${m1}, « ${said} »)`);
 	}
