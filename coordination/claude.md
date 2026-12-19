@@ -5139,3 +5139,134 @@
 - 15:17 : build complet OK (279 pages, précache 467 entrées, liens OK, 0 erreur)
 - 15:17 : commité sur la branche pg-support à la demande relayée de Raphaël ; push en attente de sa phrase tapée dans
   la session PetanqueGame : mes 5 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-17 — Le Mistral : mini-jeu caché (session website)
+- Statut : en cours (2026-12-17T11:05+01:00). Demande de l'utilisateur : Raphaël (relais Producer) : « est-ce que tu
+  peux en faire un mini jeu sur le site web ? j'aimerais tester l'intéret de ce jeu déjà autour de moi »
+- Réservations actives : `src/games/mistral/`, `src/pages/jeux/mistral.astro`, `astro.config.mjs` (sitemap, precache).
+- Ressources : serveur de dev sur le port 4471 ; eslint, `astro check`. Build annoncé ici avant.
+- 11:34 : Moteur, 20 niveaux (par prouvée par le solveur), page /jeux/mistral/ ; partie Playwright des 20 niveaux par
+  vrais gestes OK. Lancement du build complet dans le worktree website-worktrees/mistral (écrit dist/, .astro/,
+  public/vendor/ de ce worktree seulement)…
+- 11:43 : Build complet OK (astro check 0 erreur, precache et liens OK). Partie Playwright des 20 niveaux sur le build
+  : coup impossible refusé, Annuler compté, note après le niveau 5, événements Umami, 0 erreur console, pas de
+  défilement horizontal à 400 px. Commité sur la branche mistral (non poussée) ; attend le feu vert de Raphaël.
+- 13:18 : Demande de Raphaël (relais) : un glissement parti d'un cube prend sa couleur et souffle dans ce sens. Fait ;
+  build OK ; partie des 20 niveaux par glissements de cubes, à la souris et au toucher, tap = choix seul, glissement
+  vertical = rien ; 0 erreur console.
+- 13:50 : Règles au choix (?regle=classique|roule|rassemble), niveaux générés et prouvés par le solveur ; tests 45/45,
+  build OK, Playwright des 3 jeux de niveaux (souris) et du roulé (toucher), 0 erreur console. Commit 8239bb3d sur
+  mistral, non poussé ; preview relancée.
+- 14:27 : Tous les niveaux ouverts, bouton Solution pas à pas (Précédent, Suivant, Fermer ; repart du début si la
+  position a changé ; pas d'étoile avec la solution) ; tests 45/45 (chaque solution rejouée), build OK, Playwright
+  solution sur les 3 règles (clair et sombre) + parties complètes, 0 erreur console. Commit 33d36073 sur mistral, non
+  poussé ; preview relancée.
+- 17:05 : nouvelle passe (Producer, Raphaël 17:00 : tests et correctifs avec Codex, cas tordus) : revue Codex
+  hostile en cours, puis tests des cas tordus sur la branche mistral, sans push
+- 17:36 : revue Codex hostile (2 passes) + cas tordus : branche mistral e809b193 puis 0f3829cf (victoire enregistrée au
+  moment où elle a lieu : un R, un retour ou un autre niveau avant la carte n'enregistrent plus une victoire en 0 coup
+  ; sauvegarde et ?niveau= lus prudemment ; double tap, flèche tenue, Annuler et tap pendant un coup ; cubes volants
+  suivent le plateau à la rotation ; mouvement réduit ; solution quittée par une autre couleur ou Annuler ; ?niveau=
+  suit le niveau affiché). Tests : save.test.ts (vitest 51/51) et scripts/check-mistral.mjs (33 cas navigateur, 26
+  échouent sur l'ancien code, les 7 autres sont des témoins). Build OK, aperçu 4471 relancé. Pas de push
+- 17:47 : 3e passe Codex : 17f1a899 (un glissement commencé avant un changement de plateau ne joue rien de périmé ;
+  retour arrière du navigateur dans la page montre le niveau de son ?niveau=). check-mistral 36 cas, les 3 nouveaux
+  échouent sur 0f3829cf ; build OK, aperçu 4471 sur ce build
+- 17:54 : e165fa39 : un 2e onglet n'efface plus les victoires du 1er (chaque sauvegarde reprend ce que le stockage
+  tient, les onglets se partagent la progression). check-mistral 37 cas OK, le nouveau échoue sur 17f1a899 ; build OK,
+  aperçu 4471 sur ce build
+- 21:36 : Mode test ?grand (branche locale mistral-grand, ad5dc047, rien poussé) : maison, pomme, chat dessinés en code
+  à 24, 32, 48 ; par trouvée par recherche en faisceau, non prouvée (plancher = nombre de couleurs) ; roulé et
+  rassemblé tombent à 1 coup avec un fond plein. 60 fps partout, CPU ×4 : 32 → 31-56 fps, 48 → 12-43. Captures
+  shots/mistral-grand/. Raphaël : « 32x32 est déjà pas mal ».
+- 21:58 : Série 32×32 (mistral-grand e1c91eaa, local) : 12 images classique triées par écart au glouton (+3 à +16),
+  roulé 3 images (rayures de 3 : par 11-13), rassemblé 4 images (damier : par 9-14). Feuille
+  shots/mistral-grand/serie-32-phone.png, table serie-32-difficulte.csv.
+- 23:02 : Branche locale mistral-jeu (worktree mistral) : lot 1 Codex (d063d631), palette écartée 20/12 daltonien + lot
+  1 jouable en ?grand (a95e4b67), test « Tour complet » ?regle=tour (45f3d3b0), 100 niveaux + défis d'un an par palier
+  (4bb983e2). 64 tests, build propre. Rien poussé ; nom à changer (« Renversant » proposé), page toujours non listée.
+- 01:16 : Nuit du 18-12, branche locale mistral-jeu (rien de poussé) : billes et panneau ?test (e046149a), corrections
+  de la relecture Codex (c71156bb), 69 images Codex des lots 2-8 retenues sur 76 (8436d656, tickets 0065-0071 fermés),
+  onglets Niveaux / Images / Défi du jour, galerie, ligne de partage et classement du jour en lecture seule (14cd74b3).
+  vitest mistral 82/82, check-mistral ALL OK, build OK. Correctif stats-admin (lecture du cache en erreur) sur la
+  branche locale night-2026-12-18-admin (7aa45418), en attente d'un déploiement.
+- 01:37 : Suite de la nuit : le classement du jour devient une île client:visible (28286b66 ; il ne se chargeait pas
+  sur le serveur de dev), cas du navigateur pour les onglets et le défi (bd69b104). check-mistral ALL OK en dev et sur
+  le build. Rapport envoyé au Producer.
+- 21:21 : Rebuild du worktree mistral (son dist/ seulement) pour l'aperçu réseau local au nom Renversant…
+- 21:23 : Build du worktree mistral OK (280 pages, precache 474, liens) ; l'aperçu réseau local
+  http://192.168.1.78:4471/jeux/mistral/ sert la version Renversant (dc2395e6). Rien poussé.
+- 21:48 : Demande de Raphaël (tapée) : « est-ce que tu peux en faire un vrai mini jeux avec les images 32x32 et le fait
+  de pouvoir juste sélectionner une couleur et le faire sortir a gauche ou a droite » ; choix : règle actuelle
+  (glissent puis chute), images seules. Page /jeux/renversant/ au format des autres jeux. Réservations ajoutées :
+  src/pages/jeux/renversant.astro (nouveau), src/data/games.ts (une entrée), src/data/tutorials.ts (une entrée),
+  src/data/dailyLb.ts (une entrée), src/components/IconPaths.ts (une icône), scripts/generate-og.mjs et
+  scripts/thumb-themes.mjs (une entrée chacun), public/assets/jeux/{renversant.jpg,og/,art/,tile/} (renversant
+  seulement), scripts/check-renversant.mjs (nouveau). Branche mistral-jeu à jour de main (33027249, local).
+- 22:09 : Renversant en vrai mini-jeu écrit (worktree mistral) : src/games/mistral/{draw,picture,renversant}.ts,
+  RenversantGame.tsx, renversant.test.ts, page jeux/renversant.astro, entrées games.ts, tutorials.ts, IconPaths.ts ;
+  image de la carte dessinée avec les cubes du jeu (scripts/renversant-art.{ts,mjs}, réservés ; generate-og.mjs et
+  thumb-themes.mjs non touchés ; pas d'entrée dailyLb tant que le classement n'est pas en ligne). Vitest mistral 89/89,
+  check-renversant.mjs OK en dev (aucun appel à Supabase ni aux statistiques pendant le contrôle). Lancement du build
+  complet (écrit dist/, .astro/, public/vendor/) dans le worktree mistral…
+- 22:12 : Build complet OK (astro check 0 erreur, 281 pages, precache 477, liens 310) ; check-renversant.mjs 20/20 sur
+  le build ; commits locaux f37344db (dessin des cubes à part) et 89aebaff (Renversant) sur mistral-jeu, pas poussés ;
+  aperçu réseau local relancé sur le nouveau build (port 4471) : /jeux/renversant/
+- 23:00 : Nuit du 18 au 19-12 (relais Producer : « Je vais m'endormir. Je te laisse avancer sur pg, dragon et
+  renversant ») : Renversant sur la branche mistral-jeu, commits et push de la branche seulement, rien sur main ni en
+  production, pas de nouvelle image IA, une relecture Codex au plus ; aussi night-2026-12-18-admin (7aa45418) : tests
+  et push de la branche, pas de déploiement. Réservation ajoutée : src/components/LevelSelect.tsx (une prop facultative
+  de vignettes, les autres jeux inchangés).
+- 23:15 : Vignettes des images dans la grille des niveaux (b19fed63 sur mistral-jeu ; LevelSelect.tsx : prop thumb
+  facultative, les autres jeux inchangés). check-game-popups (renversant, mistral, tapis), check-games-page et
+  check-csp (307 pages) OK. Réservés : .collab/tickets/0072-renversant-revue.md, .collab/out/0072/, .collab/LOG.md
+  (relecture Codex du diff, la seule de la nuit).
+- 23:32 : Relecture Codex 0072 : 7 points sur 8 retenus et corrigés (fd571264, ticket fermé d7fdf638) ;
+  check-renversant 30/30 sur deux passages, 11 de ses contrôles échouent sur l'ancien code. Classement du défi préparé
+  sur une branche à part, renversant-lb (worktree website-worktrees/renversant-lb), rien de déployé : réservés
+  src/data/dailyLb.ts et src/data/securedGames.ts (une ligne chacun), supabase/migrations/20261219080000_renversant.sql
+  (nouveau, pas poussé en base).
+- 23:35 : check-mistral (page labo) ALL OK après le déplacement du dessin des cubes ; check-renversant aussi sous
+  WebKit (30/30). Lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree mistral…
+- 23:38 : Build complet du worktree mistral OK (281 pages, précache 477, liens 310), check-renversant 30/30 et
+  check-game-popups OK sur le build, aperçu réseau local relancé (port 4471). Lancement du build complet (écrit dist/,
+  .astro/, public/vendor/) dans le worktree renversant-lb…
+- 23:43 : Build du worktree renversant-lb OK (281 pages) ; sur ce build : check-renversant 32/32 (trophée du défi,
+  score envoyé sous renversant-t = coups puis temps, sur un faux serveur), check-game-popups « board behind one trophy
+  ». Branches poussées sur origin, sans déploiement (seul main déploie) : mistral-jeu (af2e58f2), renversant-lb
+  (33cd00b2), night-2026-12-18-admin (e46eed8f, remis sur main 0a6e3cb9 : conflit d'imports avec adminJwtLook résolu,
+  vitest statsAdmin 116/116, deno check OK ; pas déployé).
+- 23:50 : Renversant passe au tutoiement comme tous les autres jeux (667eb0ed, poussé sur mistral-jeu ;
+  check-renversant 30/30). renversant-lb reste à 33cd00b2 (sans ce commit : un rebase aurait demandé un push forcé) ;
+  les deux branches passent sans conflit sur origin/main. Planches avant | après dans shots/renversant-nuit/. Lancement
+  du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree mistral…
+- 23:54 : Build complet du worktree mistral OK (281 pages, précache 477, liens 310), check-renversant 30/30 sur ce
+  build, aperçu réseau local relancé sur 667eb0ed (sans classement). Scripts temporaires supprimés. Rien sur main, rien
+  déployé ; rapport de nuit envoyé au Producer.
+- 00:06 : Essai demandé par le Producer : le plateau immobile mis en cache pendant les souffles (branche rv-layer,
+  jamais poussée). Mesuré à CPU ×4 sans écran, 3 passages : p95 50 ms avant comme après, coût du dessin 8,2-9,9 ms par
+  image des deux côtés (la charge de la machine bouge plus que l'écart). Un souffle fait tomber une grande part de
+  l'image, donc peu de cubes restent immobiles. Branche supprimée, diff gardé hors dépôt ; mistral-jeu inchangé
+  (667eb0ed).
+- 04:58 : Renversant : la couleur choisie pulse (calque CSS) au lieu du contour noir, febf279b sur mistral-jeu
+  (poussée, pas main) ; check-renversant OK, build OK, aperçu réseau local relancé.
+- 05:13 : Renversant : pulsation remplacée par un reflet qui balaie la couleur choisie + 4 étoiles (CSS), 940e716c sur
+  mistral-jeu (poussée, pas main) ; check-renversant OK Chrome et WebKit, build OK, aperçu réseau local relancé.
+- 12:47 : Renversant : un pixel d'écart entre cubes dès 6 px (3a8028c2), 4 rayons dans le reflet (3ad015a0), sur
+  mistral-jeu (poussée, pas main) ; check-renversant, check-mistral, vitest mistral OK, build OK, aperçu réseau local
+  relancé.
+- 13:02 : Renversant : reflet et étoiles retirés ; la couleur choisie = un point (noir sur clair, blanc sur foncé) dans
+  chaque cube + halo clair autour, 64cdbe48 sur mistral-jeu (poussée, pas main) ; check-renversant OK Chrome et WebKit,
+  build OK, aperçu réseau local relancé.
+- 14:49 : Renversant, demande de Raphaël 19-12 : compléter les 100 niveaux et ajouter 100 niveaux experts (pack Expert,
+  101-200), revoir les dessins ratés (crayon…). Tickets Codex 0073-0087 (28 images de base dont 14 redessinées, 120
+  expertes) dans le worktree mistral, branche mistral-jeu.
+- 15:52 : Renversant : 100 niveaux (23 images nouvelles ou redessinées, 11 anciennes et 5 dessins à la main retirés) et
+  pack Expert 101-200 (100 images, extendPlan, 200 cocoins, 'renversant' dans NO_EXPERT), 6dd70abc sur mistral-jeu
+  (poussée, pas main) ; tickets Codex 0073-0092 fermés (0091-0092 ajoutés : scènes de ville pour finir les 100
+  expertes). vitest mistral + difficulty.spec, check-renversant Chrome et WebKit (section pack Expert), check-mistral,
+  build OK ; aperçu réseau local relancé.
+- 16:32 : Renversant poussé sur main à la demande de Raphaël (« tu peux publier sur le siteweb »), e5a39802 : 100
+  niveaux, pack Expert 101-200, défi du jour (n° 1 le 19-12), sans classement du défi ; la branche renversant-lb
+  (33cd00b2, worktree website-worktrees/renversant-lb) attend le déploiement de sa migration. Branche mistral-jeu
+  fusionnée puis supprimée, worktree mistral retiré.. Statut : terminé. Réservations libérées.
