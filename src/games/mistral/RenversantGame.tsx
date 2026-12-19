@@ -437,8 +437,8 @@ const CSS = `
 .rv-hl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rv-hl-base { opacity: 0.4; }
 .rv-hl-shine {
-  -webkit-mask-image: linear-gradient(110deg, transparent 45%, rgba(0,0,0,0.3) 48%, rgba(0,0,0,0.85) 50%, rgba(0,0,0,0.3) 52%, transparent 55%);
-  mask-image: linear-gradient(110deg, transparent 45%, rgba(0,0,0,0.3) 48%, rgba(0,0,0,0.85) 50%, rgba(0,0,0,0.3) 52%, transparent 55%);
+  -webkit-mask-image: linear-gradient(110deg, transparent 40%, rgba(0,0,0,0.55) 41.2%, transparent 42.4%, transparent 44.5%, rgba(0,0,0,0.9) 47%, transparent 49.5%, transparent 51.5%, rgba(0,0,0,0.7) 52.4%, transparent 53.3%, transparent 55.5%, rgba(0,0,0,0.5) 56%, transparent 56.5%);
+  mask-image: linear-gradient(110deg, transparent 40%, rgba(0,0,0,0.55) 41.2%, transparent 42.4%, transparent 44.5%, rgba(0,0,0,0.9) 47%, transparent 49.5%, transparent 51.5%, rgba(0,0,0,0.7) 52.4%, transparent 53.3%, transparent 55.5%, rgba(0,0,0,0.5) 56%, transparent 56.5%);
   -webkit-mask-size: 250% 100%; mask-size: 250% 100%;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   animation: rv-shine 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
