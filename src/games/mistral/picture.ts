@@ -3,7 +3,7 @@
 // classique only: the drawing, the move's animation, the flying cubes, taps and swipes, undo and the solution.
 
 import { isTypingTarget } from '../../lib/keyboard';
-import { BATCH_BELOW, batchCube, drawCube, flushCubes, gapOf, lum, setRound, shade } from './draw';
+import { BATCH_BELOW, batchCube, drawCube, flushCubes, lum, setRound } from './draw';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Trace } from './engine';
 import { PALETTE } from './levels';
 import { note, sfx } from './sound';
@@ -86,10 +86,6 @@ const SLIDE_SPEED = 30; // cells / s
 const TICK = 0.055; // s per cell of fall
 /** The board's largest side on screen, px. */
 const MAX_PX = 512;
-/** Stars twinkling on the chosen colour; one twinkle lasts STAR_S seconds (rv-twinkle in RenversantGame). */
-const STARS = 4;
-const STAR_S = 1.6;
-const GOLD = '#f2b705';
 
 /** The same picture seen in a mirror: the par holds (left and right swap), and the solution's arrows swap too. */
 export function mirror(p: Picture): Picture {
@@ -103,14 +99,9 @@ export function mirror(p: Picture): Picture {
 export class PictureBoard {
 	private readonly ctx: CanvasRenderingContext2D;
 	private readonly fxCtx: CanvasRenderingContext2D;
-	/** The chosen colour's highlight: a lighter copy, a shine swept across it and a few stars, both moved in CSS. */
-	private readonly hlBase: HTMLCanvasElement;
-	private readonly hlShine: HTMLCanvasElement;
-	private readonly hlStars: HTMLElement[] = [];
-	/** The chosen colour's cells, where the stars land. */
-	private hlCells: number[] = [];
-	/** What the highlight shows: a new colour restarts the shine, new cells move the stars. */
-	private hlSel = -1;
+	/** The chosen colour's mark, on its own layer over the board. */
+	private readonly hlCanvas: HTMLCanvasElement;
+	/** What the mark shows, so it is drawn again only when that changes. */
 	private hlKey = '';
 	private pic: Picture | null = null;
 	private W = 0;
@@ -158,18 +149,8 @@ export class PictureBoard {
 	) {
 		this.ctx = canvas.getContext('2d')!;
 		this.fxCtx = fx.getContext('2d')!;
-		this.hlBase = document.createElement('canvas');
-		this.hlBase.className = 'rv-hl-base';
-		this.hlShine = document.createElement('canvas');
-		this.hlShine.className = 'rv-hl-shine';
-		hl.append(this.hlBase, this.hlShine);
-		for (let k = 0; k < STARS; k++) {
-			const st = document.createElement('i');
-			st.className = 'rv-star';
-			st.style.animationDelay = `${(k * STAR_S) / STARS}s`;
-			hl.append(st);
-			this.hlStars.push(st);
-		}
+		this.hlCanvas = document.createElement('canvas');
+		hl.append(this.hlCanvas);
 		setRound(new Uint8Array(0));
 		const on = <K extends keyof WindowEventMap>(t: Window | HTMLElement, ev: K, f: (e: WindowEventMap[K]) => void) => {
 			t.addEventListener(ev, f as EventListener);
@@ -191,8 +172,6 @@ export class PictureBoard {
 		mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 		this.off.push(() => mo.disconnect());
 		for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) on(window, ev, () => sfx.init());
-		// A star moves while it is out (each twinkle starts and ends unseen).
-		for (const st of this.hlStars) on(st, 'animationiteration', () => this.placeStar(st));
 	}
 
 	destroy(): void {
@@ -239,11 +218,9 @@ export class PictureBoard {
 		hl.style.top = `${canvas.offsetTop}px`;
 		hl.style.width = canvas.style.width;
 		hl.style.height = canvas.style.height;
-		for (const cv of [this.hlBase, this.hlShine]) {
-			cv.width = canvas.width;
-			cv.height = canvas.height;
-			cv.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
-		}
+		this.hlCanvas.width = canvas.width;
+		this.hlCanvas.height = canvas.height;
+		this.hlCanvas.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
 		this.hlKey = '';
 		this.draw();
 	}
@@ -559,73 +536,54 @@ export class PictureBoard {
 		this.drawHighlight(!a && this.shake <= 0 && !this.won ? sel : -1);
 	}
 
-	/** The chosen colour's highlight; -1 hides it, as during a gust. */
+	/** The chosen colour's mark: a dot in each of its cubes, black on a light colour and white on a dark one, and a
+	 *  soft light glow around them. -1 hides it, as during a gust. */
 	private drawHighlight(c: number): void {
-		const { hl, s, W, cells } = this;
+		const { hl, hlCanvas: cv, s, W, cells } = this;
 		if (c < 0) {
 			hl.style.visibility = 'hidden';
-			this.hlSel = -1;
 			this.hlKey = '';
 			return;
 		}
+		hl.style.visibility = 'visible';
 		const list: number[] = [];
 		for (let i = 0; i < cells.length; i++) if (cells[i] === c) list.push(i);
-		const gap = gapOf(s);
-		const sz = s - gap;
-		const r = Math.min(4, sz * 0.14);
-		const hex = PALETTE[this.chars[c]][0];
-		// White does not show on a white or cream colour: there the shine and the stars are gold.
-		const pale = lum(hex) > 0.82;
-		const paint = (cv: HTMLCanvasElement, fill: string | null) => {
-			const g = cv.getContext('2d')!;
-			g.clearRect(0, 0, this.cssW, this.cssH);
-			if (!fill) return;
-			g.fillStyle = fill;
-			// One path for every cube: the flyers keep this redrawn each frame after a gust.
-			g.beginPath();
-			for (const i of list) {
-				const x = (i % W) * s + gap / 2;
-				const y = ((i / W) | 0) * s + gap / 2;
-				if (r < 1.5) {
-					g.rect(x, y, sz, sz);
-					continue;
-				}
-				g.moveTo(x + r, y);
-				g.arcTo(x + sz, y, x + sz, y + sz, r);
-				g.arcTo(x + sz, y + sz, x, y + sz, r);
-				g.arcTo(x, y + sz, x, y, r);
-				g.arcTo(x, y, x + sz, y, r);
-				g.closePath();
-			}
-			g.fill();
-		};
-		paint(this.hlBase, pale ? null : shade(hex, 0.5));
-		paint(this.hlShine, pale ? GOLD : '#fff');
-		hl.style.setProperty('--rv-star', pale ? GOLD : '#fff');
-		if (c !== this.hlSel) {
-			// A new choice gets its shine at once.
-			this.hlShine.style.animation = 'none';
-			void this.hlShine.offsetWidth;
-			this.hlShine.style.animation = '';
-		}
-		const key = `${c}:${list.length}:${list[0]}:${list[list.length - 1]}`;
-		if (key !== this.hlKey) {
-			this.hlCells = list;
-			for (const st of this.hlStars) this.placeStar(st);
-		}
-		this.hlSel = c;
+		// The flyers redraw the board each frame after a gust: the glow's blur is drawn only when the mark changes.
+		const key = `${c}:${s}:${list.join(',')}`;
+		if (key === this.hlKey) return;
 		this.hlKey = key;
-		hl.style.visibility = 'visible';
-	}
-
-	private placeStar(st: HTMLElement): void {
-		const { hlCells: list, s, W } = this;
-		if (!list.length) return;
-		const i = list[(Math.random() * list.length) | 0];
-		const d = Math.round(Math.min(26, Math.max(12, s * 1.5)));
-		st.style.left = `${((i % W) + 0.2 + Math.random() * 0.6) * s - d / 2}px`;
-		st.style.top = `${(((i / W) | 0) + 0.2 + Math.random() * 0.6) * s - d / 2}px`;
-		st.style.width = st.style.height = `${d}px`;
+		const g = cv.getContext('2d')!;
+		g.clearRect(0, 0, this.cssW, this.cssH);
+		const cellsPath = () => {
+			g.beginPath();
+			for (const i of list) g.rect((i % W) * s, ((i / W) | 0) * s, s, s);
+		};
+		// The glow is the shadow of the cells, which are then cut out: it shows only around them.
+		g.save();
+		g.shadowColor = 'rgba(255,255,255,0.95)';
+		g.shadowBlur = Math.max(3, s * 0.45) * (cv.width / this.cssW);
+		g.fillStyle = '#fff';
+		cellsPath();
+		g.fill();
+		g.fill();
+		g.restore();
+		g.save();
+		g.globalCompositeOperation = 'destination-out';
+		// Opaque, or a translucent dot colour left from the last draw cuts only part of the glow away.
+		g.fillStyle = '#000';
+		cellsPath();
+		g.fill();
+		g.restore();
+		g.fillStyle = lum(PALETTE[this.chars[c]][0]) > 0.6 ? 'rgba(0,0,0,0.7)' : '#fff';
+		const r = Math.max(1, s * 0.13);
+		g.beginPath();
+		for (const i of list) {
+			const x = ((i % W) + 0.5) * s;
+			const y = (((i / W) | 0) + 0.5) * s;
+			g.moveTo(x + r, y);
+			g.arc(x, y, r, 0, Math.PI * 2);
+		}
+		g.fill();
 	}
 
 	/** Where a moving cube is drawn now, in cells; null once it has left the board. */

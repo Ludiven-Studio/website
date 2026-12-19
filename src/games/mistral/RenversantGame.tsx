@@ -435,24 +435,6 @@ const CSS = `
 .rv-wrap { position: relative; width: 100%; display: flex; justify-content: center; padding: 0.4rem 0; }
 .rv-hl { position: absolute; pointer-events: none; visibility: hidden; }
 .rv-hl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.rv-hl-base { opacity: 0.4; }
-.rv-hl-shine {
-  -webkit-mask-image: linear-gradient(110deg, transparent 40%, rgba(0,0,0,0.55) 41.2%, transparent 42.4%, transparent 44.5%, rgba(0,0,0,0.9) 47%, transparent 49.5%, transparent 51.5%, rgba(0,0,0,0.7) 52.4%, transparent 53.3%, transparent 55.5%, rgba(0,0,0,0.5) 56%, transparent 56.5%);
-  mask-image: linear-gradient(110deg, transparent 40%, rgba(0,0,0,0.55) 41.2%, transparent 42.4%, transparent 44.5%, rgba(0,0,0,0.9) 47%, transparent 49.5%, transparent 51.5%, rgba(0,0,0,0.7) 52.4%, transparent 53.3%, transparent 55.5%, rgba(0,0,0,0.5) 56%, transparent 56.5%);
-  -webkit-mask-size: 250% 100%; mask-size: 250% 100%;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  animation: rv-shine 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-@keyframes rv-shine {
-  0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
-  55%, 100% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
-}
-.rv-star { position: absolute; display: block; opacity: 0; filter: drop-shadow(0 0 3px var(--rv-star, #fff)); animation: rv-twinkle 1.6s ease-in-out infinite; }
-.rv-star::before { content: ''; position: absolute; inset: 0; background: var(--rv-star, #fff); clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
-@keyframes rv-twinkle {
-  0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1) rotate(90deg); }
-}
 .rv-board { display: block; touch-action: pan-y; border-radius: 8px; background: color-mix(in srgb, var(--gray-700) 35%, transparent); }
 .rv-winds { display: flex; gap: 10px; width: 100%; max-width: 540px; margin: 0.3rem 0 0.5rem; }
 .rv-wind {
@@ -498,5 +480,5 @@ const CSS = `
 .rv-done strong { color: var(--accent-regular); }
 .rv-share-line { color: var(--gray-300); font-size: 13px; }
 .rv-help { max-width: 460px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
-@media (prefers-reduced-motion: reduce) { .rv-wind.hint, .rv-overlay { animation: none; } .rv-hl-shine, .rv-star { display: none; } .rv-hl-base { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .rv-wind.hint, .rv-overlay { animation: none; } }
 `;
