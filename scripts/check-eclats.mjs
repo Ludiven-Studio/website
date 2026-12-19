@@ -167,41 +167,57 @@ try {
 			check('a swipe made during a cascade is kept and played once it ends', during === 'busy' && after.moves === m0 + 2,
 				`${during} when the second came, moves ${m0} → ${after.moves}`);
 		}
-		await page.evaluate(() => {
-			window.__seen = { ember: false, ball: false };
-			new MutationObserver(() => {
-				if (document.querySelector('.ec-flylayer .ec-ember')) window.__seen.ember = true;
-				if (document.querySelector('.ec-flylayer .ec-fireball')) window.__seen.ball = true;
-			}).observe(document.querySelector('.ec-flylayer'), { childList: true });
-		});
-		let s = await state(page);
 		// The score counts up as the waves go off: the engine has the swipe's total at once, the chip must not.
 		const chip = () => page.evaluate(() => Number(document.querySelector('.ec-hud .ec-chip strong')?.textContent.replace(/\D/g, '')));
-		{
-			const was = await chip();
-			await page.evaluate((dirs) => {
-				const c = dirs.map((d) => window.__eclats.previewCount(d));
-				window.__eclats.swipe(dirs[c.indexOf(Math.max(...c))]);
-			}, DIRS);
-			await page.waitForTimeout(60);
-			const early = await chip();
-			const total = (await state(page)).score;
-			await idle(page);
-			await page.waitForTimeout(150);
-			const end = await chip();
-			check('the score counts up with the explosions, not at the swipe', total > was && early === was && end === total,
-				`${was} → ${early} at 60 ms → ${end}, ${total} for the swipe`);
+		const best = () => page.evaluate((dirs) => {
+			const c = dirs.map((d) => window.__eclats.previewCount(d));
+			return { dir: dirs[c.indexOf(Math.max(...c))], boom: Math.max(...c) };
+		}, DIRS);
+		// Since the shape rule (shapes_from 2026-12-16) free play deals strict: about one deal in four is lost before the
+		// gauge fills, so a deal lost early, or with no swipe that explodes, is dealt again, 5 tries at most.
+		let s = await state(page);
+		let counted = null;
+		let dealt = 1;
+		for (let deals = 0; deals < 5; deals++) {
+			if (deals > 0 || s.phase === 'over') {
+				if (s.phase === 'over') await page.click('.ec-card .ec-start');
+				else await page.click('.ec-pills[aria-label="Difficulté"] .ec-pill.active');
+				await until(page, (x) => x.mode === 'free' && x.phase === 'idle' && x.moves === 0);
+				dealt++;
+			}
+			await page.evaluate(() => {
+				window.__seen = { ember: false, ball: false };
+				new MutationObserver(() => {
+					if (document.querySelector('.ec-flylayer .ec-ember')) window.__seen.ember = true;
+					if (document.querySelector('.ec-flylayer .ec-fireball')) window.__seen.ball = true;
+				}).observe(document.querySelector('.ec-flylayer'), { childList: true });
+			});
+			const first = await best();
+			if (!counted && !first.boom) { s = await state(page); continue; }
+			if (!counted) {
+				const was = await chip();
+				await page.evaluate((d) => window.__eclats.swipe(d), first.dir);
+				await page.waitForTimeout(60);
+				const early = await chip();
+				const total = (await state(page)).score;
+				await idle(page);
+				await page.waitForTimeout(150);
+				const end = await chip();
+				counted = { ok: total > was && early === was && end === total, detail: `${was} → ${early} at 60 ms → ${end}, ${total} for the swipe` };
+			}
 			s = await state(page);
+			for (let k = 0; k < 40 && s.fire < s.fireFull && s.phase !== 'over'; k++) {
+				await page.evaluate((d) => window.__eclats.swipe(d), (await best()).dir);
+				await page.waitForTimeout(40);
+				await idle(page);
+				s = await state(page);
+			}
+			if (s.fire === s.fireFull && s.phase !== 'over') break;
 		}
-		for (let k = 0; k < 40 && s.fire < s.fireFull && s.phase !== 'over'; k++) {
-			const counts = await page.evaluate((dirs) => dirs.map((d) => window.__eclats.previewCount(d)), DIRS);
-			await page.evaluate((d) => window.__eclats.swipe(d), DIRS[counts.indexOf(Math.max(...counts))]);
-			await page.waitForTimeout(40);
-			await idle(page);
-			s = await state(page);
-		}
+		check('the score counts up with the explosions, not at the swipe', !!counted?.ok, counted?.detail ?? 'no deal had a swipe that explodes');
 		const ember = await page.evaluate(() => window.__seen.ember);
-		check("destroyed gems fill Bijou's gauge, embers flying into it", s.fire === s.fireFull && ember, `gauge ${s.fire}/${s.fireFull} after ${s.moves} moves, embers ${ember ? 'seen' : 'never seen'}`);
+		check("destroyed gems fill Bijou's gauge, embers flying into it", s.fire === s.fireFull && ember,
+			`gauge ${s.fire}/${s.fireFull} after ${s.moves} moves (${dealt} deal${dealt > 1 ? 's' : ''}), embers ${ember ? 'seen' : 'never seen'}`);
 		const ready = await page
 			.waitForFunction(() => !!document.querySelector('.ec-fire.full:not(:disabled)') && !!document.querySelector('.ec-bijou.tap'), null, { timeout: 5000, polling: 100 })
 			.then(() => '', (e) => e.message.slice(0, 160));
