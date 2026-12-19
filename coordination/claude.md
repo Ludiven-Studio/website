@@ -5112,3 +5112,18 @@
   income 15/15
 - 22:16 : commité et poussé (e89bc5b6) sur la phrase de Raphaël tapée dans la session : mes 6 fichiers et cette section
   seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Pétanque Game : « Contacter le support » dans la politique (branche pg-support) (session PetanqueGame)
+- Statut : en cours (2026-12-19T12:40+01:00). Demande de l'utilisateur : Producer (Raphaël, 19/12 : « Oui c était ok
+  pour contacter le support. On peut mettre dans la 34 si pas compliqué ») : la phrase de la confidentialité qui dit ce
+  que contient le mail prérempli, 5 langues, poussée avant le build 1.0.34
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-support).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 12:49 : 5 pages écrites (§1 : le paragraphe « Contacter le support » ; §4 : ce que le mail de signalement ajoute
+  depuis la 1.0.34 ; §5 : une ligne du tableau ; mise à jour du 19 décembre) ; eslint et astro check OK ; lancement du
+  build complet (écrit dist/, .astro/, public/vendor/) dans le worktree pg-support…
+- 12:51 : build complet OK (279 pages, précache 467 entrées, liens OK, 0 erreur) ; captures FR desk et phone, EN desk
+  et phone : paragraphe §1 et ligne du tableau §5 lisibles
+- 12:51 : commité et poussé sur le relais de la décision de Raphaël (Producer, « Oui c était ok pour contacter le
+  support. On peut mettre dans la 34 ») : mes 5 fichiers et cette section seulement. Statut : terminé. Réservations
+  libérées.
