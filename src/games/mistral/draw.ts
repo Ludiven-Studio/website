@@ -50,6 +50,11 @@ let roundId: Uint8Array = new Uint8Array(0);
 export function setRound(ids: Uint8Array): void {
 	roundId = ids;
 }
+/** The gap between two cubes: a pixel from 6 px cubes up, so a phone shows cubes and not a flat picture; under
+ *  that a pixel is a fifth of the cube and the picture turns into a grid. */
+export function gapOf(s: number): number {
+	return s < 6 ? 0 : Math.max(1, s * 0.08);
+}
 const batch = new Map<string, number[]>();
 /** The outline of a fill's cubes, as drawCube gives very light ones (and very dark ones in dark mode). */
 const batchEdge = new Map<string, string>();
@@ -67,7 +72,7 @@ export function batchCube(hex: string, id: number, dark: boolean, x: number, y: 
 }
 
 export function flushCubes(ctx: CanvasRenderingContext2D, s: number): void {
-	const h = (s - (s < 10 ? 0 : Math.max(1, s * 0.08))) / 2;
+	const h = (s - gapOf(s)) / 2;
 	for (const [key, a] of batch) {
 		if (!a.length) continue;
 		const round = key[0] === 'o';
@@ -135,8 +140,7 @@ function drawMarble(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: nu
 
 /** One cube centred on (cx, cy), side s. */
 export function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, hex: string, dark: boolean, id: number, rot = 0, ring = false): void {
-	// Small cubes touch: a pixel of gap is a fifth of a 5 px cube, and the picture turns into a grid.
-	const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
+	const gap = gapOf(s);
 	const sz = s - gap;
 	const r = Math.min(4, sz * 0.14);
 	if (roundId[id]) {
@@ -153,7 +157,7 @@ export function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
 		roundRect(ctx, -sz / 2, -sz / 2, sz, sz, r);
 		ctx.fill();
 	}
-	if (sz > 8) {
+	if (sz >= 8) {
 		ctx.fillStyle = 'rgba(255,255,255,0.16)';
 		ctx.fillRect(-sz / 2 + 2, -sz / 2 + 1.5, sz - 4, Math.max(1.5, sz * 0.1));
 		ctx.fillStyle = 'rgba(0,0,0,0.12)';

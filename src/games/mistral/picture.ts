@@ -3,7 +3,7 @@
 // classique only: the drawing, the move's animation, the flying cubes, taps and swipes, undo and the solution.
 
 import { isTypingTarget } from '../../lib/keyboard';
-import { BATCH_BELOW, batchCube, drawCube, flushCubes, lum, setRound, shade } from './draw';
+import { BATCH_BELOW, batchCube, drawCube, flushCubes, gapOf, lum, setRound, shade } from './draw';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Trace } from './engine';
 import { PALETTE } from './levels';
 import { note, sfx } from './sound';
@@ -570,7 +570,7 @@ export class PictureBoard {
 		}
 		const list: number[] = [];
 		for (let i = 0; i < cells.length; i++) if (cells[i] === c) list.push(i);
-		const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
+		const gap = gapOf(s);
 		const sz = s - gap;
 		const r = Math.min(4, sz * 0.14);
 		const hex = PALETTE[this.chars[c]][0];
