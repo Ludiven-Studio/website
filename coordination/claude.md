@@ -5127,3 +5127,15 @@
 - 12:51 : commité et poussé sur le relais de la décision de Raphaël (Producer, « Oui c était ok pour contacter le
   support. On peut mettre dans la 34 ») : mes 5 fichiers et cette section seulement. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-19 — Pétanque Game : durée de conservation des mails de support (branche pg-support) (session PetanqueGame)
+- Statut : en cours (2026-12-19T13:55+01:00). Demande de l'utilisateur : Producer (Raphaël, 19/12, « ok » à « On ajoute
+  dès maintenant la phrase "nous gardons ces mails le temps de traiter ta demande, puis au plus 3 ans" à la page
+  confidentialité de Pétanque Game ? »)
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-support).
+- Ressources : serveur de dev sur le port 4417 ; eslint, `astro check`. Build annoncé ici avant.
+- 13:56 : phrase ajoutée dans les 5 langues (fin du paragraphe §1 « Contacter le support » et une puce en §13) ; eslint
+  OK ; lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree pg-support…
+- 15:17 : build complet OK (279 pages, précache 467 entrées, liens OK, 0 erreur)
+- 15:17 : commité sur la branche pg-support à la demande relayée de Raphaël ; push en attente de sa phrase tapée dans
+  la session PetanqueGame : mes 5 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
