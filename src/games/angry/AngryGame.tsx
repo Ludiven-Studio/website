@@ -603,7 +603,7 @@ export default function AngryGame({ gameId }: { gameId: string }) {
 				)}
 				<span className="co-stat">🦊 {foxes} renards</span>
 				<span className="co-stat">⏱ <span className="chrono">{fmtTime(elapsed)}</span></span>
-				{lv.playing ? (
+				{lv.playing || lv.done ? (
 					<button className="co-act" onClick={() => startLevel(lv.level)}>↺ Recommencer</button>
 				) : (
 					<button className="co-act" onClick={restart}>↺ Recommencer</button>

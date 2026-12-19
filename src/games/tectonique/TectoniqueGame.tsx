@@ -808,7 +808,7 @@ export default function TectoniqueGame({ gameId }: { gameId: string }) {
 				<span className="tk-chip">⏱ <span className="chrono">{fmtCentis(elapsed)}</span></span>
 				<button
 					className="tk-btn"
-					onClick={daily || lv.playing ? restart : () => newFree(freeDiff)}
+					onClick={daily || lv.playing ? restart : lv.done ? () => startLevel(lv.level) : () => newFree(freeDiff)}
 					disabled={daily ? status !== 'playing' : status === 'won'}
 					aria-label="Recommencer"
 				>↻</button>

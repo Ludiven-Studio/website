@@ -36,12 +36,15 @@ interface DailyResult {
 export default function RenversantGame() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const fxRef = useRef<HTMLCanvasElement>(null);
+	const hlRef = useRef<HTMLDivElement>(null);
 	const boardRef = useRef<PictureBoard | null>(null);
 	const [bs, setBs] = useState<BoardState | null>(null);
 	const [pic, setPic] = useState<Picture | null>(null);
 	const [daily, setDaily] = useState(false);
 	const [dailyDone, setDailyDone] = useState<DailyResult | null>(null);
 	const [freeWin, setFreeWin] = useState<Win | null>(null);
+	// The level card shows the winning count, not the board's live one (a restart under it used to read « 0 coups »).
+	const [levelMoves, setLevelMoves] = useState(0);
 	const [muted, setMuted] = useState(false);
 	const [copied, setCopied] = useState(false);
 	const copiedTimer = useRef(0);
@@ -64,6 +67,7 @@ export default function RenversantGame() {
 		trackGame(GAME_ID, 'game_won', { mode, level: lv.level, moves: w.moves, solution: w.solUsed });
 		if (mode === 'levels') {
 			// A level cleared with the solution shown earns nothing: it must be done again without.
+			setLevelMoves(w.moves);
 			lv.finish({ won: !w.solUsed, score: w.moves, stat: w.moves });
 		} else if (mode === 'daily') {
 			const run = loadDailyRun(GAME_ID);
@@ -75,7 +79,7 @@ export default function RenversantGame() {
 	};
 
 	useEffect(() => {
-		const b = new PictureBoard(canvasRef.current!, fxRef.current!, {
+		const b = new PictureBoard(canvasRef.current!, fxRef.current!, hlRef.current!, {
 			state: setBs,
 			win: (w) => onWin.current(w),
 			live: () => liveRef.current,
@@ -238,6 +242,14 @@ export default function RenversantGame() {
 	const s = bs;
 	const solOpen = !!s?.sol;
 	const ended = !!s?.won;
+	// Under an end card, Recommencer starts the level or the picture again and lets the card go.
+	const restart = () => {
+		if (lv.active && lv.done) startLevel(lv.level);
+		else {
+			setFreeWin(null);
+			b?.restart();
+		}
+	};
 
 	return (
 		<div className="rv-root">
@@ -263,7 +275,7 @@ export default function RenversantGame() {
 				<p className="rv-title">
 					{lv.active
 						? lv.menu && !lv.level
-							? 'Choisissez une image'
+							? 'Choisis une image'
 							: `Niveau ${lv.level} · ${pic?.title ?? ''}`
 						: daily
 							? `${dayTitle} · ${dailyWeekdayLabel()}`
@@ -288,8 +300,9 @@ export default function RenversantGame() {
 					<canvas
 						className="rv-board"
 						ref={canvasRef}
-						aria-label="L'image : touchez un cube pour choisir sa couleur, glissez-le à gauche ou à droite pour la souffler"
+						aria-label="L'image : touche un cube pour choisir sa couleur, glisse-le à gauche ou à droite pour la souffler"
 					/>
+					<div className="rv-hl" ref={hlRef} aria-hidden="true" />
 				</div>
 
 				{lv.done && (
@@ -300,8 +313,8 @@ export default function RenversantGame() {
 						stars={lv.stars}
 						detail={
 							lv.won
-								? `${s?.moves ?? 0} coups · par ${pic?.par ?? '?'}${(s?.moves ?? 0) <= (pic?.par ?? 0) ? ' : parfait !' : ''}`
-								: 'Défaite avec la solution : rejouez-la sans pour gagner les étoiles.'
+								? `${levelMoves} coups · par ${pic?.par ?? '?'}${levelMoves <= (pic?.par ?? 0) ? ' : parfait !' : ''}`
+								: 'Défaite avec la solution : rejoue-la sans pour gagner les étoiles.'
 						}
 						onNext={() => startLevel(lv.level + 1)}
 						onReplay={() => startLevel(lv.level)}
@@ -390,7 +403,7 @@ export default function RenversantGame() {
 				<button className="rv-act" onClick={() => b?.undo()} disabled={ended || !s?.moves}>
 					Annuler
 				</button>
-				<button className="rv-act" onClick={() => b?.restart()} disabled={!s?.moves}>
+				<button className="rv-act" onClick={restart} disabled={!s?.moves}>
 					Recommencer
 				</button>
 				<button className="rv-act" onClick={openSolution} disabled={ended || solOpen}>
@@ -429,8 +442,8 @@ export default function RenversantGame() {
 			{!daily && !lv.active && <LeaderboardCorner game={LB_ID} metric="time" format={lbFormat} />}
 
 			<p className="rv-help">
-				Choisissez une couleur (touchez un cube ou une pastille), puis soufflez-la à gauche ou à droite : ses cubes
-				glissent jusqu'à buter, ceux qui passent le bord s'envolent, puis ce qui n'a plus d'appui tombe. Défaites toute
+				Choisis une couleur (touche un cube ou une pastille), puis souffle-la à gauche ou à droite : ses cubes
+				glissent jusqu'à buter, ceux qui passent le bord s'envolent, puis ce qui n'a plus d'appui tombe. Défais toute
 				l'image. Les flèches disent combien de cubes sortiraient. 3 étoiles à la par (le moins de coups trouvé), 2 à deux
 				coups près. Annuler remet l'image, mais le coup reste compté. Bloqué ? « Solution » montre les coups un par un ;
 				le niveau ne compte alors pas. Au clavier : ← →, 1 à 9 pour les couleurs, U pour annuler, R pour recommencer.
@@ -449,7 +462,9 @@ const CSS = `
 .rv-title { font-weight: 700; font-size: 16px; color: var(--gray-0); }
 .rv-moves { color: var(--gray-300); font-size: 13px; font-variant-numeric: tabular-nums; }
 .rv-stage { position: relative; width: 100%; max-width: 540px; }
-.rv-wrap { width: 100%; display: flex; justify-content: center; padding: 0.4rem 0; }
+.rv-wrap { position: relative; width: 100%; display: flex; justify-content: center; padding: 0.4rem 0; }
+.rv-hl { position: absolute; pointer-events: none; visibility: hidden; }
+.rv-hl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rv-board { display: block; touch-action: pan-y; border-radius: 8px; background: color-mix(in srgb, var(--gray-700) 35%, transparent); }
 .rv-winds { display: flex; gap: 10px; width: 100%; max-width: 540px; margin: 0.3rem 0 0.5rem; }
 .rv-wind {

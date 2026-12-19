@@ -9,7 +9,7 @@ import { GAME_NAME, HOW_TO, HOW_TO_END, PLAY_RULE } from './settings';
 import { levelsFor, readTest, TEST_KEY, testUrl, writeTest, type AnyLevel, type TestPrefs } from './variants';
 import { levelParam, mergeSaved, readSaved, type Saved } from './save';
 import { note, sfx } from './sound';
-import { BATCH_BELOW, batchCube, cubeFill, drawCube, flushCubes, roundRect, setRound } from './draw';
+import { BATCH_BELOW, batchCube, cubeFill, drawCube, flushCubes, gapOf, roundRect, setRound } from './draw';
 
 // ?regle= picks the rule set; each keeps its own progress. The first set's levels changed, hence v2.
 // ?regle=tour: « Tour complet », a test where the board rolls a quarter turn onto the chosen side (engine.ts roll).
@@ -892,7 +892,7 @@ export function start(root: HTMLElement): void {
 			for (let x = 0; x < W; x++) tctx.fillRect(x * s + s * 0.15, 2, s * 0.7, 4);
 		}
 		const lh = trayLayer();
-		const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
+		const gap = gapOf(s);
 		for (let x = 0; x < tray.length; x++)
 			for (let k = 0; k < tray[x].length; k++) {
 				tctx.fillStyle = tray[x][k];

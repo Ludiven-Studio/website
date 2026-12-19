@@ -295,8 +295,8 @@ export const parKey = (p: Picture, rule: Rule) => `${p.key}-${rule}`;
 /** Pixel art drawn by Codex and converted by scripts/mistral-pictures.py (ticket 0064): classique only. */
 export const CODEX_PICTURES: (Level & { key: string; bound: number })[] = CODEX.map((c) => ({ ...c, chain: 0 }));
 
-export function bigLevels(rule: Rule): (Level & { bound: number })[] {
-	const drawn = PICTURES.filter((p) => p.rules.includes(rule)).map((p) => {
+export function bigLevels(rule: Rule, skip: ReadonlySet<string> = new Set()): (Level & { bound: number })[] {
+	const drawn = PICTURES.filter((p) => p.rules.includes(rule) && !skip.has(p.key)).map((p) => {
 		const f = (PARS as Record<string, Found>)[parKey(p, rule)];
 		return { title: p.title, rows: raster(p), par: f?.par ?? 0, greedy: f?.greedy ?? 0, chain: f?.chain ?? 0, sol: f?.sol ?? '', bound: f?.bound ?? 0 };
 	});

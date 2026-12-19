@@ -17,6 +17,8 @@ const when = (l: ChainLine) => (l.at
 	? new Date(l.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
 	: new Date(`${l.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
 const land = (c: string | null) => (c ? (COUNTRY.of(c.toUpperCase()) ?? c) : '–');
+/** The buyer's country from the store's report; a purchase an app saw has none, so where it comes from instead. */
+export const where = (l: Pick<ChainLine, 'pending' | 'from' | 'country'>) => (l.pending ? 'en attente du relevé' : l.from === 'apps' ? "vu par l'appli" : land(l.country));
 const pct = (n: number) => `${Math.round(n * 100)} %`;
 const DAYS = 30;
 
@@ -72,7 +74,7 @@ export function RecentBuys({ sold, months, cuts, read }: { sold: Lines; months: 
 									<span className="rb-when">{when(l)}</span>
 									<span className="rb-app"><AppName name={l.app.name} of={l.app.key} /></span>
 									<span className="rb-what">{l.units > 1 ? `${l.product} × ${l.units}` : l.product}</span>
-									<span className="rb-where as-muted">{STORES[l.store]} · {land(l.country)}</span>
+									<span className={`rb-where as-muted${l.pending ? ' rb-wait' : ''}`}>{STORES[l.store]} · {where(l)}</span>
 									<span className="rb-paid">{eur(l.ttc)}</span>
 									<span className="rb-net"><strong>{eur(l.net)}</strong> <small className={exact(l) ? 'rb-exact' : 'rb-est'}>{exact(l) ? 'Apple' : 'estimé'}</small></span>
 								</li>
@@ -85,7 +87,10 @@ export function RecentBuys({ sold, months, cuts, read }: { sold: Lines; months: 
 					Net studio = payé − TVA du pays − commission du store. <strong>Apple</strong> : la part qu'Apple reverse, lue dans son
 					relevé (« Developer Proceeds »), exacte au taux de change près ; Apple ne donne qu'une ligne par jour, article et pays,
 					sans l'heure. <strong>estimé</strong> : Google Play, le prix HT de son relevé moins sa commission ; le chiffre exact
-					arrive avec son relevé de gains, début du mois suivant. Commission : {cutLine('play', cuts.play, read.play)} ;{' '}
+					arrive avec son relevé de gains, début du mois suivant. <strong>en attente du relevé</strong> : un achat que l'appli a vu
+					et que le relevé du store n'a pas encore (Google et Apple le donnent avec un jour de retard environ) ; il est compté
+					tout de suite, au prix du catalogue, et la ligne du relevé prend sa place quand elle arrive. <strong>vu par
+					l'appli</strong> : le relevé du store n'a pas été lu, la ligne vient de l'appli, sans le pays. Commission : {cutLine('play', cuts.play, read.play)} ;{' '}
 					{cutLine('appstore', cuts.appstore, read.appstore)}.
 				</p>
 			</div>

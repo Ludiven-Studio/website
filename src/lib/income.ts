@@ -5,7 +5,7 @@
 // it answers; without it, the purchases its apps saw, at the French catalogue price less 20 % VAT then the store's
 // commission (`inAppFrom` says which). The in-app figures are inAppChain's lines, the ones /admin/revenus/ lists.
 import { extraAdDay, settledRevenue } from './adNetworks';
-import { DEFAULT_CUTS, appOf, inAppLines, toEur, type Cuts } from './inAppChain';
+import { DEFAULT_CUTS, appOf, inAppLines, toEur, type Cuts, type Store } from './inAppChain';
 import type { AppStoreSales, PlayOrders, Purchases, Rates, Revenue } from './statsAdmin';
 
 export { toEur };
@@ -41,7 +41,10 @@ export interface Income {
 	inAppFrom: { play: InAppFrom; appstore: InAppFrom };
 	/** The stores' commissions the in-app net was counted with. */
 	cuts: Cuts;
+	/** Per period and store, the purchases an app saw that its read report does not hold yet, counted above. */
+	pending: Record<Period, Record<Store, number>>;
 }
+type Period = 'month' | 'last30' | 'last7';
 
 const DAY = 86_400_000;
 const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -63,7 +66,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 	const ads30 = new Set([...(extra ? [extra] : []), ...days.slice(0, -1)]);
 	const ads7 = new Set(days.slice(-8, -1));
 	const zero = (): Amount => ({ net: 0, gross: 0 });
-	const sold = inAppLines({ orders, apple, seen, rates, cuts });
+	const sold = inAppLines({ orders, apple, seen, rates, cuts, now });
 	const out: Income = {
 		days, monthStart,
 		byDay: { ads: new Map(), play: new Map(), appstore: new Map() },
@@ -76,11 +79,12 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		adsToday: 0,
 		inAppFrom: sold.from,
 		cuts,
+		pending: { month: { play: 0, appstore: 0 }, last30: { play: 0, appstore: 0 }, last7: { play: 0, appstore: 0 } },
 	};
 	const apps = new Map<string, IncomeApp>();
 	const missing = new Set<string>();
 
-	function add(source: Source, date: string, app: { key: string; name: string }, net: number, netCurrency: string, gross: number, grossCurrency: string) {
+	function add(source: Source, date: string, app: { key: string; name: string }, net: number, netCurrency: string, gross: number, grossCurrency: string, pending = false) {
 		const n = toEur(net, netCurrency, rates);
 		const g = toEur(gross, grossCurrency, rates);
 		if (n === null) missing.add(netCurrency);
@@ -89,6 +93,9 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		const a = apps.get(app.key) ?? { ...app, ads: 0, play: 0, appstore: 0, total: 0, inApp: { month: 0, last30: 0, paid30: 0, days: new Map<string, number>() } };
 		apps.set(app.key, a);
 		const store = source !== 'ads';
+		const waits = (period: Period) => {
+			if (pending && source !== 'ads') out.pending[period][source]++;
+		};
 		// LevelPlay's current day fills in hours late: its bar shows, the periods stop at yesterday.
 		if (source === 'ads' && revenue && date === revenue.to) {
 			out.byDay.ads.set(date, (out.byDay.ads.get(date) ?? 0) + n);
@@ -98,13 +105,16 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 			out.month[source].net += n;
 			out.month[source].gross += g;
 			if (store) a.inApp.month += n;
+			waits('month');
 		}
 		if (!(source === 'ads' ? ads30 : in30).has(date)) return;
 		out.last30[source].net += n;
 		out.last30[source].gross += g;
+		waits('last30');
 		if ((source === 'ads' ? ads7 : in7).has(date)) {
 			out.last7[source].net += n;
 			out.last7[source].gross += g;
+			waits('last7');
 		}
 		out.byDay[source].set(date, (out.byDay[source].get(date) ?? 0) + n);
 		a[source] += n;
@@ -121,7 +131,7 @@ export function income({ revenue, orders, apple, seen = null, rates, now, cuts =
 		for (const d of a.days) if (d.revenue) add('ads', d.date, app, d.revenue, revenue!.currency, d.revenue, revenue!.currency);
 	}
 	for (const d of revenue?.older ?? []) add('ads', d.date, appOf(d.name), d.revenue, revenue!.currency, d.revenue, revenue!.currency);
-	for (const l of sold.lines) add(l.store, l.date, l.app, l.net, 'EUR', l.ttc, 'EUR');
+	for (const l of sold.lines) add(l.store, l.date, l.app, l.net, 'EUR', l.ttc, 'EUR', !!l.pending);
 	for (const c of sold.unconverted) missing.add(c);
 
 	for (const src of SOURCES) {
@@ -184,7 +194,7 @@ export function withToday(month: number, today: number, currency: string): { val
 
 /** A period's net total as the sum of its parts, what was paid, and how net is counted. The home and
  *  /admin/revenus/ both show it. */
-export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): PeriodLine {
+export function periodLine(r: Income, period: Period): PeriodLine {
 	const eur = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 	const p = r[period];
 	const buyNet = round(p.play.net + p.appstore.net), buyPaid = round(p.play.gross + p.appstore.gross);
@@ -203,8 +213,10 @@ export function periodLine(r: Income, period: 'month' | 'last30' | 'last7'): Per
 	const storeLine = (s: 'play' | 'appstore', label: string) => {
 		const f = r.inAppFrom[s];
 		if (!f) return `${label} : non relevé`;
+		const wait = r.pending[period][s];
+		const from = `${source[s][f]}${wait ? ` ; dont ${wait} achat${wait > 1 ? 's' : ''} vu${wait > 1 ? 's' : ''} par l'appli, en attente du relevé` : ''}`;
 		// Nothing paid can also be a sale and its refund: the figure, not « no purchase ».
-		return p[s].gross || p[s].net ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${source[s][f]})` : `${label} : ${eur(0)} (${source[s][f]})`;
+		return p[s].gross || p[s].net ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${from})` : `${label} : ${eur(0)} (${from})`;
 	};
 	const paid = [
 		ads && `Pubs : ${usdOf(ads[period])} versés par LevelPlay jusqu'à hier${ads.today ? ` · aujourd'hui, chiffres partiels LevelPlay : ${usdOf(ads.today)}` : ''}`,

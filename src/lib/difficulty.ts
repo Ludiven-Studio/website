@@ -16,7 +16,7 @@ export const EXPERT_KEY = 'expert';
  */
 export const NO_EXPERT = new Set([
 	'2048', 'accords', 'alchimie', 'bolides', 'feuilles', 'foot', 'luge', 'mine', 'pong',
-	'reussite', 'solitaire', 'souffle',
+	'renversant', 'reussite', 'solitaire', 'souffle',
 ]);
 
 /** Difficulty keys to show, in declaration order, minus `expert` until the pack is bought. */

@@ -78,7 +78,9 @@ describe('Expert tier wiring', () => {
 	// the sources keeps that label honest: adding an Expert tier to a game, or giving a new
 	// game none, fails here until the set is updated.
 	it('NO_EXPERT is exactly the set of games with no Expert tier', () => {
-		const ungated = gameDirs.filter((g) => !gated.includes(g)).sort();
+		// NO_EXPERT holds game ids; a folder named after a code name maps to its id here.
+		const idOf: Record<string, string> = { mistral: 'renversant' };
+		const ungated = gameDirs.filter((g) => !gated.includes(g)).map((g) => idOf[g] ?? g).sort();
 		expect(ungated).toEqual([...NO_EXPERT].sort());
 	});
 

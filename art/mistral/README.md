@@ -7,4 +7,14 @@ Source images of the « Images » levels, kept for the record; the site never se
   this game on 17-12-2026.
 - `codex-lot-2/` to `codex-lot-8/`: 69 more, by Codex on 18-12-2026, tickets 0065 to 0071 (7 of the 76 were left out:
   too easy for the greedy player, or too long).
+- 19-12-2026, Renversant's 100 levels and its Expert pack:
+  - `codex-lot-9/` to `codex-lot-11/`: 27 more, tickets 0073 to 0075, 23 of them in levels 1 to 100. Nine of them
+    redraw subjects of the first lots that read badly (the pencil, the garlic…); those first versions and two
+    confusing ones (the mill, the croissant) left the game, and so did five hand-drawn pictures (cat, cup, fish, boule, snail) whose subjects Codex redrew.
+  - `codex-expert-lot-1/` to `codex-expert-lot-17/`: the Expert pack's pictures (levels 101 to 200), tickets 0076 to
+    0092; 93 of the 170 drawn were kept. The pack also holds seven base-lot pictures too long for levels 1 to 100
+    (the pointu, the locomotive and the mas back from lots 4, 7 and 8; the snail, the olive branch, the fish and the
+    crown of lots 9 and 10).
+  - Some were cleaned before rating: a cube with no side neighbour of its colour takes its neighbours' commonest
+    colour, twice. Each ticket's « Suite » names them, and the pictures recoloured because two colours were too close.
 - `scripts/mistral-pictures.py` turns them into 32 x 32 boards in the game's palette.
