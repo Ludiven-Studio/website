@@ -5310,3 +5310,24 @@
   Planche avant | après de Rejouer : shots/renversant-promo/rejouer-avant-apres.png, envoyée ; level-retry attend sa
   décision.
 - 19:14 : scripts sur main, worktree renversant-promo retiré. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Jeux : « Rejouer » dans la carte de fin de niveau sous 3 étoiles (session website)
+- Statut : en cours (2026-12-19T17:23+01:00). Demande de l'utilisateur : les popups de résultats pour enchainer les
+  niveaux devrait proposer de recommencer si on a pas encore 3 étoiles ; à vérifier sur tous les mini jeux
+- Réservations actives : `src/components/LevelOutcome.tsx`, `src/components/LevelOutcome.test.ts` (nouveau),
+  `src/games/mistral/RenversantGame.tsx`, `scripts/check-renversant.mjs`, et les jeux dont le bouton recommencer laisse
+  la carte (relevé en cours), dans le worktree website-worktrees/level-retry.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 17:38 : Carte de fin de niveau : « Rejouer » à côté du niveau suivant sous 3 étoiles, pour tous les jeux
+  (LevelOutcome + test qui vérifie que les 57 jeux relancent le même niveau). Relevé des 58 jeux : le bouton
+  recommencer laissait la carte dans Renversant, Angry, Souffle et Tectonique (défaite) : corrigés ; Alchimie ne compte
+  plus les fusions faites sous la carte. Branche level-retry poussée (4cbac230), pas main. vitest complet, astro check,
+  build, check-renversant OK. Le trophée du défi de Tectonique manque déjà sur main (check-game-popups), sans lien.
+- 19:20 : Décision de Raphaël relayée par le Producer après la planche avant | après : « oui pousse ». main fusionnée
+  dans level-retry (f672cb68) ; lancement du build complet dans le worktree level-retry (son dist/ seulement) et des
+  vérifications sur l'ensemble.
+- 19:32 : vitest 161 fichiers / 2579 tests, astro check 0 erreur, eslint, build complet, check-renversant Chrome et
+  WebKit : OK sur l'ensemble. Poussé sur main 2ab8d168..f672cb68 ; en ligne, run 50523395565 ; vérifié sur le site
+  (appels serveur bloqués) : 2 étoiles au niveau 2 → « 🗺 Carte | ↻ Rejouer | Niveau 3 → », Rejouer relance à 0 coup.
+- 19:32 : poussé à la demande de Raphaël (relais du Producer, « oui pousse ») ; branche level-retry et son worktree
+  supprimés, aperçu réseau du port 4471 arrêté. Statut : terminé. Réservations libérées.
