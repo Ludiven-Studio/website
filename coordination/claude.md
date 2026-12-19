@@ -5362,3 +5362,21 @@
   En ligne : un trophée, classement du jour vide, lu en direct (service workers bloqués, rien envoyé).
 - 21:41 : poussé sur la décision de Raphaël relayée par le Producer : mes 5 fichiers, la fusion du correctif
   stats-admin et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Contrôles : aucune écriture en production pendant un check-*.mjs (session website)
+- Statut : en cours (2026-12-19T21:43+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : oui à la
+  relecture des autres check-*.mjs pour la même fuite (lire et corriger les contrôles seulement, aucune action en
+  production), après le push
+- Réservations actives : `scripts/check-eclats.mjs`, `scripts/check-billard-8ball.mjs`,
+  `scripts/check-billard-cancel.mjs` (worktree website-worktrees/renversant-lb, branche checks-no-prod).
+- Ressources : serveur de dev sur le port 4473 ; eslint, `astro check`. Build annoncé ici avant.
+- 21:47 : Relu : seul check-renversant tourne sous WebKit (corrigé, 2887048b) ; sous Chromium le service worker laisse
+  passer les appels Supabase. Trouvé : check-eclats gagne le niveau 1 sans route, donc envoyait submit-level en
+  production à chaque passage (une ligne game_progress anonyme) ; billard-8ball et billard-cancel seulement si l'IA
+  rentre la noire. 5c8ba412 : functions/ répondu sur place dans les 3. Preuve : 1 POST submit-level vu, 1 répondu par
+  la route ; billard 8ball et cancel OK. check-eclats : 3-4 contrôles du mode libre échouent (partie finie après 5 à 12
+  coups), dans un contexte où la route n'a rien reçu : sans lien, signalé. Branche checks-no-prod poussée, main en
+  attente de l'accord.
+- 21:55 : poussé sur la décision de Raphaël relayée par le Producer (« Oui ») : mes 3 scripts et cette section
+  seulement ; les échecs du mode libre de check-eclats laissés à la session DragonsGemsSwipe. Statut : terminé.
+  Réservations libérées.
