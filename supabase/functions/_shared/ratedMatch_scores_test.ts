@@ -151,10 +151,25 @@ Deno.test('a win the agreed score makes impossible never wins, however long befo
 		assertEquals(ruling(m, 5000 + after), null, `the void ${after} ms after`);
 	}
 	assertEquals(ruling(trailing(match(['won', 'played', 5000], null)), 5000 + ALONE_MS), null, 'alone: nobody');
-	assertEquals(ruling(trailing(match(['won', 'gone', 5000], null)), 5000 + ALONE_MS), null);
 	const done = match(['won', 'played', 5000], ['void', 'unsure', 5000 + AHEAD_MS + 1], S(10, 3, 7, 4000), S(10, 7, 3, 4000));
 	assertEquals(decide(done, 5000), { winner: GUEST, by: 'at target' }, 'the last end both reported, played out at 3-7');
 	assertEquals(decide(match(['won', 'played', 5000], null, S(10, 3, 7, 4000), S(10, 7, 3, 4000)), 5000), { winner: GUEST, by: 'at target' });
+});
+
+Deno.test('the one left behind wins out of reach too, as its void would (Raphaël, 19/12: « celui qui reste connecté gagne »)', () => {
+	for (const how of ['gone', 'unsure'] as How[]) {
+		const word: Word = how === 'gone' ? 'won' : 'void';
+		const m = trailing(match([word, how, 5000], null));
+		assertEquals(ruling(m, 5000 + ALONE_MS - 1), undefined, `${word}/${how}: the guest may still say`);
+		assertEquals(ruling(m, 5000 + ALONE_MS), HOST, `${word}/${how} alone, 3-6: the host stayed`);
+		// « Gone » says the other left; « unsure » only that the end could have been over, which the leader could reach.
+		assertEquals(abandoner(m, HOST), how === 'gone' ? GUEST : null, `${word}/${how}: the leader's abandon`);
+	}
+	const ahead = trailing(match(['won', 'gone', 5000], ['void', 'unsure', 5000 + AHEAD_MS]));
+	assertEquals(ruling(ahead, 5000 + AHEAD_MS), HOST, 'a « won, the other left » well before the other phone could tell');
+	const soon = trailing(match(['won', 'gone', 5000], ['void', 'unsure', 5000 + AHEAD_MS - 1]));
+	assertEquals(ruling(soon, 5000 + AHEAD_MS - 1), null, 'said together: nobody, as at any score');
+	assertEquals(ruling(trailing(match(['won', 'played', 5000], null)), 5000 + ALONE_MS), null, 'played out at 3-6: still impossible');
 });
 
 Deno.test("ends one phone reports alone hold a word's clock back an hour at most (Codex, 18/12)", () => {

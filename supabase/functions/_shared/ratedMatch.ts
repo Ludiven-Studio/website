@@ -151,9 +151,10 @@ function winnerBy(side: Side, other: string): string | null {
 
 /** A word said alone gives the match to: its own word's winner, and for a void the side that said it, the one that stayed
  *  while the other went silent (Raphaël, 18/12: « celui qui reste connecté gagne »); a void its sayer left on, nobody; a
- *  win the agreed score makes impossible, nobody (Codex, 18/12). */
+ *  win played out that the agreed score makes impossible, nobody (Codex, 18/12). A win because the other left is no
+ *  claim on the score: it wins as a void said alone would (Raphaël, 19/12). */
 function loneWinner(m: Match, said: Side, other: string): string | null {
-	if (said.word === 'won') return outOfReach(m, said) ? null : said.player;
+	if (said.word === 'won') return impossible(m, said) ? null : said.player;
 	if (said.word === 'lost') return other;
 	return said.how === 'left' || said.how === 'closed' ? null : said.player;
 }
@@ -200,10 +201,13 @@ function since(s: Side, o: Side): number {
  *  the agreed score makes impossible (its sayer out of reach of the target in the next end) does not stand. */
 const stands = (m: Match, s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.how === 'played' && !outOfReach(m, s);
 
+/** A win said as played out while its sayer was out of reach of the target: the score says it cannot be (Codex, 18/12). */
+const impossible = (m: Match, s: Side): boolean => s.word === 'won' && s.how === 'played' && outOfReach(m, s);
+
 /** A win said AHEAD_MS or more before the other word, which does not stand on its own: the side that stayed. Never a win
- *  the agreed score makes impossible (Codex, 18/12). */
+ *  played out the agreed score makes impossible (Codex, 18/12). */
 const ahead = (m: Match, s: Side, o: Side): boolean =>
-	s.word === 'won' && !outOfReach(m, s) && !stands(m, o) && s.wordAt !== null && o.wordAt !== null && o.wordAt - since(s, o) >= AHEAD_MS;
+	s.word === 'won' && !impossible(m, s) && !stands(m, o) && s.wordAt !== null && o.wordAt !== null && o.wordAt - since(s, o) >= AHEAD_MS;
 
 /** A word said alone for as long as a lone word waits before the other came: a pass then would have ruled on it alone. The
  *  other's score reports count only up to then: the server takes none once the match is due (rated-match keepScore). */
