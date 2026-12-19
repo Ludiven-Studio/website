@@ -180,7 +180,8 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 			persistDaily(nd, won, won ? dFinalRef.current : undefined);
 		} else if (modeRef.current === 'level') {
 			const combos = lvCombosRef.current + 1; // each new discovery = one fusion used
-			lvCombosRef.current = combos; setLvCombos(combos);
+			// Fusions made under the end card no longer change the count it shows.
+			if (!lvDoneRef.current) { lvCombosRef.current = combos; setLvCombos(combos); }
 			const nd = [...lvArr.current, productId];
 			lvArr.current = nd; setLvDiscovered(nd);
 			if (productId === lvTargetRef.current && !lvDoneRef.current) {
