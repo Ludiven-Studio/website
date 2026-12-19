@@ -5076,3 +5076,66 @@
   de Raphaël.
 - 16:27 : commité et poussé sur l'accord de Raphaël relayé par le Producer (« et ok pour les tuiles admin », après la
   planche avant | après) : mes 12 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-18 — Pétanque Game : journal des parties classées dans la politique (branche pg-ranked-log) (session website)
+- Statut : en cours (2026-12-18T21:58+01:00). Demande de l'utilisateur : Producer (Raphaël, 18/12, « Ok » dans le
+  Producer) : ajouter au §parties classées de la confidentialité de Pétanque Game la phrase du journal de 72 h (5
+  langues) et la mettre en ligne ce soir
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-ranked-log).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 22:00 : 5 pages écrites (§4 Classement : la phrase du journal de 72 h ; §13 Parties classées : le journal, 72 h ;
+  mise à jour du 18 décembre) ; lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree
+  pg-ranked-log…
+- 22:03 : Build complet OK (astro check 0 erreur, 279 pages, precache 467, liens OK) ; planche avant | après FR :
+  shots/pg-ranked-log/avant-apres.png
+- 22:03 : commité et poussé (b36183d0) sur la décision de Raphaël relayée par le Producer (« Ok » dans le Producer) :
+  mes 5 pages et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-18 — Admin : achats en attente du relevé du store (Revenus = Stats) (session website)
+- Statut : en cours (2026-12-18T17:21+01:00). Demande de l'utilisateur : Producer (Raphaël, 18/12 : « je ne comprends
+  pas, dans stats et dans revenus on n'a pas les mêmes infos ») : l'achat Google Play vu par l'appli manque dans
+  Revenus tant que le relevé de Google ne l'a pas ; le montrer tout de suite, marqué « en attente du relevé », et dire
+  la source de chaque ligne ; planche avant | après, pas de push
+- Réservations actives : `src/lib/inAppChain*`, `src/lib/income.ts`, `src/components/admin/AdminRecentBuys.tsx`,
+  `src/components/admin/AdminRevenue.tsx`, `src/components/admin/admin.css` (worktree revenue-pending).
+- Ressources : serveur de dev sur le port 4398 ; eslint, `astro check`. Build annoncé ici avant.
+- 17:26 : Lancement du build complet dans le worktree revenue-pending (son dist/ seulement)…
+- 17:29 : Commit local revenue-pending 94c37eed (6 fichiers) : un achat vu par l'appli que le relevé lu du store n'a
+  pas encore (plus récent que sa dernière ligne, 3 jours au plus, aucun ordre Google de la même appli dans la
+  demi-heure d'avant) est compté tout de suite, marqué « en attente du relevé » ; les lignes venues des applis disent «
+  vu par l'appli » au lieu de « – ». Vitest 2427 OK, eslint OK, build complet OK. Planche :
+  shots/revenue-pending/avant-apres.png. Pas poussé.
+- 22:13 : Phrase de Raphaël tapée dans la session : « Pousse sur le site les achats en attente du relevé dans Revenus
+  ». Commit remis sur origin/main ; lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree
+  revenue-pending…
+- 22:16 : Build complet OK sur e89bc5b6 (astro check 0 erreur, 279 pages, precache 467, liens 308), vitest inAppChain +
+  income 15/15
+- 22:16 : commité et poussé (e89bc5b6) sur la phrase de Raphaël tapée dans la session : mes 6 fichiers et cette section
+  seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Pétanque Game : « Contacter le support » dans la politique (branche pg-support) (session PetanqueGame)
+- Statut : en cours (2026-12-19T12:40+01:00). Demande de l'utilisateur : Producer (Raphaël, 19/12 : « Oui c était ok
+  pour contacter le support. On peut mettre dans la 34 si pas compliqué ») : la phrase de la confidentialité qui dit ce
+  que contient le mail prérempli, 5 langues, poussée avant le build 1.0.34
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-support).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 12:49 : 5 pages écrites (§1 : le paragraphe « Contacter le support » ; §4 : ce que le mail de signalement ajoute
+  depuis la 1.0.34 ; §5 : une ligne du tableau ; mise à jour du 19 décembre) ; eslint et astro check OK ; lancement du
+  build complet (écrit dist/, .astro/, public/vendor/) dans le worktree pg-support…
+- 12:51 : build complet OK (279 pages, précache 467 entrées, liens OK, 0 erreur) ; captures FR desk et phone, EN desk
+  et phone : paragraphe §1 et ligne du tableau §5 lisibles
+- 12:51 : commité et poussé sur le relais de la décision de Raphaël (Producer, « Oui c était ok pour contacter le
+  support. On peut mettre dans la 34 ») : mes 5 fichiers et cette section seulement. Statut : terminé. Réservations
+  libérées.
+
+## 2026-12-19 — Pétanque Game : durée de conservation des mails de support (branche pg-support) (session PetanqueGame)
+- Statut : en cours (2026-12-19T13:55+01:00). Demande de l'utilisateur : Producer (Raphaël, 19/12, « ok » à « On ajoute
+  dès maintenant la phrase "nous gardons ces mails le temps de traiter ta demande, puis au plus 3 ans" à la page
+  confidentialité de Pétanque Game ? »)
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro` (worktree pg-support).
+- Ressources : serveur de dev sur le port 4417 ; eslint, `astro check`. Build annoncé ici avant.
+- 13:56 : phrase ajoutée dans les 5 langues (fin du paragraphe §1 « Contacter le support » et une puce en §13) ; eslint
+  OK ; lancement du build complet (écrit dist/, .astro/, public/vendor/) dans le worktree pg-support…
+- 15:17 : build complet OK (279 pages, précache 467 entrées, liens OK, 0 erreur)
+- 15:17 : commité sur la branche pg-support à la demande relayée de Raphaël ; push en attente de sa phrase tapée dans
+  la session PetanqueGame : mes 5 fichiers et cette section seulement. Statut : terminé. Réservations libérées.
