@@ -3,7 +3,7 @@
 // classique only: the drawing, the move's animation, the flying cubes, taps and swipes, undo and the solution.
 
 import { isTypingTarget } from '../../lib/keyboard';
-import { BATCH_BELOW, batchCube, drawCube, flushCubes, setRound } from './draw';
+import { BATCH_BELOW, batchCube, drawCube, flushCubes, lum, setRound, shade } from './draw';
 import { after, colorsPresent, count, parseRows, play, slide, type Dir, type Trace } from './engine';
 import { PALETTE } from './levels';
 import { note, sfx } from './sound';
@@ -99,6 +99,9 @@ export function mirror(p: Picture): Picture {
 export class PictureBoard {
 	private readonly ctx: CanvasRenderingContext2D;
 	private readonly fxCtx: CanvasRenderingContext2D;
+	private readonly glowCtx: CanvasRenderingContext2D;
+	/** The colour the glow layer shows, so its pulse starts again only when the choice changes. */
+	private glowSel = -1;
 	private pic: Picture | null = null;
 	private W = 0;
 	private H = 0;
@@ -140,10 +143,12 @@ export class PictureBoard {
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
 		private readonly fx: HTMLCanvasElement,
+		private readonly glow: HTMLCanvasElement,
 		private readonly hooks: Hooks,
 	) {
 		this.ctx = canvas.getContext('2d')!;
 		this.fxCtx = fx.getContext('2d')!;
+		this.glowCtx = glow.getContext('2d')!;
 		setRound(new Uint8Array(0));
 		const on = <K extends keyof WindowEventMap>(t: Window | HTMLElement, ev: K, f: (e: WindowEventMap[K]) => void) => {
 			t.addEventListener(ev, f as EventListener);
@@ -205,6 +210,14 @@ export class PictureBoard {
 		this.fx.width = Math.round(window.innerWidth * dpr);
 		this.fx.height = Math.round(window.innerHeight * dpr);
 		this.fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		const { glow } = this;
+		glow.style.left = `${canvas.offsetLeft}px`;
+		glow.style.top = `${canvas.offsetTop}px`;
+		glow.style.width = canvas.style.width;
+		glow.style.height = canvas.style.height;
+		glow.width = canvas.width;
+		glow.height = canvas.height;
+		this.glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		this.draw();
 	}
 
@@ -509,13 +522,57 @@ export class PictureBoard {
 			if (c < 0 || (a && a.ids.has(ids[i]))) continue;
 			const x = i % W;
 			const y = (i / W) | 0;
-			drawCube(ctx, (x + 0.5) * s + (c === sel ? ox : 0), (y + 0.5) * s, s, this.idColor[ids[i]], dk, ids[i], 0, c === sel && !this.won);
+			drawCube(ctx, (x + 0.5) * s + (c === sel ? ox : 0), (y + 0.5) * s, s, this.idColor[ids[i]], dk, ids[i]);
 		}
 		if (a)
 			for (const id of a.ids) {
 				const at = this.animAt(a, id);
 				if (at) drawCube(ctx, (at[0] + 0.5) * s, (at[1] + 0.5) * s, s, this.idColor[id], dk, id, 0, false);
 			}
+		this.drawGlow(!a && this.shake <= 0 && !this.won ? sel : -1);
+	}
+
+	/** The chosen colour's cubes, lighter (darker for a very light colour), on a layer whose opacity pulses in CSS:
+	 *  the pulse costs no frame of the board's loop. -1 hides it, as during a gust. */
+	private drawGlow(c: number): void {
+		const { glow, glowCtx: g, s, W, cells } = this;
+		if (c < 0) {
+			glow.style.visibility = 'hidden';
+			this.glowSel = -1;
+			return;
+		}
+		g.clearRect(0, 0, this.cssW, this.cssH);
+		const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
+		const sz = s - gap;
+		const r = Math.min(4, sz * 0.14);
+		const hex = PALETTE[this.chars[c]][0];
+		g.fillStyle = lum(hex) > 0.75 ? shade(hex, -0.4) : shade(hex, 0.55);
+		// One path for every cube: the flyers keep this redrawn each frame after a gust.
+		g.beginPath();
+		for (let i = 0; i < cells.length; i++) {
+			if (cells[i] !== c) continue;
+			const x = (i % W) * s + gap / 2;
+			const y = ((i / W) | 0) * s + gap / 2;
+			if (r < 1.5) {
+				g.rect(x, y, sz, sz);
+				continue;
+			}
+			g.moveTo(x + r, y);
+			g.arcTo(x + sz, y, x + sz, y + sz, r);
+			g.arcTo(x + sz, y + sz, x, y + sz, r);
+			g.arcTo(x, y + sz, x, y, r);
+			g.arcTo(x, y, x + sz, y, r);
+			g.closePath();
+		}
+		g.fill();
+		if (c !== this.glowSel) {
+			// A new choice starts at the bright end, so the tap shows at once.
+			glow.style.animation = 'none';
+			void glow.offsetWidth;
+			glow.style.animation = '';
+		}
+		glow.style.visibility = 'visible';
+		this.glowSel = c;
 	}
 
 	/** Where a moving cube is drawn now, in cells; null once it has left the board. */

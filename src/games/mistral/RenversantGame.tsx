@@ -26,6 +26,7 @@ interface DailyResult {
 export default function RenversantGame() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const fxRef = useRef<HTMLCanvasElement>(null);
+	const glowRef = useRef<HTMLCanvasElement>(null);
 	const boardRef = useRef<PictureBoard | null>(null);
 	const [bs, setBs] = useState<BoardState | null>(null);
 	const [pic, setPic] = useState<Picture | null>(null);
@@ -64,7 +65,7 @@ export default function RenversantGame() {
 	};
 
 	useEffect(() => {
-		const b = new PictureBoard(canvasRef.current!, fxRef.current!, {
+		const b = new PictureBoard(canvasRef.current!, fxRef.current!, glowRef.current!, {
 			state: setBs,
 			win: (w) => onWin.current(w),
 			live: () => liveRef.current,
@@ -275,6 +276,7 @@ export default function RenversantGame() {
 						ref={canvasRef}
 						aria-label="L'image : touche un cube pour choisir sa couleur, glisse-le à gauche ou à droite pour la souffler"
 					/>
+					<canvas className="rv-glow" ref={glowRef} aria-hidden="true" />
 				</div>
 
 				{lv.done && (
@@ -430,7 +432,9 @@ const CSS = `
 .rv-title { font-weight: 700; font-size: 16px; color: var(--gray-0); }
 .rv-moves { color: var(--gray-300); font-size: 13px; font-variant-numeric: tabular-nums; }
 .rv-stage { position: relative; width: 100%; max-width: 540px; }
-.rv-wrap { width: 100%; display: flex; justify-content: center; padding: 0.4rem 0; }
+.rv-wrap { position: relative; width: 100%; display: flex; justify-content: center; padding: 0.4rem 0; }
+.rv-glow { position: absolute; pointer-events: none; visibility: hidden; animation: rv-glow 0.75s ease-in-out infinite alternate; }
+@keyframes rv-glow { from { opacity: 0.85; } to { opacity: 0; } }
 .rv-board { display: block; touch-action: pan-y; border-radius: 8px; background: color-mix(in srgb, var(--gray-700) 35%, transparent); }
 .rv-winds { display: flex; gap: 10px; width: 100%; max-width: 540px; margin: 0.3rem 0 0.5rem; }
 .rv-wind {
@@ -476,5 +480,5 @@ const CSS = `
 .rv-done strong { color: var(--accent-regular); }
 .rv-share-line { color: var(--gray-300); font-size: 13px; }
 .rv-help { max-width: 460px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
-@media (prefers-reduced-motion: reduce) { .rv-wind.hint, .rv-overlay { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rv-wind.hint, .rv-overlay { animation: none; } .rv-glow { animation: none; opacity: 0.5; } }
 `;
