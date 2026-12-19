@@ -5270,3 +5270,43 @@
   niveaux, pack Expert 101-200, défi du jour (n° 1 le 19-12), sans classement du défi ; la branche renversant-lb
   (33cd00b2, worktree website-worktrees/renversant-lb) attend le déploiement de sa migration. Branche mistral-jeu
   fusionnée puis supprimée, worktree mistral retiré.. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Renversant : premier coup fluide (cubes en images, départs décalés) (session website)
+- Statut : en cours (2026-12-19T18:24+01:00). Demande de l'utilisateur : Producer, demande de Raphaël : « le premier
+  move fait souvent ramer (si on a beaucoup de cubes d'un coup qui partent). A voir comment optimiser (décaler les
+  départs) »
+- Réservations actives : `src/games/mistral/picture.ts`, `src/games/mistral/draw.ts`, `scripts/check-renversant.mjs`,
+  `scripts/measure-renversant-gust.mjs` (nouveau), dans le worktree website-worktrees/renversant-promo, branche
+  renversant-perf.
+- Ressources : serveur de dev sur le port 4387 ; eslint, `astro check`. Build annoncé ici avant.
+- 18:24 : Mesuré (Chrome, téléphone 390×844, CPU ×4 et ×6, niveau 1, 520 cubes envolés) ; corrigé : cubes tamponnés
+  depuis un atlas, plateau immobile non redessiné, positions en tableaux, panneau mis à jour une image après, départs
+  décalés de quelques ms le long du souffle. vitest mistral, check-renversant (Chrome et WebKit), check-mistral OK ;
+  deux builds complets faits dans le worktree (dist/ du worktree seulement).
+- 18:49 : poussé sur main (7848e570) sur la décision de Raphaël relayée par le Producer (« ok les 2 me vont ») ;
+  check-renversant refait sur le build juste avant ; en ligne, run 50518863233 ; branche renversant-perf supprimée.
+  Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Renversant : vidéo d'annonce (Reels, TikTok) (session website)
+- Statut : en cours (2026-12-19T17:40+01:00). Demande de l'utilisateur : Producer, demande de Raphaël : « est-ce que tu
+  peux préparer une vidéo pour annoncer le nouveau mini-jeu sur mon site » ; rien de publié
+- Réservations actives : `scripts/promo-renversant.mjs`, `scripts/promo-renversant-edit.mjs` (nouveaux), dans le
+  worktree website-worktrees/renversant-promo ; vidéos dans `shots/renversant-promo/` (ignoré).
+- Ressources : serveur de dev sur le port 4386 ; eslint, `astro check`. Build annoncé ici avant.
+- 18:49 : vidéos 9:16 et 1:1 livrées dans shots/renversant-promo (ignoré), rien de publié ; scripts sur la branche
+  renversant-promo (495bfa6e), pas sur main. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Renversant : scripts de la vidéo sur main, planche avant | après de « Rejouer » (session website)
+- Statut : en cours (2026-12-19T19:04+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : « c'est bon
+  pour les 2 points » (scripts de la vidéo sur main ; planche avant | après de Rejouer avant de décider)
+- Réservations actives : `scripts/promo-renversant.mjs`, `scripts/promo-renversant-edit.mjs`,
+  `scripts/promo-renversant-music.py`, dans le worktree website-worktrees/renversant-promo ; planche dans
+  `shots/renversant-promo/` (ignoré).
+- Ressources : serveur de dev sur le port 4387 ; eslint, `astro check`. Build annoncé ici avant.
+- 19:04 : Lancement du build complet dans le worktree renversant-promo (écrit son dist/, .astro/, public/vendor/
+  seulement)…
+- 19:14 : Build OK (281 pages, précache, liens). Poussé sur main bd4a06ce..ed66b177 sur la décision de Raphaël relayée
+  par le Producer (« c'est bon pour les 2 points ») ; en ligne, run 50521445278 ; branche renversant-promo supprimée.
+  Planche avant | après de Rejouer : shots/renversant-promo/rejouer-avant-apres.png, envoyée ; level-retry attend sa
+  décision.
+- 19:14 : scripts sur main, worktree renversant-promo retiré. Statut : terminé. Réservations libérées.

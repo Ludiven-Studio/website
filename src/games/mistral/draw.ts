@@ -10,13 +10,9 @@ export function lum(hex: string): number {
 	return l;
 }
 
-const shades = new Map<string, string>();
-function shadeOf(hex: string, k: number): string {
-	const key = `${hex}${k}`;
-	let v = shades.get(key);
-	if (v === undefined) shades.set(key, (v = shade(hex, k)));
-	return v;
-}
+/** A colour's five fills, lighter to darker, the middle one the colour itself. */
+const fills = new Map<string, string[]>();
+const shadeIndex = (id: number): number => ((id * 2654435761) >>> 0) % 5;
 
 export function shade(hex: string, k: number): string {
 	const n = parseInt(hex.slice(1), 16);
@@ -36,8 +32,85 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
 
 /** A cube's fill: a shade lighter or darker by id, so a flat area does not look printed. */
 export function cubeFill(hex: string, id: number): string {
-	const j = ((((id * 2654435761) >>> 0) % 5) - 2) * 0.025;
-	return j ? shadeOf(hex, j) : hex;
+	let a = fills.get(hex);
+	if (!a) fills.set(hex, (a = [0, 1, 2, 3, 4].map((k) => (k === 2 ? hex : shade(hex, (k - 2) * 0.025)))));
+	return a[shadeIndex(id)];
+}
+
+/** Every colour's five fills drawn once per cube size into one atlas, then stamped: a board redraws a thousand cubes
+ *  a frame, and a stamp from one shared image is one call where drawCube makes about ten. */
+let atlas: HTMLCanvasElement | null = null;
+/** The atlas as a bitmap once ready, a quarter cheaper to stamp from than a canvas. */
+let atlasBitmap: ImageBitmap | null = null;
+let atlasRows = new Map<string, number>();
+let atlasKey = '';
+/** An atlas cell in device pixels: the cube and a pixel of margin all round. */
+let cell = 0;
+
+function atlasRow(hex: string, s: number, dpr: number, dark: boolean): number {
+	const key = `${s} ${dpr} ${dark}`;
+	if (!atlas || key !== atlasKey) {
+		atlasKey = key;
+		atlasRows = new Map();
+		cell = Math.ceil(s * dpr) + 2;
+		atlas = document.createElement('canvas');
+		atlas.width = cell * 5;
+		atlas.height = cell * 8;
+		atlasBitmap = null;
+	}
+	let row = atlasRows.get(hex);
+	if (row !== undefined) return row;
+	row = atlasRows.size;
+	if ((row + 1) * cell > atlas.height) {
+		const bigger = document.createElement('canvas');
+		bigger.width = atlas.width;
+		bigger.height = atlas.height * 2;
+		bigger.getContext('2d')!.drawImage(atlas, 0, 0);
+		atlas = bigger;
+	}
+	const g = atlas.getContext('2d')!;
+	cubeFill(hex, 0);
+	const f = fills.get(hex)!;
+	for (let k = 0; k < 5; k++) {
+		g.setTransform(dpr, 0, 0, dpr, k * cell + 1, row * cell + 1);
+		paintCube(g, s / 2, s / 2, s, hex, f[k], dark, 0, false);
+	}
+	atlasRows.set(hex, row);
+	atlasBitmap = null;
+	const src = atlas;
+	if (typeof createImageBitmap === 'function')
+		createImageBitmap(src).then(
+			(b) => {
+				if (atlas === src && atlasRows.size === row + 1) atlasBitmap = b;
+				else b.close();
+			},
+			() => {},
+		);
+	return row;
+}
+
+/** drawCube's cube with its cell's top-left corner at (x, y), the same pixels at a fraction of the cost. ctx must
+ *  carry only the dpr scale: a turned cube sets its own transform, then puts that one back. A marble is drawn the
+ *  long way. */
+export function stampCube(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, dpr: number, hex: string, dark: boolean, id: number, rot = 0): void {
+	if (roundId[id]) {
+		drawCube(ctx, x + s / 2, y + s / 2, s, hex, dark, id, rot);
+		return;
+	}
+	const sy = atlasRow(hex, s, dpr, dark) * cell;
+	const sx = shadeIndex(id) * cell;
+	const img = atlasBitmap ?? atlas!;
+	const w = cell / dpr;
+	const m = 1 / dpr;
+	if (!rot) {
+		ctx.drawImage(img, sx, sy, cell, cell, x - m, y - m, w, w);
+		return;
+	}
+	const c = Math.cos(rot) * dpr;
+	const n = Math.sin(rot) * dpr;
+	ctx.setTransform(c, n, -n, c, (x + s / 2) * dpr, (y + s / 2) * dpr);
+	ctx.drawImage(img, sx, sy, cell, cell, -s / 2 - m, -s / 2 - m, w, w);
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 /** Under this cube size (32-cube pictures on a phone) moving cubes are drawn in batches: one path per fill and no
@@ -140,17 +213,18 @@ function drawMarble(ctx: CanvasRenderingContext2D, cx: number, cy: number, d: nu
 
 /** One cube centred on (cx, cy), side s. */
 export function drawCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, hex: string, dark: boolean, id: number, rot = 0, ring = false): void {
+	if (roundId[id]) drawMarble(ctx, cx, cy, s - gapOf(s), hex, dark, id, ring);
+	else paintCube(ctx, cx, cy, s, hex, cubeFill(hex, id), dark, rot, ring);
+}
+
+function paintCube(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, hex: string, fill: string, dark: boolean, rot: number, ring: boolean): void {
 	const gap = gapOf(s);
 	const sz = s - gap;
 	const r = Math.min(4, sz * 0.14);
-	if (roundId[id]) {
-		drawMarble(ctx, cx, cy, sz, hex, dark, id, ring);
-		return;
-	}
 	ctx.save();
 	ctx.translate(cx, cy);
 	if (rot) ctx.rotate(rot);
-	ctx.fillStyle = cubeFill(hex, id);
+	ctx.fillStyle = fill;
 	// Under a pixel and a half the rounding does not show: a plain square is far cheaper for a 48-cube picture.
 	if (r < 1.5) ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
 	else {
