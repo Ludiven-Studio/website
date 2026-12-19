@@ -10,7 +10,7 @@ export interface DailyBoard {
 }
 
 /** The first day of the daily: its number 1. Set to the day the page goes public. */
-export const FIRST_DAY = '2026-12-21';
+export const FIRST_DAY = '2026-12-19';
 
 /** « Défi n° N », counted from FIRST_DAY (Paris day, like every daily on the site). */
 export const dailyNumber = (d: Date = new Date()): number =>
