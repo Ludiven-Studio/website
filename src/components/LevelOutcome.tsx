@@ -1,5 +1,5 @@
 /* Shared end-of-level card for the progression mode: 1-3 stars on a win (with
-   Next / Replay / Map), or a retry prompt on a loss. Game-agnostic. */
+   Next / Replay / Map; Replay stays next to Next until the 3 stars), or a retry prompt on a loss. Game-agnostic. */
 
 import Celebration, { useOutcomeHold } from './Celebration';
 import { tr, type GameLang } from '../lib/gameLang';
@@ -25,10 +25,14 @@ export default function LevelOutcome({ level, lastLevel, won, stars, onNext, onR
 	if (phase === 'board') return null;
 	if (phase === 'beat') return <Celebration won={won} />;
 
+	const next = won && level < lastLevel;
+	const retry = !next || stars < 3;
+	const three = next && retry;
+
 	return (
 		<div className="lo-wrap" role="dialog" aria-label={won ? tr(lang, { fr: 'Niveau réussi', en: 'Level cleared', es: 'Nivel superado' }) : tr(lang, { fr: 'Niveau échoué', en: 'Level failed', es: 'Nivel fallido' })}>
 			<style>{CSS}</style>
-			<div className="lo-card">
+			<div className={three ? 'lo-card three' : 'lo-card'}>
 				{won && (
 					<p className="lo-stars" aria-label={tr(lang, { fr: `${stars} étoiles sur 3`, en: `${stars} stars out of 3`, es: `${stars} estrellas de 3` })}>
 						{[1, 2, 3].map((s) => (
@@ -40,11 +44,10 @@ export default function LevelOutcome({ level, lastLevel, won, stars, onNext, onR
 				{detail && <p className="lo-detail">{detail}</p>}
 				<div className="lo-btns">
 					<button className="lo-btn ghost" onClick={onMenu}>🗺 {tr(lang, { fr: 'Carte', en: 'Map', es: 'Mapa' })}</button>
-					{won && level < lastLevel ? (
-						<button className="lo-btn" onClick={onNext}>{tr(lang, { fr: 'Niveau', en: 'Level', es: 'Nivel' })} {level + 1} →</button>
-					) : (
-						<button className="lo-btn" onClick={onReplay}>↻ {tr(lang, { fr: 'Rejouer', en: 'Replay', es: 'Repetir' })}</button>
+					{retry && (
+						<button className={next ? 'lo-btn ghost' : 'lo-btn'} onClick={onReplay}>↻ {tr(lang, { fr: 'Rejouer', en: 'Replay', es: 'Repetir' })}</button>
 					)}
+					{next && <button className="lo-btn" onClick={onNext}>{tr(lang, { fr: 'Niveau', en: 'Level', es: 'Nivel' })} {level + 1} →</button>}
 				</div>
 			</div>
 		</div>
@@ -62,6 +65,10 @@ const CSS = `
 .lo-btns { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
 .lo-btn { border: none; background: var(--accent-regular); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 22px; cursor: pointer; }
 .lo-btn.ghost { background: transparent; color: var(--gray-300); border: 1.5px solid var(--gray-700); }
+/* Map, Replay and Next on one row down to a 360 px phone. */
+.lo-card.three { max-width: 360px; padding: 16px 14px; }
+.lo-card.three .lo-btns { gap: 0.4rem; }
+.lo-card.three .lo-btn { padding: 10px 13px; font-size: 14px; white-space: nowrap; }
 @keyframes lo-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .lo-wrap { animation: none; } }
 `;
