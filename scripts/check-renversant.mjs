@@ -234,7 +234,7 @@ try {
 	ok(/Défi/.test(slTitle), `a tab picked while the progression loads stays picked (${slTitle})`);
 	await slow.close();
 
-	// 8. The Expert pack: 200 tiles, and level 101, once 100 is cleared, opens the first Expert picture.
+	// 9. The Expert pack: 200 tiles, and level 101, once 100 is cleared, opens the first Expert picture.
 	const exp = await freshContext();
 	await exp.addInitScript(() => {
 		localStorage.setItem('ludiven-cocottes', JSON.stringify({ balance: 0, owned: ['cocotte', 'expert:renversant'], equipped: null, lastReward: '' }));
