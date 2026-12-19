@@ -1,8 +1,9 @@
 // Renversant's levels and daily: the 32×32 pictures under the classique rule.
 
-import type { LevelPlan, LevelResult } from '../../lib/progression';
+import { extendPlan, type LevelPlan, type LevelResult } from '../../lib/progression';
 import { bigLevels } from './big';
 import { orderOf } from './daily';
+import EXPERT from './images-expert.json';
 import { starsFor } from './levels';
 import { mirror, type Picture } from './picture';
 
@@ -10,27 +11,43 @@ export { dailyNumber } from './daily';
 
 export const GAME_ID = 'renversant';
 
-/** The pictures, easiest first: by the moves of a player who always blows the most cubes, which grows with both the
- *  picture's length and how much thinking beats that habit; then by par. */
-export const PICTURES: Picture[] = bigLevels('classique')
-	.sort((a, b) => a.greedy - b.greedy || a.par - b.par)
+/** Easiest first: by the moves of a player who always blows the most cubes, which grows with both the picture's length
+ *  and how much thinking beats that habit; then by par. */
+const easiestFirst = <T extends { greedy: number; par: number }>(a: T, b: T) => a.greedy - b.greedy || a.par - b.par;
+
+/** Drawn pictures that read badly next to the pixel art (review 19-12-2026); Codex redrew the same subjects. */
+const DROPPED = new Set(['chat', 'tasse', 'poisson', 'boule', 'escargot']);
+
+/** Levels 1-100. */
+export const PICTURES: Picture[] = bigLevels('classique', DROPPED)
+	.sort(easiestFirst)
+	.map(({ title, rows, par, sol }) => ({ title, rows, par, sol }));
+
+/** Levels 101-200, the Expert pack's: busier pictures drawn for it, easiest first. */
+export const EXPERT_PICTURES: Picture[] = [...EXPERT]
+	.sort(easiestFirst)
 	.map(({ title, rows, par, sol }) => ({ title, rows, par, sol }));
 
 const at = (level: number): Picture => PICTURES[Math.max(1, Math.min(PICTURES.length, level)) - 1];
 
-export const renversantLevels: LevelPlan<Picture> = {
+const basePlan: LevelPlan<Picture> = {
 	count: PICTURES.length,
 	// Fewer moves is better, like a time.
 	metric: 'time',
 	config: at,
+	// `this.config`: past the base count, extendPlan hands the Expert picture in that way.
 	stars(level: number, r: LevelResult): 0 | 1 | 2 | 3 {
-		return r.won ? (starsFor(r.score, at(level).par) as 1 | 2 | 3) : 0;
+		return r.won ? (starsFor(r.score, this.config(level).par) as 1 | 2 | 3) : 0;
 	},
 	starHint(level: number) {
-		const par = at(level).par;
+		const par = this.config(level).par;
 		return { two: `≤ ${par + 2} coups`, three: `≤ ${par} coups` };
 	},
 };
+
+export const renversantLevels = extendPlan(GAME_ID, basePlan, {
+	configExt: (_base, level) => EXPERT_PICTURES[Math.max(0, Math.min(EXPERT_PICTURES.length - 1, level - PICTURES.length - 1))],
+});
 
 /** The daily's three pools, by the weekday's tier (0 Mon-Tue, 1 Wed-Fri, 2 weekend): a third of the pictures each. */
 export function dailyPools(): Picture[][] {

@@ -1,7 +1,8 @@
 // Plays Renversant in a real browser: a level cleared by hand with the par's moves (3 stars, next level), the level
 // grid, the daily cleared and remembered, a swipe, a key, undo, no horizontal scroll on a phone, no console error.
 // Also: a win counts at its move (Recommencer right after keeps it), the daily's solution spends the day, a second tab
-// never undoes a finished daily, a tab picked while the progression loads stays picked, nothing under the grid reacts.
+// never undoes a finished daily, a tab picked while the progression loads stays picked, nothing under the grid reacts,
+// the Expert pack opens levels 101-200.
 //   node scripts/check-renversant.mjs            (on the build: astro preview)
 //   MODE=dev node scripts/check-renversant.mjs   (on the dev server)
 //   BROWSER=webkit …                             (Safari's engine: errors only, its canvas shots are not to be trusted)
@@ -232,6 +233,26 @@ try {
 	const slTitle = await sl.locator('.rv-title').innerText();
 	ok(/Défi/.test(slTitle), `a tab picked while the progression loads stays picked (${slTitle})`);
 	await slow.close();
+
+	// 8. The Expert pack: 200 tiles, and level 101, once 100 is cleared, opens the first Expert picture.
+	const exp = await freshContext();
+	await exp.addInitScript(() => {
+		localStorage.setItem('ludiven-cocottes', JSON.stringify({ balance: 0, owned: ['cocotte', 'expert:renversant'], equipped: null, lastReward: '' }));
+		const stars = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, 3]));
+		localStorage.setItem('ludiven-progress-renversant', JSON.stringify({ stars, best: {} }));
+	});
+	const ex = await exp.newPage();
+	await ex.goto(`http://localhost:${PORT}${PATH}`, { waitUntil: 'networkidle' });
+	await ex.waitForSelector('.rv-chip');
+	await ex.locator('[role="tab"]', { hasText: 'Niveaux' }).click();
+	await ex.waitForSelector('.ls-tile');
+	const exTiles = await ex.locator('.ls-tile').count();
+	ok(exTiles === 200, `the Expert pack shows 200 levels (${exTiles})`);
+	await ex.locator('.ls-tile').nth(100).click();
+	await ex.waitForTimeout(600);
+	const exTitle = await ex.locator('.rv-title').innerText();
+	ok(/^Niveau 101 · /.test(exTitle), `level 101 opens (${exTitle})`);
+	await exp.close();
 
 	// 6. Desktop, dark: the board is bounded.
 	const deskCtx = await browser.newContext({ viewport: { width: 1366, height: 900 }, colorScheme: 'dark', reducedMotion: 'reduce' });

@@ -347,7 +347,7 @@ export const games: GameTile[] = [
 	{
 		id: 'renversant',
 		title: 'Renversant',
-		pitch: 'Une image de 32×32 cubes à défaire. Choisis une couleur et souffle-la à gauche ou à droite : ses cubes glissent jusqu\'à buter, ceux qui passent le bord s\'envolent, puis ce qui n\'a plus d\'appui tombe. Défais l\'image en le moins de coups possible. 93 images et un défi du jour.',
+		pitch: 'Une image de 32×32 cubes à défaire. Choisis une couleur et souffle-la à gauche ou à droite : ses cubes glissent jusqu\'à buter, ceux qui passent le bord s\'envolent, puis ce qui n\'a plus d\'appui tombe. Défais l\'image en le moins de coups possible. 100 images, 100 de plus avec le pack Expert, et un défi du jour.',
 		icon: 'renversant',
 		href: '/jeux/renversant/',
 		status: 'play',
