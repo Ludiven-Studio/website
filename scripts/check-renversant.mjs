@@ -2,7 +2,7 @@
 // grid, the daily cleared and remembered, a swipe, a key, undo, no horizontal scroll on a phone, no console error.
 // Also: a win counts at its move (Recommencer right after keeps it), the daily's solution spends the day, a second tab
 // never undoes a finished daily, a tab picked while the progression loads stays picked, nothing under the grid reacts,
-// the Expert pack opens levels 101-200.
+// the Expert pack opens levels 101-200, under 3 stars the level card offers Rejouer, and Recommencer under it replays.
 //   node scripts/check-renversant.mjs            (on the build: astro preview)
 //   MODE=dev node scripts/check-renversant.mjs   (on the dev server)
 //   BROWSER=webkit …                             (Safari's engine: errors only, its canvas shots are not to be trusted)
@@ -93,6 +93,7 @@ try {
 	const won = await page.locator('.lo-card h2').innerText();
 	ok(/Niveau 1 réussi/.test(won), `level 1 cleared (${won})`);
 	ok((await page.locator('.lo-stars .on').count()) === 3, `3 stars at the par (${steps.length} moves)`);
+	ok((await page.locator('.lo-btn', { hasText: 'Rejouer' }).count()) === 0, 'no Rejouer once the 3 stars are won');
 	await page.locator('.lo-btn', { hasText: 'Niveau 2' }).click();
 	await page.waitForFunction(() => /^Niveau 2 · /.test(document.querySelector('.rv-title')?.textContent ?? ''));
 	ok(true, 'next level opens level 2');
@@ -102,6 +103,24 @@ try {
 	await playSteps(steps2);
 	await page.locator('.rv-row button', { hasText: 'Recommencer' }).dispatchEvent('click');
 	await page.waitForTimeout(800);
+
+	// 1c. Recommencer under the level card starts the level again; under 3 stars the card offers Rejouer, which does too.
+	const fresh = async () =>
+		/^Niveau 2 · /.test(await title()) && (await moves()) === 0 && (await page.locator('.lo-wrap').count()) === 0;
+	ok(await fresh(), 'Recommencer under the level card starts level 2 again, card gone');
+	await page.locator(`.rv-chip[aria-label^="Couleur ${steps2[0].name} ("]`).click();
+	await page.locator('.rv-wind').nth(steps2[0].dir).click();
+	await page.locator('.rv-row button', { hasText: 'Annuler' }).click();
+	await playSteps(steps2);
+	await page.waitForSelector('.lo-wrap', { timeout: 5000 });
+	const two = await page.locator('.lo-stars .on').count();
+	const detail = await page.locator('.lo-detail').innerText();
+	const btns = await page.locator('.lo-btn').allInnerTexts();
+	ok(two === 2 && detail.startsWith(`${steps2.length + 1} coups · par ${steps2.length}`) && !/parfait/.test(detail), `2 stars at par + 1 (« ${detail} »)`);
+	ok(btns.length === 3 && /Rejouer/.test(btns[1]) && /Niveau 3/.test(btns[2]), `the card offers Rejouer next to Niveau 3 (${btns.join(' | ')})`);
+	await page.locator('.lo-btn', { hasText: 'Rejouer' }).click();
+	await page.waitForFunction(() => !document.querySelector('.lo-wrap'));
+	ok(await fresh(), 'Rejouer starts level 2 again at 0 moves');
 
 	// 2. The level grid: every picture, level 1 done.
 	await page.locator('[role="tab"]', { hasText: 'Niveaux' }).click();
