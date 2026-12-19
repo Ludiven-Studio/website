@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates,
+	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates, tableCache,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -1129,6 +1129,13 @@ describe('the purchases action', () => {
 		const next = await revenueWithHistory(ENV, fetch, new Date('2026-12-17T10:00:00Z'), cache, read);
 		expect(next.historyFrom).toBe('2026-11-01');
 		expect(next.older?.filter((d) => d.date.startsWith('2026-11'))).toHaveLength(17);
+	});
+
+	it('reads admin_stats_cache so that a failed read is never a missing row (18-12-2026)', async () => {
+		const answer = (data: unknown, error: unknown) => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data, error }) }) }) }) });
+		await expect(tableCache(answer(null, { message: 'db down' })).get('ads-2026-11')).rejects.toThrow('db down');
+		expect(await tableCache(answer(null, null)).get('ads-2026-11')).toBeNull();
+		expect(await tableCache(answer({ body: { days: {} }, fetched_at: 't' }, null)).get('ads-2026-11')).toEqual({ body: { days: {} }, fetchedAt: 't' });
 	});
 
 	it('counts each platform up to yesterday, like the month the page shows (17-12-2026)', () => {

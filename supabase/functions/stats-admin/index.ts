@@ -23,7 +23,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
-import { PRESENCE_APPS, authStatus, adminJwtLook, statsHandler } from '../_shared/statsAdmin.mjs';
+import { PRESENCE_APPS, authStatus, adminJwtLook, statsHandler, tableCache } from '../_shared/statsAdmin.mjs';
 import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
 import type { RankRow } from '../_shared/storeRanks.d.mts';
 
@@ -49,17 +49,7 @@ async function isAdmin(req: Request): Promise<boolean> {
 	return answer.data.user.id === admin;
 }
 
-const cache = {
-	async get(key: string) {
-		const { data, error } = await db.from('admin_stats_cache').select('body, fetched_at').eq('key', key).maybeSingle();
-		if (error || !data) return null;
-		return { body: data.body as unknown, fetchedAt: data.fetched_at as string };
-	},
-	async put(key: string, body: unknown) {
-		const { error } = await db.from('admin_stats_cache').upsert({ key, body, fetched_at: new Date().toISOString() });
-		if (error) throw new Error(error.message);
-	},
-};
+const cache = tableCache(db);
 
 const board = {
 	async list(): Promise<BoardRow[]> {

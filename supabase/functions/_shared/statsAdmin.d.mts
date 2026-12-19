@@ -131,6 +131,9 @@ export interface Cache {
 	put(key: string, body: unknown): Promise<unknown> | unknown;
 }
 
+/** admin_stats_cache through a Supabase client; a failed read throws. */
+export function tableCache(db: unknown): Cache;
+
 export interface StatsEnv {
 	UMAMI_URL?: string;
 	UMAMI_USER?: string;

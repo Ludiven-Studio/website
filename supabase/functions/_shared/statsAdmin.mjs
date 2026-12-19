@@ -15,6 +15,22 @@ import { levelFunnel } from './levelFunnel.mjs';
 import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
 import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
+/** admin_stats_cache through a Supabase client. A failed read throws: taken for a missing row, it would let a month's
+ *  kept days be written over. */
+export function tableCache(db) {
+	return {
+		async get(key) {
+			const { data, error } = await db.from('admin_stats_cache').select('body, fetched_at').eq('key', key).maybeSingle();
+			if (error) throw new Error(error.message);
+			return data ? { body: data.body, fetchedAt: data.fetched_at } : null;
+		},
+		async put(key, body) {
+			const { error } = await db.from('admin_stats_cache').upsert({ key, body, fetched_at: new Date().toISOString() });
+			if (error) throw new Error(error.message);
+		},
+	};
+}
+
 export const CACHE_MINUTES = 10;
 /** « Actualiser » reads a source again only when its copy is at least this old. */
 export const REFRESH_MIN_MINUTES = 1;
