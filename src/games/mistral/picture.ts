@@ -86,6 +86,10 @@ const SLIDE_SPEED = 30; // cells / s
 const TICK = 0.055; // s per cell of fall
 /** The board's largest side on screen, px. */
 const MAX_PX = 512;
+/** Stars twinkling on the chosen colour; one twinkle lasts STAR_S seconds (rv-twinkle in RenversantGame). */
+const STARS = 4;
+const STAR_S = 1.6;
+const GOLD = '#f2b705';
 
 /** The same picture seen in a mirror: the par holds (left and right swap), and the solution's arrows swap too. */
 export function mirror(p: Picture): Picture {
@@ -99,9 +103,15 @@ export function mirror(p: Picture): Picture {
 export class PictureBoard {
 	private readonly ctx: CanvasRenderingContext2D;
 	private readonly fxCtx: CanvasRenderingContext2D;
-	private readonly glowCtx: CanvasRenderingContext2D;
-	/** The colour the glow layer shows, so its pulse starts again only when the choice changes. */
-	private glowSel = -1;
+	/** The chosen colour's highlight: a lighter copy, a shine swept across it and a few stars, both moved in CSS. */
+	private readonly hlBase: HTMLCanvasElement;
+	private readonly hlShine: HTMLCanvasElement;
+	private readonly hlStars: HTMLElement[] = [];
+	/** The chosen colour's cells, where the stars land. */
+	private hlCells: number[] = [];
+	/** What the highlight shows: a new colour restarts the shine, new cells move the stars. */
+	private hlSel = -1;
+	private hlKey = '';
 	private pic: Picture | null = null;
 	private W = 0;
 	private H = 0;
@@ -143,12 +153,23 @@ export class PictureBoard {
 	constructor(
 		private readonly canvas: HTMLCanvasElement,
 		private readonly fx: HTMLCanvasElement,
-		private readonly glow: HTMLCanvasElement,
+		private readonly hl: HTMLElement,
 		private readonly hooks: Hooks,
 	) {
 		this.ctx = canvas.getContext('2d')!;
 		this.fxCtx = fx.getContext('2d')!;
-		this.glowCtx = glow.getContext('2d')!;
+		this.hlBase = document.createElement('canvas');
+		this.hlBase.className = 'rv-hl-base';
+		this.hlShine = document.createElement('canvas');
+		this.hlShine.className = 'rv-hl-shine';
+		hl.append(this.hlBase, this.hlShine);
+		for (let k = 0; k < STARS; k++) {
+			const st = document.createElement('i');
+			st.className = 'rv-star';
+			st.style.animationDelay = `${(k * STAR_S) / STARS}s`;
+			hl.append(st);
+			this.hlStars.push(st);
+		}
 		setRound(new Uint8Array(0));
 		const on = <K extends keyof WindowEventMap>(t: Window | HTMLElement, ev: K, f: (e: WindowEventMap[K]) => void) => {
 			t.addEventListener(ev, f as EventListener);
@@ -170,6 +191,8 @@ export class PictureBoard {
 		mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 		this.off.push(() => mo.disconnect());
 		for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) on(window, ev, () => sfx.init());
+		// A star moves while it is out (each twinkle starts and ends unseen).
+		for (const st of this.hlStars) on(st, 'animationiteration', () => this.placeStar(st));
 	}
 
 	destroy(): void {
@@ -178,6 +201,7 @@ export class PictureBoard {
 		this.raf = 0;
 		for (const f of this.off) f();
 		this.off.length = 0;
+		this.hl.replaceChildren();
 	}
 
 	load(p: Picture): void {
@@ -210,14 +234,17 @@ export class PictureBoard {
 		this.fx.width = Math.round(window.innerWidth * dpr);
 		this.fx.height = Math.round(window.innerHeight * dpr);
 		this.fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		const { glow } = this;
-		glow.style.left = `${canvas.offsetLeft}px`;
-		glow.style.top = `${canvas.offsetTop}px`;
-		glow.style.width = canvas.style.width;
-		glow.style.height = canvas.style.height;
-		glow.width = canvas.width;
-		glow.height = canvas.height;
-		this.glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		const { hl } = this;
+		hl.style.left = `${canvas.offsetLeft}px`;
+		hl.style.top = `${canvas.offsetTop}px`;
+		hl.style.width = canvas.style.width;
+		hl.style.height = canvas.style.height;
+		for (const cv of [this.hlBase, this.hlShine]) {
+			cv.width = canvas.width;
+			cv.height = canvas.height;
+			cv.getContext('2d')!.setTransform(dpr, 0, 0, dpr, 0, 0);
+		}
+		this.hlKey = '';
 		this.draw();
 	}
 
@@ -529,50 +556,76 @@ export class PictureBoard {
 				const at = this.animAt(a, id);
 				if (at) drawCube(ctx, (at[0] + 0.5) * s, (at[1] + 0.5) * s, s, this.idColor[id], dk, id, 0, false);
 			}
-		this.drawGlow(!a && this.shake <= 0 && !this.won ? sel : -1);
+		this.drawHighlight(!a && this.shake <= 0 && !this.won ? sel : -1);
 	}
 
-	/** The chosen colour's cubes, lighter (darker for a very light colour), on a layer whose opacity pulses in CSS:
-	 *  the pulse costs no frame of the board's loop. -1 hides it, as during a gust. */
-	private drawGlow(c: number): void {
-		const { glow, glowCtx: g, s, W, cells } = this;
+	/** The chosen colour's highlight; -1 hides it, as during a gust. */
+	private drawHighlight(c: number): void {
+		const { hl, s, W, cells } = this;
 		if (c < 0) {
-			glow.style.visibility = 'hidden';
-			this.glowSel = -1;
+			hl.style.visibility = 'hidden';
+			this.hlSel = -1;
+			this.hlKey = '';
 			return;
 		}
-		g.clearRect(0, 0, this.cssW, this.cssH);
+		const list: number[] = [];
+		for (let i = 0; i < cells.length; i++) if (cells[i] === c) list.push(i);
 		const gap = s < 10 ? 0 : Math.max(1, s * 0.08);
 		const sz = s - gap;
 		const r = Math.min(4, sz * 0.14);
 		const hex = PALETTE[this.chars[c]][0];
-		g.fillStyle = lum(hex) > 0.75 ? shade(hex, -0.4) : shade(hex, 0.55);
-		// One path for every cube: the flyers keep this redrawn each frame after a gust.
-		g.beginPath();
-		for (let i = 0; i < cells.length; i++) {
-			if (cells[i] !== c) continue;
-			const x = (i % W) * s + gap / 2;
-			const y = ((i / W) | 0) * s + gap / 2;
-			if (r < 1.5) {
-				g.rect(x, y, sz, sz);
-				continue;
+		// White does not show on a white or cream colour: there the shine and the stars are gold.
+		const pale = lum(hex) > 0.82;
+		const paint = (cv: HTMLCanvasElement, fill: string | null) => {
+			const g = cv.getContext('2d')!;
+			g.clearRect(0, 0, this.cssW, this.cssH);
+			if (!fill) return;
+			g.fillStyle = fill;
+			// One path for every cube: the flyers keep this redrawn each frame after a gust.
+			g.beginPath();
+			for (const i of list) {
+				const x = (i % W) * s + gap / 2;
+				const y = ((i / W) | 0) * s + gap / 2;
+				if (r < 1.5) {
+					g.rect(x, y, sz, sz);
+					continue;
+				}
+				g.moveTo(x + r, y);
+				g.arcTo(x + sz, y, x + sz, y + sz, r);
+				g.arcTo(x + sz, y + sz, x, y + sz, r);
+				g.arcTo(x, y + sz, x, y, r);
+				g.arcTo(x, y, x + sz, y, r);
+				g.closePath();
 			}
-			g.moveTo(x + r, y);
-			g.arcTo(x + sz, y, x + sz, y + sz, r);
-			g.arcTo(x + sz, y + sz, x, y + sz, r);
-			g.arcTo(x, y + sz, x, y, r);
-			g.arcTo(x, y, x + sz, y, r);
-			g.closePath();
+			g.fill();
+		};
+		paint(this.hlBase, pale ? null : shade(hex, 0.5));
+		paint(this.hlShine, pale ? GOLD : '#fff');
+		hl.style.setProperty('--rv-star', pale ? GOLD : '#fff');
+		if (c !== this.hlSel) {
+			// A new choice gets its shine at once.
+			this.hlShine.style.animation = 'none';
+			void this.hlShine.offsetWidth;
+			this.hlShine.style.animation = '';
 		}
-		g.fill();
-		if (c !== this.glowSel) {
-			// A new choice starts at the bright end, so the tap shows at once.
-			glow.style.animation = 'none';
-			void glow.offsetWidth;
-			glow.style.animation = '';
+		const key = `${c}:${list.length}:${list[0]}:${list[list.length - 1]}`;
+		if (key !== this.hlKey) {
+			this.hlCells = list;
+			for (const st of this.hlStars) this.placeStar(st);
 		}
-		glow.style.visibility = 'visible';
-		this.glowSel = c;
+		this.hlSel = c;
+		this.hlKey = key;
+		hl.style.visibility = 'visible';
+	}
+
+	private placeStar(st: HTMLElement): void {
+		const { hlCells: list, s, W } = this;
+		if (!list.length) return;
+		const i = list[(Math.random() * list.length) | 0];
+		const d = Math.round(Math.min(26, Math.max(12, s * 1.5)));
+		st.style.left = `${((i % W) + 0.2 + Math.random() * 0.6) * s - d / 2}px`;
+		st.style.top = `${(((i / W) | 0) + 0.2 + Math.random() * 0.6) * s - d / 2}px`;
+		st.style.width = st.style.height = `${d}px`;
 	}
 
 	/** Where a moving cube is drawn now, in cells; null once it has left the board. */
