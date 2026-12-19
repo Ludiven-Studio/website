@@ -5331,3 +5331,34 @@
   (appels serveur bloqués) : 2 étoiles au niveau 2 → « 🗺 Carte | ↻ Rejouer | Niveau 3 → », Rejouer relance à 0 coup.
 - 19:32 : poussé à la demande de Raphaël (relais du Producer, « oui pousse ») ; branche level-retry et son worktree
   supprimés, aperçu réseau du port 4471 arrêté. Statut : terminé. Réservations libérées.
+
+## 2026-12-19 — Renversant : classement du jour en ligne (migration, site, stats-admin) (session website)
+- Statut : en cours (2026-12-19T20:10+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : « oui » à « On
+  met en ligne le classement du jour de Renversant ? » ; ses lignes tapées ici : « Déploie la migration renversant sur
+  la base Supabase », « Déploie stats-admin avec le correctif du cache »
+- Réservations actives : `src/games/mistral/RenversantGame.tsx`, `src/data/dailyLb.ts`, `src/data/securedGames.ts`,
+  `scripts/check-renversant.mjs`, `supabase/migrations/20261219080000_renversant.sql`, dans le worktree
+  website-worktrees/renversant-lb.
+- Ressources : serveur de dev sur le port 4472 ; eslint, `astro check`. Build annoncé ici avant.
+- 20:10 : Migration 20261219080000 appliquée sur Supabase (db push, dry-run d'abord : elle seule ; 20261218170000 de
+  hetzner-c posé le temps du push, non commité, historique non touché). main fusionnée dans renversant-lb (324f4b71,
+  conflit check-renversant résolu en gardant les sections 8 et 9). Lancement du build complet dans le worktree
+  renversant-lb (son dist/ seulement) et des vérifications.
+- 20:12 : Sur la ligne de Raphaël tapée dans la session (« Déploie stats-admin avec le correctif du cache ») :
+  stats-admin v54 déployé depuis night-2026-12-18-admin e46eed8f (= main + le correctif ; vitest statsAdmin 116/116,
+  deno check OK), verify_jwt gardé, OPTIONS 204, POST sans jeton 401. e46eed8f ira sur main avec renversant-lb, pour
+  que main = ce qui tourne.
+- 20:13 : vitest 161 fichiers / 2581 tests, astro check 0 erreur, eslint OK sur la branche fusionnée ; correctif
+  stats-admin fusionné (0295a23c, vitest statsAdmin 116/116). Lancement du build complet (écrit dist/, .astro/,
+  public/vendor/) dans le worktree renversant-lb…
+- 20:30 : Build OK (281 pages, précache 477, liens 310). Incident : sous WebKit, le service worker du build faisait
+  passer les requêtes de la page à côté des routes Playwright de check-renversant ; après la migration, 4 runs WebKit
+  (20:17-20:22) ont écrit « Testeur » dans game_scores (renversant-t, 19-12) et 1 ligne dans scores (pont). Correctif
+  du contrôle 2887048b (service workers bloqués, proxy mort sauf local et polices) ; check-renversant OK WebKit,
+  Chrome, dev ; plus aucune ligne depuis. Push du site retenu jusqu'à l'effacement de ces lignes, sur la parole de
+  Raphaël.
+- 21:41 : Sur la ligne de Raphaël tapée dans la session : les 5 lignes Testeur effacées par id (4 game_scores, 1
+  scores), relu : 0 ligne renversant-t dans les deux tables. Poussé 23baca90..2887048b (run 50536562198, 6 min 17 s).
+  En ligne : un trophée, classement du jour vide, lu en direct (service workers bloqués, rien envoyé).
+- 21:41 : poussé sur la décision de Raphaël relayée par le Producer : mes 5 fichiers, la fusion du correctif
+  stats-admin et cette section seulement. Statut : terminé. Réservations libérées.
