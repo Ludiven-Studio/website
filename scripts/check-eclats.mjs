@@ -26,6 +26,11 @@ const check = (name, ok, detail) => {
 
 async function open(browser, opts) {
 	const ctx = await browser.newContext(opts);
+	// A won level posts submit-level: answered here, or every run would write a game_progress row to production.
+	await ctx.route(/supabase\.co\/functions\//, (r) => r.fulfill({
+		status: 200, contentType: 'application/json',
+		headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, *' }, body: '{"ok":true}',
+	}));
 	const page = await ctx.newPage();
 	const errors = [];
 	page.on('pageerror', (e) => errors.push(e.message));

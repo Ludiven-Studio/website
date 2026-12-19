@@ -19,6 +19,11 @@ const FS = `
   .faux-fs .bi-playwrap { flex: 1 !important; aspect-ratio: auto !important; border-radius: 0 !important; }`;
 const open = async () => {
 	const ctx = await browser.newContext({ viewport: { width: 820, height: 720 }, deviceScaleFactor: 1 });
+	// Level 1 runs here: a win (the AI potting the black early) would post submit-level to production.
+	await ctx.route(/supabase\.co\/functions\//, (r) => r.fulfill({
+		status: 200, contentType: 'application/json',
+		headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, *' }, body: '{"ok":true}',
+	}));
 	const page = await ctx.newPage();
 	await page.goto(`${base}/jeux/billard/`, { waitUntil: 'networkidle' });
 	await page.waitForSelector('.bi-canvas');

@@ -12,6 +12,11 @@ const server = await startServer(PORT);
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle'] });
 const ctx = await browser.newContext({ viewport: { width: 900, height: 720 }, deviceScaleFactor: 1 });
+// Level 1 runs here: a win (the AI potting the black early) would post submit-level to production.
+await ctx.route(/supabase\.co\/functions\//, (r) => r.fulfill({
+	status: 200, contentType: 'application/json',
+	headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, *' }, body: '{"ok":true}',
+}));
 const page = await ctx.newPage();
 page.on('console', (m) => { if (m.type() === 'error') console.log('PAGE ERR:', m.text()); });
 await page.goto(`${base}/jeux/billard/`, { waitUntil: 'networkidle' });
