@@ -5395,3 +5395,15 @@
   écrit en production.
 - 23:11 : poussé sur la décision de Raphaël relayée par le Producer (« Oui ») : mon script et cette section seulement.
   Statut : terminé. Réservations libérées.
+
+## 2026-12-20 — Pétanque Game : version recommandée 1.0.35 (session website)
+- Statut : en cours (2026-12-20T10:19+01:00). Demande de l'utilisateur : Producer : passer la version recommandée de PG
+  à 1.0.35 (Android et iOS) ; Raphaël a publié la 1.0.35 sur les deux stores
+- Réservations actives : `public/jeux/petanque/version.json`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 10:19 : store_watch : Play 1.0.35, App Store 1.0.35 (3 réponses de suite). latest_android et latest_ios 1.0.32 →
+  1.0.35 dans le worktree pg-version-1035 ; min 1.0.26, online_min 1.0.32, presence, matchmaking, async inchangés. Push
+  de main en attente de la parole de Raphaël.
+- 10:43 : commité et poussé à la demande de l'utilisateur (« Pousse sur main la version recommandée 1.0.35 de Pétanque
+  Game ») : mon fichier (public/jeux/petanque/version.json) et cette section seulement. Statut : terminé. Réservations
+  libérées.
