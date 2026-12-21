@@ -213,6 +213,7 @@ import Hero from '../../../components/Hero.astro';
 				they are updated, still send it these events if you had accepted.
 			</p>
 			<ul>
+				<li><code>active</code> — once on each day you use the app, how many days it has been on this phone (0 to 30, then "31+"), with no identifier</li>
 				<li><code>scan_started</code> — a scan starts, with its mode (3D or photo)</li>
 				<li><code>scan_completed</code> — a scan completes, with the number of scans made that day, with its mode (3D or photo)</li>
 				<li><code>scan_cancelled</code> — a scan is abandoned, with whether it counted for the day, with its mode (3D or photo)</li>
