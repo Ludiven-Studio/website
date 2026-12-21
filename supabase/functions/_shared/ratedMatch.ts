@@ -39,8 +39,10 @@ export type Mode = 'short' | 'classic';
 export type Word = 'won' | 'lost' | 'void';
 /** How the match ended as this phone saw it: played out; this player left (« Quitter quand même ») or closed the app
  *  (said at the next launch); this phone's own connection failed; the other left or vanished; the other left while their
- *  board may have ended the match (a guest's EndUnsure, 1.0.34: a void that is no abandon unless the score says so). */
-export type How = 'played' | 'left' | 'closed' | 'cut' | 'gone' | 'unsure';
+ *  board may have ended the match (a guest's EndUnsure, 1.0.34: a void that is no abandon unless the score says so); one
+ *  side gave the match up with « Abandonner la partie » (1.0.36), said by both phones: a clean end, no abandon, and the
+ *  winner's word alone wins whatever the score (Pétanque Game's docs/classement-fins.md M47; Raphaël, 21/12). */
+export type How = 'played' | 'left' | 'closed' | 'cut' | 'gone' | 'unsure' | 'conceded';
 
 export interface Tally {
 	rating: number;
@@ -99,7 +101,7 @@ export const LAST_BOARD = 'elo';
 export const isMode = (v: unknown): v is Mode => v === 'short' || v === 'classic';
 export const isWord = (v: unknown): v is Word => v === 'won' || v === 'lost' || v === 'void';
 export const isHow = (v: unknown): v is How =>
-	v === 'played' || v === 'left' || v === 'closed' || v === 'cut' || v === 'gone' || v === 'unsure';
+	v === 'played' || v === 'left' || v === 'closed' || v === 'cut' || v === 'gone' || v === 'unsure' || v === 'conceded';
 export const isSession = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(v);
 export const isPlayer = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(v);
 /** A deleted account's place in the matches kept (rated_forget): never a valid player id, never given a rating or a line. */
@@ -152,7 +154,7 @@ function winnerBy(side: Side, other: string): string | null {
 /** A word said alone gives the match to: its own word's winner, and for a void the side that said it, the one that stayed
  *  while the other went silent (Raphaël, 18/12: « celui qui reste connecté gagne »); a void its sayer left on, nobody; a
  *  win played out that the agreed score makes impossible, nobody (Codex, 18/12). A win because the other left is no
- *  claim on the score: it wins as a void said alone would (Raphaël, 19/12). */
+ *  claim on the score: it wins as a void said alone would (Raphaël, 19/12), and so does a win the other gave up (M47). */
 function loneWinner(m: Match, said: Side, other: string): string | null {
 	if (said.word === 'won') return impossible(m, said) ? null : said.player;
 	if (said.word === 'lost') return other;
@@ -196,10 +198,12 @@ function since(s: Side, o: Side): number {
 	return Math.max(at, theirs);
 }
 
-/** A word a void cannot overrule: a result played to its end, or a loss its loser said itself (Pétanque Game's
- *  docs/classement-fins.md, M05, M22; 17/12). A void says only that its phone could not tell who won. A win « played »
- *  the agreed score makes impossible (its sayer out of reach of the target in the next end) does not stand. */
-const stands = (m: Match, s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.how === 'played' && !outOfReach(m, s);
+/** A word a void cannot overrule: a result played to its end, a win the other gave up, or a loss its loser said itself
+ *  (Pétanque Game's docs/classement-fins.md, M05, M22, M47; 17/12). A void says only that its phone could not tell who
+ *  won. A win « played » the agreed score makes impossible (its sayer out of reach of the target in the next end) does not
+ *  stand. */
+const stands = (m: Match, s: Side): boolean =>
+	s.word === 'lost' || s.word === 'won' && (s.how === 'played' && !outOfReach(m, s) || s.how === 'conceded');
 
 /** A win said as played out while its sayer was out of reach of the target: the score says it cannot be (Codex, 18/12). */
 const impossible = (m: Match, s: Side): boolean => s.word === 'won' && s.how === 'played' && outOfReach(m, s);

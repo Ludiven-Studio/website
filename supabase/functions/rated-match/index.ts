@@ -9,7 +9,8 @@
 //                                       read from their kit; sent as the other's kit comes (Rating.Begin)
 //   end   { session, word, how?, ends?, me?, them?, version?, stop?, cutS? }   -> { ok, ruled }   word 'won' | 'lost' |
 //                                       'void', as this phone ended it; how 'played' | 'left' | 'closed' | 'cut' | 'gone' |
-//                                       'unsure' (fair play); ends, me, them: the last score it saw, as `score`; ruled: the match
+//                                       'unsure' | 'conceded' (fair play; « conceded »: one side gave the match up, 1.0.36);
+//                                       ends, me, them: the last score it saw, as `score`; ruled: the match
 //                                       is ruled, now or before (a repeat after a lost reply says so too)
 //   score { session, end, me, them }    -> { ok }   after each end (1.0.34): the end's number, this player's points and the
 //                                       other's; only a later end replaces the last kept. The server rules from it only when
@@ -522,6 +523,8 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	if (!isSession(b.session) || !isWord(b.word) || (b.how !== undefined && !isHow(b.how))) throw new Refused('bad end');
 	// « unsure » is a void's only (the guest's EndUnsure).
 	if (b.how === 'unsure' && b.word !== 'void') throw new Refused('bad end');
+	// « conceded » ends a match one side gave up: a win or a loss, never a void.
+	if (b.how === 'conceded' && b.word === 'void') throw new Refused('bad end');
 	// The score it last saw, when it says one: kept as a report, never a reason to refuse the word.
 	const told = b.ends === undefined ? null : parseScore(b, 'ends');
 	let r = await readMatch(b.session);

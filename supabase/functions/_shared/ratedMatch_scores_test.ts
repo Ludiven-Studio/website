@@ -2,7 +2,7 @@
 // PetanqueGame's docs/classement-failles.md). Side one is the host, side two the guest, in a 7-point tête-à-tête.
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import {
-	abandoner, agreedScore, AHEAD_MS, ALONE_MS, BOTH_SILENT_MS, CLEAR_MS, decide, disputed, type How, type Match, outOfReach, parseScore,
+	abandoner, agreedScore, AHEAD_MS, ALONE_MS, BOTH_SILENT_MS, CLEAR_MS, decide, disputed, type How, isHow, type Match, outOfReach, parseScore,
 	PUSH_MS, ruling, type Score, scoresDiffer, type Tally, type Word,
 } from './ratedMatch.ts';
 
@@ -170,6 +170,19 @@ Deno.test('the one left behind wins out of reach too, as its void would (Raphaë
 	const soon = trailing(match(['won', 'gone', 5000], ['void', 'unsure', 5000 + AHEAD_MS - 1]));
 	assertEquals(ruling(soon, 5000 + AHEAD_MS - 1), null, 'said together: nobody, as at any score');
 	assertEquals(ruling(trailing(match(['won', 'played', 5000], null)), 5000 + ALONE_MS), null, 'played out at 3-6: still impossible');
+});
+
+Deno.test('M47 a match given up: its winner wins out of reach, alone or with a void, and nobody abandoned (Raphaël, 21/12)', () => {
+	assert(isHow('conceded'), 'the server takes the word');
+	const alone = trailing(match(['won', 'conceded', 5000], null));
+	assertEquals(ruling(alone, 5000 + ALONE_MS - 1), undefined, 'the guest may still say');
+	assertEquals(ruling(alone, 5000 + ALONE_MS), HOST, 'the guest gave up at 3-6: the host wins all the same');
+	assertEquals(abandoner(alone, HOST), null, 'giving up is no abandon');
+	const both = trailing(match(['won', 'conceded', 5000], ['lost', 'conceded', 5000]));
+	assertEquals(decide(both, 5000), { winner: HOST, by: 'same' });
+	assertEquals(abandoner(both, HOST, 'same'), null);
+	const unsure = trailing(match(['won', 'conceded', 5000], ['void', 'unsure', 5000]));
+	assertEquals(decide(unsure, 5000), { winner: HOST, by: 'void yields' }, 'a match given up stands over a void');
 });
 
 Deno.test("ends one phone reports alone hold a word's clock back an hour at most (Codex, 18/12)", () => {
