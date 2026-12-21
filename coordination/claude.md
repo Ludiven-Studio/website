@@ -5422,3 +5422,25 @@
   aucune erreur de page
 - 21:50 : commité et poussé à la demande relayée de Raphaël (« ok », au Producer) : mes 5 fichiers et cette section
   seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-21 — Confidentialité : événement Umami active (DG, Scan, Nino Rush) (session website)
+- Statut : en cours (2026-12-21T21:41+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : « ok » à
+  ajouter l'événement Umami active aux pages de confidentialité des autres jeux (pas Pétanque Game)
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}dragons-gems/confidentialite.astro`,
+  `src/pages/{,en/,es/,de/,it/}petanque-scanner/confidentialite.astro`,
+  `src/pages/{,en/,es/,de/,it/}nino-rush/confidentialite.astro` (worktree privacy-active).
+- Ressources : serveur de dev sur le port 4481 ; eslint, `astro check`. Build annoncé ici avant.
+- 21:44 : Ligne active ajoutée : DG et Scan (liste <li>, 5 langues), Nino Rush (liste en prose, 5 langues) ; astro
+  check 0 erreur. Lancement du build complet dans le worktree privacy-active (écrit son dist/, .astro/,
+  public/vendor/)…
+- 21:47 : Build OK (281 pages, precache et liens OK) ; les 15 pages construites portent la ligne, vues sur téléphone.
+  Commité sur la branche privacy-active ; push de main en attente de la parole de Raphaël. Meet : pas de liste un par
+  un, rapporté au Producer ; Dominoland n'envoie pas active ; DroneBattle n'a pas de page de confidentialité.
+- 21:54 : Raphaël, tapé dans cette session : « Ajoute aussi la phrase active à la page de confidentialité de Pétanque
+  Meet, puis pousse sur main… ». Phrase ajoutée à la fin du §8 de Meet (5 langues, réservation étendue à
+  `src/pages/{,en/,es/,de/,it/}petanque-meet/confidentialite.astro`), origin/main fusionnée dans la branche ; lancement
+  du build complet dans le worktree privacy-active…
+- 21:56 : build OK sur la branche fusionnée (281 pages, precache et liens OK), Meet vu sur téléphone ; commité et
+  poussé à la demande de l'utilisateur (« …puis pousse sur main l'événement active des pages de confidentialité de
+  Dragon Gems, Pétanque Scan, Nino Rush et Pétanque Meet ») : mes 20 fichiers et cette section seulement. Statut :
+  terminé. Réservations libérées.
