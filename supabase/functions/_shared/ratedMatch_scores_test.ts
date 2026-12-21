@@ -172,7 +172,7 @@ Deno.test('the one left behind wins out of reach too, as its void would (Raphaë
 	assertEquals(ruling(trailing(match(['won', 'played', 5000], null)), 5000 + ALONE_MS), null, 'played out at 3-6: still impossible');
 });
 
-Deno.test('M47 a match given up: its winner wins out of reach, alone or with a void, and nobody abandoned (Raphaël, 21/12)', () => {
+Deno.test('M47 a match given up: its winner wins out of reach alone, and nobody abandoned (Raphaël, 21/12)', () => {
 	assert(isHow('conceded'), 'the server takes the word');
 	const alone = trailing(match(['won', 'conceded', 5000], null));
 	assertEquals(ruling(alone, 5000 + ALONE_MS - 1), undefined, 'the guest may still say');
@@ -181,8 +181,37 @@ Deno.test('M47 a match given up: its winner wins out of reach, alone or with a v
 	const both = trailing(match(['won', 'conceded', 5000], ['lost', 'conceded', 5000]));
 	assertEquals(decide(both, 5000), { winner: HOST, by: 'same' });
 	assertEquals(abandoner(both, HOST, 'same'), null);
-	const unsure = trailing(match(['won', 'conceded', 5000], ['void', 'unsure', 5000]));
-	assertEquals(decide(unsure, 5000), { winner: HOST, by: 'void yields' }, 'a match given up stands over a void');
+});
+
+Deno.test('M47 only its winner says a match was given up: « conceded » never rules stronger than « gone » (Producer, 21/12)', () => {
+	// A modified phone may say « won conceded » at any score, the other never having given up: it must win nothing a forged
+	// « won gone », which the server already takes alone (Raphaël, 19/12), would not win, and it pays no abandon.
+	const others: ([Word, How | null] | null)[] = [null, ['void', null], ['void', 'unsure'], ['won', 'gone'], ['won', 'played'],
+		['won', 'cut'], ['lost', 'played'], ['lost', 'left'], ['lost', 'cut'], ['lost', 'conceded']];
+	const scores: [number, number][] = [[3, 6], [0, 6], [6, 3], [6, 6]];
+	for (const other of others) for (const [me, them] of scores) for (const gap of [0, AHEAD_MS, ALONE_MS + 1000]) {
+		for (const at of [5000 + ALONE_MS + 2000, 5000 + CLEAR_MS + ALONE_MS + 60_000]) {
+			const make = (how: How) => {
+				const m = match(['won', how, 5000], other ? [other[0], other[1], 5000 + gap] : null);
+				m.one.score = S(9, me, them, 1000);
+				m.two!.score = S(9, them, me, 1000);
+				return m;
+			};
+			const what = `${other?.join(' ') ?? 'silent'} at ${me}-${them}, ${gap} ms later, at ${at}`;
+			const given = make('conceded'), gone = make('gone');
+			const g = decide(given, at), w = decide(gone, at);
+			if (g?.winner === HOST) assertEquals(w?.winner, HOST, `${what}: « conceded » won where « gone » did not`);
+			assertEquals(disputed(given), disputed(gone), `${what}: the dispute flag`);
+			if (g && w && g.winner === w.winner) {
+				const left = abandoner(given, g.winner, g.by);
+				if (left !== null) assertEquals(left, abandoner(gone, w.winner, w.by), `${what}: an abandon « gone » would not count`);
+			}
+		}
+	}
+	const together = trailing(match(['won', 'conceded', 5000], ['void', 'unsure', 5000]));
+	const asGone = trailing(match(['won', 'gone', 5000], ['void', 'unsure', 5000]));
+	assertEquals(decide(together, 5000 + ALONE_MS), decide(asGone, 5000 + ALONE_MS), 'said with a void: as « gone »');
+	assertEquals(ruling(together, 5000 + ALONE_MS), null, 'nobody');
 });
 
 Deno.test("ends one phone reports alone hold a word's clock back an hour at most (Codex, 18/12)", () => {

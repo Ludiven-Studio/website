@@ -40,8 +40,9 @@ export type Word = 'won' | 'lost' | 'void';
 /** How the match ended as this phone saw it: played out; this player left (« Quitter quand même ») or closed the app
  *  (said at the next launch); this phone's own connection failed; the other left or vanished; the other left while their
  *  board may have ended the match (a guest's EndUnsure, 1.0.34: a void that is no abandon unless the score says so); one
- *  side gave the match up with « Abandonner la partie » (1.0.36), said by both phones: a clean end, no abandon, and the
- *  winner's word alone wins whatever the score (Pétanque Game's docs/classement-fins.md M47; Raphaël, 21/12). */
+ *  side gave the match up with « Abandonner la partie » (1.0.36), said by both phones: no abandon. The winner's word rules
+ *  as « gone » does and never stronger, so a forged one wins nothing a forged « gone » could not, and pays no abandon
+ *  (Pétanque Game's docs/classement-fins.md M47; Raphaël, 21/12). */
 export type How = 'played' | 'left' | 'closed' | 'cut' | 'gone' | 'unsure' | 'conceded';
 
 export interface Tally {
@@ -198,12 +199,11 @@ function since(s: Side, o: Side): number {
 	return Math.max(at, theirs);
 }
 
-/** A word a void cannot overrule: a result played to its end, a win the other gave up, or a loss its loser said itself
- *  (Pétanque Game's docs/classement-fins.md, M05, M22, M47; 17/12). A void says only that its phone could not tell who
- *  won. A win « played » the agreed score makes impossible (its sayer out of reach of the target in the next end) does not
- *  stand. */
-const stands = (m: Match, s: Side): boolean =>
-	s.word === 'lost' || s.word === 'won' && (s.how === 'played' && !outOfReach(m, s) || s.how === 'conceded');
+/** A word a void cannot overrule: a result played to its end, or a loss its loser said itself (Pétanque Game's
+ *  docs/classement-fins.md, M05, M22; 17/12). A void says only that its phone could not tell who won. A win « played »
+ *  the agreed score makes impossible (its sayer out of reach of the target in the next end) does not stand, nor a win
+ *  the other gave up: only its winner says so (M47). */
+const stands = (m: Match, s: Side): boolean => s.word === 'lost' || s.word === 'won' && s.how === 'played' && !outOfReach(m, s);
 
 /** A win said as played out while its sayer was out of reach of the target: the score says it cannot be (Codex, 18/12). */
 const impossible = (m: Match, s: Side): boolean => s.word === 'won' && s.how === 'played' && outOfReach(m, s);
