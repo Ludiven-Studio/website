@@ -8,6 +8,7 @@
 //   join   { code, proto, kit, rules }            -> { game }
 //   seek   { mode, points, proto, kit, rules }    -> { game }           joins the oldest public game waiting, else opens one
 //   rules "2027": the phone plays the FIPJP's 2027 rules; the game plays them only when both phones said so (rules2027).
+//   aim "regional": the site's aim level a 1.0.36 plays at; the game keeps the host's when both phones named one (aim).
 //   list   {}                                    -> { games }          this player's games, open, under way, over (30 days)
 //   get    { id, from }                          -> { game, state, moves }  the last state at or before `from`, the moves after it
 //   move   { id, n, move, ruling, next, score, over, winner } -> { game }
@@ -46,6 +47,9 @@ import {
 	firstTurn,
 	rules2027At,
 	says2027,
+	aimAt,
+	aimSaid,
+	resignScore,
 	view,
 } from '../_shared/asyncGames.ts';
 
@@ -121,7 +125,7 @@ async function open(player: string, b: Record<string, unknown>, isPublic: boolea
 	for (let i = 0; i < 5; i++) {
 		const r = await db.from('async_games').insert({
 			mode: b.mode, points: b.points, proto: b.proto, public: isPublic, code: isPublic ? null : newCode(),
-			host: player, host_kit: kit, seed: newSeed(), host_rules: says2027(b),
+			host: player, host_kit: kit, seed: newSeed(), host_rules: says2027(b), host_aim: aimSaid(b),
 			// A search's game keeps its ground to chance, as a quick match does.
 			...(isPublic ? {} : parseGround(b)),
 		}).select('*').single();
@@ -132,9 +136,10 @@ async function open(player: string, b: Record<string, unknown>, isPublic: boolea
 }
 
 /** Takes an open game for `player`: the guest's side, the game under way, the turn of the toss's winner (the first jack). */
-async function take(g: Record<string, unknown>, player: string, kit: Record<string, string | number>, guestSays2027: boolean) {
+async function take(g: Record<string, unknown>, player: string, kit: Record<string, string | number>, guestSays2027: boolean,
+	guestAim: string | null) {
 	const r = await db.from('async_games').update({
-		guest: player, guest_kit: kit, rules2027: rules2027At(g.host_rules, guestSays2027), status: 'playing', turn: firstTurn(Number(g.seed), g.proto), deadline: deadline(g.mode as 'daily1', Date.now()), updated_at: new Date().toISOString(),
+		guest: player, guest_kit: kit, rules2027: rules2027At(g.host_rules, guestSays2027), aim: aimAt(g.host_aim, guestAim), status: 'playing', turn: firstTurn(Number(g.seed), g.proto), deadline: deadline(g.mode as 'daily1', Date.now()), updated_at: new Date().toISOString(),
 	}).eq('id', g.id as string).eq('status', 'open').is('guest', null).select('*').maybeSingle();
 	if (r.error) throw new Error('join: ' + r.error.message);
 	return r.data as Record<string, unknown> | null;
@@ -150,7 +155,7 @@ async function join(player: string, b: Record<string, unknown>) {
 	if (g.host === player) throw new Refused('your own game', 409);
 	if (g.proto !== b.proto) throw new Refused('other version', 426);
 	if (await active(player) >= MAX_ACTIVE) throw new Refused('too many games', 409);
-	const taken = await take(g, player, kit, says2027(b));
+	const taken = await take(g, player, kit, says2027(b), aimSaid(b));
 	if (!taken) throw new Refused('no such game', 404);
 	return taken;
 }
@@ -168,7 +173,7 @@ async function seek(player: string, b: Record<string, unknown>) {
 		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).neq('host', player)
 		.order('created_at', { ascending: true }).limit(5), 'seek') as Record<string, unknown>[];
 	for (const g of waiting) {
-		const taken = await take(g, player, kit, says2027(b));
+		const taken = await take(g, player, kit, says2027(b), aimSaid(b));
 		if (taken) return taken;
 	}
 	// One public game waiting per player and mode: a second search finds the first.
@@ -269,7 +274,8 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 		case 'resign': {
 			const { g, side } = await game(String(b.id ?? ''), player);
 			if (g.status !== 'playing') throw new Refused('not under way', 409);
-			const r = must(await db.from('async_games').update({ status: 'over', winner: 1 - side, reason: 'resign', deadline: null, updated_at: new Date().toISOString() })
+			const r = must(await db.from('async_games').update({ status: 'over', winner: 1 - side, reason: 'resign', deadline: null,
+				...resignScore(g, side), updated_at: new Date().toISOString() })
 				.eq('id', g.id as string).eq('status', 'playing').select('*').maybeSingle(), 'resign') as Record<string, unknown> | null;
 			return json({ game: view(r ?? g, side) });
 		}

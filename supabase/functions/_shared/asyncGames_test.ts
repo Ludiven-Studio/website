@@ -1,5 +1,24 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027 } from './asyncGames.ts';
+import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027, aimAt, aimSaid, resignScore } from './asyncGames.ts';
+
+Deno.test('a game over days keeps the host\'s aim level when both phones name one, else none (Club\'s)', () => {
+	assertEquals(aimSaid({ aim: 'regional' }), 'regional');
+	assertEquals(aimSaid({}), null, 'a 1.0.35 says nothing');
+	assertEquals(aimSaid({ aim: 'Régional' }), null, 'no level');
+	assertEquals(aimSaid({ aim: 4 }), null);
+	assertEquals(aimAt('national', 'regional'), 'national', 'the host\'s word');
+	assertEquals(aimAt('national', null), null, 'a 1.0.35 joins a 1.0.36');
+	assertEquals(aimAt(null, 'regional'), null, 'a 1.0.36 joins a 1.0.35');
+	assertEquals(aimAt(undefined, 'club'), null, 'a game opened before the column');
+	assertEquals(view({ aim: 'national' }, 1).aim, 'national');
+	assertEquals(view({ aim: null }, 0).aim, '', 'none: Club\'s on the phone');
+});
+
+Deno.test('a resigned game gives the winner the game\'s points, the side that resigned keeps its own', () => {
+	assertEquals(resignScore({ points: 13, score0: 6, score1: 9 }, 0), { score0: 6, score1: 13 });
+	assertEquals(resignScore({ points: 7, score0: 4, score1: 2 }, 1), { score0: 7, score1: 2 });
+	assertEquals(resignScore({ points: 13, score0: null, score1: null }, 1), { score0: 13, score1: 0 }, 'no end played yet');
+});
 
 Deno.test('the 2027 rules only when both phones play them, frozen as the game starts (Raphaël, 15/12)', () => {
 	assert(says2027({ rules: '2027' }));

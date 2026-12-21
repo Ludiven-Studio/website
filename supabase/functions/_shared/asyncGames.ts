@@ -169,6 +169,26 @@ export const says2027 = (b: Record<string, unknown>): boolean => b.rules === '20
  * or one opened before them, keeps the rules before 2027 on both boards. */
 export const rules2027At = (hostSaid: unknown, guestSays: boolean): boolean => hostSaid === true && guestSays;
 
+/** The aim levels a phone may name, in the game's order (OnlineRules.AimWords). */
+export const AIM_WORDS = ['debutant', 'amateur', 'club', 'departemental', 'regional', 'national', 'professionnel'];
+
+/** The aim level the phone plays at, as a 1.0.36 says it (« aim: "regional" », the site's word); null for an older one. */
+export const aimSaid = (b: Record<string, unknown>): string | null =>
+	typeof b.aim === 'string' && AIM_WORDS.includes(b.aim) ? b.aim : null;
+
+/** The game's aim level, frozen as it starts: the host's word when both phones name one, else none, which every phone
+ * plays as Club's (Raphaël, 21/12: « réglable »). */
+export const aimAt = (hostSaid: unknown, guestSaid: string | null): string | null =>
+	typeof hostSaid === 'string' && AIM_WORDS.includes(hostSaid) && guestSaid !== null ? hostSaid : null;
+
+/** A resigned game's score: the winner reaches the game's points, the side that resigned keeps its own (Raphaël, 21/12:
+ * « 13 contre score atteint »). */
+export function resignScore(g: Record<string, unknown>, resigning: 0 | 1): { score0: number; score1: number } {
+	const target = Number(g.points) || 13;
+	const own = Number(resigning === 0 ? g.score0 : g.score1) || 0;
+	return resigning === 0 ? { score0: own, score1: target } : { score0: target, score1: own };
+}
+
 export function view(g: Record<string, unknown>, me: 0 | 1) {
 	const them = me === 0 ? g.guest_kit : g.host_kit;
 	return {
@@ -177,6 +197,7 @@ export function view(g: Record<string, unknown>, me: 0 | 1) {
 		side: me, turn: g.turn, deadline: g.deadline, moves: g.moves,
 		score: [g.score0, g.score1], winner: g.winner ?? -1, reason: g.reason, seed: g.seed, proto: g.proto,
 		surface: g.surface ?? -1, pitch: g.pitch ?? -1, rules2027: g.rules2027 === true,
+		aim: typeof g.aim === 'string' ? g.aim : '',
 		seen: me === 0 ? g.seen0 : g.seen1,
 		mine: me === 0 ? g.host_kit : g.guest_kit, them: them ?? null,
 		updated: g.updated_at,
