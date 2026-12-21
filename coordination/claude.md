@@ -5407,3 +5407,18 @@
 - 10:43 : commité et poussé à la demande de l'utilisateur (« Pousse sur main la version recommandée 1.0.35 de Pétanque
   Game ») : mon fichier (public/jeux/petanque/version.json) et cette section seulement. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-21 — Pétanque Game : confidentialité 1.0.36 (active, abandon depuis le menu) (session PetanqueGame)
+- Statut : en cours (2026-12-21T21:44+01:00). Demande de l'utilisateur : Producer, décision de Raphaël (« ok ») :
+  ajouter l'événement Umami active (§7) et l'abandon depuis le menu (classement) à la page de confidentialité de
+  Pétanque Game, 5 langues
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}petanque-game/confidentialite.astro`.
+- Ressources : serveur de dev sur le port 4433 ; eslint, `astro check`. Build annoncé ici avant.
+- 21:47 : 5 pages écrites (§7 : la ligne active après app_open ; classement : l'abandon depuis le menu, une défaite
+  simple qui ne compte pas comme un abandon ; mise à jour du 21 décembre) ; eslint et astro check OK (0 erreur).
+  Lancement du build complet dans le worktree pg-privacy-1036 (écrit son dist/, .astro/, public/vendor/)…
+- 21:50 : build complet OK (281 pages, précache 477 entrées, liens OK, 0 erreur) ; captures desk et phone des 3
+  passages dans les 5 langues (ligne active, fin abandonnée depuis le menu, mise à jour du 21 décembre), lisibles,
+  aucune erreur de page
+- 21:50 : commité et poussé à la demande relayée de Raphaël (« ok », au Producer) : mes 5 fichiers et cette section
+  seulement. Statut : terminé. Réservations libérées.
