@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Diese Erklärung betrifft <strong>die Handy-App Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) und ihre Ranglisten, die sie mit dem Spiel auf der Website teilt
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Die übrige Website hat eine
-			<a href="/confidentialite/">eigene Datenschutzerklärung</a> (auf Französisch). Letzte Aktualisierung: 13. Dezember 2026 (Version 1.4.0: Google AdMob unter den Werbenetzwerken; das Einwilligungsformular von Google, unter Android und auf dem iPhone, wo die Frage von Apple erst nach deiner Zustimmung kommt; die Android- und iCloud-Sicherung deines Fortschritts).
+			<a href="/confidentialite/">eigene Datenschutzerklärung</a> (auf Französisch). Letzte Aktualisierung: 22. Dezember 2026 (Version 1.5.0: der Endlos-Modus mit seinen Boni und seiner eigenen Rangliste, neue Nutzungsstatistiken ohne Kennung, die iCloud-Kopie unter einem für jede Installation zufällig gezogenen Namen; das Register der Käufe, das nicht in Betrieb ist, von dieser Seite entfernt).
 		</p>
 		<p class="updated">
 			Dies ist eine Höflichkeitsübersetzung. Bei Abweichungen gilt die
@@ -78,14 +78,15 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>deinen <strong>Namen</strong>: „Dragon“ mit vier Ziffern dahinter, solange du keinen in den Optionen wählst („Dein Name in den Ranglisten“), höchstens 20 Zeichen;</li>
 				<li>deinen <strong>Punktestand</strong> (bei der Täglichen Aufgabe deine Züge, dann deine Zeit; im Endlos-Modus und bei der Gipfelprobe deine Punkte) und die Dauer der Partie;</li>
 				<li>bei der Täglichen Aufgabe <strong>ihr Datum</strong>;</li>
-				<li>eine <strong>technische Kennung</strong>, die bei der Installation der App zufällig gezogen wird. Sie dient dazu, deinen Versuch des Tages zu zählen und deine Punktestände einander zuzuordnen. Sie wird nie angezeigt, nie mit deinem Konto verknüpft und ändert sich, wenn du die App neu installierst. Die Online-Sicherung hat ihre eigene Installationskennung (siehe §3);</li>
+				<li>eine <strong>technische Kennung</strong>, die bei der Installation der App zufällig gezogen wird. Sie dient dazu, deinen Versuch des Tages zu zählen und deine Punktestände einander zuzuordnen. Sie wird nie angezeigt, nie mit deinem Konto verknüpft und ändert sich, wenn du die App neu installierst;</li>
 				<li>eine <strong>Sendenummer</strong>, die bei jeder Partie zufällig gezogen wird. Geht die Antwort des Servers verloren, sendet die App dasselbe Ergebnis erneut, und diese Nummer verhindert, dass es doppelt gezählt wird. Der Server bewahrt diese Nummer mit seiner Antwort auf.</li>
 			</ul>
 			<p>Ohne Netz wartet das Ergebnis auf deinem Handy und wird gesendet, sobald die Verbindung wieder da ist.</p>
 			<p>Die App sendet außerdem Nutzungsstatistiken ohne Kennung (siehe §8).</p>
 			<p>
-				Unter Android geht bei jedem Start eine Anfrage an den Einwilligungsdienst von Google, um zu erfahren, ob
-				dir die Frage zur Werbung gestellt werden muss (siehe §6).
+				Unter Android, und seit Version 1.4.0 auch auf dem iPhone, geht bei jedem Start eine Anfrage an den
+				Einwilligungsdienst von Google, um zu erfahren, ob dir die Frage zur Werbung gestellt werden muss (siehe
+				§6).
 			</p>
 		</section>
 
@@ -105,20 +106,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>
 				Sobald du angemeldet bist, wird dein Fortschritt online kopiert: deine Sterne in jedem Level, Bijous
-				Schatz, die Zahl der gespielten Partien, deine besten Punktestände im Endlos-Modus und bei der
-				Gipfelprobe, die geöffneten Sternentruhen, dein Geschenk des Tages (Tag und Serie), der Tag deiner letzten
-				Täglichen Aufgabe, deine unbegrenzten Herzen, wenn du sie gekauft hast, und die Schätze aus Bijous und
-				Perles Höhlen. Deine Herzen und deine Einstellungen bleiben auf dem Handy. Deine E-Mail-Adresse siehst nur
+				Schatz, die Zahl der gespielten Partien, deine besten Punktestände im Endlos-Modus (ohne und mit Boni)
+				und bei der Gipfelprobe, die geöffneten Sternentruhen, dein Geschenk des Tages (Tag und Serie), der Tag
+				deiner letzten Täglichen Aufgabe, deine unbegrenzten Herzen, wenn du sie gekauft hast, die Schätze aus
+				Bijous und Perles Höhlen und deine Boni (erhalten, Fragmente, genutzt und gespielt, je Art). Deine Herzen
+				und deine Einstellungen bleiben auf dem Handy. Deine E-Mail-Adresse siehst nur
 				du, in den Optionen.
-			</p>
-			<p>
-				Damit ein Kauf oder eine Belohnung von einem Handy zum anderen weder verloren geht noch doppelt gezählt
-				wird, führt unser Server außerdem ein an dein Konto gebundenes Register: jeden Münzkauf (Bestellnummer von
-				Google Play oder dem App Store, Produkt, Münzen) und jede einmalige Belohnung (Geschenk und Tagesziel nach
-				Datum, Sternentruhen nach Nummer, Geheimnistruhen nach Level und Stern, mit ihren Münzen). Er speichert
-				außerdem eine bei der Installation zufällig gezogene Kennung, mit der Nummer und der Uhrzeit der zuletzt
-				gesendeten Sicherung, für deine 10 jüngsten Installationen. Ohne Konto wird nichts gesendet: Was du
-				gewinnst, wartet auf deinem Handy und wird bei deiner nächsten Anmeldung gesendet.
 			</p>
 		</section>
 
@@ -165,14 +158,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Supabase</td>
 						</tr>
 						<tr>
-							<td>Sicherung (wenn du dich anmeldest): Sterne, Schatz, gespielte Partien, beste Punktestände im Endlos-Modus und bei der Gipfelprobe, geöffnete Sternentruhen, Geschenk des Tages (Tag und Serie), Tag der letzten Täglichen Aufgabe, gekaufte unbegrenzte Herzen, Schätze aus Bijous und Perles Höhlen</td>
+							<td>Sicherung (wenn du dich anmeldest): Sterne, Schatz, gespielte Partien, beste Punktestände im Endlos-Modus (ohne und mit Boni) und bei der Gipfelprobe, geöffnete Sternentruhen, Geschenk des Tages (Tag und Serie), Tag der letzten Täglichen Aufgabe, gekaufte unbegrenzte Herzen, Schätze aus Bijous und Perles Höhlen, Boni (erhalten, Fragmente, genutzt und gespielt)</td>
 							<td>Deinen Fortschritt auf all deinen Geräten wiederfinden</td>
-							<td>Vertragserfüllung</td>
-							<td>Supabase</td>
-						</tr>
-						<tr>
-							<td>Register der Käufe und Belohnungen (wenn du dich anmeldest): Bestellnummer, Produkt, Münzen; einmalige Belohnungen und ihre Münzen; Installationskennung, Nummer und Uhrzeit der letzten Sicherung</td>
-							<td>Jeden Münzkauf und jede Belohnung auf all deinen Geräten nur einmal gutschreiben, ohne sie zu verlieren</td>
 							<td>Vertragserfüllung</td>
 							<td>Supabase</td>
 						</tr>
@@ -292,9 +279,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Der Shop verkauft Münzpakete und „Unbegrenzte Herzen“ (ein einmaliger Kauf). Die Zahlung läuft
 				vollständig über Google Play oder den App Store: Wir sehen weder dein Zahlungsmittel noch deine
 				Rechnungsadresse. Das Kaufmodul von Unity erhält vom Store den Kaufnachweis; das Spiel schreibt dir deinen
-				Kauf gut und speichert seine Transaktionsnummer auf deinem Handy. Wenn du angemeldet bist, werden bei jedem
-				Münzkauf diese Nummer, das Produkt und seine Münzen auch im Register deines Kontos gespeichert (siehe §3);
-				ein Kauf ohne Konto wird dort bei deiner nächsten Anmeldung eingetragen. Laut Unity kann dieses Modul
+				Kauf gut und speichert seine Transaktionsnummer auf deinem Handy (und in der Kopie deines Fortschritts,
+				siehe §10). Laut Unity kann dieses Modul
 				Unity auch den Kaufverlauf und technische Informationen über das Gerät übermitteln.
 			</p>
 			<p>
@@ -311,26 +297,30 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				den Namen jedes geöffneten Bildschirms und den Namen bestimmter Aktionen, mit ein paar Angaben:
 			</p>
 			<ul>
-				<li><code>app_open</code> — die App startet (erster Start oder nicht, und deine Entscheidung zur Werbung: ja, nein oder noch nicht gefragt);</li>
-				<li><code>active</code> — einmal an jedem Tag, an dem du das Spiel nutzt, seit wie vielen Tagen es auf diesem Handy ist (0 bis 30, dann „31+“), ohne Kennung;</li>
+				<li><code>app_open</code> — die App startet (erster Start oder nicht, deine Entscheidung zur Werbung: ja, nein oder noch nicht gefragt, und das am weitesten gewonnene Level und sein Bereich);</li>
+				<li><code>install_source</code> — unter Android, einmal pro Installation, der Link, der zur Installation geführt hat (seine Quelle, seine Kampagne und sein Inhalt, von Google Play gelesen), ohne Kennung; nichts für ein außerhalb von Google Play installiertes Spiel;</li>
+				<li><code>active</code> — einmal an jedem Tag, an dem du das Spiel nutzt, seit wie vielen Tagen es auf diesem Handy ist (0 bis 30, dann „31+“, oder „old“ für eine Installation von vor Version 1.5.0), ohne Kennung;</li>
 				<li><code>level_start</code> / <code>level_end</code> — ein Level beginnt oder endet (Spielmodus, Nummer des Levels, gewonnen oder verloren, gespielte Züge, Sterne);</li>
+				<li><code>visit_end</code> — am Ende eines Besuchs, wie viele Level dabei zu Ende gespielt wurden (nichts, wenn keines), ohne Kennung; konnte es nicht gesendet werden, wird es später erneut gesendet;</li>
 				<li><code>run_end</code> — eine Partie der Täglichen Aufgabe, des Endlos-Modus oder der Gipfelprobe endet (Modus, Ergebnis, Punktestand, gespielte Züge);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — ein Tutorial beginnt oder endet (welches, übersprungen oder nicht, erreichter Schritt);</li>
-				<li><code>bonus_use</code>, <code>fragments_buy</code> — ein Bonus wird genutzt (welcher, Modus, Level), Bonus-Fragmente werden mit Münzen gekauft (welche, wie viele);</li>
-				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — ein Video wird angeboten (für ein Herz, um ein Level fortzusetzen, um das Geschenk zu verdoppeln oder für Münzen im Shop), beginnt, wird dann angesehen, übersprungen oder ist nicht verfügbar (ein Video von Unity oder eines unserer anderen Spiele);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code>, <code>fragments_buy</code> — ein Bonus wird genutzt oder mit Münzen gekauft (welcher, Modus, Level), Bonus-Fragmente werden mit Münzen gekauft (welche, wie viele);</li>
+				<li><code>gift_tap</code>, <code>fire_tap</code> — du tippst auf dem Spielfeld ein Geschenk oder einen kombinierten Edelstein an (Modus, Level);</li>
+				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — ein Video wird angeboten (für ein Herz, um ein Level fortzusetzen, um das Geschenk zu verdoppeln oder für Münzen im Shop), beginnt, wird dann angesehen, übersprungen oder ist nicht verfügbar (ein Video eines Werbenetzwerks oder eines unserer anderen Spiele);</li>
 				<li><code>house_ad_shown</code>, <code>house_ad_opened</code> (und <code>house_ad_show</code>, <code>house_ad_tap</code>) — ein Video unserer anderen Spiele oder Apps wird gezeigt oder geöffnet (welches, wo);</li>
 				<li><code>continue_buy</code>, <code>breath_buy</code>, <code>coins_spend</code>, <code>coins_short</code> — Münzen werden ausgegeben (wofür, wie viele, Modus, Level) oder fehlen (in welcher Spanne, und ob ein Video angeboten wird);</li>
-				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — der Shop öffnet sich (von welchem Bildschirm aus), ein Kauf mit echtem Geld wird angefordert, gelingt, wird abgebrochen, steht aus oder schlägt fehl (Produkt, Google Play oder App Store, kurzer Fehlercode), eine Wiederherstellung der Käufe (Ergebnis, Zahl der wiederhergestellten Käufe);</li>
+				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — der Shop öffnet sich (von welchem Bildschirm aus), ein Kauf mit echtem Geld wird angefordert, gelingt, wird abgebrochen, steht aus oder schlägt fehl (Produkt, Google Play oder App Store, kurzer Fehlercode, und ob es ein Testkauf war), eine Wiederherstellung der Käufe (Ergebnis, Zahl der wiederhergestellten Käufe);</li>
 				<li><code>daily_gift</code> (und <code>daily_claim</code>) — das Geschenk des Tages wird abgeholt (Tag der Serie);</li>
 				<li><code>reminders</code> (und <code>reminders_answer</code>), <code>ad_consent</code> — deine Antwort zu den Erinnerungen und zur Werbung (ja oder nein), bei der Werbung mit dem Zeitpunkt, zu dem du sie gegeben hast (erster Start, Optionen oder beim Anfordern einer Belohnung), und auf dem iPhone deine Antwort auf Apples Frage zum Tracking;</li>
 				<li><code>update_prompt</code>, <code>update_tapped</code> (und <code>update_shown</code>, <code>update_tap</code>) — der Hinweis auf ein Update wird gezeigt oder angetippt (freiwillig oder erforderlich);</li>
+				<li><code>review_ask</code> — das Spiel zeigt die Bewertungsanfrage des Stores;</li>
 				<li><code>theme</code> — du änderst das Design oder den Dunkelmodus (welches);</li>
 				<li><code>sign_in_offer</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — das Spiel schlägt dir vor, dich anzumelden (zu welchem Zeitpunkt), eine Anmeldung (Google oder Apple; gelungen, abgebrochen, fehlgeschlagen oder auf später verschoben), eine Abmeldung, eine Löschung des Kontos (gelungen oder nicht).</li>
 			</ul>
 			<p>
 				Jede Meldung enthält außerdem die Plattform, die Art der Version (Test oder öffentlich), die Version der
 				App und des Systems, das Handymodell, die Sprache des Handys und die Bildschirmgröße. <strong>Keine</strong>
-				Spieler-ID, kein Name, kein Konto, keine E-Mail-Adresse und keine Werbe-ID ist darin: Diese Statistiken
+				Spieler-ID, kein Name, kein Konto, keine E-Mail-Adresse, keine Werbe-ID und keine Bestellnummer ist darin: Diese Statistiken
 				sind weder mit deinem Konto noch mit deiner Person verknüpft.
 			</p>
 			<p>
@@ -357,14 +347,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>deine Anmeldesitzung und deine E-Mail-Adresse, wenn du angemeldet bist;</li>
 				<li>dein Name und die technische Kennung der Ranglisten;</li>
 				<li>deine Einstellungen: Sprache, Design und Erinnerungen;</li>
-				<li>deine Entscheidung zur Werbung (unser Fenster; unter Android deine Antwort im Formular von Google, im Format IAB TCF), die Zahl der an diesem Tag angesehenen Videos, die Nummern deiner letzten Käufe, die Ergebnisse, die noch an die Ranglisten gesendet werden müssen, die Käufe und Belohnungen, die noch nicht an dein Konto gesendet wurden, und die Installationskennung der Sicherung; die Module von Unity und Google speichern dort auch ihre eigenen Daten;</li>
+				<li>deine Entscheidung zur Werbung (unser Fenster; unter Android deine Antwort im Formular von Google, im Format IAB TCF), die Zahl der an diesem Tag angesehenen Videos, die Nummern deiner letzten Käufe, die Ergebnisse, die noch an die Ranglisten gesendet werden müssen, der Tag, an dem du das Spiel zum ersten Mal geöffnet hast, und der letzte in den Statistiken gezählte Tag; die Module von Unity und Google speichern dort auch ihre eigenen Daten;</li>
 				<li>eine Kopie der Liste und der Bilder der Videos unserer anderen Spiele und Apps, um sie zu zeigen, ohne auf das Netz zu warten; sie enthält nichts über dich. Die Videos selbst werden online abgespielt, außer einem, das mit der App geliefert wird.</li>
 			</ul>
 			<p>
 				All das bleibt auf dem Gerät und verschwindet, wenn du die App deinstallierst, außer der Kopie deines Fortschritts in der Sicherung deines Handys (siehe unten).
 			</p>
 			<p>
-				<strong>Sicherung des Handys.</strong> Seit Version 1.4.0 kommt auf Android eine Kopie deines Fortschritts (Sterne, Münzen, Schatz, Herzen, Bestwerte, Geschenk des Tages, Truhen, Unbegrenzte Herzen, was du von der Geschichte und den Tutorials schon gesehen hast, und die Nummern deiner letzten Käufe) in die Android-Sicherung deines eigenen Google-Kontos, wenn sie eingeschaltet ist. Android gibt sie nach einer Neuinstallation oder auf einem neuen Handy zurück. Sie enthält weder deinen Namen noch dein Konto, noch die technische Kennung der Ranglisten, noch deine Wahl zur Werbung. Diese Sicherung gehört dir: Google bewahrt sie in deinem Konto auf, wir erhalten sie nicht, und du verwaltest sie in den Android-Einstellungen. Auf iPhone und iPad kommt dieselbe Kopie, wenn du bei keinem Konto angemeldet bist, in den iCloud-Speicher des Spiels unter deiner Apple-ID: Sie gibt dir deinen Fortschritt nach einer Neuinstallation oder auf einem anderen iPhone oder iPad mit derselben Apple-ID zurück, solange dort noch nichts gespielt wurde. Die Geräte legen ihren Fortschritt nicht zusammen: Eine neue Installation bekommt die zuletzt gesendete Kopie, und wer auf mehreren Geräten spielen will, braucht ein Konto. Diese Kopie enthält nur deinen Fortschritt: keine Kennung von dir, deinem Konto, deiner Installation oder deinem Gerät. Bist du angemeldet, zählt die Online-Sicherung deines Kontos: iCloud wird dann weder gelesen noch beschrieben. Apple bewahrt sie auf, wir erhalten sie nicht; du löschst sie, indem du iCloud für das Spiel ausschaltest, oder unter Einstellungen › dein Name › iCloud › Speicher verwalten › Dragon's Gems. Wenn du die App löschst, wird sie nicht gelöscht. Wie bei jeder App enthält auch die Gerätesicherung (iCloud oder Computer) die Daten des Spiels.
+				<strong>Sicherung des Handys.</strong> Seit Version 1.4.0 kommt auf Android eine Kopie deines Fortschritts (Sterne, Münzen, Schatz, Herzen, Bestwerte, Geschenk des Tages, Truhen, Unbegrenzte Herzen, was du von der Geschichte und den Tutorials schon gesehen hast, und die Nummern deiner letzten Käufe) in die Android-Sicherung deines eigenen Google-Kontos, wenn sie eingeschaltet ist. Android gibt sie nach einer Neuinstallation oder auf einem neuen Handy zurück. Sie enthält weder deinen Namen noch dein Konto, noch die technische Kennung der Ranglisten, noch deine Wahl zur Werbung. Diese Sicherung gehört dir: Google bewahrt sie in deinem Konto auf, wir erhalten sie nicht, und du verwaltest sie in den Android-Einstellungen. Auf iPhone und iPad kommt dieselbe Kopie, wenn du bei keinem Konto angemeldet bist, in den iCloud-Speicher des Spiels unter deiner Apple-ID: Sie gibt dir deinen Fortschritt nach einer Neuinstallation oder auf einem anderen iPhone oder iPad mit derselben Apple-ID zurück, solange dort noch nichts gespielt wurde. Die Geräte legen ihren Fortschritt nicht zusammen, während sie spielen: Eine neue Installation übernimmt die Kopien, die die anderen schon gesendet haben, und wer auf mehreren Geräten spielen will, braucht ein Konto. Diese Kopie enthält nur deinen Fortschritt, unter einem für jede Installation zufällig gezogenen Namen gespeichert, mit dem Zeitpunkt, zu dem sie geschrieben wurde, und den Namen der Installationen, deren Spielstand sie übernommen hat: keine Kennung von dir, deinem Konto oder deinem Gerät. Bist du angemeldet, zählt die Online-Sicherung deines Kontos: iCloud wird dann weder gelesen noch beschrieben. Apple bewahrt sie auf, wir erhalten sie nicht; du löschst sie, indem du iCloud für das Spiel ausschaltest, oder unter Einstellungen › dein Name › iCloud › Speicher verwalten › Dragon's Gems. Wenn du die App löschst, wird sie nicht gelöscht. Wie bei jeder App enthält auch die Gerätesicherung (iCloud oder Computer) die Daten des Spiels.
 			</p>
 			<p>
 				Wenn du sie akzeptierst, sind die <strong>Erinnerungen</strong> (das Geschenk des Tages, Bijous volle
@@ -391,7 +381,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>Speicherdauer:</p>
 			<ul>
-				<li><strong>Konto, Sicherung und Register der Käufe und Belohnungen</strong>: bis du dein Konto löschst.</li>
+				<li><strong>Konto und Sicherung</strong>: bis du dein Konto löschst.</li>
 				<li><strong>Punktestände der Ranglisten</strong> und ihre Sendenummern: solange die Rangliste online ist. Auf einfache Anfrage entfernen wir deinen Namen und deine Punktestände (siehe §13).</li>
 				<li><strong>IP-Adresse</strong>: nur in den technischen Protokollen von Supabase, die Supabase nach einigen Tagen löscht.</li>
 				<li><strong>Nutzungsstatistiken</strong>: <strong>24 Monate</strong> auf unserem Server gespeichert, dann gelöscht; seine verschlüsselten Sicherungen 30 Tage.</li>
@@ -407,7 +397,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>dein Ludiven-Studio-Konto und deine E-Mail-Adresse werden gelöscht;</li>
-				<li>deine Online-Sicherung und das Register deiner Käufe und Belohnungen werden gelöscht;</li>
+				<li>deine Online-Sicherung wird gelöscht;</li>
 				<li>da dieses Konto auch für Pétanque Meet gilt, wird, was es dort hat, auf dieselbe Weise gelöscht oder anonymisiert (siehe die <a href="/petanque-meet/confidentialite/">Datenschutzerklärung von Pétanque Meet</a>, auf Französisch).</li>
 			</ul>
 			<p>
@@ -457,7 +447,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Sicherheit</h2>
 			<p>
-				Der gesamte Datenaustausch ist verschlüsselt (HTTPS). Die Sicherungen und das Register sind nur über unseren
+				Der gesamte Datenaustausch ist verschlüsselt (HTTPS). Die Sicherungen sind nur über unseren
 				Server erreichbar: Ein direkter Zugriff auf die Datenbank ist nicht offen. Die technische Kennung der
 				Ranglisten wird nie veröffentlicht. Deine Sitzung wird im Speicher der App auf deinem Handy aufbewahrt.
 			</p>

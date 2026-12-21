@@ -5457,3 +5457,24 @@
   (worktree website-worktrees/eclats-inf-bonus), pas poussée : main attend le mot de Raphaël.
 - 22:25 : commité et poussé à la demande de Raphaël (« ok donc tout recommandé pour sortir la 1.5.0 de dragon gems »,
   relayé par le Producer) : ma migration et cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-21 — Dragon Gems : politique de confidentialité 1.5.0 (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-21T23:48+01:00). Demande de l'utilisateur : Producer, décision de Raphaël : mettre à jour
+  la politique de Dragon Gems en FR/EN/ES/DE/IT, retirer le texte du registre des achats tant qu'il n'est pas en
+  service, montrer le diff et les captures avant tout push (texte : docs/store.md « For 1.5.0 », plus « vidéo d'une
+  régie » au §8)
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}dragons-gems/confidentialite.astro` (worktree
+  website-worktrees/dg-policy-150, branche dg-policy-150).
+- Ressources : serveur de dev sur le port 4487 ; eslint, `astro check`. Build annoncé ici avant.
+- 23:56 : 5 pages écrites depuis docs/store.md « For 1.5.0 » (date, §2 identifiant technique et consentement, §3 copie
+  en ligne et paragraphe du registre retiré, §5 ligne de la sauvegarde et ligne du registre retirée, §7, §8 liste et
+  paragraphe, §10 liste et copie iCloud, §11, §12, §15) et « vidéo d'une régie » au §8 ; eslint OK, astro check 0
+  erreur ; captures desk et phone de FR et EN, lisibles, aucune erreur de page
+- 23:56 : Lancement du build complet dans le worktree dg-policy-150 (écrit son dist/, .astro/, public/vendor/)…
+- 23:58 : Build complet OK (281 pages, précache 477 entrées, liens 310, 0 erreur) ; les 5 pages construites portent les
+  nouveaux événements et la date du 22 décembre, plus aucune ligne du registre
+- 23:58 : Commité sur la branche locale dg-policy-150, non poussé : la mise en ligne attend la parole de Raphaël (diff
+  et captures montrés au Producer d'abord). Réservation gardée jusqu'au push
+- 00:03 : poussé sur main à la demande de Raphaël (« Pousse la politique de confidentialité de Dragon Gems 1.5.0 sur le
+  site », tapé dans la session DragonsGemsSwipe) : mes 5 pages et cette section. Statut : terminé. Réservations
+  libérées.

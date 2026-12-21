@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Dragon Gems Swipe mobile app</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) and its leaderboards, shared with the game on the website
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a> (in French). Last updated: 13 December 2026 (version 1.4.0: Google AdMob among the ad networks; Google's consent form, on Android and on iPhone, where Apple's question comes only after your consent; the Android and iCloud backup of your progress).
+			<a href="/confidentialite/">own policy</a> (in French). Last updated: 22 December 2026 (version 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -78,14 +78,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your <strong>name</strong>: "Dragon" followed by four digits until you pick one in Settings ("Your name on the rankings"), 20 characters at most;</li>
 				<li>your <strong>score</strong> (for the daily challenge, your moves then your time; for endless mode and the summit challenge, your points) and how long the game lasted;</li>
 				<li>for the daily challenge, <strong>its date</strong>;</li>
-				<li>a <strong>technical id</strong>, drawn at random when the app is installed. It counts your daily try and ties your scores together. It is never shown, never linked to your account, and it changes if you reinstall the app. The online save has its own install id (see §3);</li>
+				<li>a <strong>technical id</strong>, drawn at random when the app is installed. It counts your daily try and ties your scores together. It is never shown, never linked to your account, and it changes if you reinstall the app;</li>
 				<li>a <strong>submission number</strong>, drawn at random for each game. If the server's answer gets lost, the app sends the same result again, and this number keeps it from being counted twice. The server keeps this number with its answer.</li>
 			</ul>
 			<p>Without a network, the result waits on your phone and goes out when the connection comes back.</p>
 			<p>The app also sends usage statistics, with no identifier (see §8).</p>
 			<p>
-				On Android, at each launch, a request goes to Google's consent service, to find out whether you must be
-				asked the question about ads (see §6).
+				On Android, and on iPhone since version 1.4.0, at each launch, a request goes to Google's consent service, to
+				find out whether you must be asked the question about ads (see §6).
 			</p>
 		</section>
 
@@ -104,18 +104,11 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>
 				Once you are signed in, your progress is copied online: your stars on each level, Bijou's treasure,
-				the number of games played, your best endless and summit challenge scores, the star chests opened,
-				your daily gift (day and streak), the day of your last daily challenge, your unlimited hearts if you
-				bought them, and the treasures of Bijou's and Perle's caves. Your hearts and your settings stay on the
+				the number of games played, your best endless scores (without and with bonuses) and your best summit
+				challenge score, the star chests opened, your daily gift (day and streak), the day of your last daily
+				challenge, your unlimited hearts if you bought them, the treasures of Bijou's and Perle's caves, and your
+				bonuses (earned, fragments, used and played, for each kind). Your hearts and your settings stay on the
 				phone. Your email address is shown only to you, in Settings.
-			</p>
-			<p>
-				So that a purchase or a reward is neither lost nor counted twice from one phone to another, our server
-				also keeps a ledger tied to your account: each coin purchase (Google Play or App Store order number,
-				product, coins) and each one-time reward (daily gift and daily goal by date, star chests by number,
-				mystery chests by level and star, with their coins). It also keeps an id drawn at random at install,
-				with the number and time of the last save sent, for your 10 most recent installs. Without an account
-				nothing is sent: what you earn waits on your phone and goes at your next sign-in.
 			</p>
 		</section>
 
@@ -162,14 +155,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Supabase</td>
 						</tr>
 						<tr>
-							<td>Save (if you sign in): stars, treasure, games played, best endless and summit challenge scores, star chests opened, daily gift (day and streak), day of the last daily challenge, unlimited hearts bought, treasures of Bijou's and Perle's caves</td>
+							<td>Save (if you sign in): stars, treasure, games played, best endless scores (without and with bonuses) and summit challenge score, star chests opened, daily gift (day and streak), day of the last daily challenge, unlimited hearts bought, treasures of Bijou's and Perle's caves, bonuses (earned, fragments, used and played)</td>
 							<td>Find your progress on all your devices</td>
-							<td>Performance of a contract</td>
-							<td>Supabase</td>
-						</tr>
-						<tr>
-							<td>Ledger of purchases and rewards (if you sign in): order number, product, coins; one-time rewards and their coins; install id, number and time of the last save</td>
-							<td>Credit each coin purchase and each reward once on all your devices, without losing them</td>
 							<td>Performance of a contract</td>
 							<td>Supabase</td>
 						</tr>
@@ -284,10 +271,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The shop sells coin packs and "Unlimited hearts" (a one-time purchase). Payment is handled entirely by
 				Google Play or the App Store: we never see your payment method or your billing address. Unity's
 				purchase module receives the proof of purchase from the store; the game credits your purchase and
-				keeps its transaction number on your phone. If you are signed in, for each coin purchase, this number,
-				the product and its coins are also kept in your account's ledger (see §3); a purchase made without an
-				account goes there at your next sign-in. According to Unity, this module may also send it your
-				purchase history and technical information about the device.
+				keeps its transaction number on your phone (and in the copy of your progress, see §10). According to
+				Unity, this module may also send it your purchase history and technical information about the device.
 			</p>
 			<p>
 				A purchase needs no account; signed in, your unlimited hearts follow your account. "Restore purchases",
@@ -303,26 +288,30 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				name of each screen you open and the name of certain actions, with a few details:
 			</p>
 			<ul>
-				<li><code>app_open</code> — the app starts (first launch or not, and your choice about ads: yes, no or not asked yet);</li>
-				<li><code>active</code> — once on each day you use the game, how many days it has been on this phone (0 to 30, then "31+"), with no identifier;</li>
+				<li><code>app_open</code> — the app starts (first launch or not, your choice about ads: yes, no or not asked yet, and the furthest level won and its area);</li>
+				<li><code>install_source</code> — on Android, once per install, the link that brought the install (its source, campaign and content, read from Google Play), with no identifier; nothing for a game installed outside Google Play;</li>
+				<li><code>active</code> — once on each day you use the game, how many days it has been on this phone (0 to 30, then "31+", or "old" for an install from before version 1.5.0), with no identifier;</li>
 				<li><code>level_start</code> / <code>level_end</code> — a level starts or ends (game mode, level number, won or lost, moves played, stars);</li>
+				<li><code>visit_end</code> — at the end of a visit, how many levels were played to their end during it (nothing when none), with no identifier; sent again later when it could not leave;</li>
 				<li><code>run_end</code> — a daily challenge, endless mode or summit challenge game ends (mode, result, score, moves played);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — a tutorial starts or ends (which one, skipped or not, step reached);</li>
-				<li><code>bonus_use</code>, <code>fragments_buy</code> — a bonus is used (which one, mode, level), bonus fragments are bought with coins (which ones, how many);</li>
-				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — a video is offered (for a heart, to continue a level, to double the gift or for shop coins), starts, then is watched, skipped or unavailable (a Unity video or one of our other games);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code>, <code>fragments_buy</code> — a bonus is used or bought with coins (which one, mode, level), bonus fragments are bought with coins (which ones, how many);</li>
+				<li><code>gift_tap</code>, <code>fire_tap</code> — you tap a gift or a combined gem on the board (mode, level);</li>
+				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — a video is offered (for a heart, to continue a level, to double the gift or for shop coins), starts, then is watched, skipped or unavailable (an ad network's video or one of our other games);</li>
 				<li><code>house_ad_shown</code>, <code>house_ad_opened</code> (and <code>house_ad_show</code>, <code>house_ad_tap</code>) — a video of our other games or apps is shown or opened (which one, where);</li>
 				<li><code>continue_buy</code>, <code>breath_buy</code>, <code>coins_spend</code>, <code>coins_short</code> — coins are spent (on what, how many, mode, level) or are short (in which range, and whether a video is offered);</li>
-				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — the shop opens (from which screen), a purchase with money is requested, succeeds, is cancelled, pending or fails (product, Google Play or App Store, short error code), a restore of purchases (result, number of purchases restored);</li>
+				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — the shop opens (from which screen), a purchase with money is requested, succeeds, is cancelled, pending or fails (product, Google Play or App Store, short error code, and whether it was a test purchase), a restore of purchases (result, number of purchases restored);</li>
 				<li><code>daily_gift</code> (and <code>daily_claim</code>) — the daily gift is received (day of the streak);</li>
 				<li><code>reminders</code> (and <code>reminders_answer</code>), <code>ad_consent</code> — your answer about reminders and about ads (yes or no), with, for ads, when you gave it (first launch, settings or when asking for a reward) and, on an iPhone, your answer to Apple's tracking question;</li>
 				<li><code>update_prompt</code>, <code>update_tapped</code> (and <code>update_shown</code>, <code>update_tap</code>) — the update prompt is shown or tapped (optional or required);</li>
+				<li><code>review_ask</code> — the game shows the store's rating request;</li>
 				<li><code>theme</code> — you change the theme or dark mode (which one);</li>
 				<li><code>sign_in_offer</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — the game offers you to sign in (at which moment), a sign-in (Google or Apple; succeeded, cancelled, failed or put off), a sign-out, an account deletion (succeeded or not).</li>
 			</ul>
 			<p>
 				Each send also carries the platform, the kind of build (test or public), the app and system versions,
 				the phone model, the phone's language and the screen size. <strong>No</strong> player identifier, name,
-				account, email address or advertising identifier is included: these statistics are linked neither to
+				account, email address, advertising identifier or order number is included: these statistics are linked neither to
 				your account nor to your identity.
 			</p>
 			<p>
@@ -348,14 +337,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>your sign-in session and your email address, if you are signed in;</li>
 				<li>your name and the leaderboards' technical id;</li>
 				<li>your settings: language, theme and reminders;</li>
-				<li>your choice about ads (our window; on Android, your answer to Google's form, in the IAB TCF format), the number of videos watched that day, the numbers of your latest purchases, the results waiting to be sent to the leaderboards, the purchases and rewards not yet sent to your account and the save's install id; Unity's and Google's modules also keep their own data there;</li>
+				<li>your choice about ads (our window; on Android, your answer to Google's form, in the IAB TCF format), the number of videos watched that day, the numbers of your latest purchases, the results waiting to be sent to the leaderboards, the day you first opened the game and the last day counted in the statistics; Unity's and Google's modules also keep their own data there;</li>
 				<li>a copy of the list and pictures of our other games' and apps' videos, to show them without waiting for the network; it holds nothing about you. The videos themselves are played online, except one that comes with the app.</li>
 			</ul>
 			<p>
 				All of this stays on the device and is erased when you uninstall the app, except the copy of your progress in your phone's backup (below).
 			</p>
 			<p>
-				<strong>Phone backup.</strong> Since version 1.4.0, on Android, a copy of your progress (stars, coins, treasure, hearts, bests, daily gift, chests, unlimited hearts, what you have already seen of the story and the tutorials, and the numbers of your latest purchases) goes into the Android backup of your own Google account, if it is turned on. Android gives it back after a reinstall or on a new phone. It holds neither your name, nor your account, nor the leaderboards' technical id, nor your choice about ads. This backup is yours: Google keeps it in your account, we don't receive it, and you manage it in Android's settings. On iPhone and iPad, when you are not signed in to an account, the same copy goes into the game's iCloud storage, under your Apple ID: it gives your progress back after a reinstall or on another iPhone or iPad with the same Apple ID, as long as nothing has been played there yet. Devices do not pool their progress: a new install gets the last copy sent, and playing on several devices takes an account. This copy holds only your progress: no id of you, your account, your install or your device. Signed in, your account's online save is what counts: iCloud is then neither read nor written. Apple keeps it, we don't receive it; you erase it by turning iCloud off for the game, or in Settings › your name › iCloud › Manage Storage › Dragon's Gems. Deleting the app does not erase it. As for any app, the device backup (iCloud or a computer) also holds the game's data.
+				<strong>Phone backup.</strong> Since version 1.4.0, on Android, a copy of your progress (stars, coins, treasure, hearts, bests, daily gift, chests, unlimited hearts, what you have already seen of the story and the tutorials, and the numbers of your latest purchases) goes into the Android backup of your own Google account, if it is turned on. Android gives it back after a reinstall or on a new phone. It holds neither your name, nor your account, nor the leaderboards' technical id, nor your choice about ads. This backup is yours: Google keeps it in your account, we don't receive it, and you manage it in Android's settings. On iPhone and iPad, when you are not signed in to an account, the same copy goes into the game's iCloud storage, under your Apple ID: it gives your progress back after a reinstall or on another iPhone or iPad with the same Apple ID, as long as nothing has been played there yet. Devices do not pool their progress while they play: a new install takes in the copies the others already sent, and playing on several devices takes an account. This copy holds only your progress, stored under a name drawn at random for each install, with when it was written and the names of the installs whose game it took in: no id of you, your account or your device. Signed in, your account's online save is what counts: iCloud is then neither read nor written. Apple keeps it, we don't receive it; you erase it by turning iCloud off for the game, or in Settings › your name › iCloud › Manage Storage › Dragon's Gems. Deleting the app does not erase it. As for any app, the device backup (iCloud or a computer) also holds the game's data.
 			</p>
 			<p>
 				If you accept them, the <strong>reminders</strong> (the gift of the day, Bijou's full hearts) are
@@ -382,7 +371,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>Retention:</p>
 			<ul>
-				<li><strong>Account, save and ledger of purchases and rewards</strong>: until you delete your account.</li>
+				<li><strong>Account and save</strong>: until you delete your account.</li>
 				<li><strong>Leaderboard scores</strong> and their submission numbers: as long as the leaderboard is online. On request, we remove your name and your scores (see §13).</li>
 				<li><strong>IP address</strong>: only in Supabase's technical logs, which it erases within a few days.</li>
 				<li><strong>Usage statistics</strong>: kept <strong>24 months</strong> on our server, then erased; its encrypted backups, 30 days.</li>
@@ -398,7 +387,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>your Ludiven Studio account and your email address are erased;</li>
-				<li>your online save and the ledger of your purchases and rewards are erased;</li>
+				<li>your online save is erased;</li>
 				<li>since this account is also used by Pétanque Meet, what it holds there is erased or anonymized the same way (see the <a href="/petanque-meet/confidentialite/">Pétanque Meet policy</a>, in French).</li>
 			</ul>
 			<p>
@@ -446,7 +435,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Security</h2>
 			<p>
-				All exchanges are encrypted (HTTPS). Saves and the ledger can only be reached through our server: no direct access
+				All exchanges are encrypted (HTTPS). Saves can only be reached through our server: no direct access
 				to the database is open. The leaderboards' technical id is never published. Your session is kept in
 				the app's storage on your phone.
 			</p>

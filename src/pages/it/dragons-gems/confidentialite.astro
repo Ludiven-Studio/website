@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Questa informativa riguarda <strong>l'app mobile Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) e le sue classifiche, condivise con il gioco del sito
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Il resto del sito ha una
-			<a href="/confidentialite/">propria informativa</a> (in francese). Ultimo aggiornamento: 13 dicembre 2026 (versione 1.4.0: Google AdMob tra i circuiti pubblicitari; il modulo di consenso di Google, su Android e su iPhone, dove la domanda di Apple arriva solo dopo il tuo consenso; il backup Android e iCloud dei tuoi progressi).
+			<a href="/confidentialite/">propria informativa</a> (in francese). Ultimo aggiornamento: 22 dicembre 2026 (versione 1.5.0: la modalità infinita con i suoi bonus e la sua classifica, nuove statistiche d'uso senza identificativo, la copia iCloud salvata sotto un nome estratto a sorte per ogni installazione; il registro degli acquisti, che non è in servizio, tolto da questa pagina).
 		</p>
 		<p class="updated">
 			Questa è una traduzione di cortesia. In caso di discordanza, prevale la
@@ -78,14 +78,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>il tuo <strong>nome</strong>: «Dragon» seguito da quattro cifre finché non ne scegli uno nelle Opzioni («Il tuo nome nelle classifiche»), 20 caratteri al massimo;</li>
 				<li>il tuo <strong>punteggio</strong> (per la sfida del giorno, le tue mosse e poi il tuo tempo; per la modalità infinita e la sfida della vetta, i tuoi punti) e la durata della partita;</li>
 				<li>per la sfida del giorno, <strong>la sua data</strong>;</li>
-				<li>un <strong>identificativo tecnico</strong>, estratto a sorte all'installazione dell'app. Serve a contare il tuo tentativo del giorno e a collegare tra loro i tuoi punteggi. Non è mai mostrato, né collegato al tuo account, e cambia se reinstalli l'app. Il salvataggio online ha un proprio identificativo di installazione (vedi §3);</li>
+				<li>un <strong>identificativo tecnico</strong>, estratto a sorte all'installazione dell'app. Serve a contare il tuo tentativo del giorno e a collegare tra loro i tuoi punteggi. Non è mai mostrato, né collegato al tuo account, e cambia se reinstalli l'app;</li>
 				<li>un <strong>numero di invio</strong>, estratto a sorte a ogni partita. Se la risposta del server si perde, l'app invia di nuovo lo stesso risultato, e questo numero evita di contarlo due volte. Il server conserva questo numero con la sua risposta.</li>
 			</ul>
 			<p>Senza rete, il risultato aspetta sul tuo telefono e parte quando torna la connessione.</p>
 			<p>L'app invia anche statistiche d'uso, senza identificativo (vedi §8).</p>
 			<p>
-				Su Android, a ogni avvio, parte una richiesta al servizio di consenso di Google, per sapere se
-				bisogna farti la domanda sulla pubblicità (vedi §6).
+				Su Android, e su iPhone dalla versione 1.4.0, a ogni avvio, parte una richiesta al servizio di consenso
+				di Google, per sapere se bisogna farti la domanda sulla pubblicità (vedi §6).
 			</p>
 		</section>
 
@@ -104,20 +104,12 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>
 				Una volta fatto l'accesso, i tuoi progressi vengono copiati online: le tue stelle in ogni livello, il
-				tesoro di Bijou, il numero di partite giocate, i tuoi migliori punteggi della modalità infinita e della
-				sfida della vetta, i forzieri delle stelle aperti, il tuo regalo del giorno (giorno e serie), il giorno
-				della tua ultima sfida del giorno, i tuoi cuori illimitati se li hai acquistati e i tesori delle grotte
-				di Bijou e di Perle. I tuoi cuori e le tue opzioni restano sul telefono. Il tuo indirizzo e-mail lo vedi
+				tesoro di Bijou, il numero di partite giocate, i tuoi migliori punteggi della modalità infinita (senza e
+				con bonus) e della sfida della vetta, i forzieri delle stelle aperti, il tuo regalo del giorno (giorno e
+				serie), il giorno della tua ultima sfida del giorno, i tuoi cuori illimitati se li hai acquistati, i
+				tesori delle grotte di Bijou e di Perle e i tuoi bonus (ottenuti, frammenti, usati e giocati, per ogni
+				tipo). I tuoi cuori e le tue opzioni restano sul telefono. Il tuo indirizzo e-mail lo vedi
 				solo tu, nelle Opzioni.
-			</p>
-			<p>
-				Perché un acquisto o una ricompensa non vada perso né venga contato due volte da un telefono all'altro,
-				il nostro server conserva anche, legato al tuo account, un registro: ogni acquisto di monete (numero
-				d'ordine Google Play o App Store, prodotto, monete) e ogni ricompensa unica (regalo e obiettivo del
-				giorno per data, forzieri delle stelle per numero, forzieri misteriosi per livello e stella, con le loro
-				monete). Conserva anche un identificativo estratto a sorte all'installazione, con il numero e l'ora
-				dell'ultimo salvataggio inviato, per le tue 10 installazioni più recenti. Senza account non viene
-				inviato nulla: ciò che guadagni aspetta sul tuo telefono e parte al tuo prossimo accesso.
 			</p>
 		</section>
 
@@ -165,14 +157,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Supabase</td>
 						</tr>
 						<tr>
-							<td>Salvataggio (se accedi): stelle, tesoro, partite giocate, migliori punteggi della modalità infinita e della sfida della vetta, forzieri delle stelle aperti, regalo del giorno (giorno e serie), giorno dell'ultima sfida del giorno, cuori illimitati acquistati, tesori delle grotte di Bijou e di Perle</td>
+							<td>Salvataggio (se accedi): stelle, tesoro, partite giocate, migliori punteggi della modalità infinita (senza e con bonus) e della sfida della vetta, forzieri delle stelle aperti, regalo del giorno (giorno e serie), giorno dell'ultima sfida del giorno, cuori illimitati acquistati, tesori delle grotte di Bijou e di Perle, bonus (ottenuti, frammenti, usati e giocati)</td>
 							<td>Ritrovare i tuoi progressi su tutti i tuoi dispositivi</td>
-							<td>Esecuzione del contratto</td>
-							<td>Supabase</td>
-						</tr>
-						<tr>
-							<td>Registro degli acquisti e delle ricompense (se accedi): numero d'ordine, prodotto, monete; ricompense uniche e le loro monete; identificativo di installazione, numero e ora dell'ultimo salvataggio</td>
-							<td>Accreditare ogni acquisto di monete e ogni ricompensa una sola volta su tutti i tuoi dispositivi, senza perderli</td>
 							<td>Esecuzione del contratto</td>
 							<td>Supabase</td>
 						</tr>
@@ -293,10 +279,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Il negozio vende pacchetti di monete e i «Cuori illimitati» (un acquisto unico). Il pagamento è gestito
 				interamente da Google Play o dall'App Store: non vediamo mai il tuo metodo di pagamento né il tuo
 				indirizzo di fatturazione. Il modulo di acquisto di Unity riceve dallo store la prova d'acquisto; il gioco
-				accredita il tuo acquisto e conserva il suo numero di transazione sul tuo telefono. Se hai fatto
-				l'accesso, per ogni acquisto di monete, questo numero, il prodotto e le sue monete sono conservati anche
-				nel registro del tuo account (vedi §3); un acquisto fatto senza account vi arriva al tuo prossimo
-				accesso. Secondo Unity, questo modulo può anche trasmettergli la cronologia degli acquisti e informazioni
+				accredita il tuo acquisto e conserva il suo numero di transazione sul tuo telefono (e nella copia dei
+				tuoi progressi, vedi §10). Secondo Unity, questo modulo può anche trasmettergli la cronologia degli acquisti e informazioni
 				tecniche sul dispositivo.
 			</p>
 			<p>
@@ -313,27 +297,31 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				server, il nome di ogni schermata aperta e il nome di alcune azioni, con qualche dettaglio:
 			</p>
 			<ul>
-				<li><code>app_open</code> — l'app si avvia (primo avvio o no, e la tua scelta sulla pubblicità: sì, no o non ancora chiesta);</li>
-				<li><code>active</code> — una volta per ogni giorno in cui usi il gioco, da quanti giorni è su questo telefono (da 0 a 30, poi «31+»), senza identificativo;</li>
+				<li><code>app_open</code> — l'app si avvia (primo avvio o no, la tua scelta sulla pubblicità: sì, no o non ancora chiesta, e il livello più lontano vinto e la sua zona);</li>
+				<li><code>install_source</code> — su Android, una volta per installazione, il link che ha portato all'installazione (la sua fonte, la sua campagna e il suo contenuto, letti da Google Play), senza identificativo; niente per un gioco installato fuori da Google Play;</li>
+				<li><code>active</code> — una volta per ogni giorno in cui usi il gioco, da quanti giorni è su questo telefono (da 0 a 30, poi «31+», oppure «old» per un'installazione precedente alla versione 1.5.0), senza identificativo;</li>
 				<li><code>level_start</code> / <code>level_end</code> — un livello inizia o finisce (modalità di gioco, numero del livello, vinto o perso, mosse giocate, stelle);</li>
+				<li><code>visit_end</code> — alla fine di una visita, il numero di livelli giocati fino in fondo durante la visita (niente se nessuno), senza identificativo; se non è potuto partire, viene rinviato più tardi;</li>
 				<li><code>run_end</code> — una partita della sfida del giorno, della modalità infinita o della sfida della vetta finisce (modalità, risultato, punteggio, mosse giocate);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — un tutorial inizia o finisce (quale, saltato o no, passaggio raggiunto);</li>
-				<li><code>bonus_use</code>, <code>fragments_buy</code> — un bonus viene usato (quale, modalità, livello), dei frammenti bonus vengono acquistati con le monete (quali, quanti);</li>
-				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — un video viene proposto (per un cuore, per continuare un livello, per raddoppiare il regalo o per monete del negozio), inizia, poi viene guardato, saltato o non è disponibile (video di Unity o dei nostri altri giochi);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code>, <code>fragments_buy</code> — un bonus viene usato o acquistato con le monete (quale, modalità, livello), dei frammenti bonus vengono acquistati con le monete (quali, quanti);</li>
+				<li><code>gift_tap</code>, <code>fire_tap</code> — tocchi un regalo o una gemma combinata sul tabellone (modalità, livello);</li>
+				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — un video viene proposto (per un cuore, per continuare un livello, per raddoppiare il regalo o per monete del negozio), inizia, poi viene guardato, saltato o non è disponibile (video di un circuito pubblicitario o dei nostri altri giochi);</li>
 				<li><code>house_ad_shown</code>, <code>house_ad_opened</code> (e <code>house_ad_show</code>, <code>house_ad_tap</code>) — un video dei nostri altri giochi o app viene mostrato o aperto (quale, dove);</li>
 				<li><code>continue_buy</code>, <code>breath_buy</code>, <code>coins_spend</code>, <code>coins_short</code> — delle monete vengono spese (per cosa, quante, modalità, livello) o mancano (in quale fascia, e se viene proposto un video);</li>
-				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — il negozio si apre (da quale schermata), un acquisto con denaro viene richiesto, riesce, è annullato, in attesa o fallisce (prodotto, Google Play o App Store, breve codice di errore), un ripristino degli acquisti (risultato, numero di acquisti restituiti);</li>
+				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — il negozio si apre (da quale schermata), un acquisto con denaro viene richiesto, riesce, è annullato, in attesa o fallisce (prodotto, Google Play o App Store, breve codice di errore, e se si tratta di un acquisto di prova), un ripristino degli acquisti (risultato, numero di acquisti restituiti);</li>
 				<li><code>daily_gift</code> (e <code>daily_claim</code>) — il regalo del giorno viene ricevuto (giorno della serie);</li>
 				<li><code>reminders</code> (e <code>reminders_answer</code>), <code>ad_consent</code> — la tua risposta sui promemoria e sulla pubblicità (sì o no), con, per la pubblicità, il momento in cui l'hai data (primo avvio, opzioni o chiedendo una ricompensa) e, su iPhone, la tua risposta alla domanda di tracciamento di Apple;</li>
 				<li><code>update_prompt</code>, <code>update_tapped</code> (e <code>update_shown</code>, <code>update_tap</code>) — la proposta di aggiornamento viene mostrata o toccata (facoltativa o obbligatoria);</li>
+				<li><code>review_ask</code> — il gioco mostra la richiesta di recensione dello store;</li>
 				<li><code>theme</code> — cambi tema o modalità scura (quale);</li>
 				<li><code>sign_in_offer</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — il gioco ti propone di accedere (in quale momento), un accesso (Google o Apple; riuscito, annullato, fallito o rimandato), un'uscita dall'account, un'eliminazione dell'account (riuscita o no).</li>
 			</ul>
 			<p>
 				Ogni invio porta anche la piattaforma, il tipo di versione (di prova o pubblica), la versione dell'app e
 				del sistema, il modello del telefono, la lingua del telefono e la dimensione dello schermo.
-				<strong>Nessun</strong> identificativo di giocatore, nome, account, indirizzo e-mail né identificativo
-				pubblicitario vi compare: queste statistiche non sono collegate né al tuo account né alla tua identità.
+				<strong>Nessun</strong> identificativo di giocatore, nome, account, indirizzo e-mail, identificativo
+				pubblicitario né numero d'ordine vi compare: queste statistiche non sono collegate né al tuo account né alla tua identità.
 			</p>
 			<p>
 				Come ogni servizio web, il nostro server vede l'indirizzo IP del tuo telefono. Non lo conserva, ma ne
@@ -359,14 +347,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li>la tua sessione di accesso e il tuo indirizzo e-mail, se hai fatto l'accesso;</li>
 				<li>il tuo nome e l'identificativo tecnico delle classifiche;</li>
 				<li>le tue opzioni: lingua, tema e promemoria;</li>
-				<li>la tua scelta sulla pubblicità (la nostra finestra; su Android, la tua risposta al modulo di Google, nel formato IAB TCF), il numero di video guardati nella giornata, i numeri dei tuoi ultimi acquisti, i risultati in attesa di invio alle classifiche, gli acquisti e le ricompense non ancora inviati al tuo account e l'identificativo di installazione del salvataggio; anche i moduli di Unity e di Google vi conservano i propri dati;</li>
+				<li>la tua scelta sulla pubblicità (la nostra finestra; su Android, la tua risposta al modulo di Google, nel formato IAB TCF), il numero di video guardati nella giornata, i numeri dei tuoi ultimi acquisti, i risultati in attesa di invio alle classifiche, il giorno in cui hai aperto il gioco per la prima volta e l'ultimo giorno contato nelle statistiche; anche i moduli di Unity e di Google vi conservano i propri dati;</li>
 				<li>una copia dell'elenco e delle immagini dei video dei nostri altri giochi e app, per mostrarli senza aspettare la rete; non contiene nulla su di te. I video, invece, sono riprodotti online, tranne uno, incluso nell'app.</li>
 			</ul>
 			<p>
 				Tutto questo resta sul dispositivo e viene cancellato quando disinstalli l'app, tranne la copia dei tuoi progressi nel backup del telefono (qui sotto).
 			</p>
 			<p>
-				<strong>Backup del telefono.</strong> Dalla versione 1.4.0, su Android, una copia dei tuoi progressi (stelle, monete, tesoro, cuori, record, regalo del giorno, forzieri, Cuori illimitati, ciò che hai già visto della storia e dei tutorial, e numeri dei tuoi ultimi acquisti) va nel backup Android del tuo account Google, se è attivo. Android la restituisce dopo una reinstallazione o su un nuovo telefono. Non contiene né il tuo nome, né il tuo account, né l'identificativo tecnico delle classifiche, né la tua scelta sulla pubblicità. Questo backup è tuo: Google lo conserva nel tuo account, noi non lo riceviamo, e lo gestisci nelle impostazioni di Android. Su iPhone e iPad, quando non hai effettuato l'accesso a un account, la stessa copia va nello spazio iCloud del gioco, sul tuo ID Apple: ti restituisce i tuoi progressi dopo una reinstallazione o su un altro iPhone o iPad con lo stesso ID Apple, finché lì non si è ancora giocato. I dispositivi non mettono in comune i loro progressi: una nuova installazione recupera l'ultima copia inviata, e per giocare su più dispositivi serve un account. Questa copia contiene solo i tuoi progressi: nessun identificativo di te, del tuo account, della tua installazione o del tuo dispositivo. Con l'accesso fatto, conta il salvataggio online del tuo account: iCloud allora non viene né letto né scritto. Apple la conserva, noi non la riceviamo; la cancelli disattivando iCloud per il gioco, o in Impostazioni › il tuo nome › iCloud › Gestisci spazio › Dragon's Gems. Eliminare l'app non la cancella. Come per ogni app, anche il backup del dispositivo (iCloud o computer) contiene i dati del gioco.
+				<strong>Backup del telefono.</strong> Dalla versione 1.4.0, su Android, una copia dei tuoi progressi (stelle, monete, tesoro, cuori, record, regalo del giorno, forzieri, Cuori illimitati, ciò che hai già visto della storia e dei tutorial, e numeri dei tuoi ultimi acquisti) va nel backup Android del tuo account Google, se è attivo. Android la restituisce dopo una reinstallazione o su un nuovo telefono. Non contiene né il tuo nome, né il tuo account, né l'identificativo tecnico delle classifiche, né la tua scelta sulla pubblicità. Questo backup è tuo: Google lo conserva nel tuo account, noi non lo riceviamo, e lo gestisci nelle impostazioni di Android. Su iPhone e iPad, quando non hai effettuato l'accesso a un account, la stessa copia va nello spazio iCloud del gioco, sul tuo ID Apple: ti restituisce i tuoi progressi dopo una reinstallazione o su un altro iPhone o iPad con lo stesso ID Apple, finché lì non si è ancora giocato. I dispositivi non mettono in comune i loro progressi mentre giocano: una nuova installazione riprende le copie già inviate dagli altri, e per giocare su più dispositivi serve un account. Questa copia contiene solo i tuoi progressi, salvati sotto un nome estratto a sorte per ogni installazione, con la data in cui è stata scritta e i nomi delle installazioni di cui ha ripreso la partita: nessun identificativo di te, del tuo account o del tuo dispositivo. Con l'accesso fatto, conta il salvataggio online del tuo account: iCloud allora non viene né letto né scritto. Apple la conserva, noi non la riceviamo; la cancelli disattivando iCloud per il gioco, o in Impostazioni › il tuo nome › iCloud › Gestisci spazio › Dragon's Gems. Eliminare l'app non la cancella. Come per ogni app, anche il backup del dispositivo (iCloud o computer) contiene i dati del gioco.
 			</p>
 			<p>
 				Se li accetti, i <strong>promemoria</strong> (il regalo del giorno, i cuori pieni di Bijou) sono
@@ -393,7 +381,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>Conservazione:</p>
 			<ul>
-				<li><strong>Account, salvataggio e registro degli acquisti e delle ricompense</strong>: finché non elimini il tuo account.</li>
+				<li><strong>Account e salvataggio</strong>: finché non elimini il tuo account.</li>
 				<li><strong>Punteggi delle classifiche</strong> e i loro numeri di invio: finché la classifica è online. Su semplice richiesta, rimuoviamo il tuo nome e i tuoi punteggi (vedi §13).</li>
 				<li><strong>Indirizzo IP</strong>: solo nei registri tecnici di Supabase, che li cancella entro qualche giorno.</li>
 				<li><strong>Statistiche d'uso</strong>: conservate <strong>24 mesi</strong> sul nostro server, poi cancellate; i suoi backup cifrati, 30 giorni.</li>
@@ -409,7 +397,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>il tuo account Ludiven Studio e il tuo indirizzo e-mail vengono cancellati;</li>
-				<li>il tuo salvataggio online e il registro dei tuoi acquisti e delle tue ricompense vengono cancellati;</li>
+				<li>il tuo salvataggio online viene cancellato;</li>
 				<li>poiché questo account serve anche per Pétanque Meet, ciò che vi possiede viene cancellato o reso anonimo allo stesso modo (vedi l'<a href="/petanque-meet/confidentialite/">informativa di Pétanque Meet</a>, in francese).</li>
 			</ul>
 			<p>
@@ -457,7 +445,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Sicurezza</h2>
 			<p>
-				Tutti gli scambi sono cifrati (HTTPS). I salvataggi e il registro sono accessibili solo tramite il nostro
+				Tutti gli scambi sono cifrati (HTTPS). I salvataggi sono accessibili solo tramite il nostro
 				server: nessun accesso diretto al database è aperto. L'identificativo tecnico delle classifiche non è mai
 				pubblicato. La tua sessione è conservata nella memoria dell'app sul tuo telefono.
 			</p>
