@@ -5444,3 +5444,16 @@
   poussé à la demande de l'utilisateur (« …puis pousse sur main l'événement active des pages de confidentialité de
   Dragon Gems, Pétanque Scan, Nino Rush et Pétanque Meet ») : mes 20 fichiers et cette section seulement. Statut :
   terminé. Réservations libérées.
+
+## 2026-12-21 — Dragon Gems : ligne eclats-inf-bonus (serveur des scores) (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-21T15:27+01:00). Demande de l'utilisateur : Raphaël, tapé dans la session DragonsGemsSwipe
+  : « Crée la ligne eclats-inf-bonus sur le serveur des scores »
+- Réservations actives : `supabase/migrations/20261221120000_eclats_endless_bonus.sql`.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 15:28 : Ligne games 'eclats-inf-bonus' créée en prod (points, plafond 10 000 000, 5 s mini, free_play_best) et
+  l'index game_scores_free_best_uniq étendu à elle, en une transaction avec sa ligne d'historique 20261221120000 (db
+  push impossible : 20261218170000 rated_scores est appliquée mais seulement sur la branche hetzner-c). submit-score la
+  voit (sonde au-dessus du plafond refusée, rien écrit). Migration commitée 4b396298 sur la branche eclats-inf-bonus
+  (worktree website-worktrees/eclats-inf-bonus), pas poussée : main attend le mot de Raphaël.
+- 22:25 : commité et poussé à la demande de Raphaël (« ok donc tout recommandé pour sortir la 1.5.0 de dragon gems »,
+  relayé par le Producer) : ma migration et cette section seulement. Statut : terminé. Réservations libérées.
