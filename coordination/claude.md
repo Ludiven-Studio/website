@@ -5478,3 +5478,11 @@
 - 00:03 : poussé sur main à la demande de Raphaël (« Pousse la politique de confidentialité de Dragon Gems 1.5.0 sur le
   site », tapé dans la session DragonsGemsSwipe) : mes 5 pages et cette section. Statut : terminé. Réservations
   libérées.
+
+## 2026-12-21 — Pétanque Game : licence de Noto Sans Thai (session PetanqueGame)
+- Statut : en cours (2026-12-21T23:56+01:00). Demande de l'utilisateur : Producteur, décision de Raphaël : police de
+  secours thaï pour 1.0.37, sa ligne dans les mentions légales (section Licences)
+- Réservations actives : `src/pages/mentions-legales.astro`.
+- Ressources : serveur de dev sur le port 4393 ; eslint, `astro check`. Build annoncé ici avant.
+- 00:27 : commité et poussé à la demande de Raphaël (relais du Producer, « tout comme recommandé ») : mes 1 fichier et
+  cette section seulement. Statut : terminé. Réservations libérées.
