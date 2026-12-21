@@ -264,6 +264,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				name of the screens opened and of the actions taken (opening the app, opening a game, signing up, publishing, signing in,
 				sharing, reporting, answering the questions about ads and reminders, tapping a reminder, seeing or tapping one of our house ads, with the name of the app shown…), together
 				with the platform, the app and system version, the language, the screen size and the phone model.
+				Once on each day you use the app, it also sends the <code>active</code> event: how many days it has been on this phone (0 to 30, then "31+"), with no identifier.
 			</p>
 			<p>
 				On Android, once only after the install, the app also sends where the link that made you install it came from (a campaign, our website, a search on Google Play), as Google Play passes it to the app: only the source, the campaign's name and the link's variant are kept, nothing that identifies you.
