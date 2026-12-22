@@ -17,6 +17,7 @@ import { STORE_NAMES } from '../../lib/reviews';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { Bars, Help, Pill, Tile } from './AdminParts';
+import { sendsRetention } from '../../lib/retention';
 import { siteSections } from '../../lib/siteSections';
 import { AppCard as StatsCard, GameDaysCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
 import { gameRows, projectGameCard } from '../../lib/gameDays';
@@ -25,6 +26,7 @@ import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
 import { AppCard as BoardCard } from './AdminVersions';
 import VersionsInUse from './AdminVersionsInUse';
 import Progression from './AdminProgression';
+import { RetentionSection } from './AdminRetention';
 import { Rating, ReviewItem } from './AdminReviews';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -194,6 +196,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			) : data.board && !isSite && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
 			{isSite ? d.stats && <SectionsCard paths={d.stats.paths ?? null} /> : <DbCard d={d} problem={problems.db} />}
 			{extra && <VisitsCard p={extra} color={color} />}
+			{d.stats && !isSite && <RetentionSection key={d.stats.id} site={d.stats.id} sends={sendsRetention(d.stats)} stamp={data.overview?.generatedAt} />}
 			{games.length > 0 && <GameDaysCard rows={games} />}
 			{d.stats ? <StatsCard app={d.stats} catalog={catalog} title="Statistiques Umami" /> : data.overview && <p className="pa-card as-muted">Aucun site Umami pour ce projet.</p>}
 			{d.stats?.levels && <Progression levels={d.stats.levels} color={color} />}

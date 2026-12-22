@@ -1,13 +1,12 @@
 // Types of statsAdmin.mjs, for the site's TypeScript and the function's Deno check.
 import type { RankRow } from './storeRanks.d.mts';
 import type { ProjectApi, ProjectStats } from './projectStats.d.mts';
+import type { RetentionDays, RetentionStore } from './retention.d.mts';
 
 export interface Count { key: string; count: number }
 export interface Stats { visitors: number; visits: number; pageviews: number }
 export interface Host { host: string; visitors: number; test: boolean }
 export interface AdRate { ad: string; show: number; tap: number; rate: number | null }
-export interface RetentionDay { rate: number; visitors: number; cohorts: number }
-export interface Retention { d1: RetentionDay | null; d7: RetentionDay | null }
 export type ConsentPlatform = 'android' | 'ios';
 /** One platform's consent figures; visitors are Umami's 28-day visitors on that OS. */
 export interface ConsentSplit { platform: ConsentPlatform; visitors: number; answers: Count[]; opens: Count[] }
@@ -59,7 +58,6 @@ export interface AppStats {
 	ads: AdRate[] | null;
 	/** ad_start over 28 days by format and by source (network, house); missing from figures cached before it. */
 	adStarts?: { formats: Count[]; sources: Count[] } | null;
-	retention: Retention | null;
 	/** Null when both consent reads failed; missing from figures cached before it. */
 	consent?: Consent | null;
 	errors: string[];
@@ -149,13 +147,11 @@ export const CACHE_MINUTES: number;
 export const REFRESH_MIN_MINUTES: number;
 export const CACHE_KEY: string;
 export const PERIODS: { d1: number; d7: number; d28: number };
-export const RETENTION_DAYS: number;
 export const TIMEZONE: string;
 
 export function num(v: unknown): number;
 export function readStats(raw: unknown): Stats;
 export function readCounts(raw: unknown): Count[];
-export function readRetention(raw: unknown): Retention | null;
 export function tapRates(shows: Count[], taps: Count[]): AdRate[];
 export function readHosts(counts: Count[]): Host[];
 export function osPlatform(os: string): ConsentPlatform | null;
@@ -268,6 +264,7 @@ export const VERSION_DAYS: number[];
 export const VERSIONS_KEY: string;
 export interface VersionFigures { generatedAt: string; days: number; versions: AppVersions | null; errors: string[]; cached?: boolean }
 export function versionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, days: number): Promise<VersionFigures | null>;
+export function retentionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, store: RetentionStore, opts?: { until?: number; clock?: () => number }): Promise<RetentionDays | null>;
 export function projectFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string): Promise<ProjectStats | null>;
 export const BOARD_FIELDS: string[];
 export function readBoard(rows: unknown, now: Date): Board;

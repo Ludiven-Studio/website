@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readRetention, readStats, statsHandler, tapRates, tableCache,
+	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -101,17 +101,6 @@ function fakeUmami(version: 2 | 3, opts: { fail?: RegExp; loginFails?: boolean; 
 				.map((e) => ({ id: e.eventId, websiteId: site, sessionId: e.session, visitId: `v-${e.session}`, hostname: e.host ?? 'com.ludivenstudio.app', eventName: e.eventName, country: 'FR', device: 'mobile', os: e.os }));
 			return ok({ data, count: all.length, page, pageSize: size });
 		}
-		if (path === '/reports/retention') {
-			const b = JSON.parse(String(init.body));
-			// Each version refuses the other's shape, with the field it wanted.
-			if (!b.websiteId || (version === 2 ? !b.dateRange?.startDate : !b.parameters?.startDate)) return new Response('{"error":"Bad request: startDate required"}', { status: 400 });
-			return ok([
-				{ date: '2026-11-01', day: 0, visitors: 10, returnVisitors: 10 },
-				{ date: '2026-11-01', day: 1, visitors: 10, returnVisitors: 4 },
-				{ date: '2026-11-01', day: 7, visitors: 10, returnVisitors: 1 },
-				{ date: '2026-11-02', day: 1, visitors: 30, returnVisitors: 6 },
-			]);
-		}
 		return new Response('{}', { status: 404 });
 	};
 	return { fetchFn: fetchFn as typeof fetch, calls };
@@ -200,21 +189,6 @@ describe('reading Umami', () => {
 		expect(readCounts([{ x: 'k'.repeat(500), y: 1 }])[0].key).toHaveLength(80);
 	});
 
-	it('computes J1 and J7 over the cohorts old enough, never above 100 %', () => {
-		const r = readRetention([
-			{ day: 1, visitors: 10, returnVisitors: 4 },
-			{ day: 1, visitors: 30, returnVisitors: 6 },
-			{ day: 7, visitors: 10, returnVisitors: 1 },
-			{ day: 7, visitors: 5, returnVisitors: 50 },
-			{ day: 0, visitors: 40, returnVisitors: 40 },
-		]);
-		expect(r?.d1).toEqual({ rate: 0.25, visitors: 40, cohorts: 2 });
-		expect(r?.d7).toEqual({ rate: 6 / 15, visitors: 15, cohorts: 2 });
-		expect(readRetention([{ day: 0, visitors: 3, returnVisitors: 3 }])).toBeNull();
-		expect(readRetention({ error: 'x' })).toBeNull();
-		expect(readRetention([{ day: 1, visitors: 0, returnVisitors: 0 }])).toBeNull();
-	});
-
 	it('gives each ad its tap rate, and none without a show', () => {
 		expect(tapRates([{ key: 'a', count: 20 }], [{ key: 'a', count: 2 }, { key: 'b', count: 1 }])).toEqual([
 			{ ad: 'a', show: 20, tap: 2, rate: 0.1 },
@@ -254,8 +228,6 @@ describe('the stats-admin function', () => {
 		]);
 		expect(pg.purchases.results).toEqual([{ key: 'ok', count: 2 }, { key: 'cancel', count: 1 }]);
 		expect(pg.signIn.providers?.[0]).toEqual({ key: 'google', count: 4 });
-		expect(pg.retention?.d1?.rate).toBe(0.25);
-		expect(pg.retention?.d7?.rate).toBe(0.1);
 		expect(cache.rows.has(CACHE_KEY)).toBe(true);
 	});
 
@@ -393,7 +365,7 @@ describe('the stats-admin function', () => {
 		expect(lines.length).toBeGreaterThan(0);
 		expect(lines.every((l) => /^stats-admin part (Pétanque Game|Pétanque Meet) [a-z_ ]+: \d+ ms$/.test(l))).toBe(true);
 		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin part Pétanque Game duels: \d+ ms$/));
-		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin part Pétanque Meet base: \d+ ms$/));
+		expect(lines).toContainEqual(expect.stringMatching(/^stats-admin part Pétanque Meet figures: \d+ ms$/));
 	});
 
 	it('shows an app without its sign-in results while they are still read, and with them at the next call (15-12-2026)', async () => {
@@ -467,9 +439,9 @@ describe('the stats-admin function', () => {
 	});
 
 	it('names what Umami refused, with its reason', async () => {
-		const { fetchFn } = fakeUmami(3, { fail: /reports\/retention/ });
+		const { fetchFn } = fakeUmami(3, { fail: /metrics\?.*type=event/ });
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'overview' }))).json() as Overview;
-		expect(body.apps[0].errors.find((e) => e.startsWith('retention:'))).toBe('retention: Umami POST /reports/retention: 500 | Umami POST /reports/retention: 500');
+		expect(body.apps[0].errors.find((e) => e.startsWith('events:'))).toMatch(/^events: Umami GET \/websites\/w-(pg|meet)\/metrics: 500$/);
 	});
 
 	it('still answers when the cache table fails', async () => {

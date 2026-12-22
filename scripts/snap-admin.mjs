@@ -44,7 +44,7 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 	return {
 		id, name, domain,
 		periods: { d1: stats(d1, Math.round(d1 * 1.6)), d7: stats(d7, Math.round(d7 * 2.1)), d28: stats(d28, Math.round(d28 * 2.6)), prev7: stats(Math.round(d7 * 0.88), Math.round(d7 * 1.9)) },
-		events: [], hosts: extra.hosts ?? null,
+		events: counts(extra.events ?? {}), hosts: extra.hosts ?? null,
 		purchases: { items: counts(extra.items ?? {}), results: counts(extra.results ?? {}), outcomes: extra.buyOut ?? null },
 		signIn: { providers: counts(extra.providers ?? {}), results: counts(extra.signins ?? {}), outcomes: extra.signOut ?? null },
 		ads: extra.ads ?? [],
@@ -55,7 +55,6 @@ function app(id, name, domain, [d1, d7, d28], extra) {
 		levels: extra.levels ?? null,
 		versions: extra.versions ?? null,
 		...(extra.paths ? { paths: extra.paths } : {}),
-		retention: { d1: { rate: extra.r1, visitors: Math.round(d28 * 0.7), cohorts: 27 }, d7: { rate: extra.r7, visitors: Math.round(d28 * 0.6), cohorts: 21 } },
 		consent: extra.consent ?? { answers: [], opens: [], platforms: null },
 		errors: extra.errors ?? [],
 	};
@@ -75,7 +74,6 @@ const OVERVIEW = {
 	generatedAt: ago(0.1), cached: true,
 	apps: [
 		app('site', 'Ludiven Studio', 'www.ludiven-studio.fr', [410, 2380, 8120], {
-			r1: 0.08, r7: 0.03,
 			paths: counts({
 				'/jeux/sudoku/': 640, '/jeux/': 520, '/jeux/2048/': 410, '/jeux/petanque/': 380, '/en/jeux/': 0, '/jeux/defi/': 260,
 				'/petanque-game/telecharger/': 590, '/petanque-game/': 240, '/petanque/': 120, '/de/petanque-scanner/': 45, '/rencontres/': 160,
@@ -116,26 +114,26 @@ const OVERVIEW = {
 				fail('coins1', 'our_wait', 'ios', 'store', 2, '1.0.18', 'cancel'), fail('coins3', '', 'android', 'store', 2, '1.0.14', 'cancel'),
 				fail('no_ads', 'store_sheet', 'ios', 'store', 1, '1.0.18', 'cancel'), fail('coins2', 'store_sheet', 'android', 'beta', 1, '1.0.18', 'cancel'),
 			]),
-			ads: [ad('dragon-gems', 4120, 61), ad('nino-rush', 3890, 44), ad('petanque-meet', 2210, 52)], r1: 0.152, r7: 0.099,
+			ads: [ad('dragon-gems', 4120, 61), ad('nino-rush', 3890, 44), ad('petanque-meet', 2210, 52)], events: { active: 9000 },
 			consent: consent([split('android', 905, { yes: 212, no: 61 }, { yes: 2480, no: 690, unasked: 410 }), split('ios', 299, { yes: 48, no: 37 }, { yes: 610, no: 420, unasked: 95 })]),
 		}),
 		app('dg', "Dragon's Gems", 'com.ludivenstudio.dragonsgems', [64, 251, 530], {
 			items: { hearts: 4, coins_m: 3 }, results: { ok: 6, cancel: 3 },
-			ads: [ad('petanque-game', 1830, 37), ad('nino-rush', 1505, 18)], r1: 0.214, r7: 0.081,
+			ads: [ad('petanque-game', 1830, 37), ad('nino-rush', 1505, 18)], events: { active: 1800 },
 			consent: consent([split('android', 402, { yes: 118, no: 30 }), split('ios', 128, { yes: 26, no: 19 })]),
 			levels: { days: 28, worlds: [world('map', 64, 420, { dropAt: 12, hardAt: 18 }), world('night', 14, 46)], reach: [{ mode: 'map', opens: 0, partial: false, levels: Array.from({ length: 70 }, (_, l) => ({ level: l, count: Math.round(l === 0 ? 60 : 40 * Math.exp(-l / 18) + (l === 12 ? 25 : 0)) })) }, { mode: 'night', opens: 0, partial: false, levels: Array.from({ length: 15 }, (_, l) => ({ level: l + 1, count: 16 - l })) }], visits: Array.from({ length: 30 }, (_, i) => ({ levels: i + 1, count: Math.round(180 * Math.exp(-i / 4)) })) },
 		}),
 		app('nino', 'Nino Rush', 'com.ludivenstudio.ninorush', [41, 170, 388], {
 			items: { full: 2, wardrobe: 1 }, results: { ok: 3, fail: 1 },
-			ads: [ad('dragon-gems', 990, 9), ad('petanque-game', 940, 14)], r1: 0.183, r7: 0.064,
-			errors: ['retention : Umami a mis plus de 10 s à répondre'],
+			ads: [ad('dragon-gems', 990, 9), ad('petanque-game', 940, 14)],
+			errors: ['hosts : Umami a mis plus de 10 s à répondre'],
 		}),
 		app('meet', 'Pétanque Meet', 'com.ludivenstudio.petanquemeet', [23, 118, 301], {
-			providers: { google: 41, apple: 9 }, signins: { ok: 47, cancel: 3 }, r1: 0.261, r7: 0.142,
+			providers: { google: 41, apple: 9 }, signins: { ok: 47, cancel: 3 }, events: { active: 90 },
 			consent: consent([split('android', 230, { yes: 61, no: 24 }, { yes: 540, no: 160, unasked: 88 }), split('ios', 71, { yes: 14, no: 9 }, { yes: 120, no: 61, unasked: 30 })]),
 		}),
 		app('scan', 'Pétanque Scan', 'com.ludivenstudio.petanquescan', [12, 66, 175], {
-			items: { premium: 3 }, results: { ok: 3, cancel: 2 }, r1: 0.122, r7: 0.051,
+			items: { premium: 3 }, results: { ok: 3, cancel: 2 },
 			consent: consent([], { yes: 41, no: 22 }),
 		}),
 	],
@@ -398,6 +396,40 @@ const rankHistory = [...rankCharts.map((c) => ({ ...c, store: 'appstore', scope:
 		return i % 9 === 4 && l.rank > 40 ? null : { day: parisDayOf(NOW - (40 - i) * 86_400_000), app: l.app, store: l.store, list: l.list, country: l.country, scope: l.scope, rank: Math.max(1, rank) };
 	}).filter(Boolean));
 const RANKS = { generatedAt: ago(1.5), apps: RANK_APPS.map(({ app, name }) => ({ app, name })), charts: rankCharts, searches: rankSearches, errors: [], history: rankHistory };
+// Retention (action « retention »), drawn at random with its own date: 7 weeks after Pétanque Game 1.0.36, a 1.0.37 that
+// keeps more players in between. SNAP_RETENTION=<day> stops at that day instead, e.g. 2026-12-24 for the first days.
+const RT_TODAY = process.env.SNAP_RETENTION || '2027-02-09';
+const rtDay = (day, n) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+function retentionOf(id, start, size) {
+	let s = 20270209 + id.length;
+	const rnd = () => {
+		s = (s + 0x6d2b79f5) | 0;
+		let t = Math.imul(s ^ (s >>> 15), 1 | s);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+	const draw = (n, p) => Array.from({ length: n }, rnd).filter((x) => x < p).length;
+	const days = {};
+	for (let d = rtDay(start, -1); d <= RT_TODAY; d = rtDay(d, 1)) days[d] = Object.fromEntries(['android', 'ios'].map((os) => [os, { active: {}, versions: {}, first: 0, opens: {} }]));
+	for (const day of Object.keys(days)) for (const os of ['android', 'ios']) {
+		const running = day === RT_TODAY ? 0.4 : 1, release = day < start, r = days[day][os];
+		const n = Math.round((os === 'ios' ? 0.27 : 0.73) * size * (day < '2027-01-04' ? 1.45 : 1) * (0.85 + rnd() * 0.3) * running);
+		const fresh = day < '2027-01-19' ? 0 : day < '2027-01-21' ? 0.5 : 1, zero = release ? Math.round(n * 0.4) : n;
+		r.active['0'] = zero;
+		r.first = n;
+		r.versions = Object.fromEntries([['1.0.36', zero - Math.round(zero * fresh)], ['1.0.37', Math.round(zero * fresh)]].filter(([, c]) => c));
+		const moved = Math.min(1, (Date.parse(day) - Date.parse(start)) / (12 * 86_400_000) + 0.25);
+		r.opens = { '1.0.36': Math.round(900 * moved * running), ...(moved < 1 ? { '1.0.35': Math.round(900 * (1 - moved) * running) } : {}) };
+		r.active['31+'] = Math.round((os === 'ios' ? 160 : 450) * moved * running * (0.95 + rnd() * 0.1));
+		for (let k = 1; k <= 30 && rtDay(day, k) <= RT_TODAY; k++) {
+			const back = draw(zero, ((os === 'ios' ? 0.245 : 0.212) + (fresh === 1 ? 0.052 : 0)) * k ** (fresh === 1 ? -0.6 : -0.53) * (rtDay(day, k) === RT_TODAY ? 0.4 : 1));
+			if (back) days[rtDay(day, k)][os].active[k] = (days[rtDay(day, k)][os].active[k] ?? 0) + back;
+		}
+	}
+	return { generatedAt: ago(0.1), id, today: RT_TODAY, days, pending: 0, errors: [], cached: true };
+}
+const RETENTION = { pg: retentionOf('pg', '2026-12-23', 170), dg: retentionOf('dg', '2027-01-12', 60), meet: retentionOf('meet', '2027-02-01', 9) };
+
 const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
@@ -428,7 +460,7 @@ const versionsOf = (site, days) => {
 	const scale = (list) => list.map((c, i) => ({ key: c.key, count: Math.round(c.count * (days / 28) * (days <= 3 ? (i === 0 ? 1.4 : 0.35) : 1)) })).filter((c) => c.count > 0);
 	return { generatedAt: NOW_ISO, days, errors: [], versions: { ...v, days, total: scale(v.total), platforms: v.platforms?.map((p) => ({ ...p, versions: scale(p.versions) })) ?? null } };
 };
-const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
+const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'retention' ? RETENTION[site] : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');

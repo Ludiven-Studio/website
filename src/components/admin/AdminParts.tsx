@@ -138,17 +138,6 @@ export function DayStack({ days, series, unit, partial = false, partialNote = 'j
 	);
 }
 
-/** A rate from 0 to 1 as a short filled track. */
-export function Meter({ label, rate, text }: { label: string; rate: number | null | undefined; text: string }) {
-	return (
-		<div className="ak-meter" title={`${label} : ${text}`}>
-			<span>{label}</span>
-			<span className="ak-bar-track"><span className="ak-bar" style={{ width: `${Math.min(100, (rate ?? 0) * 100 * 2)}%` }} /></span>
-			<strong>{text}</strong>
-		</div>
-	);
-}
-
 const SHOWN_MAX = 50;
 const SHOWN_FIRST = 6;
 

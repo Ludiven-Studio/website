@@ -3,7 +3,7 @@ import { consentTable } from './adConsent';
 import type { AppStats, Consent } from './statsAdmin';
 
 const app = (id: string, name: string, domain: string, consent: Consent | null | undefined, visitors = 100): AppStats => ({
-	id, name, domain, consent, events: null, hosts: null, ads: null, retention: null, errors: [],
+	id, name, domain, consent, events: null, hosts: null, ads: null, errors: [],
 	periods: { d1: null, d7: null, d28: { visitors, visits: visitors, pageviews: 0 } },
 	purchases: { items: null, results: null }, signIn: { providers: null, results: null },
 });

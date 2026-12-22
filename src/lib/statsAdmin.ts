@@ -9,6 +9,8 @@ import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs'
 import type { Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
+import type { RetentionDays } from '../../supabase/functions/_shared/retention.mjs';
+export type { RetentionDays, RetentionPlatform } from '../../supabase/functions/_shared/retention.mjs';
 export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
 export type { CampaignDay, CampaignStats, Campaigns, LandingDay, LandingStats, SourceCell } from '../../supabase/functions/_shared/campaigns.mjs';
 
@@ -137,6 +139,11 @@ export function projectStats(site: string, refresh = false): Promise<ProjectStat
 /** One app's store builds per version over the last `days` (VERSION_DAYS), cached 10 minutes unless refresh. */
 export function versionsInUse(site: string, days: number, refresh = false): Promise<VersionFigures> {
 	return call<VersionFigures>({ action: 'versions', site, days, refresh });
+}
+
+/** One app's `active` events per day and platform (its Umami website id), cached 10 minutes unless refresh. */
+export function retention(site: string, refresh = false): Promise<RetentionDays> {
+	return call<RetentionDays>({ action: 'retention', site, refresh });
 }
 
 /** Each project's figures from the database (counts only), cached 5 minutes unless refresh. */

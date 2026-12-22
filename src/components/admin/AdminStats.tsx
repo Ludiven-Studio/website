@@ -10,7 +10,8 @@ import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Fresh, Help, Meter, Pill, Tile, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
+import { RetentionTable } from './AdminRetention';
+import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (x: number | null | undefined): string => (x == null ? '–' : `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`);
@@ -512,11 +513,6 @@ export function AppCard({ app, catalog, title = shownAppName(app.name) }: { app:
 					))}
 				</div>
 			</section>
-			<div className="ak-ret" title="Umami reconnaît un visiteur à son adresse IP et son appareil, renouvelés chaque mois ; les applis n'envoient pas d'identifiant de joueur. Les retours sont donc sous-estimés, surtout sur mobile. La barre va de 0 à 50 %.">
-				<h3>Rétention <small>indicative</small></h3>
-				<Meter label="J1" rate={app.retention?.d1?.rate} text={pct(app.retention?.d1?.rate)} />
-				<Meter label="J7" rate={app.retention?.d7?.rate} text={pct(app.retention?.d7?.rate)} />
-			</div>
 			<div className="ak-split">
 				<section>
 					<h3>Achats <small>28 j, toutes issues</small></h3>
@@ -636,6 +632,7 @@ export default function AdminStats() {
 			) : null}
 			<KeyFigures data={data} orders={orders} bought={bought} />
 			{data && <ByApp data={data} orders={orders} />}
+			{data && <RetentionTable apps={data.apps} />}
 			{gameDayRows.length > 0 && <GameDaysCard rows={gameDayRows} />}
 			{data && <ConsentCard data={data} />}
 			{(orders || ordersError) && <PlayOrdersCard data={orders} message={ordersError} />}

@@ -13,6 +13,7 @@ import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSI
 import { dbGameDays, umamiGameDays } from './gameDays.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
 import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
+import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, retentionDays } from './retention.mjs';
 import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
 /** admin_stats_cache through a Supabase client. A failed read throws: taken for a missing row, it would let a month's
@@ -47,8 +48,6 @@ export function cacheSlot(key) {
 	return `k-${h.toString(16).padStart(16, '0')}`;
 }
 export const PERIODS = { d1: 1, d7: 7, d28: 28 };
-// Cohorts need a week after them for J7: the retention report reads 5 weeks.
-export const RETENTION_DAYS = 35;
 export const TIMEZONE = 'Europe/Paris';
 const DAY = 86_400_000;
 
@@ -86,22 +85,6 @@ export function readCounts(raw) {
 		sums.set(k, (sums.get(k) ?? 0) + num(row.y ?? row.total ?? row.count));
 	}
 	return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
-}
-
-/** J1 and J7 from Umami's retention rows ({ date, day, visitors, returnVisitors }): the visitors of every cohort
- *  old enough that came back on that day, over those cohorts' visitors. Null when no cohort is old enough. */
-export function readRetention(raw) {
-	const rows = Array.isArray(raw) ? raw : [];
-	const at = (d) => {
-		const cohorts = rows.filter((r) => r && Number(r.day) === d && num(r.visitors) > 0);
-		const visitors = cohorts.reduce((s, r) => s + num(r.visitors), 0);
-		if (!visitors) return null;
-		const back = cohorts.reduce((s, r) => s + Math.min(num(r.returnVisitors), num(r.visitors)), 0);
-		return { rate: back / visitors, visitors, cohorts: cohorts.length };
-	};
-	const d1 = at(1);
-	const d7 = at(7);
-	return d1 || d7 ? { d1, d7 } : null;
 }
 
 /** Each ad's shows, taps and tap rate (null without a show). */
@@ -530,7 +513,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 	};
 	const valuesIn = (errs) => (event, property, filters = {}) => safeIn(errs)(`${event}.${property}${filters.os ? ` (${filters.os})` : ''}`, async () =>
 		readCounts(await u.get(`/websites/${id}/event-data/values?${query({ ...range(28), event, eventName: event, propertyName: property, ...filters })}`)));
-	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, retention, os, startFormat, startSource, onlineVersions, matchModes] = await piece('base', (errs) => {
+	const [d1, d7, d28, prev7, events, hostname, iapItem, iapResult, signProvider, signResult, adShow, adTap, os, startFormat, startSource, onlineVersions, matchModes] = await piece('figures', (errs) => {
 		const safe = safeIn(errs);
 		const values = valuesIn(errs);
 		const periodStats = (what, r) => safe(what, async () => {
@@ -556,15 +539,6 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 			values('sign_in', 'result'),
 			values('house_ad_show', 'ad'),
 			values('house_ad_tap', 'ad'),
-			safe('retention', async () => {
-				const startDate = new Date(end - RETENTION_DAYS * DAY).toISOString();
-				const endDate = now.toISOString();
-				// v3 takes parameters, v2 dateRange; each refuses the other's shape, so try one then the other.
-				const v3 = { websiteId: site.id, type: 'retention', filters: {}, parameters: { startDate, endDate, timezone: TIMEZONE } };
-				const v2 = { websiteId: site.id, dateRange: { startDate, endDate }, timezone: TIMEZONE };
-				return readRetention(await u.post('/reports/retention', v3).catch((e3) =>
-					u.post('/reports/retention', v2).catch((e2) => { throw new Error(`${e3.message} | ${e2.message}`); })));
-			}),
 			safe('os', async () => readCounts(await u.get(`/websites/${id}/metrics?${query({ ...range(28), type: 'os' })}`))),
 			// The ads the app put on screen (AdStats in LudivenTools): a banner counts once per session.
 			values('ad_start', 'format'),
@@ -618,7 +592,6 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		levels,
 		versions,
 		paths,
-		retention,
 		consent,
 		errors,
 		...(reading.length ? { reading } : {}),
@@ -730,6 +703,30 @@ export async function projectFigures(env, fetchFn, now, siteId) {
 	const { u, sites } = await umamiSites(env, fetchFn);
 	const site = sites.find((s) => String(s.id) === siteId);
 	return site ? projectStats(projectApi(u, site.id), site, now) : null;
+}
+
+/** One app's `active` events per day and platform (retention.mjs), for a website the Umami user sees; null for any other
+ *  id. store keeps the days that are over. */
+export async function retentionFigures(env, fetchFn, now, siteId, store, opts) {
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const site = sites.find((s) => String(s.id) === siteId);
+	if (!site) return null;
+	const id = encodeURIComponent(site.id);
+	const metrics = (type, startAt, endAt) => u.get(`/websites/${id}/metrics?${query({ startAt, endAt, type })}`).then(readCounts);
+	return retentionDays({
+		series: projectApi(u, site.id).series,
+		values: umamiValues(u, readCounts, site.id),
+		async platforms(startAt, endAt) {
+			const out = {};
+			for (const { key } of await metrics('os', startAt, endAt)) {
+				const p = osPlatform(key);
+				if (p) out[p] = [...(out[p] ?? []), key];
+			}
+			return out;
+		},
+		hosts: async (startAt, endAt) =>
+			((await metrics('hostname', startAt, endAt).catch(() => null)) ?? await metrics('host', startAt, endAt)).map((h) => h.key),
+	}, site, now, store, opts);
 }
 
 // The periods of the « Versions en usage » card, in days.
@@ -1706,6 +1703,27 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			}
 			if (!data) return json({ error: 'unknown site' }, 404);
 			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
+		if (body?.action === 'retention') {
+			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
+			if (!site) return json({ error: 'bad site' }, 400);
+			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
+			const at = now();
+			const key = `${RETENTION_KEY}${site}`;
+			const hit = await kept(key, RETENTION_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
+			const month = (m) => `${RETENTION_MONTH_KEY}${site}:${m}`;
+			const months = { get: async (m) => (await cache.get(month(m)))?.body ?? null, put: (m, days) => cache.put(month(m), days) };
+			let data;
+			try {
+				data = await retentionFigures(env, fetchFn, at, site, months, { until: Date.now() + Math.max(5_000, Math.min(45_000, wallLeft() - 20_000)) });
+			} catch (e) {
+				return lastGood(key, json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
+			}
+			if (!data) return json({ error: 'unknown site' }, 404);
+			// Days still to read, or one that failed: the next call reads them.
+			if (!data.pending && !data.errors.length) await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
 		if (body?.action === 'versions') {
