@@ -5486,3 +5486,12 @@
 - Ressources : serveur de dev sur le port 4393 ; eslint, `astro check`. Build annoncé ici avant.
 - 00:27 : commité et poussé à la demande de Raphaël (relais du Producer, « tout comme recommandé ») : mes 1 fichier et
   cette section seulement. Statut : terminé. Réservations libérées.
+
+## 2026-12-23 — Pétanque Game : version.json 1.0.38 (session website)
+- Statut : en cours (2026-12-23T10:52+01:00). Demande de l'utilisateur : Producteur, citant Raphaël : 1.0.38 publiée
+  sur les 2 stores, mettre à jour les versions recommandées
+- Réservations actives : `public/jeux/petanque/version.json` (branche pg-version-1038).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 10:53 : Raphaël, tapé dans la session : « Pousse version.json 1.0.38 de Pétanque Game sur main, Android tout de
+  suite, iOS dès que l'App Store l'affiche ». L'App Store l'affiche dans 10 pays à 10:53 : latest_android et latest_ios
+  partent ensemble. min (1.0.26) et online_min (1.0.32) inchangés.. Statut : terminé. Réservations libérées.
