@@ -10,7 +10,7 @@ export interface ReelClip {
 }
 
 export const REEL_CLIPS: ReelClip[] = [
-	{ id: 'throw', base: `${A}/throw` },
+	{ id: 'throw', base: `${A}/reel/throw` },
 	{ id: 'carreau', base: `${A}/reel/carreau` },
 	{ id: 'point', base: `${A}/reel/point` },
 	{ id: 'pitches', base: `${A}/reel/pitches` },
