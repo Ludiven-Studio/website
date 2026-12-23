@@ -1,0 +1,253 @@
+---
+// Pétanque Game's silent clips in the hero of its download page, a title each, one after the other (lib/reel.ts).
+// Without JavaScript: the first clip's first frame and its title.
+import { REEL_CLIPS, REEL_COPY } from '../data/petanqueGameReel';
+import type { LandingLang } from '../data/petanqueApps';
+
+interface Props {
+	lang: LandingLang;
+	/** Says what the first picture shows. */
+	alt: string;
+}
+
+const { lang, alt } = Astro.props;
+const { titles, label, pause } = REEL_COPY[lang];
+const srcset = (base: string) => `${base}-640.webp 640w, ${base}-800.webp 800w`;
+const sizes = '(min-width: 56em) 30rem, 92vw';
+---
+
+<figure class="reel" data-reel aria-label={label}>
+	<div class="stage">
+		{REEL_CLIPS.map((c, i) => (
+			<div class:list={['clip', { 'is-active': i === 0 }]} data-base={c.base}>
+				{i === 0 ? (
+					<img src={`${c.base}-640.webp`} srcset={srcset(c.base)} sizes={sizes} alt={alt} width="800" height="640" fetchpriority="high" decoding="async" />
+				) : (
+					<img data-srcset={srcset(c.base)} sizes={sizes} alt="" width="800" height="640" decoding="async" />
+				)}
+				<video muted playsinline preload="none" width="800" height="640" aria-hidden="true" tabindex="-1"></video>
+			</div>
+		))}
+	</div>
+	<div class="controls" hidden>
+		<span class="dots">
+			{REEL_CLIPS.map((c, i) => (
+				<button type="button" class="dot" aria-label={titles[c.id]} aria-pressed={i === 0 ? 'true' : 'false'}></button>
+			))}
+		</span>
+		<button type="button" class="pause" aria-label={pause} aria-pressed="false">
+			<svg class="i-pause" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+				<rect x="3" y="2" width="3.5" height="12" rx="1" /><rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+			</svg>
+			<svg class="i-play" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+				<path d="M4 2.5v11a1 1 0 0 0 1.5.86l9-5.5a1 1 0 0 0 0-1.72l-9-5.5A1 1 0 0 0 4 2.5Z" />
+			</svg>
+		</button>
+	</div>
+	<figcaption class="titles">
+		{REEL_CLIPS.map((c, i) => <span class:list={['title', { 'is-active': i === 0 }]}>{titles[c.id]}</span>)}
+	</figcaption>
+</figure>
+
+<script>
+	import { startReel } from '../lib/reel';
+	document.querySelectorAll<HTMLElement>('[data-reel]').forEach(startReel);
+</script>
+
+<style>
+	.reel {
+		position: relative;
+		margin: 0;
+		border-radius: 1.25rem;
+		overflow: hidden;
+		isolation: isolate;
+		background: #0b1224;
+		box-shadow:
+			0 0 0 1px rgb(246 196 93 / 0.25),
+			0 24px 40px -24px rgb(0 0 0 / 0.7);
+	}
+
+	.stage {
+		position: relative;
+		aspect-ratio: 5 / 4;
+		cursor: pointer;
+	}
+
+	/* The clip in front fades in over the one it replaces, which stays whole behind it. */
+	.clip {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		opacity: 0;
+		transition: opacity 0s 0.3s;
+	}
+
+	.clip.is-active {
+		z-index: 1;
+		opacity: 1;
+		transition: opacity 0.3s;
+	}
+
+	.clip img,
+	.clip video {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.clip video {
+		opacity: 0;
+	}
+
+	.clip video.is-on {
+		opacity: 1;
+	}
+
+	/* The name at the foot, the dots at the top: between them the picture stays clear, the throw's gesture first.
+	   Every title in the same cell: the tallest one sets the height, so nothing moves from one to the next. */
+	.titles {
+		position: absolute;
+		inset: auto 0 0;
+		z-index: 2;
+		display: grid;
+		align-items: end;
+		padding: 1.5rem 0.9rem 0.6rem;
+		background: linear-gradient(180deg, transparent, rgb(7 11 24 / 0.6) 55%, rgb(7 11 24 / 0.82));
+		pointer-events: none;
+	}
+
+	.title {
+		grid-area: 1 / 1;
+		font-family: var(--font-brand);
+		font-size: clamp(1.0625rem, 4.8vw, 1.375rem);
+		font-weight: 700;
+		line-height: 1.2;
+		color: #fff;
+		text-wrap: balance;
+		opacity: 0;
+		visibility: hidden;
+	}
+
+	.title.is-active {
+		opacity: 1;
+		visibility: visible;
+		transition: opacity 0.3s;
+	}
+
+	.controls {
+		position: absolute;
+		inset: 0 0 auto;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		padding: 0.5rem 0.55rem;
+		pointer-events: none;
+	}
+
+	.controls[hidden] {
+		display: none;
+	}
+
+	/* On their own dark pill: the clips go from lit shop windows to a sunset. */
+	.dots {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.55rem 0.75rem;
+		border-radius: 999px;
+		background: rgb(7 11 24 / 0.55);
+	}
+
+	.controls button {
+		pointer-events: auto;
+	}
+
+	.dot {
+		position: relative;
+		width: 0.6rem;
+		height: 0.6rem;
+		padding: 0;
+		border: 0;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.7);
+		cursor: pointer;
+		transition:
+			width 0.3s ease,
+			background-color 0.3s ease;
+	}
+
+	.dot[aria-pressed='true'] {
+		width: 1.6rem;
+		background: #f6c45d;
+	}
+
+	/* The dot stays small; a transparent ring makes its tap area 44 px tall. */
+	.dot::after {
+		content: '';
+		position: absolute;
+		inset: -1.1rem -0.28rem;
+	}
+
+	.pause {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		margin-left: auto;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: rgb(7 11 24 / 0.55);
+		color: #fff;
+		cursor: pointer;
+	}
+
+	.pause::after {
+		content: '';
+		position: absolute;
+		inset: -0.25rem;
+	}
+
+	.pause[hidden] {
+		display: none;
+	}
+
+	.pause svg {
+		fill: currentColor;
+	}
+
+	.pause .i-play,
+	.pause[aria-pressed='true'] .i-pause {
+		display: none;
+	}
+
+	.pause[aria-pressed='true'] .i-play {
+		display: block;
+	}
+
+	.dot:focus-visible,
+	.pause:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: 3px;
+	}
+
+	/* On a phone the store button sits right under the clips: on a short screen they give up height, not the button. */
+	@media (max-width: 55.99em) {
+		.stage {
+			aspect-ratio: auto;
+			height: clamp(9.5rem, min(100svh - var(--reel-room, 25.75rem), 74vw), 26rem);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.clip,
+		.clip.is-active,
+		.title.is-active,
+		.dot {
+			transition: none;
+		}
+	}
+</style>
