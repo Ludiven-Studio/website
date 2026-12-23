@@ -5495,3 +5495,11 @@
 - 10:53 : Raphaël, tapé dans la session : « Pousse version.json 1.0.38 de Pétanque Game sur main, Android tout de
   suite, iOS dès que l'App Store l'affiche ». L'App Store l'affiche dans 10 pays à 10:53 : latest_android et latest_ios
   partent ensemble. min (1.0.26) et online_min (1.0.32) inchangés.. Statut : terminé. Réservations libérées.
+
+## 2026-12-23 — Pétanque Game : version.json 1.0.39 Android (session website)
+- Statut : en cours (2026-12-23T20:50+01:00). Demande de l'utilisateur : « Passe latest_android à 1.0.39 pour Pétanque
+  Game et pousse version.json sur main. L'iPhone reste à 1.0.38. »
+- Réservations actives : `public/jeux/petanque/version.json` (branche pg-version-1039).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 20:50 : Google Play affiche 1.0.39 dans 5 pays à 20:50. Commité et poussé à la demande de Raphaël : latest_android
+  seul ; latest_ios (1.0.38), min et online_min inchangés. Statut : terminé. Réservations libérées.
