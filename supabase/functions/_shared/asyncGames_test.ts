@@ -20,8 +20,28 @@ Deno.test('a match to 13 won past it is taken: 12 and three boules make 15', () 
 	assert(won, 'no longer « bad move »');
 	assertEquals(mayScore(13, [12, 3], 0, won), null);
 	assertEquals(mayScore(13, [12, 3], 1, won), null, 'its last boule thrown by the other side');
-	assertEquals(call([19, 0]), null, 'more than any end can give');
+	assertEquals(call([16, 0]), null, 'more than any end can give');
 	assertEquals(mayScore(13, [12, 3], 0, call([14, 3], false)!), 'bad score', 'past 13 and not over');
+});
+
+Deno.test('a score no end can give is refused, with the higher ceiling as before it', () => {
+	const call = (score: number[], over = false, winner?: number) => parseMove({ n: 40, next: 0, move: {}, ruling: {}, score, over, winner })!;
+	assertEquals(mayScore(13, [0, 0], 0, call([13, 0], true, 0)), 'bad score', 'a whole match in one end');
+	assertEquals(mayScore(13, [0, 0], 0, call([4, 0])), 'bad score', 'four points with three boules');
+	assertEquals(mayScore(7, [6, 3], 0, call([10, 3], true, 0)), 'bad score');
+	assertEquals(mayScore(7, [6, 3], 0, call([9, 3], true, 0)), null, '6 and three boules');
+	assertEquals(mayScore(13, [5, 5], 0, call([6, 6])), 'bad score', 'both sides score');
+	assertEquals(mayScore(13, [12, 3], 0, call([14, 3], true, 1)), 'bad score', 'won by the side without the points');
+	assertEquals(mayScore(13, [12, 12], 0, call([12, 14], true, 1)), null);
+});
+
+Deno.test('an empty ruling, and one without a state, are given back as they came', () => {
+	for (const ruling of [null, {}, { Bodies: [] }, { Bodies: [], Match: null }, { Bodies: [], Match: [] }]) {
+		assertEquals(oneForNone({ n: 0, ruling }), { n: 0, ruling });
+	}
+	const kept = { n: 0, ruling: { Bodies: [], Match: [1] } };
+	assertEquals(oneForNone(kept).ruling, { Bodies: [0], Match: [1] });
+	assertEquals(kept.ruling.Bodies, [], 'the row read from the table is not touched');
 });
 
 Deno.test('a jack missed and thrown again keeps its ruling readable by the versions up to 1.0.39', () => {
@@ -113,7 +133,7 @@ Deno.test('a move call is checked before anything is written', () => {
 	const ok = { n: 3, next: 1, score: [2, 5], move: { Vx: 1 }, ruling: { N: 3 } };
 	assertEquals(parseMove(ok)?.n, 3);
 	assertEquals(parseMove({ ...ok, next: 2 }), null);
-	assertEquals(parseMove({ ...ok, score: [19, 0] }), null);
+	assertEquals(parseMove({ ...ok, score: [16, 0] }), null);
 	assertEquals(parseMove({ ...ok, over: true }), null, 'an end names its winner');
 	assertEquals(parseMove({ ...ok, over: true, winner: 0 })?.winner, 0);
 	assertEquals(parseMove({ ...ok, move: 'x'.repeat(10) }), null);

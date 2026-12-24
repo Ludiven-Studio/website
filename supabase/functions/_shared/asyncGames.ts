@@ -76,9 +76,11 @@ export interface MoveCall {
 	winner: 0 | 1 | null;
 }
 
-/** The most a side can stand at: 12, then an end of six (24/12: 13 refused for ever the last boule of a match to 13 won 14 or
+/** The most one end can give: three boules each, a game over days being played one against one. */
+const END_MAX = 3;
+/** The most a side can stand at: 12, then such an end (24/12: 13 refused for ever the last boule of a match to 13 won 14 or
  *  15, four in ten). */
-const MAX_SCORE = 18;
+const MAX_SCORE = 12 + END_MAX;
 
 /** A move's call checked: its number, the side playing next, the score, the end. Null when it is not one. */
 export function parseMove(b: Record<string, unknown>): MoveCall | null {
@@ -121,12 +123,15 @@ export function isReplay(kept: { side: number; move: unknown } | null, side: 0 |
 	return !!kept && kept.side === side && JSON.stringify(canon(kept.move)) === JSON.stringify(canon(move));
 }
 
-/** Whether a move's score and end hold together: no score goes down, a game ends when a side reaches its points, and a
- * side may declare itself the winner only with those points (the other side may win by this side's timeouts). */
+/** Whether a move's score and end hold together: no score goes down, one side at most scores, no more than an end gives, a
+ * game ends when a side reaches its points, that side winning it, and a side may declare itself the winner only with those
+ * points (the other side may win by this side's timeouts). */
 export function mayScore(points: number, before: [number, number], side: 0 | 1, call: MoveCall): string | null {
-	if (call.score[0] < before[0] || call.score[1] < before[1]) return 'bad score';
+	const won = [call.score[0] - before[0], call.score[1] - before[1]];
+	if (won[0] < 0 || won[1] < 0 || won[0] > END_MAX || won[1] > END_MAX || (won[0] > 0 && won[1] > 0)) return 'bad score';
 	const reached = call.score[0] >= points || call.score[1] >= points;
 	if (reached && !call.over) return 'bad score';
+	if (reached && call.score[call.winner as 0 | 1] < points) return 'bad score';
 	if (call.over && call.winner === side && call.score[side] < points) return 'bad score';
 	return null;
 }
