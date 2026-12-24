@@ -1,63 +1,71 @@
 {
-	"readAt": "2026-12-15",
+	"readAt": "2026-12-24",
 	"ratings": {
 		"play": {
-			"average": 4.5,
-			"count": 153
+			"average": 4.3,
+			"count": 252
 		},
 		"appstore": {
-			"average": 4.6,
-			"count": 57
+			"average": 4.5,
+			"count": 93
 		}
 	},
 	"reviews": [
 		{
 			"store": "play",
 			"lang": "fr",
-			"date": "2026-12-14",
+			"date": "2026-12-23",
+			"name": "D.",
+			"title": "",
+			"text": "Représentant assez bien mon niveau a faire que des carreaux j'apprécient le jeu"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-20",
+			"name": "L.",
+			"title": "",
+			"text": "depuis la mise à jour d'hier soir très bien bon rétablissement des lancé on peut mettre des effets le cercles avec le calme et la sérénité est top jeu vraiment bien à recommander vraiment jeu vraiment réaliste avec de vrai …"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-20",
+			"name": "W.",
+			"title": "",
+			"text": "super jeux pour ce qui aime la pétanque je recommande"
+		},
+		{
+			"store": "appstore",
+			"lang": "it",
+			"date": "2026-12-20",
+			"name": "A.",
+			"title": "Bello",
+			"text": "Finalmente un gioco di petanque completo"
+		},
+		{
+			"store": "appstore",
+			"lang": "fr",
+			"date": "2026-12-19",
+			"name": "J.",
+			"title": "Addictif!",
+			"text": "Excellent jeu! Novateur et de qualité, ce jeu promet et devrait devenir un incontournable auprès des passionnés de pétanque!"
+		},
+		{
+			"store": "play",
+			"lang": "fr",
+			"date": "2026-12-17",
 			"name": "C.",
 			"title": "",
-			"text": "Bon jeu."
+			"text": "meilleur jeu de petanque pour moi qui suis petanqueur"
 		},
 		{
-			"store": "play",
-			"lang": "fr",
-			"date": "2026-12-13",
-			"name": "M.",
-			"title": "",
-			"text": "j'aime bien"
-		},
-		{
-			"store": "play",
-			"lang": "fr",
-			"date": "2026-12-12",
-			"name": "S.",
-			"title": "",
-			"text": "super jeux"
-		},
-		{
-			"store": "play",
-			"lang": "fr",
-			"date": "2026-12-11",
-			"name": "S.",
-			"title": "",
-			"text": "super jeux"
-		},
-		{
-			"store": "play",
-			"lang": "fr",
-			"date": "2026-12-11",
-			"name": "M.",
-			"title": "",
-			"text": "manque un peu de réalisme sur le tir qui pour le moment n'est proposé qu'en faisant une plombée (pas d'autre courbe comme le tir rasant). …"
-		},
-		{
-			"store": "play",
-			"lang": "fr",
-			"date": "2026-12-09",
-			"name": "G.",
-			"title": "",
-			"text": "👍"
+			"store": "appstore",
+			"lang": "es",
+			"date": "2026-12-17",
+			"name": "H.",
+			"title": "Top",
+			"text": "Muy buen juego si entiendes un poquito de petanca, faltan pulir algunos detalles pero muy top"
 		},
 		{
 			"store": "appstore",
@@ -74,14 +82,6 @@
 			"name": "P.",
 			"title": "",
 			"text": "très sympa comme jeux"
-		},
-		{
-			"store": "appstore",
-			"lang": "fr",
-			"date": "2026-12-04",
-			"name": "G.",
-			"title": "BOULES",
-			"text": "Bonjour super jeu !!! Est ce qu’il serait possible d’ajouter les marques des boules ? Comme OBUT BOULENCIEL MS PÉTANQUE TORO etc ? Merci d’avance"
 		},
 		{
 			"store": "appstore",
@@ -114,14 +114,6 @@
 			"name": "D.",
 			"title": "",
 			"text": "Génial ! Je recommande ce jeu pour les pro"
-		},
-		{
-			"store": "appstore",
-			"lang": "es",
-			"date": "2026-11-19",
-			"name": "L.",
-			"title": "Bueno",
-			"text": "Para iPhone cuando actualizan ???"
 		}
 	]
 }

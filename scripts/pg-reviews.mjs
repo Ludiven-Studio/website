@@ -14,7 +14,11 @@ const OUT = new URL('../src/data/petanqueGameReviews.json', import.meta.url);
 /** App Store countries read, and the page language each one's reviews count for. */
 const APPLE_COUNTRIES = { fr: 'fr', be: 'fr', ch: 'fr', lu: 'fr', ca: 'fr', us: 'en', gb: 'en', ie: 'en', au: 'en', es: 'es', de: 'de', at: 'de', it: 'it' };
 const PLAY_LANGS = { fr: 'FR', en: 'US', es: 'ES', de: 'DE', it: 'IT' };
-const EXCERPT = 160;
+const EXCERPT = 230;
+/** Shorter than this, title and text together, a review tells the reader nothing (« Bon jeu. »). */
+const MIN_TEXT = 18;
+/** Read and left out: an excerpt would hide the review's reproach, or it speaks of an older version or asks for something. */
+const LEFT_OUT = new Set(['play 2026-12-21 A.', 'play 2026-12-11 M.', 'appstore 2026-12-04 G.', 'appstore 2026-11-19 L.']);
 
 const get = async (url, init) => {
 	const res = await fetch(url, { ...init, headers: { 'User-Agent': UA, ...(init?.headers ?? {}) } });
@@ -110,7 +114,8 @@ if (process.argv.includes('--ratings-only')) {
 	process.exit(0);
 }
 const reviews = [...p.reviews, ...a.reviews]
-	.filter((r) => r.stars === 5 && r.text.trim())
+	.filter((r) => r.stars === 5 && r.text.trim() && `${r.title} ${r.text}`.trim().length >= MIN_TEXT)
+	.filter((r) => !LEFT_OUT.has(`${r.store} ${r.date} ${shortName(r.name)}`))
 	.sort((x, y) => y.date.localeCompare(x.date))
 	.map((r) => ({ store: r.store, lang: r.lang, date: r.date, name: shortName(r.name), title: r.title, text: excerpt(r.text) }));
 const out = {
