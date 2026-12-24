@@ -76,12 +76,16 @@ export interface MoveCall {
 	winner: 0 | 1 | null;
 }
 
+/** The most a side can stand at: 12, then an end of six (24/12: 13 refused for ever the last boule of a match to 13 won 14 or
+ *  15, four in ten). */
+const MAX_SCORE = 18;
+
 /** A move's call checked: its number, the side playing next, the score, the end. Null when it is not one. */
 export function parseMove(b: Record<string, unknown>): MoveCall | null {
 	const n = b.n, next = b.next, score = b.score, over = b.over === true, winner = b.winner;
 	if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 10_000) return null;
 	if (next !== 0 && next !== 1) return null;
-	if (!Array.isArray(score) || score.length !== 2 || !score.every((s) => Number.isInteger(s) && s >= 0 && s <= 13)) return null;
+	if (!Array.isArray(score) || score.length !== 2 || !score.every((s) => Number.isInteger(s) && s >= 0 && s <= MAX_SCORE)) return null;
 	if (over && winner !== 0 && winner !== 1) return null;
 	if (!jsonOk(b.move)) return null;
 	if (b.ruling !== undefined && b.ruling !== null && !jsonOk(b.ruling)) return null;

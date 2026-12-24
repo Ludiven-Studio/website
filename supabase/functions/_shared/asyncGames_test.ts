@@ -14,6 +14,16 @@ Deno.test('a game over days keeps the host\'s aim level when both phones name on
 	assertEquals(view({ aim: null }, 0).aim, '', 'none: Club\'s on the phone');
 });
 
+Deno.test('a match to 13 won past it is taken: 12 and three boules make 15', () => {
+	const call = (score: number[], over = true) => parseMove({ n: 40, next: 0, move: {}, ruling: {}, score, over, winner: over ? 0 : undefined });
+	const won = call([15, 3]);
+	assert(won, 'no longer « bad move »');
+	assertEquals(mayScore(13, [12, 3], 0, won), null);
+	assertEquals(mayScore(13, [12, 3], 1, won), null, 'its last boule thrown by the other side');
+	assertEquals(call([19, 0]), null, 'more than any end can give');
+	assertEquals(mayScore(13, [12, 3], 0, call([14, 3], false)!), 'bad score', 'past 13 and not over');
+});
+
 Deno.test('a jack missed and thrown again keeps its ruling readable by the versions up to 1.0.39', () => {
 	const match = Array(25).fill(0);
 	const missed = { n: 0, side: 0, move: { Jack: true }, ruling: { N: 0, Bodies: [], Rng: 12, Match: match } };
