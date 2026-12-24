@@ -5525,3 +5525,67 @@
   l'App Store 1.0.38. Pour éteindre : trial_th à « off ».
 - 14:56 : commité et poussé sur main à la demande de Raphaël : les 2 fichiers de pg-thai-1040 et cette section. Statut
   : terminé. Réservations libérées.
+
+## 2026-12-23 — Pétanque Game : plusieurs vidéos à la suite sur la page de téléchargement (maquette) (session website)
+- Statut : en cours (2026-12-23T23:31+01:00). Demande de l'utilisateur : Producteur, citant Raphaël (« oui nickel ») :
+  cinq clips muets à la suite avec un titre chacun, points pour changer, bouton du store toujours visible, maquette
+  d'abord, sans push
+- Réservations actives : `src/components/PetanqueLanding.astro` et un composant de vidéos (branche pg-reel, worktree
+  pg-reel).
+- Ressources : serveur de dev sur le port 4486 ; eslint, `astro check`. Build annoncé ici avant.
+- 23:40 : Maquette construite sur la branche pg-reel ; build complet dans ce worktree seulement (son propre dist/), le
+  dossier partagé n'est pas touché.
+- 00:15 : Maquette faite et vérifiée (contrôle check-game-reel.mjs, build complet), commitée en local sur pg-reel.
+  Planche : shots/pg-reel/maquette-videos.png. Les quatre clips provisoires ne sont pas commités : rien à pousser avant
+  les clips du jeu et l'accord de Raphaël.
+- 00:19 : Producteur : les cinq clips seront neufs (la visée a changé en 1.0.38). À la réception : clips et images dans
+  public/assets/petanque-game/reel/, retirer les anciens throw.*, relire shotAlt. En attente des clips et de l'accord
+  de Raphaël.
+- 00:22 : Maquette approuvée par Raphaël dans le Producteur (« oui bien pour la maquette ») : disposition, barre du
+  bouton et titres arrêtés. Reste : les cinq clips, une planche avec eux, puis son mot pour le push ; relire main et
+  version.json juste avant.
+- 00:53 : Les cinq clips du jeu reçus et encodés ; build dans le worktree pg-reel seulement.
+- 01:04 : Page vérifiée avec les vrais clips, planche shots/pg-reel/planche-vrais-clips.png. throw, pitches et online
+  commités ; carreau et point attendent la correction du bouchon par PG, puis le mot de Raphaël pour le push.
+- 01:19 : Clips carreau et point corrigés par PG, encodés ; dernier build dans le worktree pg-reel.
+- 01:32 : Les cinq clips sont commités (pg-reel, 3de6028d), vérifications faites, planche
+  shots/pg-reel/planche-finale.png. Prêt à pousser sur le mot de Raphaël ; relire main juste avant.
+- 17:40 : relevé les étoiles et les avis des stores à la demande de Raphaël (24/12) : 10 avis français gardés, note de
+  sélection en 5 langues ; commité et poussé sur sa phrase « Pousse la page de téléchargement de Pétanque Game avec les
+  cinq vidéos (branche pg-reel) sur main. » Reste : regarder les vidéos sur un vrai iPhone ; retirer les anciens
+  throw.* à un prochain push. Statut : terminé. Réservations libérées.
+
+## 2026-12-22 — Site : Vite 6.4.6 et 7.3.8 (CVE-2026-140097) (session website)
+- Statut : en cours (2026-12-22T18:52+01:00). Demande de l'utilisateur : Producteur : alerte GitHub critique sur Vite,
+  monter les deux copies aux versions corrigées sur une branche, sans pousser le site
+- Réservations actives : `package-lock.json` (branche vite-cve, worktree vite-cve).
+- Ressources : serveur de dev sur le port 4484 ; eslint, `astro check`. Build annoncé ici avant.
+- 18:54 : Tests puis build complet dans le worktree vite-cve seulement (son propre dist/), le dossier partagé n'est pas
+  touché.
+- 19:02 : Commité en local sur vite-cve, tests, lint, build complet et essai de cinq pages OK. Pas poussé : le
+  Producteur demande à Raphaël. Après la mise à jour de main, chaque dossier garde l'ancien Vite jusqu'à son npm ci.
+- 19:09 : cross-spawn 7.1.1 ajouté sur vite-cve dans son propre commit, mêmes vérifications OK. Rien de poussé.
+- 17:40 : commité et poussé avec la ligne AVIF de CLAUDE.md, sur la phrase de Raphaël « Pousse les corrections de
+  sécurité sur le site, et ajoute la ligne sur les images AVIF dans CLAUDE.md. » Chaque dossier : fusionner main puis
+  npm ci. Statut : terminé. Réservations libérées.
+
+## 2026-12-22 — Admin : rétention par l'événement active (session website)
+- Statut : en cours (2026-12-22T13:15+01:00). Demande de l'utilisateur : « oui cool pour la maquette » : les cartes de
+  rétention sur la page de chaque projet, un tableau par appli à la place des jauges J1/J7
+- Réservations actives : `supabase/functions/_shared/{retention,statsAdmin}.{mjs,d.mts}`,
+  `src/lib/{retention,statsAdmin}*.ts`, `src/components/admin/{AdminRetention,AdminProject,AdminStats}.tsx`,
+  `src/components/admin/admin.css`, `scripts/snap-admin.mjs` (worktree admin-retention, branche admin-retention).
+- Ressources : serveur de dev sur le port 4482 ; eslint, `astro check`. Build annoncé ici avant.
+- 13:29 : Action « retention » de stats-admin (jours finis gardés), calculs et cartes sur la page de chaque projet,
+  tableau sur Statistiques à la place des jauges J1/J7 ; tests, eslint et astro check OK ; captures sur données d'essai
+  (clair, sombre, téléphone, premiers jours). Lancement du build complet dans le worktree admin-retention (écrit son
+  dist/, .astro/, public/vendor/)…
+- 13:32 : Build complet OK (281 pages, précache 478 entrées, liens OK), 953 tests OK ; commité sur la branche locale
+  admin-retention, non poussé. En attente de la parole de Raphaël : déploiement de stats-admin, puis push de main
+- 17:33 : Raphaël, tapé (17:30) : pousse pg-reel, les corrections de sécurité avec la ligne AVIF de CLAUDE.md, déploie
+  stats-admin et pousse la rétention, mets à jour les notes et les avis des stores. Les trois branches sont empilées
+  dans le worktree admin-retention ; npm ci, tests et build complet dans ce worktree seulement (son propre dist/).
+- 17:40 : stats-admin v55 déployé depuis 4c8162b9 (verify_jwt gardé, OPTIONS 204, POST sans jeton 401, code servi égal
+  au commit), puis poussé, sur la phrase de Raphaël « Déploie stats-admin en production et pousse la page de rétention.
+  » Sur la pile des trois branches : 2601 tests, lint, build 281 pages, cinq contrôles de page OK. Reste : vérifier les
+  vrais chiffres sur la page projet, connecté. Statut : terminé. Réservations libérées.
