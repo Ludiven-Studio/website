@@ -6,6 +6,8 @@
   "online_min_ios": "1.0.32",
   "presence": "lobby",
   "matchmaking": "server",
+  "trial_th": "on",
+  "trial_th_sha256": "93734a8b9da33264d2da0c4a4c51450816199ac989fa615368dab18975bb9d93",
   "async": "on",
   "async_url": "https://stats.ludiven-studio.fr/fn/async-game",
   "store_android": "https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame",
