@@ -50,3 +50,8 @@ coller sans réflexion ».
 Avant chaque lot porté d'une appli Unity vers un mini-jeu (`src/games/<jeu>/`), dire en deux lignes ce qu'il
 apporte à un joueur du mini-jeu web, et ce qu'il coûte : temps, poids de la page, chargement sur téléphone. S'il
 apporte peu, proposer de ne pas le faire. Ne rien reprendre seulement parce que l'appli l'a.
+
+## Images AVIF
+
+Until the site is on Astro 7.2.8 or later, never add an AVIF image from an outside source to the repo
+(GHSA-26w7-cxv4-gfx2).
