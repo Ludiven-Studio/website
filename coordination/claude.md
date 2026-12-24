@@ -5513,3 +5513,15 @@
   build complet OK dans le worktree seulement (astro check 0 erreur, 281 pages, liens OK)
 - 08:28 : commité et poussé à la demande de Raphaël : mes 5 pages et cette section seulement. Statut : terminé.
   Réservations libérées.
+
+## 2026-12-24 — Pétanque Game : le thaï à l'essai allumé pour la 1.0.40 (session website)
+- Statut : en cours (2026-12-24T14:56+01:00). Demande de l'utilisateur : Raphaël, tapé dans la session : « Pousse sur
+  main la branche pg-thai-1040, pour allumer le thaï à l'essai dans Pétanque Game 1.0.40. »
+- Réservations actives : `public/jeux/petanque/version.json`, `public/jeux/petanque/lang/th.json` (branche
+  pg-thai-1040).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 14:56 : Vérifié avant le push : empreinte du paquet OK, 1 594 textes égaux au thaï du build v1.0.40, la 1.0.38 et la
+  1.0.39 ne lisent pas trial_th. Au push, la 1.0.40 n'est qu'en piste interne et sur TestFlight ; Play montre 1.0.39,
+  l'App Store 1.0.38. Pour éteindre : trial_th à « off ».
+- 14:56 : commité et poussé sur main à la demande de Raphaël : les 2 fichiers de pg-thai-1040 et cette section. Statut
+  : terminé. Réservations libérées.
