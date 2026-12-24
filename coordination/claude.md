@@ -5503,3 +5503,13 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 20:50 : Google Play affiche 1.0.39 dans 5 pays à 20:50. Commité et poussé à la demande de Raphaël : latest_android
   seul ; latest_ios (1.0.38), min et online_min inchangés. Statut : terminé. Réservations libérées.
+
+## 2026-12-24 — Dragon Gems : politique de confidentialité 1.5.5 (session DragonsGemsSwipe)
+- Statut : en cours (2026-12-24T08:28+01:00). Demande de l'utilisateur : « Pousse la page de confidentialité de Dragon
+  Gems 1.5.5 sur le site. », tapé par Raphaël dans la session DragonsGemsSwipe
+- Réservations actives : `src/pages/{,en/,es/,de/,it/}dragons-gems/confidentialite.astro` (worktree dg-privacy-154).
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 08:28 : 5 pages : date du 24 décembre, marque courte par pack de pièces acheté (§3 et tableau du §5) ; eslint OK,
+  build complet OK dans le worktree seulement (astro check 0 erreur, 281 pages, liens OK)
+- 08:28 : commité et poussé à la demande de Raphaël : mes 5 pages et cette section seulement. Statut : terminé.
+  Réservations libérées.
