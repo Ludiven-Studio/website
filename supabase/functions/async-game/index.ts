@@ -39,6 +39,7 @@ import {
 	mayScore,
 	newCode,
 	nextDeadline,
+	oneForNone,
 	parseKit,
 	parseMove,
 	parseGround,
@@ -245,7 +246,7 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 			// (Codex's review, 11/12).
 			const moves = must(await db.from('async_moves').select('n, side, move, ruling').eq('game', g.id as string).gte('n', k)
 				.lt('n', Number(g.moves)).order('n', { ascending: true }), 'moves');
-			return json({ game: view(g, side), state: states[0] ?? null, moves });
+			return json({ game: view(g, side), state: states[0] ?? null, moves: (moves as { ruling?: unknown }[]).map(oneForNone) });
 		}
 		case 'move': {
 			const g = await move(player, b);

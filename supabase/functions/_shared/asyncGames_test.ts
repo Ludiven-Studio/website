@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027, aimAt, aimSaid, resignScore } from './asyncGames.ts';
+import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, oneForNone, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027, aimAt, aimSaid, resignScore } from './asyncGames.ts';
 
 Deno.test('a game over days keeps the host\'s aim level when both phones name one, else none (Club\'s)', () => {
 	assertEquals(aimSaid({ aim: 'regional' }), 'regional');
@@ -12,6 +12,17 @@ Deno.test('a game over days keeps the host\'s aim level when both phones name on
 	assertEquals(aimAt(undefined, 'club'), null, 'a game opened before the column');
 	assertEquals(view({ aim: 'national' }, 1).aim, 'national');
 	assertEquals(view({ aim: null }, 0).aim, '', 'none: Club\'s on the phone');
+});
+
+Deno.test('a jack missed and thrown again keeps its ruling readable by the versions up to 1.0.39', () => {
+	const match = Array(25).fill(0);
+	const missed = { n: 0, side: 0, move: { Jack: true }, ruling: { N: 0, Bodies: [], Rng: 12, Match: match } };
+	assertEquals(oneForNone(missed), { ...missed, ruling: { N: 0, Bodies: [0], Rng: 12, Match: match } });
+	const thrown = { n: 1, side: 1, move: {}, ruling: { N: 1, Bodies: [2, 8, 0, 1], Rng: 15, Match: match } };
+	assertEquals(oneForNone(thrown), thrown, 'a pitch with its bodies stays as it is');
+	const placed = { n: 2, side: 0, move: { Kind: 1 }, ruling: { N: 0, Bodies: [], Rng: 0, Match: [] } };
+	assertEquals(oneForNone(placed), placed, 'a jack placed by hand has no ruling');
+	assertEquals(oneForNone({ n: 3, ruling: null }), { n: 3, ruling: null });
 });
 
 Deno.test('a resigned game gives the winner the game\'s points, the side that resigned keeps its own', () => {

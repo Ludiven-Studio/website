@@ -189,6 +189,15 @@ export function resignScore(g: Record<string, unknown>, resigning: 0 | 1): { sco
 	return resigning === 0 ? { score0: own, score1: target } : { score0: target, score1: own };
 }
 
+/** A move as `get` gives it. The first jack missed under the 2027 rules is thrown again by the other side: its ruling holds no
+ *  body, and Pétanque Game's versions 1.0.29 to 1.0.39 drop such a ruling, so the player to throw waits for ever and loses on
+ *  time (24/12). One number in place of none: every version takes the ruling, and no version lays a body from it. */
+export function oneForNone<T extends { ruling?: unknown }>(row: T): T {
+	const r = row.ruling as { Bodies?: unknown; Match?: unknown } | null | undefined;
+	if (!r || !Array.isArray(r.Bodies) || r.Bodies.length > 0 || !Array.isArray(r.Match) || r.Match.length === 0) return row;
+	return { ...row, ruling: { ...r, Bodies: [0] } };
+}
+
 export function view(g: Record<string, unknown>, me: 0 | 1) {
 	const them = me === 0 ? g.guest_kit : g.host_kit;
 	return {
