@@ -113,7 +113,7 @@ Deno.test('a move call is checked before anything is written', () => {
 	const ok = { n: 3, next: 1, score: [2, 5], move: { Vx: 1 }, ruling: { N: 3 } };
 	assertEquals(parseMove(ok)?.n, 3);
 	assertEquals(parseMove({ ...ok, next: 2 }), null);
-	assertEquals(parseMove({ ...ok, score: [14, 0] }), null);
+	assertEquals(parseMove({ ...ok, score: [19, 0] }), null);
 	assertEquals(parseMove({ ...ok, over: true }), null, 'an end names its winner');
 	assertEquals(parseMove({ ...ok, over: true, winner: 0 })?.winner, 0);
 	assertEquals(parseMove({ ...ok, move: 'x'.repeat(10) }), null);
