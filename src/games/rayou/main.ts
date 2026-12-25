@@ -1353,7 +1353,11 @@ export function start(): void {
 	};
 	if (saved && saved.nut + saved.owl > 0) $('continue').hidden = false;
 	$('continue').addEventListener('click', () => begin(false));
-	$('play').addEventListener('click', () => begin(true));
+	// « Nouvelle partie » sits next to « Continuer »: one tap beside it must not erase the adventure.
+	$('play').addEventListener('click', () => {
+		if (!$('continue').hidden && !confirm('Effacer la partie et recommencer depuis le début ?')) return;
+		begin(true);
+	});
 	window.addEventListener('pagehide', () => playing && persist());
 	document.addEventListener('visibilitychange', () => {
 		audio.suspend(document.hidden);
