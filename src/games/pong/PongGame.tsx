@@ -954,7 +954,7 @@ const CSS = `
 .pg-sub { margin: 0; color: var(--gray-300); font-size: var(--text-sm); }
 .pg-modes { display: flex; gap: 0.4rem; }
 .pg-mode { flex: 1; padding: 0.45rem 0.5rem; border-radius: 10px; border: 1px solid var(--gray-700, #3a4150); background: transparent; color: var(--gray-0, #fff); font-weight: 600; font-size: var(--text-sm); cursor: pointer; }
-.pg-mode.active { border-color: transparent; background: var(--accent-regular, #7611a6); }
+.pg-mode.active { border-color: transparent; background: var(--accent-regular, #7611a6); color: var(--accent-text-over, #fff); }
 .pg-name { padding: 0.6rem 0.8rem; border-radius: 10px; border: 1px solid var(--gray-700, #3a4150); background: var(--gray-900, #14171f); color: var(--gray-0, #fff); font-size: 1rem; text-align: center; }
 .pg-code { text-transform: uppercase; letter-spacing: 0.15em; }
 .pg-coderow { display: flex; gap: 0.5rem; }
@@ -964,7 +964,7 @@ const CSS = `
 .pg-btn { padding: 0.6rem 0.9rem; border-radius: 10px; border: 1px solid var(--gray-700, #3a4150); background: transparent; color: var(--gray-0, #fff); font-weight: 600; cursor: pointer; }
 .pg-btn:hover:not(:disabled) { border-color: var(--accent-regular, #b07cff); }
 .pg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.pg-primary { background: var(--accent-regular, #7611a6); border-color: transparent; }
+.pg-primary { background: var(--accent-regular, #7611a6); border-color: transparent; color: var(--accent-text-over, #fff); }
 .pg-small { padding: 0.45rem 0.7rem; font-size: var(--text-sm); }
 .pg-bigcode { font-family: var(--font-brand); font-size: 2rem; font-weight: 800; letter-spacing: 0.3em; color: var(--accent-regular, #b07cff); background: none; border: none; cursor: pointer; padding: 0.1rem 0.3rem; }
 .pg-bigcode:hover { filter: brightness(1.15); }

@@ -73,7 +73,7 @@ const CSS = `
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
 .gu-btn:hover { background: var(--gray-800); color: var(--gray-0); }
-.gu-danger { border-color: var(--accent-regular); color: var(--accent-regular); }
+.gu-danger { border-color: var(--accent-regular); color: var(--link-color); }
 .gu-danger:hover { background: var(--accent-regular); color: var(--accent-text-over); }
 .gu-note {
   display: flex;

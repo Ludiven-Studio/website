@@ -390,7 +390,7 @@ const CSS = `
 .mm-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
 .mm-pill.active { background: var(--mm-accent); color: var(--accent-text-over); border-color: var(--mm-accent); }
 .mm-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.mm-act:hover { background: var(--gray-800); border-color: var(--mm-accent); color: var(--mm-accent); }
+.mm-act:hover { background: var(--gray-800); border-color: var(--mm-accent); color: var(--link-color); }
 .mm-status { display: flex; gap: 0.5rem; align-items: center; font-weight: 700; font-size: 13px; margin-bottom: 0.75rem; }
 .mm-theme { background: var(--mm-accent); color: var(--accent-text-over); border-radius: 999px; padding: 5px 12px; }
 .mm-count, .mm-time { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
@@ -411,7 +411,7 @@ const CSS = `
 .mm-word { font-weight: 700; font-size: 13.5px; letter-spacing: 0.5px; color: var(--gray-0); background: var(--gray-900); border: 1px solid var(--gray-800); border-radius: 999px; padding: 4px 11px; }
 .mm-word.done { color: #fff; text-decoration: none; } /* background/border = per-word colour (inline) */
 .mm-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.25rem; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.mm-won strong { color: var(--mm-accent); font-variant-numeric: tabular-nums; }
+.mm-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 .mm-replay { border: none; background: var(--mm-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .mm-help { max-width: 400px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.1rem; }
 `;

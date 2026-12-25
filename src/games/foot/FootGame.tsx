@@ -861,8 +861,8 @@ const CSS = `
 .fo-codepanel { display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: center; }
 .fo-coderow { display: flex; gap: 8px; width: 100%; }
 .fo-code { text-transform: uppercase; letter-spacing: 3px; font-weight: 800; }
-.fo-bigcode { font-family: var(--font-brand); font-size: 34px; font-weight: 800; letter-spacing: 6px; background: var(--gray-900); border: 2px dashed var(--fo-accent); color: var(--fo-accent); border-radius: 12px; padding: 10px 20px; cursor: pointer; }
-.fo-copyhint { min-height: 16px; margin: 0; color: var(--fo-accent); font-size: 12.5px; }
+.fo-bigcode { font-family: var(--font-brand); font-size: 34px; font-weight: 800; letter-spacing: 6px; background: var(--gray-900); border: 2px dashed var(--fo-accent); color: var(--link-color); border-radius: 12px; padding: 10px 20px; cursor: pointer; }
+.fo-copyhint { min-height: 16px; margin: 0; color: var(--link-color); font-size: 12.5px; }
 .fo-pad { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 2; display: flex; justify-content: space-between; gap: 12px; user-select: none; pointer-events: none; }
 .fo-dpad { display: flex; gap: 12px; }
 .fo-tbtn { pointer-events: auto; border: none; background: rgba(0,0,0,0.34); color: #fff; font: inherit; font-weight: 800; font-size: 22px; border-radius: 14px; padding: 14px 22px; cursor: pointer; touch-action: none; box-shadow: var(--shadow-sm); backdrop-filter: blur(2px); }

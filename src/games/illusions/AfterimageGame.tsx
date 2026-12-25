@@ -298,7 +298,7 @@ const CSS = `
   cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.ilaf-btn:hover { border-color: var(--accent-regular); color: var(--accent-regular); }
+.ilaf-btn:hover { border-color: var(--accent-regular); color: var(--link-color); }
 .ilaf-btn.primary {
   border-color: var(--accent-regular);
   background: var(--accent-regular);

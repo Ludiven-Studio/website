@@ -476,9 +476,9 @@ const CSS = `
 .ms-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .ms-pill.active { background: var(--accent-regular); color: var(--accent-text-over); border-color: var(--accent-regular); }
 .ms-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.ms-act:hover { background: var(--gray-800); border-color: var(--accent-regular); color: var(--accent-regular); }
+.ms-act:hover { background: var(--gray-800); border-color: var(--accent-regular); color: var(--link-color); }
 .ms-hintbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 12.5px; color: var(--gray-300); margin-bottom: 0.6rem; }
-.ms-hintbar strong { color: var(--accent-regular); font-variant-numeric: tabular-nums; }
+.ms-hintbar strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 .ms-hintbtn { border: 1.5px solid var(--gray-700); background: var(--gray-900); color: var(--gray-0); font: inherit; font-weight: 600; font-size: 12.5px; border-radius: 999px; padding: 5px 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .ms-hintbtn:not(:disabled):hover { border-color: var(--ms-present); color: var(--ms-present); }
 .ms-hintbtn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -512,13 +512,13 @@ const CSS = `
 .ms-cell.absent .ms-in { color: var(--gray-400); }
 .ms-msg { min-height: 20px; margin-top: 0.6rem; font-weight: 700; font-size: 13.5px; color: #e0484d; text-align: center; }
 .ms-reveal { margin-top: 0.2rem; font-size: 15px; color: var(--gray-200); }
-.ms-reveal strong { color: var(--accent-regular); letter-spacing: 1px; }
+.ms-reveal strong { color: var(--link-color); letter-spacing: 1px; }
 .ms-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 0.4rem; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.ms-won strong { color: var(--accent-regular); }
+.ms-won strong { color: var(--link-color); }
 .ms-pen { font-size: 12.5px; color: var(--gray-400); }
 .ms-stuck { margin-top: 0.4rem; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13.5px; color: var(--gray-300); }
 .ms-stuck strong { color: var(--ms-present); font-size: 15px; }
-.ms-buy { border: 1.5px solid var(--accent-regular); background: transparent; color: var(--accent-regular); font: inherit; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 9px 18px; cursor: pointer; margin-top: 2px; }
+.ms-buy { border: 1.5px solid var(--accent-regular); background: transparent; color: var(--link-color); font: inherit; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 9px 18px; cursor: pointer; margin-top: 2px; }
 .ms-buy:hover { background: var(--accent-regular); color: var(--accent-text-over); }
 .ms-replay { border: none; background: var(--accent-regular); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; margin-top: 0.4rem; }
 .ms-kb { width: 100%; max-width: 430px; display: flex; flex-direction: column; gap: 6px; margin-top: 0.8rem; }

@@ -594,7 +594,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.su-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--su-accent); color: var(--su-accent); }
+.su-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--su-accent); color: var(--link-color); }
 .su-act:disabled { opacity: 0.5; cursor: default; }
 
 .su-playwrap { width: 100%; position: relative; }
@@ -610,7 +610,7 @@ const CSS = `
   font-weight: 700; font-size: 22px; color: var(--gray-0); font-variant-numeric: tabular-nums;
   box-shadow: var(--shadow-sm);
 }
-.su-term.q { color: var(--su-accent); border-color: var(--su-accent); border-style: dashed; }
+.su-term.q { color: var(--link-color); border-color: var(--su-accent); border-style: dashed; }
 
 .su-options {
   width: 100%;
@@ -661,14 +661,14 @@ const CSS = `
 .su-over { text-align: center; margin-top: 1.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .su-rule { color: var(--gray-300); font-size: 14px; max-width: 40ch; line-height: 1.5; }
 .su-rule strong { color: var(--gray-0); }
-.su-final { font-size: 22px; font-weight: 700; color: var(--su-accent); margin: 0.25rem 0; }
+.su-final { font-size: 22px; font-weight: 700; color: var(--link-color); margin: 0.25rem 0; }
 .su-replay {
   border: none; background: var(--su-accent); color: var(--accent-text-over);
   font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer;
 }
 
 .su-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.5rem; }
-.su-daily-won strong { color: var(--su-accent); font-variant-numeric: tabular-nums; }
+.su-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .su-opt { transition: none; } }
 `;

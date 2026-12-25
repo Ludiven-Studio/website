@@ -2420,7 +2420,7 @@ const CSS = `
   background: var(--gray-900); color: var(--gray-100); border-radius: 999px; padding: 4px 11px;
   font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.ec-chip strong { color: var(--accent-regular); }
+.ec-chip strong { color: var(--link-color); }
 :root.theme-dark .ec-chip:not(.gold):not(.low) strong { color: #d8b4fe; } /* the accent purple is too dark on a dark chip */
 .ec-chip.gold strong { color: #d99a0b; }
 .ec-chip small { color: var(--gray-300); font-weight: 500; }
@@ -2655,7 +2655,7 @@ span.ec-ember { border-radius: 50%; background: radial-gradient(circle, #fff6c8 
 .ec-help summary { list-style: none; cursor: pointer; }
 .ec-help summary::-webkit-details-marker { display: none; }
 .ec-help summary span { display: block; color: var(--gray-100); font-size: 13px; }
-.ec-help summary strong { display: inline-block; margin-top: 4px; color: var(--accent-regular); font-size: 12.5px; }
+.ec-help summary strong { display: inline-block; margin-top: 4px; color: var(--link-color); font-size: 12.5px; }
 .ec-help summary strong::after { content: ' ▾'; }
 .ec-help[open] summary strong::after { content: ' ▴'; }
 :root.theme-dark .ec-help summary strong { color: #d8b4fe; }

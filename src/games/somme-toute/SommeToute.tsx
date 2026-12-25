@@ -794,7 +794,7 @@ const CSS = `
   cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.st-act:hover { background: var(--gray-800); border-color: var(--st-accent); color: var(--st-accent); }
+.st-act:hover { background: var(--gray-800); border-color: var(--st-accent); color: var(--link-color); }
 
 .st-revealed-note {
   display: flex;
@@ -831,7 +831,7 @@ const CSS = `
   font: inherit;
   font-weight: 700;
   font-size: calc(var(--st-cell) * 0.42);
-  color: var(--st-accent);
+  color: var(--link-color);
   cursor: pointer;
   transition: transform 0.08s ease, border-color 0.08s ease, background 0.08s ease;
 }
@@ -976,7 +976,7 @@ const CSS = `
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   margin: 4px 0 0;
-  color: var(--st-accent);
+  color: var(--link-color);
 }
 .st-windiff { color: var(--st-ink-soft); font-size: 13px; margin: 2px 0 14px; }
 .st-replay {
@@ -1009,7 +1009,7 @@ const CSS = `
 .st-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.st-daily-won strong { color: var(--st-accent); font-variant-numeric: tabular-nums; }
+.st-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes st-fade { from { opacity: 0; } to { opacity: 1; } }
 

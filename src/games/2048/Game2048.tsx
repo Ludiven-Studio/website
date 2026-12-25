@@ -615,10 +615,10 @@ const CSS = `
 .g2-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
 .g2-pill.active { background: var(--g2-accent); color: var(--accent-text-over); border-color: var(--g2-accent); }
 .g2-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.g2-act:hover { background: var(--gray-800); border-color: var(--g2-accent); color: var(--g2-accent); }
+.g2-act:hover { background: var(--gray-800); border-color: var(--g2-accent); color: var(--link-color); }
 .g2-status { display: flex; gap: 0.75rem; align-items: center; font-weight: 600; font-size: 14px; margin-bottom: 0.75rem; }
 .g2-score, .g2-best, .g2-clock { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 6px 14px; font-variant-numeric: tabular-nums; }
-.g2-score strong, .g2-best strong { color: var(--g2-accent); margin-left: 4px; }
+.g2-score strong, .g2-best strong { color: var(--link-color); margin-left: 4px; }
 .g2-clock strong { margin-left: 4px; }
 .g2-clock.urgent { background: #5a1e1e; color: #ffd0d0; }
 .g2-clock.urgent strong { color: #ff9a9a; }
@@ -637,7 +637,7 @@ const CSS = `
 .g2-overlay { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; }
 .g2-overlay-card { background: var(--gray-999); border: 2px solid var(--g2-accent); border-radius: 16px; padding: 16px 24px; box-shadow: var(--shadow-lg); color: var(--gray-300); text-align: center; }
 .g2-over { display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 16px; color: var(--gray-0); }
-.g2-over strong { color: var(--g2-accent); font-size: 22px; font-variant-numeric: tabular-nums; }
+.g2-over strong { color: var(--link-color); font-size: 22px; font-variant-numeric: tabular-nums; }
 .g2-startbtn { border: none; background: var(--g2-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 18px; border-radius: 999px; padding: 14px 40px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .g2-replay { border: none; background: var(--g2-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 9px 22px; cursor: pointer; margin-top: 4px; }
 .g2-help { max-width: 400px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.1rem; }

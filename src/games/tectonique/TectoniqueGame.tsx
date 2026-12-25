@@ -1320,7 +1320,7 @@ const CSS = `
 }
 .tk-card h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .tk-mark { font-size: 28px; }
-.tk-big { font-size: 28px; font-weight: 700; margin: 4px 0 0; color: var(--tk-accent); font-variant-numeric: tabular-nums; }
+.tk-big { font-size: 28px; font-weight: 700; margin: 4px 0 0; color: var(--link-color); font-variant-numeric: tabular-nums; }
 .tk-sub { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .tk-start {
   border: none; background: var(--tk-accent); color: var(--accent-text-over);
@@ -1350,7 +1350,7 @@ const CSS = `
 .tk-dbtn.right { grid-area: 2 / 3; }
 
 .tk-done { text-align: center; font-size: 16px; margin: 1rem 0 0; }
-.tk-done strong { color: var(--tk-accent); }
+.tk-done strong { color: var(--link-color); }
 .tk-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 
 @keyframes tk-fade { from { opacity: 0; } to { opacity: 1; } }

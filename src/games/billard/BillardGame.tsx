@@ -1956,7 +1956,7 @@ const CSS = `
 .bi-mp-join { display: flex; gap: 6px; width: 100%; }
 .bi-mp-join input { flex: 1; min-width: 0; text-align: center; letter-spacing: 3px; text-transform: uppercase; font: inherit; font-weight: 700; border-radius: 999px; border: 1.5px solid var(--gray-700); background: var(--gray-999); color: var(--gray-0); padding: 8px 10px; }
 .bi-mp-code { font-size: 15px; color: var(--gray-100); }
-.bi-mp-code strong { font-size: 22px; letter-spacing: 4px; color: var(--bi-accent); }
+.bi-mp-code strong { font-size: 22px; letter-spacing: 4px; color: var(--link-color); }
 
 .bi-vs { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 2px; pointer-events: none; flex-wrap: wrap; }
 .bi-vs-p { background: rgba(20,14,10,0.6); color: #e8ddcf; font-weight: 700; font-size: 13px; padding: 5px 13px; border-radius: 999px; backdrop-filter: blur(4px); border: 1.5px solid transparent; box-shadow: 0 1px 3px rgba(0,0,0,0.35); transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
@@ -1965,7 +1965,7 @@ const CSS = `
 
 .bi-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .bi-overlay-card { background: var(--gray-999); border: 2px solid var(--bi-accent); border-radius: 16px; padding: 18px 26px; box-shadow: var(--shadow-lg); color: var(--gray-0); text-align: center; font-size: 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.bi-overlay-card strong { color: var(--bi-accent); }
+.bi-overlay-card strong { color: var(--link-color); }
 .bi-replay { border: none; background: var(--bi-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .bi-spent { color: var(--gray-300); font-size: 13px; }
 

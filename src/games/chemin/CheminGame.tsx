@@ -714,7 +714,7 @@ const CSS = `
   border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.zp-act:hover { background: var(--gray-800); border-color: var(--zp-accent); color: var(--zp-accent); }
+.zp-act:hover { background: var(--gray-800); border-color: var(--zp-accent); color: var(--link-color); }
 
 .zp-revealed-note {
   display: flex; align-items: center; gap: 14px;
@@ -806,7 +806,7 @@ const CSS = `
 .zp-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.zp-daily-won strong { color: var(--zp-accent); font-variant-numeric: tabular-nums; }
+.zp-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .zp-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 
@@ -830,7 +830,7 @@ const CSS = `
 .zp-wincard { background: var(--gray-999); border: 2px solid var(--zp-accent); border-radius: 20px; padding: 26px 34px; text-align: center; box-shadow: var(--shadow-lg); }
 .zp-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .zp-winmark { font-size: 30px; }
-.zp-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--zp-accent); }
+.zp-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .zp-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .zp-replay { border: none; background: var(--zp-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
 

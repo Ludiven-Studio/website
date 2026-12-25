@@ -514,7 +514,8 @@ const CSS = `
 .lc-act:hover { background: var(--gray-800); border-color: var(--lc); color: var(--lc); }
 .lc-status { display: flex; gap: 0.5rem; align-items: center; font-weight: 700; font-size: 13px; margin-bottom: 0.7rem; }
 .lc-count, .lc-time, .lc-bonus { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
-.lc-bonus { color: #eec95c; }
+.lc-bonus { color: #8a5f00; }
+:root.theme-dark .lc-bonus { color: #eec95c; }
 .lc-playwrap { width: 100%; position: relative; display: flex; justify-content: center; }
 .lc-play { width: 100%; display: flex; flex-direction: column; align-items: center; }
 .lc-play.blurred { filter: blur(5px); opacity: 0.5; pointer-events: none; }

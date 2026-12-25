@@ -873,7 +873,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.co-act:hover { background: var(--gray-800); border-color: var(--co-accent); color: var(--co-accent); }
+.co-act:hover { background: var(--gray-800); border-color: var(--co-accent); color: var(--link-color); }
 .co-act:disabled { opacity: 0.55; cursor: default; background: transparent; border-color: var(--gray-700); color: var(--gray-300); }
 
 .co-boardwrap {
@@ -944,7 +944,7 @@ const CSS = `
 }
 .co-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .co-winmark { font-size: 30px; }
-.co-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--co-accent); }
+.co-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .co-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .co-replay {
   border: none; background: var(--co-accent); color: var(--accent-text-over);
@@ -968,7 +968,7 @@ const CSS = `
 .co-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.co-daily-won strong { color: var(--co-accent); font-variant-numeric: tabular-nums; }
+.co-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .co-tool, .co-win, .co-overlay { transition: none; } }
 `;

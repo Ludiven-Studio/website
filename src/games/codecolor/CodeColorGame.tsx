@@ -600,14 +600,14 @@ const CSS = `
 .cc-endcard { background: var(--gray-999); border: 2px solid var(--cc-accent); border-radius: 20px; padding: 24px 32px; text-align: center; box-shadow: var(--shadow-lg); }
 .cc-endcard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .cc-endmark { font-size: 30px; }
-.cc-endbig { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 6px; color: var(--cc-accent); }
+.cc-endbig { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 6px; color: var(--link-color); }
 .cc-endsub { color: var(--gray-300); font-size: 13px; margin: 4px 0 8px; }
 .cc-code { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
 .cc-code .cc-peg { width: 26px; height: 26px; }
 .cc-replay { border: none; background: var(--cc-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
 
 .cc-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0.75rem 0 0; }
-.cc-daily-won strong { color: var(--cc-accent); }
+.cc-daily-won strong { color: var(--link-color); }
 
 .cc-help { max-width: 440px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.55; margin-top: 1.1rem; }
 `;

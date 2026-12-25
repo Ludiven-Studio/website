@@ -214,7 +214,7 @@ const CSS = `
 }
 .bp-claim:hover { filter: brightness(1.06); }
 .bp-note { color: var(--gray-300); font-size: 12.5px; font-weight: 500; }
-.bp-msg { text-align: center; margin-top: 10px; font-weight: 700; font-size: 14px; color: var(--accent-regular); }
+.bp-msg { text-align: center; margin-top: 10px; font-weight: 700; font-size: 14px; color: var(--link-color); }
 .bp-sec { margin-top: 28px; }
 .bp-sec h2 { font-size: 20px; margin: 0 0 4px; color: var(--gray-0); }
 .bp-legend-head { font-size: 16px; margin: 18px 0 4px; color: var(--gray-0); }
@@ -242,5 +242,5 @@ const CSS = `
 }
 .bp-buy:disabled { opacity: 0.4; cursor: not-allowed; }
 .bp-eq { background: var(--gray-700); color: var(--gray-0); }
-.bp-eq.on { background: transparent; border: 1.5px solid var(--accent-regular); color: var(--accent-regular); }
+.bp-eq.on { background: transparent; border: 1.5px solid var(--accent-regular); color: var(--link-color); }
 `;

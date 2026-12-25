@@ -556,7 +556,7 @@ const CSS = `
   cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.ilmo-act:hover { background: var(--gray-800); border-color: var(--accent-regular); color: var(--accent-regular); }
+.ilmo-act:hover { background: var(--gray-800); border-color: var(--accent-regular); color: var(--link-color); }
 .ilmo-btn {
   border: none;
   background: var(--accent-regular);
@@ -570,7 +570,7 @@ const CSS = `
   box-shadow: var(--shadow-sm);
 }
 .ilmo-count { margin: 0; font-size: 15px; color: var(--gray-200); font-variant-numeric: tabular-nums; }
-.ilmo-count strong { color: var(--accent-regular); }
+.ilmo-count strong { color: var(--link-color); }
 .ilmo-progress {
   width: min(100%, 320px);
   height: 6px;

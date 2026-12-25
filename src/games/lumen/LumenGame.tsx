@@ -1203,7 +1203,7 @@ const CSS = `
   color: var(--gray-300); font-size: 13px; font-weight: 500;
   margin-bottom: 0.75rem;
 }
-.lum-gauge strong { color: var(--lum-accent); font-variant-numeric: tabular-nums; }
+.lum-gauge strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .lum-actions {
   display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
@@ -1217,7 +1217,7 @@ const CSS = `
   border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.lum-act:hover { background: var(--gray-800); border-color: var(--lum-accent); color: var(--lum-accent); }
+.lum-act:hover { background: var(--gray-800); border-color: var(--lum-accent); color: var(--link-color); }
 
 .lum-boardwrap {
   position: relative;
@@ -1307,7 +1307,7 @@ const CSS = `
 .lum-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.lum-daily-won strong { color: var(--lum-accent); font-variant-numeric: tabular-nums; }
+.lum-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .lum-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 
@@ -1343,7 +1343,7 @@ const CSS = `
 .lum-wintext { display: flex; flex-direction: column; text-align: left; line-height: 1.25; min-width: 0; }
 .lum-wintext strong { font-family: var(--font-brand); font-weight: 600; font-size: 15px; color: var(--gray-0); }
 .lum-winsub, .lum-windiff { color: var(--gray-300); font-size: 12.5px; }
-.lum-wintime { color: var(--lum-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.lum-wintime { color: var(--link-color); font-weight: 700; font-variant-numeric: tabular-nums; }
 .lum-replay { flex: none; border: none; background: var(--lum-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 9px 20px; cursor: pointer; }
 
 @keyframes lum-fade { from { opacity: 0; } to { opacity: 1; } }

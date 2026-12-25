@@ -688,7 +688,7 @@ const CSS = `
 .co-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
 .co-pill.active { background: var(--co-accent); color: var(--accent-text-over); border-color: var(--co-accent); }
 .co-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.co-act:hover { background: var(--gray-800); border-color: var(--co-accent); color: var(--co-accent); }
+.co-act:hover { background: var(--gray-800); border-color: var(--co-accent); color: var(--link-color); }
 /* Ammo picker: a horizontal row below the play area (out of the slingshot/aiming zone). */
 .co-ammo { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; }
 .co-ammo-hen { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; padding: 0; border-radius: 50%; border: 1.5px solid var(--gray-700); background: transparent; cursor: pointer; transition: transform 0.1s, border-color 0.1s, background-color 0.1s; }
@@ -704,7 +704,7 @@ const CSS = `
 .co-canvas { display: block; border-radius: 10px; box-shadow: var(--shadow-md); touch-action: none; cursor: crosshair; background: #bfe3ff; }
 .co-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .co-overlay-card { background: var(--gray-999); border: 2px solid var(--co-accent); border-radius: 16px; padding: 18px 26px; box-shadow: var(--shadow-lg); color: var(--gray-0); text-align: center; font-size: 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.co-overlay-card strong { color: var(--co-accent); }
+.co-overlay-card strong { color: var(--link-color); }
 .co-replay { border: none; background: var(--co-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .co-help { max-width: 480px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;

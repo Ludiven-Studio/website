@@ -750,7 +750,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.mo-act:hover { background: var(--gray-800); border-color: var(--mo-accent); color: var(--mo-accent); }
+.mo-act:hover { background: var(--gray-800); border-color: var(--mo-accent); color: var(--link-color); }
 .mo-act:disabled { opacity: 0.55; cursor: default; background: transparent; border-color: var(--gray-700); color: var(--gray-300); }
 
 .mo-boardwrap {
@@ -790,7 +790,7 @@ const CSS = `
   background: var(--gray-999); border: 1px solid var(--gray-700); border-radius: 8px;
   padding: 1px 5px; line-height: 1.1;
 }
-.mo-glyph { color: var(--mo-accent); font-size: calc(var(--mo-cell) * 0.4); font-weight: 700; }
+.mo-glyph { color: var(--link-color); font-size: calc(var(--mo-cell) * 0.4); font-weight: 700; }
 .mo-area { color: var(--gray-0); font-weight: 700; font-size: calc(var(--mo-cell) * 0.3); }
 
 .mo-help {
@@ -815,7 +815,7 @@ const CSS = `
 }
 .mo-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .mo-winmark { font-size: 30px; }
-.mo-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--mo-accent); }
+.mo-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .mo-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .mo-replay {
   border: none; background: var(--mo-accent); color: var(--accent-text-over);
@@ -840,7 +840,7 @@ const CSS = `
 .mo-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.mo-daily-won strong { color: var(--mo-accent); font-variant-numeric: tabular-nums; }
+.mo-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
 

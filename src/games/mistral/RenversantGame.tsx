@@ -507,7 +507,7 @@ const CSS = `
 .rv-card p { margin: 0 0 12px; color: var(--gray-300); }
 .rv-stars { font-size: 28px; color: #f5a623; letter-spacing: 2px; margin: 0 0 4px !important; }
 .rv-done { text-align: center; margin: 1rem 0 0; font-size: 15px; }
-.rv-done strong { color: var(--accent-regular); }
+.rv-done strong { color: var(--link-color); }
 .rv-share-line { color: var(--gray-300); font-size: 13px; }
 .rv-help { max-width: 460px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 @media (prefers-reduced-motion: reduce) { .rv-wind.hint, .rv-overlay { animation: none; } }

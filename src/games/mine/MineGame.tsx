@@ -737,7 +737,7 @@ const CSS = `
 .mn-diff-seg.on { background: var(--mn-accent); color: var(--accent-text-over); border-color: var(--mn-accent); }
 .mn-hud { width: 100%; display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.7rem; font-size: 13px; }
 .mn-stat { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
-.mn-stat strong { color: var(--mn-accent); }
+.mn-stat strong { color: var(--link-color); }
 
 .mn-boardwrap { position: relative; width: 100%; }
 /* Cavern rim and its magenta glow, like the crystal cave the game card is set in. */
@@ -784,7 +784,7 @@ const CSS = `
 .mn-combo { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: var(--mn-accent); color: var(--accent-text-over); font-weight: 800; font-size: 19px; letter-spacing: 0.3px; padding: 7px 20px; border-radius: 999px; pointer-events: none; box-shadow: 0 0 18px var(--mn-accent), 0 4px 12px rgba(0,0,0,0.4); animation: mn-pop 0.6s cubic-bezier(0.2,1.5,0.35,1); z-index: 6; }
 @keyframes mn-pop { 0% { transform: translateX(-50%) scale(0.3); opacity: 0; } 55% { transform: translateX(-50%) scale(1.2); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 /* sits at the bottom: the combo banner keeps the top and both show during the finale */
-.mn-finale { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: var(--gray-999); color: var(--mn-accent); border: 1.5px solid var(--mn-accent); font-weight: 800; font-size: 15px; padding: 6px 16px; border-radius: 999px; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.4); z-index: 6; }
+.mn-finale { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: var(--gray-999); color: var(--link-color); border: 1.5px solid var(--mn-accent); font-weight: 800; font-size: 15px; padding: 6px 16px; border-radius: 999px; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.4); z-index: 6; }
 /* combo halo pulse on the board — remounts each chain step to replay */
 .mn-halo { position: absolute; inset: 0; border-radius: 14px; pointer-events: none; z-index: 5; box-shadow: inset 0 0 42px 6px var(--mn-accent); animation: mn-halo 0.6s ease-out forwards; }
 @keyframes mn-halo { 0% { opacity: 0; } 35% { opacity: 0.9; } 100% { opacity: 0; } }
@@ -810,13 +810,13 @@ const CSS = `
 .mn-card { background: var(--gray-999); border: 2px solid var(--mn-accent); border-radius: 18px; padding: 20px 28px; text-align: center; box-shadow: var(--shadow-lg); max-width: 300px; }
 .mn-card .mn-cocotte { width: 54px; height: 54px; }
 .mn-card h3 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 21px; color: var(--gray-0); }
-.mn-score { color: var(--mn-accent); font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0 12px; }
+.mn-score { color: var(--link-color); font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0 12px; }
 .mn-note { color: var(--gray-300); font-size: 13px; margin: 2px 0 0; }
 .mn-btn { border: none; background: var(--mn-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 
 .mn-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 0.9rem; }
 .mn-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.mn-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--mn-accent); color: var(--mn-accent); }
+.mn-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--mn-accent); color: var(--link-color); }
 .mn-act.on { background: var(--mn-accent); color: var(--accent-text-over); border-color: var(--mn-accent); }
 .mn-act:disabled { opacity: 0.4; cursor: default; }
 

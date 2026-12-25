@@ -714,7 +714,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.ws-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--ws-accent); color: var(--ws-accent); }
+.ws-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--ws-accent); color: var(--link-color); }
 .ws-act:disabled { opacity: 0.4; cursor: default; }
 
 .ws-boardwrap { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; }
@@ -825,13 +825,13 @@ const CSS = `
 .ws-overlay-card { background: var(--gray-999); border: 2px solid var(--ws-accent); border-radius: 16px; padding: 16px 24px; box-shadow: var(--shadow-lg); }
 .ws-startbtn { border: none; background: var(--ws-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 18px; border-radius: 999px; padding: 14px 40px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .ws-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem; }
-.ws-daily-won strong { color: var(--ws-accent); font-variant-numeric: tabular-nums; }
+.ws-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .ws-win { position: absolute; inset: -8px; z-index: 10; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; border-radius: 16px; }
 .ws-wincard { background: var(--gray-999); border: 2px solid var(--ws-accent); border-radius: 20px; padding: 26px 34px; text-align: center; box-shadow: var(--shadow-lg); }
 .ws-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .ws-winmark { font-size: 30px; }
-.ws-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--ws-accent); }
+.ws-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .ws-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .ws-replay { border: none; background: var(--ws-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
 

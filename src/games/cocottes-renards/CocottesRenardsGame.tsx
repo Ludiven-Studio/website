@@ -1637,7 +1637,7 @@ const CSS = `
 .cr-overlay-card { background: var(--gray-999); border: 2px solid var(--cr-accent); border-radius: 16px; padding: 16px 24px; box-shadow: var(--shadow-lg); color: var(--gray-0); text-align: center; }
 .cr-over { display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 15px; }
 .cr-over-title { font-size: 17px; font-weight: 700; }
-.cr-over strong { color: var(--cr-accent); font-variant-numeric: tabular-nums; }
+.cr-over strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 .cr-over span { color: var(--gray-200); }
 .cr-startbtn, .cr-replay { border: none; background: var(--cr-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 16px; border-radius: 999px; padding: 12px 32px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .cr-replay { font-size: 14px; padding: 9px 20px; margin-top: 2px; }

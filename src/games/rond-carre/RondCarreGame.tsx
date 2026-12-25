@@ -668,7 +668,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.rc-act:hover { background: var(--gray-800); border-color: var(--rc-accent); color: var(--rc-accent); }
+.rc-act:hover { background: var(--gray-800); border-color: var(--rc-accent); color: var(--link-color); }
 .rc-act:disabled { opacity: 0.55; cursor: default; background: transparent; border-color: var(--gray-700); color: var(--gray-300); }
 
 .rc-revealed-note {
@@ -751,8 +751,8 @@ const CSS = `
 .rc-wincard { background: var(--gray-999); border: 2px solid var(--rc-accent); border-radius: 20px; padding: 26px 34px; text-align: center; box-shadow: var(--shadow-lg); }
 .rc-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .rc-winmark { font-size: 26px; letter-spacing: 4px; }
-.rc-winmark { color: var(--rc-accent); }
-.rc-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--rc-accent); }
+.rc-winmark { color: var(--link-color); }
+.rc-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .rc-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .rc-replay { border: none; background: var(--rc-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
 
@@ -774,7 +774,7 @@ const CSS = `
 .rc-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.rc-daily-won strong { color: var(--rc-accent); font-variant-numeric: tabular-nums; }
+.rc-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes rc-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rc-cell, .rc-win, .rc-overlay { transition: none; animation: none; } }

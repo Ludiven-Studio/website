@@ -711,7 +711,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.sg-act:hover { background: var(--gray-800); border-color: var(--sg-accent); color: var(--sg-accent); }
+.sg-act:hover { background: var(--gray-800); border-color: var(--sg-accent); color: var(--link-color); }
 
 .sg-boardwrap {
   position: relative;
@@ -733,7 +733,7 @@ const CSS = `
 }
 .sg-cell {
   width: var(--sg-cell); height: var(--sg-cell);
-  border: none; background: var(--gray-999); color: var(--sg-accent);
+  border: none; background: var(--gray-999); color: var(--link-color);
   font: inherit; font-weight: 700; font-size: calc(var(--sg-cell) * 0.44);
   display: flex; align-items: center; justify-content: center; cursor: pointer;
   transition: background 0.08s ease;
@@ -783,7 +783,7 @@ const CSS = `
 }
 .sg-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .sg-winmark { font-size: 30px; }
-.sg-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--sg-accent); }
+.sg-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .sg-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .sg-replay {
   border: none; background: var(--sg-accent); color: var(--accent-text-over);
@@ -808,7 +808,7 @@ const CSS = `
 .sg-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.sg-daily-won strong { color: var(--sg-accent); font-variant-numeric: tabular-nums; }
+.sg-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes sg-fade { from { opacity: 0; } to { opacity: 1; } }
 

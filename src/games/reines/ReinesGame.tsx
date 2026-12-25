@@ -668,7 +668,7 @@ const CSS = `
   border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.rn-act:hover { background: var(--gray-800); border-color: var(--rn-accent); color: var(--rn-accent); }
+.rn-act:hover { background: var(--gray-800); border-color: var(--rn-accent); color: var(--link-color); }
 
 .rn-revealed-note {
   display: flex; align-items: center; gap: 14px; margin-top: 1.5rem;
@@ -756,7 +756,7 @@ const CSS = `
 }
 .rn-winmark { font-size: 30px; }
 .rn-wintime {
-  font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--rn-accent);
+  font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color);
 }
 .rn-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .rn-replay {
@@ -782,7 +782,7 @@ const CSS = `
 .rn-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.rn-daily-won strong { color: var(--rn-accent); font-variant-numeric: tabular-nums; }
+.rn-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes rn-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rn-cell, .rn-win, .rn-overlay { transition: none; animation: none; } }

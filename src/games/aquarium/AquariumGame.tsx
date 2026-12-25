@@ -679,7 +679,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.aq-act:hover { background: var(--gray-800); border-color: var(--aq-accent); color: var(--aq-accent); }
+.aq-act:hover { background: var(--gray-800); border-color: var(--aq-accent); color: var(--link-color); }
 
 .aq-hint-note {
   max-width: 420px;
@@ -755,7 +755,7 @@ const CSS = `
 }
 .aq-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .aq-winmark { font-size: 30px; }
-.aq-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--aq-accent); }
+.aq-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .aq-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .aq-replay {
   border: none; background: var(--aq-accent); color: var(--accent-text-over);
@@ -779,7 +779,7 @@ const CSS = `
 .aq-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.aq-daily-won strong { color: var(--aq-accent); font-variant-numeric: tabular-nums; }
+.aq-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .aq-win, .aq-overlay { transition: none; } }
 `;

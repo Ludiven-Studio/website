@@ -508,9 +508,9 @@ const CSS = `
   border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-100);
   font: inherit; font-weight: 600; font-size: 13px; border-radius: 999px; padding: 6px 16px; cursor: pointer;
 }
-.lb-retry:hover, .lb-retry:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
+.lb-retry:hover, .lb-retry:focus-visible { border-color: var(--accent-regular); color: var(--link-color); }
 .lb-warn { text-align: center; color: var(--gray-200); font-size: 12.5px; margin: 0 0 0.9rem; }
-.lb-warn .lb-link { color: var(--accent-regular); }
+.lb-warn .lb-link { color: var(--link-color); }
 
 .lb-share-row { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 0 0 0.9rem; flex-wrap: wrap; }
 .lb-share { border: none; background: var(--accent-regular); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 13.5px; border-radius: 999px; padding: 8px 18px; cursor: pointer; box-shadow: var(--shadow-sm); }
@@ -520,8 +520,8 @@ const CSS = `
   font: inherit; font-weight: 700; font-size: 13.5px; border-radius: 999px; padding: 8px 18px;
   text-decoration: none; box-shadow: var(--shadow-sm);
 }
-.lb-back:hover, .lb-back:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
-.lb-share-msg { font-size: 12.5px; font-weight: 600; color: var(--accent-regular); }
+.lb-back:hover, .lb-back:focus-visible { border-color: var(--accent-regular); color: var(--link-color); }
+.lb-share-msg { font-size: 12.5px; font-weight: 600; color: var(--link-color); }
 
 .lb-name { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 0.9rem; }
 .lb-refused { flex-basis: 100%; margin: 0; text-align: center; color: var(--gray-200); font-size: 12.5px; }
@@ -540,7 +540,7 @@ const CSS = `
 .lb-foot strong { color: var(--gray-0); }
 .lb-link {
   border: none; background: none; padding: 0; cursor: pointer;
-  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent-regular); text-decoration: underline;
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--link-color); text-decoration: underline;
 }
 
 .lb-list {
@@ -556,13 +556,13 @@ const CSS = `
   display: block; margin: 8px auto 0; border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-0);
   font: inherit; font-weight: 600; font-size: 13px; border-radius: 999px; padding: 6px 16px; cursor: pointer;
 }
-.lb-all-btn:hover, .lb-all-btn:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
+.lb-all-btn:hover, .lb-all-btn:focus-visible { border-color: var(--accent-regular); color: var(--link-color); }
 .lb-all-n { color: var(--gray-300); font-weight: 500; }
 .lb-all-more { padding: 14px 0; }
 .lb-row.me { border-color: var(--accent-regular); background: var(--accent-overlay); }
 .lb-rank { font-weight: 700; color: var(--gray-300); text-align: center; font-variant-numeric: tabular-nums; }
 .lb-pname { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lb-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-regular); }
+.lb-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--link-color); }
 /* On the player's own row the accent value sat on the accent overlay — purple on purple, unreadable
    in dark theme. Match the name's color so it keeps the contrast the rest of the row already has. */
 .lb-row.me .lb-val { color: var(--gray-0); }

@@ -74,6 +74,6 @@ const CSS = `
   border: 1.5px solid var(--gray-700); color: var(--gray-100); text-decoration: none;
   font-weight: 700; font-size: 12.5px; border-radius: 999px; padding: 4px 11px;
 }
-.cw-shop:hover { border-color: var(--accent-regular); color: var(--accent-regular); }
+.cw-shop:hover { border-color: var(--accent-regular); color: var(--link-color); }
 @media (prefers-reduced-motion: reduce) { .cw-bal.pop { animation: none; } }
 `;

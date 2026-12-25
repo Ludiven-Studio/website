@@ -61,12 +61,12 @@
 	background: var(--gray-800);
 	border-color: var(--gray-700);
 }
-.re-btn--ghost:hover:not(:disabled) { color: var(--accent-regular); border-color: var(--accent-regular); filter: none; }
+.re-btn--ghost:hover:not(:disabled) { color: var(--link-color); border-color: var(--accent-regular); filter: none; }
 .re-btn--danger { background: #b12a2a; border-color: #b12a2a; color: #fff; }
 
 .re-link {
 	font: inherit;
-	color: var(--accent-regular);
+	color: var(--link-color);
 	background: none;
 	border: none;
 	padding: 0;
@@ -220,7 +220,7 @@
 	padding: 0.5rem 0.7rem;
 	cursor: pointer;
 }
-.re-place-go:hover { color: var(--accent-regular); }
+.re-place-go:hover { color: var(--link-color); }
 .re-place-off {
 	padding-left: 0.4rem;
 	padding-right: 0.6rem;
@@ -618,7 +618,7 @@
 .re-when,
 .re-where,
 .re-seats { margin: 0; color: var(--gray-100); }
-.re-seats strong { color: var(--accent-regular); }
+.re-seats strong { color: var(--link-color); }
 .re-contests { margin: 0; padding-left: 1.1rem; color: var(--gray-100); }
 .re-who {
 	margin: 0;
@@ -666,7 +666,7 @@
 	padding: 0.6rem 0.8rem;
 	text-decoration: none;
 }
-.re-scanner:hover { color: var(--accent-regular); }
+.re-scanner:hover { color: var(--link-color); }
 
 /* ---- List ---- */
 .re-list ul {
@@ -697,7 +697,7 @@
 	cursor: pointer;
 }
 .re-item--on .re-card { border-color: var(--accent-regular); }
-.re-card-when { grid-area: when; font-family: var(--font-brand); font-size: var(--text-sm); color: var(--accent-regular); }
+.re-card-when { grid-area: when; font-family: var(--font-brand); font-size: var(--text-sm); color: var(--link-color); }
 .re-card-title { grid-area: title; font-weight: 600; }
 .re-card-place { grid-area: place; font-size: var(--text-sm); color: var(--gray-300); }
 .re-card-seats { grid-area: seats; font-size: var(--text-sm); color: #0b6a3a; white-space: nowrap; }
@@ -749,7 +749,7 @@
 	padding: 0;
 	cursor: pointer;
 }
-.re-mine-when { font-family: var(--font-brand); font-size: var(--text-sm); color: var(--accent-regular); }
+.re-mine-when { font-family: var(--font-brand); font-size: var(--text-sm); color: var(--link-color); }
 .re-mine-what { font-size: var(--text-sm); }
 .re-mine-state { font-size: var(--text-sm); color: var(--gray-300); white-space: nowrap; }
 .re-mine-acts { display: flex; gap: 0.4rem; flex-wrap: wrap; }

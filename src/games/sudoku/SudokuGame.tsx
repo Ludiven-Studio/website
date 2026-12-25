@@ -788,7 +788,7 @@ const CSS = `
   cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.sk-act:hover { background: var(--gray-800); border-color: var(--sk-accent); color: var(--sk-accent); }
+.sk-act:hover { background: var(--gray-800); border-color: var(--sk-accent); color: var(--link-color); }
 
 .sk-revealed-note {
   display: flex;
@@ -831,7 +831,7 @@ const CSS = `
   font: inherit;
   font-weight: 600;
   font-size: calc(46cqw / var(--n, 6));
-  color: var(--sk-accent);
+  color: var(--link-color);
   cursor: pointer;
   padding: 0;
   transition: background 0.08s ease, color 0.08s ease;
@@ -932,7 +932,7 @@ const CSS = `
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   margin: 4px 0 0;
-  color: var(--sk-accent);
+  color: var(--link-color);
 }
 .sk-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .sk-replay {
@@ -965,7 +965,7 @@ const CSS = `
 .sk-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.sk-daily-won strong { color: var(--sk-accent); font-variant-numeric: tabular-nums; }
+.sk-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes sk-fade { from { opacity: 0; } to { opacity: 1; } }
 

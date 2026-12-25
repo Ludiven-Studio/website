@@ -655,7 +655,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.dm-act:hover { background: var(--gray-800); border-color: var(--dm-accent); color: var(--dm-accent); }
+.dm-act:hover { background: var(--gray-800); border-color: var(--dm-accent); color: var(--link-color); }
 .dm-act.on { background: var(--dm-accent); color: var(--accent-text-over); border-color: var(--dm-accent); }
 
 .dm-boardwrap {
@@ -700,14 +700,21 @@ const CSS = `
 .dm-cell.over { cursor: default; }
 .dm-cell:disabled { cursor: default; }
 
-/* Number colours (classic palette, readable on dark). */
-.dm-cell.n1 { color: #5aa9ff; }
-.dm-cell.n2 { color: #4cc38a; }
-.dm-cell.n3 { color: #ff7a7a; }
-.dm-cell.n4 { color: #b388ff; }
-.dm-cell.n5 { color: #ffb454; }
-.dm-cell.n6 { color: #41d6c3; }
-.dm-cell.n7 { color: #ff8cc6; }
+/* Number colours: the classic palette, darker on the light board. */
+.dm-cell.n1 { color: #1d5fd0; }
+.dm-cell.n2 { color: #1a7f4b; }
+.dm-cell.n3 { color: #c92a2a; }
+.dm-cell.n4 { color: #6b35c9; }
+.dm-cell.n5 { color: #a35700; }
+.dm-cell.n6 { color: #0b7a70; }
+.dm-cell.n7 { color: #b8327f; }
+:root.theme-dark .dm-cell.n1 { color: #5aa9ff; }
+:root.theme-dark .dm-cell.n2 { color: #4cc38a; }
+:root.theme-dark .dm-cell.n3 { color: #ff7a7a; }
+:root.theme-dark .dm-cell.n4 { color: #b388ff; }
+:root.theme-dark .dm-cell.n5 { color: #ffb454; }
+:root.theme-dark .dm-cell.n6 { color: #41d6c3; }
+:root.theme-dark .dm-cell.n7 { color: #ff8cc6; }
 .dm-cell.n8 { color: var(--gray-300); }
 
 .dm-lost {
@@ -715,7 +722,7 @@ const CSS = `
 }
 .dm-lost-actions { display: flex; gap: 8px; justify-content: center; margin-top: 0.6rem; flex-wrap: wrap; }
 .dm-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem; }
-.dm-daily-won strong { color: var(--dm-accent); font-variant-numeric: tabular-nums; }
+.dm-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .dm-help {
   max-width: 440px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.55; margin-top: 1.1rem;
@@ -737,7 +744,7 @@ const CSS = `
 }
 .dm-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .dm-winmark { font-size: 30px; }
-.dm-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--dm-accent); }
+.dm-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .dm-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .dm-replay {
   border: none; background: var(--dm-accent); color: var(--accent-text-over);

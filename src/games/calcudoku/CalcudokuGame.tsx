@@ -768,7 +768,7 @@ const CSS = `
 .cd-rules strong { color: var(--gray-0); }
 .cd-legend { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .cd-legend li { display: flex; gap: 8px; align-items: baseline; }
-.cd-legend b { color: var(--cd-accent); min-width: 1.1em; display: inline-block; font-weight: 700; }
+.cd-legend b { color: var(--link-color); min-width: 1.1em; display: inline-block; font-weight: 700; }
 
 .cd-actions {
   display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 1rem;
@@ -778,7 +778,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.cd-act:hover { background: var(--gray-800); border-color: var(--cd-accent); color: var(--cd-accent); }
+.cd-act:hover { background: var(--gray-800); border-color: var(--cd-accent); color: var(--link-color); }
 
 .cd-revealed-note {
   display: flex; align-items: center; gap: 14px; margin-top: 1.5rem;
@@ -827,7 +827,7 @@ const CSS = `
 }
 .cd-val {
   display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
-  font-weight: 600; font-size: calc(var(--cd-cell) * 0.42); color: var(--cd-accent);
+  font-weight: 600; font-size: calc(var(--cd-cell) * 0.42); color: var(--link-color);
 }
 .cd-cell.given .cd-val { color: var(--gray-0); font-weight: 700; }
 
@@ -861,7 +861,7 @@ const CSS = `
 .cd-wincard { background: var(--gray-999); border: 2px solid var(--cd-accent); border-radius: 20px; padding: 26px 34px; text-align: center; box-shadow: var(--shadow-lg); }
 .cd-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .cd-winmark { font-size: 30px; }
-.cd-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--cd-accent); }
+.cd-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .cd-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .cd-replay { border: none; background: var(--cd-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
 
@@ -872,7 +872,7 @@ const CSS = `
 .cd-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.cd-daily-won strong { color: var(--cd-accent); font-variant-numeric: tabular-nums; }
+.cd-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .cd-board.blurred { filter: blur(5px); opacity: 0.45; pointer-events: none; }
 .cd-overlay {

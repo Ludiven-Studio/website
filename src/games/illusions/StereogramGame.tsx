@@ -336,7 +336,7 @@ const CSS = `
 .ilst-help-btn {
   border: none;
   background: none;
-  color: var(--accent-regular);
+  color: var(--link-color);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -394,7 +394,7 @@ const CSS = `
   padding: 10px 8px;
   cursor: pointer;
 }
-.ilst-choice:hover, .ilst-choice:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
+.ilst-choice:hover, .ilst-choice:focus-visible { border-color: var(--accent-regular); color: var(--link-color); }
 .ilst-link {
   border: none;
   background: none;

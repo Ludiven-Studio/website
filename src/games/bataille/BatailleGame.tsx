@@ -643,10 +643,10 @@ const CSS = `
   font: inherit; font-weight: 600; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.ba-act:hover:not(:disabled) { border-color: var(--ba-accent); color: var(--ba-accent); }
+.ba-act:hover:not(:disabled) { border-color: var(--ba-accent); color: var(--link-color); }
 .ba-act.on { background: var(--ba-accent); color: var(--accent-text-over); border-color: var(--ba-accent); }
 .ba-act:disabled { opacity: 0.5; cursor: default; }
-.ba-hint { color: var(--ba-accent); font-size: 12.5px; font-weight: 500; }
+.ba-hint { color: var(--link-color); font-size: 12.5px; font-weight: 500; }
 
 .ba-boardwrap { position: relative; width: 100%; max-width: min(460px, calc(46px * var(--n, 8))); margin-inline: auto; container-type: inline-size; }
 /* Steel rim and radar glow of the naval bridge on the game card. */
@@ -705,12 +705,12 @@ const CSS = `
 .ba-wincard { background: var(--gray-999); border: 2px solid var(--ba-accent); border-radius: 20px; padding: 26px 34px; text-align: center; box-shadow: var(--shadow-lg); }
 .ba-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .ba-winmark { font-size: 30px; }
-.ba-wintime { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--ba-accent); }
+.ba-wintime { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .ba-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .ba-replay { border: none; background: var(--ba-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer; }
 
 .ba-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0.75rem 0 0; }
-.ba-daily-won strong { color: var(--ba-accent); font-variant-numeric: tabular-nums; }
+.ba-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 .ba-help { max-width: 440px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.55; margin-top: 1.1rem; }
 

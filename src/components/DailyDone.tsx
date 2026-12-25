@@ -22,5 +22,5 @@ const CSS = `
   font: inherit; font-weight: 700; font-size: 13.5px; border-radius: 999px; padding: 8px 18px;
   text-decoration: none; white-space: nowrap;
 }
-.dd-back:hover, .dd-back:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
+.dd-back:hover, .dd-back:focus-visible { border-color: var(--accent-regular); color: var(--link-color); }
 `;

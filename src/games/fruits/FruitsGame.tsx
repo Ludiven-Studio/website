@@ -414,7 +414,7 @@ const CSS = `
 .fr-fruit { font-size: 28px; }
 .fr-coef { font-size: 18px; font-weight: 800; color: var(--gray-0); margin-right: 1px; vertical-align: 0.12em; }
 .fr-op { color: var(--gray-300); font-weight: 700; font-size: 22px; }
-.fr-res { font-weight: 800; color: var(--fr-accent); font-size: 26px; font-variant-numeric: tabular-nums; }
+.fr-res { font-weight: 800; color: var(--link-color); font-size: 26px; font-variant-numeric: tabular-nums; }
 .fr-ask { color: var(--gray-0); font-size: 16px; margin: 1.1rem 0 0.75rem; text-align: center; }
 .fr-ask .fr-fruit { font-size: 24px; vertical-align: middle; }
 
@@ -433,10 +433,10 @@ const CSS = `
 
 .fr-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem; }
 .fr-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
-.fr-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--fr-accent); color: var(--fr-accent); }
+.fr-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--fr-accent); color: var(--link-color); }
 .fr-act:disabled { opacity: 0.45; cursor: default; }
 .fr-help { max-width: 400px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 .fr-hint-note { max-width: 420px; margin: 1rem auto 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--fr-ok); background: var(--accent-overlay); border: 1px solid var(--fr-ok); border-radius: 12px; padding: 8px 14px; }
 .fr-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.25rem; }
-.fr-daily-won strong { color: var(--fr-accent); font-variant-numeric: tabular-nums; }
+.fr-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 `;

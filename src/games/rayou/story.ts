@@ -1,3 +1,4 @@
+
 export type Who = 'Feuille' | 'Rayou' | 'Caillou' | 'Nestor' | 'Simone' | 'Câline' | 'Pépin' | 'Gribouille' | 'Petit';
 export interface Line { who: Who; text: string }
 

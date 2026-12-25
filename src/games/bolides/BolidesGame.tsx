@@ -1856,7 +1856,7 @@ const CSS = `
 .bo-help { max-width: 460px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.55; margin: 1rem auto 0; }
 /* The pickups are a rule, not a footnote: left-aligned, one line each, a pip in the pastille's own
    colour so the card and the arena teach the same thing. */
-.bo-items { max-width: 460px; margin: 0.75rem auto 0; padding: 10px 14px; border: 1px solid var(--bo-line); border-radius: 12px; background: rgba(12,10,28,0.45); color: var(--bo-ink); font-size: 13px; line-height: 1.5; }
+.bo-items { max-width: 460px; margin: 0.75rem auto 0; padding: 10px 14px; border: 1px solid var(--bo-line); border-radius: 12px; background: rgba(12,10,28,0.88); color: var(--bo-ink); font-size: 13px; line-height: 1.5; }
 .bo-items > b { display: block; margin-bottom: 6px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bo-ink-dim); }
 .bo-items p { margin: 0 0 5px; }
 .bo-items-note { color: var(--bo-ink-dim); font-size: 12px; }

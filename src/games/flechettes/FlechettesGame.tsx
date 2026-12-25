@@ -529,22 +529,22 @@ const CSS = `
 .da-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
 .da-pill.active { background: var(--da-accent); color: var(--accent-text-over); border-color: var(--da-accent); }
 .da-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.da-act:hover { background: var(--gray-800); border-color: var(--da-accent); color: var(--da-accent); }
+.da-act:hover { background: var(--gray-800); border-color: var(--da-accent); color: var(--link-color); }
 .da-stats { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.2rem; }
-.da-rem { font-weight: 900; font-size: 30px; color: var(--da-accent); font-variant-numeric: tabular-nums; }
+.da-rem { font-weight: 900; font-size: 30px; color: var(--link-color); font-variant-numeric: tabular-nums; }
 .da-stat { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
 .da-last { min-height: 18px; font-size: 13px; font-weight: 600; color: var(--gray-300); margin-bottom: 0.5rem; }
 .da-flash { color: #fff; background: #d9534f; border-radius: 999px; padding: 3px 12px; }
 .da-aimhint { font-size: 13px; font-weight: 600; color: var(--gray-0); background: var(--gray-900); border: 1.5px solid var(--gray-700); border-radius: 999px; padding: 4px 14px; margin-bottom: 0.5rem; }
-.da-aimhint strong { color: var(--da-accent); }
+.da-aimhint strong { color: var(--link-color); }
 .da-aimhint.step2 { border-color: var(--da-accent); }
 .da-checkout { font-size: 12.5px; color: var(--gray-300); background: var(--accent-overlay); border: 1px solid var(--gray-800); border-radius: 999px; padding: 4px 12px; margin-bottom: 0.5rem; }
-.da-checkout strong { color: var(--da-accent); }
+.da-checkout strong { color: var(--link-color); }
 .da-playwrap { width: 100%; position: relative; display: flex; justify-content: center; padding: 22px 0; border-radius: 16px; background: #2a1a0e url('/assets/jeux/flechettes/wall.jpg') center/cover; box-shadow: inset 0 0 44px rgba(0,0,0,0.45); }
 .da-canvas { display: block; border-radius: 50%; box-shadow: var(--shadow-md); touch-action: none; cursor: pointer; background: #161616; }
 .da-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .da-overlay-card { background: var(--gray-999); border: 2px solid var(--da-accent); border-radius: 16px; padding: 18px 26px; box-shadow: var(--shadow-lg); color: var(--gray-0); text-align: center; font-size: 16px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.da-overlay-card strong { color: var(--da-accent); }
+.da-overlay-card strong { color: var(--link-color); }
 .da-replay { border: none; background: var(--da-accent); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .da-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;

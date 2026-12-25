@@ -411,7 +411,7 @@ const CSS = `
   cursor: pointer;
   transition: border-color var(--theme-transition), color var(--theme-transition);
 }
-.ilsc-answer:hover, .ilsc-answer:focus-visible { border-color: var(--accent-regular); color: var(--accent-regular); }
+.ilsc-answer:hover, .ilsc-answer:focus-visible { border-color: var(--accent-regular); color: var(--link-color); }
 .ilsc-reveal {
   width: 100%;
   display: flex;

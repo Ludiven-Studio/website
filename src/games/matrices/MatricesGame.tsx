@@ -605,7 +605,7 @@ const CSS = `
   border-radius: 12px; background: var(--gray-999); border: 1.5px solid var(--gray-800);
   box-shadow: var(--shadow-sm); padding: 7%; box-sizing: border-box;
 }
-.mx-gcell.q { color: var(--mx-accent); border-color: var(--mx-accent); border-style: dashed; font-weight: 800; font-size: 28px; }
+.mx-gcell.q { color: var(--link-color); border-color: var(--mx-accent); border-style: dashed; font-weight: 800; font-size: 28px; }
 
 .mx-fig { display: block; width: 100%; height: 100%; }
 .mx-prompt { color: var(--gray-300); font-size: 12.5px; margin: 1.1rem 0 0.75rem; text-align: center; }
@@ -625,12 +625,12 @@ const CSS = `
 
 .mx-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 1.25rem; }
 .mx-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition); }
-.mx-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--mx-accent); color: var(--mx-accent); }
+.mx-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--mx-accent); color: var(--link-color); }
 .mx-act:disabled { opacity: 0.5; cursor: default; }
 .mx-help { max-width: 400px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.25rem; }
 .mx-hint-note { max-width: 420px; margin: 1rem auto 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--mx-ok); background: var(--accent-overlay); border: 1px solid var(--mx-ok); border-radius: 12px; padding: 8px 14px; }
 .mx-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.25rem; }
-.mx-daily-won strong { color: var(--mx-accent); font-variant-numeric: tabular-nums; }
+.mx-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 /* Compact phones: grid + all 6 options must fit one viewport, no scroll mid-question */
 @media (max-width: 480px) {

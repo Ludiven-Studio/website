@@ -1106,7 +1106,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.pv-act:hover { background: var(--gray-800); border-color: var(--pv-accent); color: var(--pv-accent); }
+.pv-act:hover { background: var(--gray-800); border-color: var(--pv-accent); color: var(--link-color); }
 .pv-toggle.on { background: var(--pv-accent); color: var(--accent-text-over); border-color: var(--pv-accent); }
 .pv-toggle.on:hover { background: var(--pv-accent); color: var(--accent-text-over); }
 
@@ -1159,7 +1159,7 @@ const CSS = `
   border: 1.5px solid var(--gray-700); background: var(--gray-999); color: var(--gray-0);
   width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px; line-height: 1; font-weight: 700;
 }
-.pv-rot:hover { border-color: var(--pv-accent); color: var(--pv-accent); }
+.pv-rot:hover { border-color: var(--pv-accent); color: var(--link-color); }
 
 .pv-ghost {
   position: fixed; z-index: 50; display: grid; pointer-events: none;
@@ -1183,7 +1183,7 @@ const CSS = `
 }
 .pv-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 24px; color: var(--gray-0); }
 .pv-winmark { font-size: 30px; }
-.pv-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--pv-accent); }
+.pv-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .pv-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .pv-replay {
   border: none; background: var(--pv-accent); color: var(--accent-text-over);
@@ -1198,7 +1198,7 @@ const CSS = `
   font: inherit; font-weight: 700; font-size: 18px; border-radius: 999px; padding: 14px 40px; cursor: pointer; box-shadow: var(--shadow-lg);
 }
 .pv-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem; }
-.pv-daily-won strong { color: var(--pv-accent); font-variant-numeric: tabular-nums; }
+.pv-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @keyframes pv-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pv-cell, .pv-win, .pv-overlay { transition: none; animation: none; } }

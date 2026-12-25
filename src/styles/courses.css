@@ -36,7 +36,7 @@
 	.co-btn:hover:not(:disabled),
 	.co-btn:focus-visible {
 		border-color: var(--accent-regular);
-		color: var(--accent-regular);
+		color: var(--link-color);
 	}
 	.co-btn:disabled { opacity: 0.45; cursor: default; }
 	.co-btn-primary {
@@ -78,7 +78,7 @@
 		cursor: pointer;
 		border-bottom: 2px dotted var(--gray-700, #343a52);
 	}
-	.co-title-btn:hover { color: var(--accent-regular); border-bottom-color: var(--accent-regular); }
+	.co-title-btn:hover { color: var(--link-color); border-bottom-color: var(--accent-regular); }
 	/* min-width pushes the tools onto their own row rather than letting them
 	   squeeze the title into three lines on a phone. */
 	.co-title-row { display: flex; align-items: center; gap: 0.6rem; flex: 1; min-width: 12rem; }
@@ -178,7 +178,7 @@
 		text-align: left;
 	}
 	.co-sec-static { cursor: default; }
-	.co-sec-head:hover:not(.co-sec-static) { color: var(--accent-regular); }
+	.co-sec-head:hover:not(.co-sec-static) { color: var(--link-color); }
 	.co-caret { color: var(--gray-400, #6a7290); font-size: 0.8rem; width: 0.8rem; }
 	.co-sec-name { flex: 1; }
 	.co-sec-count { color: var(--gray-400, #6a7290); font-weight: 400; }
@@ -202,7 +202,7 @@
 		border-radius: 999px;
 		padding: 0.35rem 0.7rem;
 	}
-	.co-shelf-active .co-shelf-title { color: var(--accent-regular); }
+	.co-shelf-active .co-shelf-title { color: var(--link-color); }
 	.co-shelf-active .co-chip { border-style: dashed; border-color: var(--accent-regular); }
 
 	/* ---- Drag handle ---- */
@@ -230,7 +230,7 @@
 		cursor: pointer;
 		padding: 0;
 	}
-	.co-label-btn:hover { color: var(--accent-regular); }
+	.co-label-btn:hover { color: var(--link-color); }
 
 	/* The whole middle of a row opens the editor: a label-sized tap target is
 	   too easy to miss on a phone. */
@@ -246,7 +246,7 @@
 	.co-qty-empty { color: var(--gray-500, #565e7d); background: none; padding-left: 0; }
 	.co-pencil { color: var(--gray-500, #565e7d); font-size: 0.9rem; }
 	.co-main:hover .co-pencil,
-	.co-main:focus-visible .co-pencil { color: var(--accent-regular); }
+	.co-main:focus-visible .co-pencil { color: var(--link-color); }
 
 	/* ---- Modal sheet ---- */
 	.co-modal {

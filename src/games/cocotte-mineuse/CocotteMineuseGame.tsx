@@ -1225,7 +1225,7 @@ const CSS = `
   font: inherit; font-size: 15px; line-height: 1; width: 30px; height: 30px; border-radius: 999px;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
 }
-.cm-restartbtn:hover { border-color: var(--cm-accent); color: var(--cm-accent); }
+.cm-restartbtn:hover { border-color: var(--cm-accent); color: var(--link-color); }
 .cm-benchbtn.ready { animation: cm-benchpulse 1.3s ease-in-out infinite; }
 @keyframes cm-benchpulse {
   0%, 100% { transform: scale(1); filter: brightness(1); }

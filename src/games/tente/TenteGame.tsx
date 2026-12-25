@@ -664,7 +664,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.te-act:hover { background: var(--gray-800); border-color: var(--te-accent); color: var(--te-accent); }
+.te-act:hover { background: var(--gray-800); border-color: var(--te-accent); color: var(--link-color); }
 
 .te-boardwrap {
   position: relative;
@@ -739,7 +739,7 @@ const CSS = `
 }
 .te-wincard h2 { font-family: var(--font-brand); font-weight: 600; margin: 6px 0 2px; font-size: 22px; color: var(--gray-0); }
 .te-winmark { font-size: 30px; }
-.te-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--te-accent); }
+.te-wintime { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0 0; color: var(--link-color); }
 .te-windiff { color: var(--gray-300); font-size: 13px; margin: 2px 0 14px; }
 .te-replay {
   border: none; background: var(--te-accent); color: var(--accent-text-over);
@@ -763,7 +763,7 @@ const CSS = `
 .te-daily-won {
   text-align: center; font-size: 16px; color: var(--gray-0); margin: 0 0 0.75rem;
 }
-.te-daily-won strong { color: var(--te-accent); font-variant-numeric: tabular-nums; }
+.te-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .te-cell, .te-win, .te-overlay { transition: none; } }
 `;

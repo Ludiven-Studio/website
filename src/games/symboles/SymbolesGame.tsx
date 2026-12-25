@@ -615,7 +615,7 @@ const CSS = `
   font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer;
   transition: color var(--theme-transition), background-color var(--theme-transition), border-color var(--theme-transition);
 }
-.sy-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--sy-accent); color: var(--sy-accent); }
+.sy-act:hover:not(:disabled) { background: var(--gray-800); border-color: var(--sy-accent); color: var(--link-color); }
 .sy-act:disabled { opacity: 0.5; cursor: default; }
 
 .sy-playwrap { width: 100%; position: relative; }
@@ -640,7 +640,7 @@ const CSS = `
   font-weight: 700; font-size: 22px; color: var(--gray-0);
   box-shadow: var(--shadow-sm);
 }
-.sy-term.q { color: var(--sy-accent); border-color: var(--sy-accent); border-style: dashed; }
+.sy-term.q { color: var(--link-color); border-color: var(--sy-accent); border-style: dashed; }
 
 .sy-options {
   width: 100%;
@@ -696,14 +696,14 @@ const CSS = `
 .sy-over { text-align: center; margin-top: 1.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
 .sy-rule { color: var(--gray-300); font-size: 14px; max-width: 40ch; line-height: 1.5; }
 .sy-rule strong { color: var(--gray-0); }
-.sy-final { font-size: 22px; font-weight: 700; color: var(--sy-accent); margin: 0.25rem 0; }
+.sy-final { font-size: 22px; font-weight: 700; color: var(--link-color); margin: 0.25rem 0; }
 .sy-replay {
   border: none; background: var(--sy-accent); color: var(--accent-text-over);
   font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 26px; cursor: pointer;
 }
 
 .sy-daily-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1.5rem; }
-.sy-daily-won strong { color: var(--sy-accent); font-variant-numeric: tabular-nums; }
+.sy-daily-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .sy-opt { transition: none; } }
 `;
