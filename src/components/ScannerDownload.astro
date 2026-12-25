@@ -256,6 +256,7 @@ const appIcon = HOME_GAMES.find((g) => g.id === homeId)!.icon;
 	   width and pinned right, so only its right half shows; side by side, the night blue covers the left. */
 	.hero {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 2.5rem;
 		padding: 2rem 1.25rem 1.75rem;
 		border-radius: 1.75rem;
@@ -292,7 +293,7 @@ const appIcon = HOME_GAMES.find((g) => g.id === homeId)!.icon;
 
 	.hero h1 {
 		margin-top: 0.5rem;
-		font-size: clamp(2.25rem, 8vw, 3.75rem);
+		font-size: clamp(1.5rem, 8.6vw, 3.75rem);
 		font-weight: 700;
 		line-height: 1;
 		letter-spacing: 0.01em;
@@ -439,6 +440,27 @@ const appIcon = HOME_GAMES.find((g) => g.id === homeId)!.icon;
 
 	.controls[hidden] {
 		display: none;
+	}
+
+	/* Eight dots, two arrows and the pause on one row down to a 360 px phone. */
+	@media (max-width: 26em) {
+		.controls {
+			flex-wrap: wrap;
+			gap: 0.35rem;
+		}
+
+		.controls .dot {
+			width: 0.5rem;
+			height: 0.5rem;
+		}
+
+		.controls .dot[aria-pressed='true'] {
+			width: 1.25rem;
+		}
+
+		.controls .pause {
+			margin-left: 0;
+		}
 	}
 
 	.dot {
