@@ -5611,3 +5611,11 @@
   pages) au vert dessus ; main n'a pas bougé depuis
 - 09:42 : poussé sur main au mot de Raphaël tapé dans la session (« Pousse sur main la branche night-1225, avec les
   corrections de la nuit du 25 décembre. »). Statut : terminé. Réservations libérées.
+
+## 2026-12-25 — Dragon Gems : version.json, latest_android 1.5.5 (session website)
+- Statut : en cours (2026-12-25T09:49+01:00). Demande de l'utilisateur : Raphaël, relayé par le Producteur : « il faut
+  mettre a jour les versions recommandé ou minimum pour chaque pltforme » (1.5.5 publiée sur les 2 stores)
+- Réservations actives : `public/dragons-gems/version.json`, branche dg-version-155.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 09:49 : page publique de Google Play : 1.5.5 ; App Store : encore 1.4.1, latest_ios ne bouge donc pas ; min reste
+  1.4.0. Commit sur la branche, en attente du mot de Raphaël pour main
