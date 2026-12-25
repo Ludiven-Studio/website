@@ -5605,3 +5605,9 @@
 - 07:02 : branches mistral et mistral-grand supprimées en local (fusionnées, SHA dans
   Producer/tmp/deleted-branches-2026-12-25.txt). Statut : en attente du mot de Raphaël pour main ; réservations gardées
   sur la branche.
+- 07:33 : dernier commit de la branche : 58bfc77b (Le Chemin : le défi rouvert par son lien montrait une grille facile
+  au hasard) ; eslint, 2 617 tests et build complet au vert dessus.
+- 09:42 : dernier commit de code : 29e851db (Drift avec le stockage bloqué) ; eslint, 2 617 tests et build complet (281
+  pages) au vert dessus ; main n'a pas bougé depuis
+- 09:42 : poussé sur main au mot de Raphaël tapé dans la session (« Pousse sur main la branche night-1225, avec les
+  corrections de la nuit du 25 décembre. »). Statut : terminé. Réservations libérées.
