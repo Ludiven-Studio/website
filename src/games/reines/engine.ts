@@ -289,83 +289,94 @@ function confineReason(e: ConfineResult): string {
 /** Shared deduction engine: candidate grid + the human rule set. Each rule
  *  applies its deduction and reports what it did (for solver and hints). */
 function createLogic(regions: number[][], n: number) {
-	const cand: boolean[][] = Array.from({ length: n }, () => new Array(n).fill(true));
+	// One number per row, one bit per column: the generator runs these rules thousands of times a board.
+	const full = (1 << n) - 1;
+	const cand = new Array<number>(n).fill(full);
+	const zoneRows = Array.from({ length: n }, () => new Array<number>(n).fill(0)); // [zone][row] -> its columns
+	for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) zoneRows[regions[r][c]][r] |= 1 << c;
 	const queenCol = new Array<number>(n).fill(-1);
+	let queenCols = 0; // bits
+	let queenZones = 0; // bits
 	let placed = 0;
 
-	const attacks = (r1: number, c1: number, r2: number, c2: number) =>
-		r1 === r2 || c1 === c2 || regions[r1][c1] === regions[r2][c2] || adjacent(r1, c1, r2, c2);
+	const has = (r: number, c: number): boolean => ((cand[r] >> c) & 1) === 1;
+	const lone = (bits: number): boolean => bits !== 0 && (bits & (bits - 1)) === 0;
+	const colOf = (bit: number): number => 31 - Math.clz32(bit);
+	const size = (bits: number): number => {
+		let k = 0;
+		for (let b = bits; b; b &= b - 1) k++;
+		return k;
+	};
+
+	/** The columns of row rr that a queen in (r, c) attacks. */
+	const attacked = (r: number, c: number, rr: number): number =>
+		rr === r ? full
+			: (1 << c) | zoneRows[regions[r][c]][rr] | (rr - r === 1 || r - rr === 1 ? (1 << (c + 1)) | ((1 << c) >> 1) : 0);
 
 	const place = (r: number, c: number) => {
 		queenCol[r] = c;
+		queenCols |= 1 << c;
+		queenZones |= 1 << regions[r][c];
 		placed++;
-		for (let rr = 0; rr < n; rr++)
-			for (let cc = 0; cc < n; cc++) {
-				if (rr === r && cc === c) continue;
-				if (cand[rr][cc] && attacks(r, c, rr, cc)) cand[rr][cc] = false;
-			}
+		for (let rr = 0; rr < n; rr++) cand[rr] &= rr === r ? 1 << c : ~attacked(r, c, rr);
 	};
 
-	const colHasQueen = (c: number) => queenCol.includes(c);
-	const regionHasQueen = (id: number) =>
-		queenCol.some((qc, r) => qc !== -1 && regions[r][qc] === id);
-	const regionCells = (id: number): [number, number][] => {
-		const out: [number, number][] = [];
-		for (let r = 0; r < n; r++)
-			for (let c = 0; c < n; c++) if (regions[r][c] === id && cand[r][c]) out.push([r, c]);
-		return out;
-	};
+	const colHasQueen = (c: number) => ((queenCols >> c) & 1) === 1;
+	const regionHasQueen = (id: number) => ((queenZones >> id) & 1) === 1;
 
 	// Last free cell of a queenless row / column / zone -> place its queen.
 	const singles = (): SinglePlaced | 'dead' | null => {
 		for (let r = 0; r < n; r++) {
 			if (queenCol[r] !== -1) continue;
-			const cs: number[] = [];
-			for (let c = 0; c < n; c++) if (cand[r][c]) cs.push(c);
-			if (cs.length === 0) return 'dead';
-			if (cs.length === 1) {
-				place(r, cs[0]);
-				return { r, c: cs[0], kind: 'ligne', index: r };
+			if (cand[r] === 0) return 'dead';
+			if (lone(cand[r])) {
+				const c = colOf(cand[r]);
+				place(r, c);
+				return { r, c, kind: 'ligne', index: r };
 			}
 		}
 		for (let c = 0; c < n; c++) {
 			if (colHasQueen(c)) continue;
-			const rs: number[] = [];
-			for (let r = 0; r < n; r++) if (cand[r][c]) rs.push(r);
-			if (rs.length === 0) return 'dead';
-			if (rs.length === 1) {
-				place(rs[0], c);
-				return { r: rs[0], c, kind: 'colonne', index: c };
+			let rows = 0;
+			for (let r = 0; r < n; r++) if (has(r, c)) rows |= 1 << r;
+			if (rows === 0) return 'dead';
+			if (lone(rows)) {
+				const r = colOf(rows);
+				place(r, c);
+				return { r, c, kind: 'colonne', index: c };
 			}
 		}
 		for (let id = 0; id < n; id++) {
 			if (regionHasQueen(id)) continue;
-			const cells = regionCells(id);
-			if (cells.length === 0) return 'dead';
-			if (cells.length === 1) {
-				place(cells[0][0], cells[0][1]);
-				return { r: cells[0][0], c: cells[0][1], kind: 'zone', index: id };
+			let count = 0, qr = -1;
+			for (let r = 0; r < n; r++) {
+				const cells = cand[r] & zoneRows[id][r];
+				if (cells) { count += size(cells); qr = r; }
+			}
+			if (count === 0) return 'dead';
+			if (count === 1) {
+				const c = colOf(cand[qr] & zoneRows[id][qr]);
+				place(qr, c);
+				return { r: qr, c, kind: 'zone', index: id };
 			}
 		}
 		return null;
 	};
 
-	const combos = (arr: number[], k: number): number[][] => {
-		const out: number[][] = [];
-		const acc: number[] = [];
-		const rec = (start: number) => {
-			if (acc.length === k) {
-				out.push([...acc]);
-				return;
+	/** Every group of k items, in order, whose sets together hold exactly k values: the first one `hit` accepts. */
+	const locked = <T,>(items: number[], sets: number[], k: number, hit: (group: number[], union: number) => T | null): T | null => {
+		const group: number[] = [];
+		const rec = (start: number, union: number): T | null => {
+			if (group.length === k) return size(union) === k ? hit(group.slice(), union) : null;
+			for (let i = start; i < items.length; i++) {
+				group.push(items[i]);
+				const found = rec(i + 1, union | sets[items[i]]);
+				group.pop();
+				if (found) return found;
 			}
-			for (let i = start; i < arr.length; i++) {
-				acc.push(arr[i]);
-				rec(i + 1);
-				acc.pop();
-			}
+			return null;
 		};
-		rec(0);
-		return out;
+		return rec(0, 0);
 	};
 
 	// k zones confined to k rows/cols own those lines; dual: k lines spanning
@@ -374,80 +385,64 @@ function createLogic(regions: number[][], n: number) {
 		const freeRegions: number[] = [];
 		for (let id = 0; id < n; id++) if (!regionHasQueen(id)) freeRegions.push(id);
 		for (const axis of ['row', 'col'] as const) {
-			const regionSets = new Map(
-				freeRegions.map((id) => {
-					const s = new Set<number>();
-					for (const [r, c] of regionCells(id)) s.add(axis === 'row' ? r : c);
-					return [id, s];
-				}),
-			);
+			const name = axis === 'row' ? 'ligne' : 'colonne';
+			const zoneLines = new Array<number>(n).fill(0); // [zone] -> the lines its free cells sit on
+			for (const id of freeRegions)
+				for (let r = 0; r < n; r++) {
+					const cells = cand[r] & zoneRows[id][r];
+					if (cells) zoneLines[id] |= axis === 'row' ? 1 << r : cells;
+				}
 			for (let k = 1; k <= maxK; k++) {
-				for (const group of combos(freeRegions, k)) {
-					const union = new Set<number>();
-					for (const id of group) for (const v of regionSets.get(id)!) union.add(v);
-					if (union.size !== k) continue;
+				const e = locked(freeRegions, zoneLines, k, (group): ConfineResult | null => {
+					const lines = new Set<number>(); // in the order a reader meets them, for the hint's sentence
+					for (const id of group)
+						for (let r = 0; r < n; r++)
+							for (let c = 0; c < n; c++) if (has(r, c) && regions[r][c] === id) lines.add(axis === 'row' ? r : c);
 					const cells: [number, number][] = [];
-					const inGroup = new Set(group);
-					for (const v of union)
+					for (const v of lines)
 						for (let o = 0; o < n; o++) {
 							const r = axis === 'row' ? v : o;
 							const c = axis === 'row' ? o : v;
-							if (cand[r][c] && !inGroup.has(regions[r][c])) {
-								cand[r][c] = false;
+							if (has(r, c) && !group.includes(regions[r][c])) {
+								cand[r] &= ~(1 << c);
 								cells.push([r, c]);
 							}
 						}
-					if (cells.length)
-						return {
-							cells,
-							axis: axis === 'row' ? 'ligne' : 'colonne',
-							ids: group,
-							lines: [...union],
-							dual: false,
-						};
-				}
+					return cells.length ? { cells, axis: name, ids: group, lines: [...lines], dual: false } : null;
+				});
+				if (e) return e;
 			}
 			const freeLines: number[] = [];
+			const lineZones = new Array<number>(n).fill(0); // [line] -> the zones of its free cells
 			for (let i = 0; i < n; i++) {
 				if (axis === 'row' ? queenCol[i] !== -1 : colHasQueen(i)) continue;
 				freeLines.push(i);
+				for (let o = 0; o < n; o++) {
+					const r = axis === 'row' ? i : o;
+					const c = axis === 'row' ? o : i;
+					if (has(r, c)) lineZones[i] |= 1 << regions[r][c];
+				}
 			}
-			const lineRegions = new Map(
-				freeLines.map((i) => {
-					const s = new Set<number>();
-					for (let o = 0; o < n; o++) {
-						const r = axis === 'row' ? i : o;
-						const c = axis === 'row' ? o : i;
-						if (cand[r][c]) s.add(regions[r][c]);
-					}
-					return [i, s];
-				}),
-			);
 			for (let k = 1; k <= maxK; k++) {
-				for (const group of combos(freeLines, k)) {
-					const union = new Set<number>();
-					for (const i of group) for (const v of lineRegions.get(i)!) union.add(v);
-					if (union.size !== k) continue;
+				const e = locked(freeLines, lineZones, k, (group): ConfineResult | null => {
+					const ids = new Set<number>();
+					for (const i of group)
+						for (let o = 0; o < n; o++) {
+							const r = axis === 'row' ? i : o;
+							const c = axis === 'row' ? o : i;
+							if (has(r, c)) ids.add(regions[r][c]);
+						}
 					const cells: [number, number][] = [];
-					const inGroup = new Set(group);
-					for (const id of union)
+					for (const id of ids)
 						for (let r = 0; r < n; r++)
 							for (let c = 0; c < n; c++) {
-								if (!cand[r][c] || regions[r][c] !== id) continue;
-								if (!inGroup.has(axis === 'row' ? r : c)) {
-									cand[r][c] = false;
-									cells.push([r, c]);
-								}
+								if (!has(r, c) || regions[r][c] !== id || group.includes(axis === 'row' ? r : c)) continue;
+								cand[r] &= ~(1 << c);
+								cells.push([r, c]);
 							}
-					if (cells.length)
-						return {
-							cells,
-							axis: axis === 'row' ? 'ligne' : 'colonne',
-							ids: [...union],
-							lines: group,
-							dual: true,
-						};
-				}
+					return cells.length ? { cells, axis: name, ids: [...ids], lines: group, dual: true } : null;
+				});
+				if (e) return e;
 			}
 		}
 		return null;
@@ -456,35 +451,30 @@ function createLogic(regions: number[][], n: number) {
 	// A candidate whose queen would wipe every cell of another queenless unit
 	// cannot be a queen ("if I play here, that zone dies").
 	const attackWipe = (): WipeResult | null => {
-		const wouldWipe = (r: number, c: number, cells: [number, number][]) =>
-			cells.length > 0 && cells.every(([r2, c2]) => attacks(r, c, r2, c2));
+		const safe = new Array<number>(n).fill(0); // [row] -> free cells the queen would leave
 		for (let r = 0; r < n; r++)
 			for (let c = 0; c < n; c++) {
-				if (!cand[r][c]) continue;
+				if (!has(r, c)) continue;
+				for (let rr = 0; rr < n; rr++) safe[rr] = cand[rr] & ~attacked(r, c, rr);
+				const wiped = (kind: UnitKind, index: number): WipeResult => {
+					cand[r] &= ~(1 << c);
+					return { r, c, kind, index };
+				};
 				for (let id = 0; id < n; id++) {
 					if (id === regions[r][c] || regionHasQueen(id)) continue;
-					if (wouldWipe(r, c, regionCells(id))) {
-						cand[r][c] = false;
-						return { r, c, kind: 'zone', index: id };
-					}
+					let any = 0, left = 0;
+					for (let rr = 0; rr < n; rr++) { any |= cand[rr] & zoneRows[id][rr]; left |= safe[rr] & zoneRows[id][rr]; }
+					if (any && !left) return wiped('zone', id);
 				}
 				for (let rr = 0; rr < n; rr++) {
 					if (rr === r || queenCol[rr] !== -1) continue;
-					const cells: [number, number][] = [];
-					for (let cc = 0; cc < n; cc++) if (cand[rr][cc]) cells.push([rr, cc]);
-					if (wouldWipe(r, c, cells)) {
-						cand[r][c] = false;
-						return { r, c, kind: 'ligne', index: rr };
-					}
+					if (cand[rr] && !safe[rr]) return wiped('ligne', rr);
 				}
+				let any = 0, left = 0; // per column
+				for (let rr = 0; rr < n; rr++) { any |= cand[rr]; left |= safe[rr]; }
 				for (let cc = 0; cc < n; cc++) {
 					if (cc === c || colHasQueen(cc)) continue;
-					const cells: [number, number][] = [];
-					for (let rr = 0; rr < n; rr++) if (cand[rr][cc]) cells.push([rr, cc]);
-					if (wouldWipe(r, c, cells)) {
-						cand[r][c] = false;
-						return { r, c, kind: 'colonne', index: cc };
-					}
+					if ((any >> cc) & 1 && !((left >> cc) & 1)) return wiped('colonne', cc);
 				}
 			}
 		return null;
