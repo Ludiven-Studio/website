@@ -110,7 +110,7 @@ const packRun = (g: Grid, shots: number): SavedRun => ({ v: GEN_V, cells: Array.
 function unpackRun(saved: unknown, g: Grid): { grid: Grid; shots: number } | null {
 	const o = saved as SavedRun | null;
 	if (!o || o.v !== GEN_V || !Array.isArray(o.cells) || o.cells.length !== g.cells.length) return null;
-	return { grid: { cols: g.cols, rows: g.rows, cells: Int8Array.from(o.cells) }, shots: o.shots ?? 0 };
+	return { grid: { cols: g.cols, rows: g.rows, cells: Int8Array.from(o.cells) }, shots: Number.isFinite(o.shots) ? o.shots : 0 };
 }
 
 export default function BullesGame({ gameId }: { gameId: string }) {

@@ -18,6 +18,7 @@ import {
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -158,7 +159,7 @@ export default function DemineurGame({ gameId }: { gameId: string }) {
 			setDailyLoading(false);
 			setDiffKey(dk);
 			setPuzzle(p);
-			const state = (run.state as PlayerGrid | undefined) ?? emptyState(p.size);
+			const state = restore(run.state, emptyState(p.size));
 			setGrid(state);
 			setStarted(true);
 			if (run.done) {

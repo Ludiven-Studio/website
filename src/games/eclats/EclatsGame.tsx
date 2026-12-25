@@ -46,6 +46,7 @@ import { DAILY_LB } from '../../data/dailyLb';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyRunDay, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
+import { sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -226,6 +227,7 @@ const isCurrentRun = (saved: unknown): boolean => (saved as SavedRun | null)?.v 
 function unpackRun(saved: unknown, cfg: EclatsCfg): State | null {
 	const o = saved as SavedRun | null;
 	if (!o || o.v !== GEN_V || !Array.isArray(o.cells) || o.cells.length !== N * N) return null;
+	if (!sameShape(o, { moves: 0, arrivals: 0, centred: 0, opened: 0, score: 0 }) || !o.cells.every((b) => b === null || (Array.isArray(b) && sameShape(b.slice(0, 5), [0, 0, 0, 0, 0])))) return null;
 	const s = createGame(cfg);
 	s.cells = o.cells.map((b) => (b ? { id: s.nextId++, kind: KINDS[b[0]] ?? 'gem', color: b[1], ice: !!b[2], lock: !!b[3], rank: b[4] || 1 } : null));
 	s.moves = o.moves;
@@ -1063,7 +1065,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 			const kept = run.state as SavedRun;
 			if (back) {
 				sRef.current = back;
-				resetShows(back.opened, kept.butin ?? 0, back.fire);
+				resetShows(back.opened, Number.isFinite(kept.butin) ? kept.butin : 0, back.fire);
 				noteLocked(lockedRef.current, back.cells);
 				kept.cells.forEach((c, i) => { const b = back.cells[i]; if (c?.[5] && b) lockedRef.current.add(b.id); });
 				setCells(back.cells.map((b) => (b ? { ...b } : null)));

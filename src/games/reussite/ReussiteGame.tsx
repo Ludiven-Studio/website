@@ -746,7 +746,7 @@ const CSS = `
 .reu-pill.active { background: var(--reu); color: var(--accent-text-over); border-color: var(--reu); }
 .reu-hud { display: flex; gap: 0.5rem; font-size: 14px; font-weight: 600; margin-bottom: 0.6rem; }
 .reu-stat { background: var(--gray-900); border-radius: 999px; padding: 6px 14px; font-variant-numeric: tabular-nums; }
-.reu-stat strong { margin-left: 4px; color: var(--reu); }
+.reu-stat strong { margin-left: 4px; color: var(--link-color); }
 .reu-playwrap { position: relative; width: 100%; max-width: 720px; display: flex; justify-content: center; }
 .reu-canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 14px; box-shadow: var(--shadow-md); cursor: pointer; }
 .reu-canvas.reu-blur { filter: blur(7px); cursor: default; }

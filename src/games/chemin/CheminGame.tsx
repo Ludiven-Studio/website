@@ -10,6 +10,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -146,7 +147,8 @@ export default function CheminGame({ gameId }: { gameId: string }) {
 			setDiffKey(dk);
 			const p = generateChemin(DIFFS[dk], mulberry32(run.seed));
 			setPuzzle(p);
-			setPath((run.state as [number, number][]) ?? [startCellOf(p)]);
+			const saved = restore<[number, number][]>(run.state, [], (s) => s.every(([r, c]) => isIndex(r, p.size) && isIndex(c, p.size)));
+			setPath(saved.length ? saved : [startCellOf(p)]);
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored path IS the solution, and it never won.

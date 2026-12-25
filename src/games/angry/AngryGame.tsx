@@ -8,6 +8,7 @@ import { diffKeys } from '../../lib/difficulty';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
 import LevelSelect from '../../components/LevelSelect';
@@ -165,7 +166,7 @@ export default function AngryGame({ gameId }: { gameId: string }) {
 		dailyRef.current = { seed, diffIndex };
 		const key = DIFF_ORDER[diffIndex] ?? 'facile';
 		setDiffKey(key);
-		const st = (run?.state as DailyState) ?? { tries: 0 };
+		const st = restore<DailyState>(run?.state, { tries: 0 });
 		triesRef.current = st.tries ?? 0;
 		// Ignore an implausible stored best (< 10_000_000 = fewer than 1 cocotte): a corrupt value must not block real improvements.
 		const validBest = typeof st.best === 'number' && st.best >= 10_000_000 ? st.best : null;

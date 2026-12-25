@@ -21,6 +21,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -236,9 +237,13 @@ export default function PavageGame({ gameId }: { gameId: string }) {
 			setDiffKey(dk);
 			const p = generatePavage(d, mulberry32(run.seed));
 			setPuzzle(p);
-			const saved = run.state as SavedState | undefined;
-			setPlacements(saved?.placements ?? p.pieces.map(() => null));
-			setTrayRot(saved?.trayRot ?? p.pieces.map(() => 0));
+			const saved = restore<SavedState>(run.state, { placements: [], trayRot: p.pieces.map(() => 0) }, (s) =>
+				s.placements.length === p.pieces.length
+				&& s.trayRot.every((r) => isIndex(r, 4))
+				&& s.placements.every((q, i) => q === null || rotations(p.pieces[i].cells)[q.rotation]
+					.every(([r, c]) => isIndex(q.row + r, p.size) && isIndex(q.col + c, p.size))));
+			setPlacements(saved.placements.length ? saved.placements : p.pieces.map(() => null));
+			setTrayRot(saved.trayRot);
 			setDrag(null);
 			setStarted(true);
 			if (run.done && run.abandoned) {

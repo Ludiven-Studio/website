@@ -4,6 +4,7 @@ import { makeGrid, lineCells, matchIndex, findHint, DIFFS, type Grid, type Cell,
 import { diffKeys } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -136,8 +137,9 @@ export default function MotsMelesGame({ gameId }: { gameId: string }) {
 			dailySeedRef.current = { seed: run.seed, diffIndex: di };
 			setDailyLoading(false);
 			setDiffKey(key);
-			setGrid(makeGrid(run.seed, DIFFS[key]));
-			const st = (run.state as DailyState) ?? { found: [] };
+			const g = makeGrid(run.seed, DIFFS[key]);
+			setGrid(g);
+			const st = restore<DailyState>(run.state, { found: [] }, (s) => s.found.every((i) => isIndex(i, g.words.length)));
 			setFound(st.found ?? []);
 			setStarted(true);
 			if (run.done) { setStatus('won'); setAlreadyPlayed(true); setElapsed(run.finalTime ?? 0); }

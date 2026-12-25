@@ -10,6 +10,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -181,9 +182,9 @@ export default function ColorgrammeGame({ gameId }: { gameId: string }) {
 			const d = DIFFS[dk];
 			const pz = generateColorgramme(d, mulberry32(run.seed));
 			setPuzzle(pz);
-			const st = (run.state as CoState | undefined) ?? startState(pz);
-			setGrid(st.grid ?? startGrid(pz));
-			setCrosses(st.crosses ?? emptyGrid(d.size));
+			const st = restore(run.state, startState(pz));
+			setGrid(st.grid);
+			setCrosses(st.crosses);
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored grid IS the solution, and it never won.

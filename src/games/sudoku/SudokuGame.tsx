@@ -11,6 +11,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -50,9 +51,7 @@ const GEN_V = 2;
 const packEntries = (entries: (number | null)[][]) => ({ v: GEN_V, entries });
 const unpackEntries = (state: unknown, n: number): (number | null)[][] | null => {
 	const s = state as { v?: number; entries?: unknown } | null;
-	return s && s.v === GEN_V && Array.isArray(s.entries) && s.entries.length === n
-		? (s.entries as (number | null)[][])
-		: null;
+	return s && s.v === GEN_V && sameShape(s.entries, emptyEntries(n)) ? (s.entries as (number | null)[][]) : null;
 };
 const DIFF_ORDER = ['facile', 'moyen', 'difficile'] as const;
 

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, type CSSProperties }
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { formatScore, fmtCentis, encodePacked } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -284,8 +285,9 @@ export default function TectoniqueGame({ gameId }: { gameId: string }) {
 			const diffIndex = run.diffIndex ?? 0;
 			seedRef.current = { seed: run.seed, diffIndex };
 			const fresh = build(run.seed, diffIndex);
-			const s = run.state as { v?: number; cells?: string } | undefined;
-			const saved = s?.v === GEN_V ? s.cells : undefined;
+			// decodeBoard throws on a cut board: restore() takes that as a no.
+			const s = restore<{ v?: number; cells?: string }>(run.state, {}, (d) => d.v !== GEN_V || !!decodeBoard(fresh.board.n, d.cells ?? ''));
+			const saved = s.v === GEN_V ? s.cells : undefined;
 			const resumed = saved ? decodeBoard(fresh.board.n, saved) : undefined;
 			setDailyLoading(false);
 			setStarted(true);

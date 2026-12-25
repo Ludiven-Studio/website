@@ -22,6 +22,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -195,7 +196,7 @@ export default function CircuitGame({ gameId }: { gameId: string }) {
 			setDiffKey(dk);
 			const p = generateCircuit(DIFFS[dk], mulberry32(run.seed));
 			setPuzzle(p);
-			setSpin((run.state as number[]) ?? zeros(p.start.length));
+			setSpin(restore(run.state, zeros(p.start.length)));
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored grid IS the solution, and it never won.

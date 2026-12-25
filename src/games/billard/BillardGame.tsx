@@ -18,6 +18,7 @@ import { trackGame } from '../../lib/analytics';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun, playerName } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
 import Celebration, { useCelebration } from '../../components/Celebration';
@@ -565,7 +566,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		dailyRef.current = { seed, diffIndex };
 		const key = DIFF_ORDER[diffIndex] ?? 'facile';
 		setDiffKey(key);
-		const st = (run?.state as DailyState) ?? { tries: 0 };
+		const st = restore<DailyState>(run?.state, { tries: 0 });
 		triesRef.current = st.tries ?? 0;
 		setTries(triesRef.current);
 		const validBest = typeof st.best === 'number' && st.best >= 10_000_000 ? st.best : null;

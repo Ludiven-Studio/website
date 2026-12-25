@@ -11,6 +11,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import GiveUp, { RevealNote } from '../../components/GiveUp';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -126,7 +127,7 @@ export default function RondCarreGame({ gameId }: { gameId: string }) {
 			setDailyLoading(false);
 			setDiffKey(dk);
 			setPuzzle(generateRondCarre(DIFFS[dk], mulberry32(run.seed)));
-			setMarks((run.state as Cell[][]) ?? emptyMarks());
+			setMarks(restore(run.state, emptyMarks()));
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored grid IS the solution, and it never won.

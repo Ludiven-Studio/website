@@ -27,6 +27,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -560,8 +561,9 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 			setDiffKey(dk);
 			const p = generateLumen(DIFFS[dk], mulberry32(run.seed));
 			setPuzzle(p);
-			const saved = run.state as SavedState | undefined;
-			setPlacements(saved?.placements ?? startPlacements(p));
+			const { placements } = restore<SavedState>(run.state, { placements: [] }, (s) =>
+				s.placements.length === p.tray.length && s.placements.every((q) => q === null || (isIndex(q.idx, p.size * p.size) && isIndex(q.rot, 4))));
+			setPlacements(placements.length ? placements : startPlacements(p));
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored placements ARE the solution, and it never won.

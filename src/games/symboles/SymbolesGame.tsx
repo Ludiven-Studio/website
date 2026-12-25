@@ -9,6 +9,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -175,7 +176,7 @@ export default function SymbolesGame({ gameId }: { gameId: string }) {
 			dailySeedRef.current = { seed: run.seed, diffIndex: di };
 			setDailyLoading(false);
 			setDiffKey(DIFF_ORDER[di] ?? 'facile');
-			const st = (run.state as DailyState) ?? { solved: 0, qIndex: 0 };
+			const st = restore<DailyState>(run.state, { solved: 0, qIndex: 0 });
 			setScore(st.solved);
 			setQIndex(st.qIndex);
 			setQuestion(dailyQ(run.seed, di, st.qIndex));

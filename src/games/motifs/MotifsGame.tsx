@@ -11,6 +11,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -150,8 +151,10 @@ export default function MotifsGame({ gameId }: { gameId: string }) {
 			dailySeedRef.current = { seed: run.seed, diffIndex };
 			setDailyLoading(false);
 			setDiffKey(dk);
-			setPuzzle(generateMotifs(DIFFS[dk], mulberry32(run.seed)));
-			setPlaced((run.state as Rect[]) ?? []);
+			const p = generateMotifs(DIFFS[dk], mulberry32(run.seed));
+			setPuzzle(p);
+			setPlaced(restore<Rect[]>(run.state, [], (s) => s.every((q) =>
+				isIndex(q.r0, p.size) && isIndex(q.c0, p.size) && isIndex(q.h, p.size - q.r0 + 1, 1) && isIndex(q.w, p.size - q.c0 + 1, 1))));
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored partition IS the solution, and it never won.

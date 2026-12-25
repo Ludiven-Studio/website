@@ -20,6 +20,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import GiveUp, { RevealNote } from '../../components/GiveUp';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -158,10 +159,13 @@ export default function TubesGame({ gameId }: { gameId: string }) {
 			setDiffKey(dk);
 			const p = generateWaterSort(d, mulberry32(run.seed));
 			setPuzzle(p);
-			const saved = run.state as SavedState | undefined;
-			setTubes(saved?.tubes ? cloneTubes(saved.tubes) : cloneTubes(p.tubes));
-			setMoves(saved?.moves ?? 0);
-			setJokerUsed(saved?.jokerUsed ?? false);
+			// The joker adds a tube, so the count may be one above the deal's.
+			const saved = restore<SavedState>(run.state, { tubes: [], moves: 0, jokerUsed: false }, (s) =>
+				isIndex(s.tubes.length, p.tubes.length + 2, p.tubes.length)
+				&& s.tubes.every((t) => Array.isArray(t) && t.length <= p.height && t.every((c) => isIndex(c, p.colors + 1, 1))));
+			setTubes(cloneTubes(saved.tubes.length ? saved.tubes : p.tubes));
+			setMoves(saved.moves);
+			setJokerUsed(saved.jokerUsed);
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored tubes ARE the solution, and it never won.

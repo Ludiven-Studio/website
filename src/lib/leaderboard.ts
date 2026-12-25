@@ -143,6 +143,14 @@ function decodeRun(raw: string | null): DailyRun | null {
 		// A finished run stays finished whatever its chrono: losing it would hand out a second attempt.
 		if (!run.done && !Number.isFinite(run.startedAt)) return null;
 		if (run.elapsedMs != null && !Number.isFinite(run.elapsedMs)) delete run.elapsedMs;
+		if (run.finalTime != null && !Number.isFinite(run.finalTime)) delete run.finalTime;
+		// The games read their tier by this index: out of range, some have no board to show.
+		if (run.diffIndex != null && ![0, 1, 2].includes(run.diffIndex)) delete run.diffIndex;
+		// No seed, no board: an unfinished run without one starts over, a finished one stays spent.
+		if (run.seed != null && !Number.isFinite(run.seed)) {
+			if (!run.done) return null;
+			run.seed = 0;
+		}
 		return run as DailyRun;
 	} catch {
 		return null;

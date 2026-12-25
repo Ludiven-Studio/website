@@ -4,6 +4,7 @@ import { joinRandom, joinByCode, makeCode, multiplayerAvailable, type Match, typ
 import { mulberry32 } from '../prng';
 import { usePointerDrag } from '../usePointerDrag';
 import { playerName, setPlayerName, getDaily, loadDailyRun, saveDailyRun, dailyWeekdayLabel } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { fmtCentis } from '../../lib/scoreFormat';
 import { isTypingTarget } from '../../lib/keyboard';
 import { useLevels } from '../../lib/useLevels';
@@ -560,7 +561,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		const run = loadDailyRun(gameId);
 		if (run && run.done) {
 			// Already cleared today — show the result + leaderboard, no replay.
-			const t = (run.state as { time?: number } | undefined)?.time ?? null;
+			const t = restore<{ time: number | null }>(run.state, { time: null }, (s) => typeof s.time !== 'string').time;
 			dailySeedRef.current = run.seed ?? 0;
 			setDailyTime(t);
 			setYouWon(true);

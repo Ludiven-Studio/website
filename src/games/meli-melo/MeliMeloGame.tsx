@@ -4,6 +4,7 @@ import { mulberry32 } from '../prng';
 import { diffKeys } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -127,7 +128,7 @@ export default function MeliMeloGame({ gameId }: { gameId: string }) {
 		const run = loadDailyRun(gameId);
 		if (run && run.seed != null) {
 			lay(run.seed, run.diffIndex ?? 0);
-			const st = (run.state as DailyState) ?? { found: [] };
+			const st = restore<DailyState>(run.state, { found: [] }, (s) => s.found.every((w) => typeof w === 'string'));
 			setFoundBoth(st.found ?? []);
 			setDailyLoading(false);
 			startRef.current = run.startedAt;
@@ -432,7 +433,7 @@ const CSS = `
 .mm-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .mm-pill.active { background: var(--mm); color: var(--accent-text-over); border-color: var(--mm); }
 .mm-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.mm-act:hover { background: var(--gray-800); border-color: var(--mm); color: var(--mm); }
+.mm-act:hover { background: var(--gray-800); border-color: var(--mm); color: var(--link-color); }
 .mm-status { display: flex; gap: 0.5rem; align-items: center; font-weight: 700; font-size: 13px; margin-bottom: 0.4rem; }
 .mm-score { background: var(--mm); color: var(--accent-text-over); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
 .mm-count, .mm-time { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
@@ -465,10 +466,10 @@ const CSS = `
 .mm-chips.live { max-height: 74px; overflow-y: auto; }
 .mm-chip { font-weight: 700; font-size: 12.5px; letter-spacing: 0.5px; color: var(--gray-300); background: var(--gray-900); border: 1.5px solid var(--gray-800); border-radius: 999px; padding: 3px 10px; }
 .mm-chip.done { color: var(--gray-0); }
-.mm-chip i { font-style: normal; color: var(--mm); font-size: 11px; }
+.mm-chip i { font-style: normal; color: var(--link-color); font-size: 11px; }
 .mm-end { display: flex; flex-direction: column; align-items: center; margin-top: 0.9rem; gap: 0.4rem; }
 .mm-endscore { font-size: 16px; text-align: center; }
-.mm-endscore strong { color: var(--mm); font-variant-numeric: tabular-nums; }
+.mm-endscore strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 .mm-missed { margin-top: 0.4rem; text-align: center; }
 .mm-missed summary { cursor: pointer; color: var(--gray-300); font-size: 13.5px; font-weight: 600; }
 .mm-replay { border: none; background: var(--mm); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; margin-top: 0.6rem; }
@@ -478,7 +479,7 @@ const CSS = `
 .mm-overlay-card.start p { margin: 0 0 0.8rem; font-size: 13px; }
 .mm-overlay-card.end h3 { margin: 0 0 0.3rem; font-family: var(--font-brand); color: var(--gray-0); font-size: var(--text-xl); }
 .mm-overlay-card.end p { margin: 0.3rem 0 0; font-size: 13.5px; }
-.mm-bigscore { font-size: 40px; font-weight: 800; color: var(--mm); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.mm-bigscore { font-size: 40px; font-weight: 800; color: var(--link-color); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .mm-startbtn { border: none; background: var(--mm); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 17px; border-radius: 999px; padding: 12px 34px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .mm-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;

@@ -9,6 +9,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { isIndex, restore, sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
 import LevelSelect from '../../components/LevelSelect';
@@ -148,16 +149,19 @@ export default function CodeColorGame({ gameId }: { gameId: string }) {
 			const dk = DIFF_ORDER[di] ?? 'moyen';
 			dailySeedRef.current = { seed: run.seed, diffIndex: di };
 			const p = generatePuzzle(LEVELS[dk], mulberry32(run.seed));
-			const st = run.state as DailyState | undefined;
+			const colour = (c: number | null): boolean => isIndex(c, p.colors);
+			const st = restore<DailyState>(run.state, { rows: [], current: makeEmpty(p.slots), status: 'playing' }, (s) =>
+				s.current.every((c) => c === null || colour(c))
+				&& s.rows.every((x) => sameShape(x, { guess: [], fb: { exact: 0, partial: 0 } }) && x.guess.length === p.slots && x.guess.every(colour)));
 			setDailyLoading(false);
 			setDiffKey(dk);
 			setPuzzle(p);
-			setRows(st?.rows ?? []);
-			setCurrent(st?.current ?? makeEmpty(p.slots));
+			setRows(st.rows);
+			setCurrent(st.current);
 			setStarted(true);
 			if (run.done) {
 				setAlreadyPlayed(true);
-				setStatus(st?.status === 'lost' ? 'lost' : 'won');
+				setStatus(st.status === 'lost' ? 'lost' : 'won');
 			} else {
 				setAlreadyPlayed(false);
 				setStatus('playing');

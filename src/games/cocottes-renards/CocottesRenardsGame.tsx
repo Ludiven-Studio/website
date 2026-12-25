@@ -30,6 +30,7 @@ import {
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
 import ModeToggle from '../../components/ModeToggle';
@@ -1192,7 +1193,7 @@ export default function CocottesRenardsGame({ gameId }: { gameId: string }) {
 
 		const run = loadDailyRun(gameId);
 		if (run && run.seed != null) {
-			applyDaily(run.seed, run.diffIndex ?? dailyDifficultyIndex(), (run.state as DailyState) ?? null);
+			applyDaily(run.seed, run.diffIndex ?? dailyDifficultyIndex(), restore<DailyState>(run.state, { best: 0, tries: 0 }));
 			setDailyLoading(false);
 			return;
 		}

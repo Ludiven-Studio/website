@@ -7,6 +7,7 @@ import { mineLevels } from './levels';
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { useLevels } from '../../lib/useLevels';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
@@ -314,13 +315,13 @@ export default function MineGame({ gameId }: { gameId: string }) {
 		lv.exit();
 		const run = loadDailyRun(gameId);
 		if (run?.done) {
-			const st = run.state as { score?: number; won?: boolean; caged?: number } | undefined;
+			const st = restore(run.state, { score: 0, won: false, caged: 0 });
 			setAlreadyPlayed(true); setDailyLoading(false);
 			armBoard(generateBoard(run.seed ?? 1, DAILY_CFG), 0);
 			setStat('over');
-			setScore(st?.score ?? 0);
-			setWon(st?.won ?? false); // restore the real outcome (else it always shows "Plus de coups")
-			setCocottesLeft(st?.caged ?? 0);
+			setScore(st.score);
+			setWon(st.won); // restore the real outcome (else it always shows "Plus de coups")
+			setCocottesLeft(st.caged);
 			return;
 		}
 		setAlreadyPlayed(false); setDailyLoading(true);

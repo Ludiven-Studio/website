@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { ELEMENTS, BASE_IDS, TOTAL, SECRET_TOTAL, combine, getElement, dailyTarget, dailyPalette, type Element } from './engine';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { encodePacked, formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -334,8 +335,8 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 			dSeedRef.current = run.seed; dDiffRef.current = diff; setDDiff(diff); dStartRef.current = run.startedAt;
 			const target = dailyTarget(run.seed); dTargetRef.current = target; setDTarget(target);
 			const palette = dailyPalette(run.seed, target, diff); dPaletteLen.current = palette.length;
-			const st = (run.state as DailyState) ?? { discovered: palette, done: false };
-			const disc = st.discovered?.length ? st.discovered : palette;
+			const st = restore(run.state, { discovered: [] as string[] }, (s) => s.discovered.every((id) => !!getElement(id)));
+			const disc = st.discovered.length ? st.discovered : palette;
 			dArr.current = disc; dSet.current = new Set(disc); setDDiscovered(disc);
 			dDoneRef.current = !!run.done; setDDone(!!run.done);
 			if (run.done) { dFinalRef.current = run.finalTime ?? 0; setDElapsed(run.finalTime ?? 0); } else setDElapsed((Date.now() - run.startedAt) / 1000);

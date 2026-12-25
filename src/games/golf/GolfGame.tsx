@@ -37,6 +37,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { trackGame } from '../../lib/analytics';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
@@ -1009,7 +1010,7 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 			setDailyLoading(false);
 			// resume today's run (best + tries)
 			const run = loadDailyRun(gameId);
-			const st = (run?.state as { best?: number; tries?: number } | undefined) ?? { best: 0, tries: 0 };
+			const st = restore<{ best?: number; tries: number }>(run?.state, { tries: 0 });
 			triesRef.current = st.tries ?? 0;
 			setTries(triesRef.current);
 			// Only accept a real ENCODED best (≥10_000_000 = strokes≥1); ignore legacy raw-stroke values.

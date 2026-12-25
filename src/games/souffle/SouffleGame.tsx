@@ -7,6 +7,7 @@ import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
 import ModeToggle from '../../components/ModeToggle';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { isIndex, restore, sameShape } from '../../lib/savedState';
 import { DAILY_LB } from '../../data/dailyLb';
 import { formatScore, fmtCentis, encodePacked } from '../../lib/scoreFormat';
 import { useLevels } from '../../lib/useLevels';
@@ -143,7 +144,7 @@ export default function SouffleGame() {
 			const diffIndex = run.diffIndex ?? 0;
 			seedRef.current = { seed: run.seed, diffIndex };
 			const p = build(run.seed, diffIndex);
-			const s = run.state as DailyState | undefined;
+			const s = restore<DailyState>(run.state, {}, (d) => sameShape(d, { v: 0, pos: 0, flowers: [], gusts: 0 }) && isIndex(d.pos, p.rocks.length));
 			const kept = new Set(s?.flowers ?? []);
 			const resumed: SouffleState | undefined = s?.v === GEN_V && s.pos != null
 				? { pos: s.pos, flowers: p.flowers.map((_, i) => kept.has(i)), gusts: s.gusts ?? 0 }

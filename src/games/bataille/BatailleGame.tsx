@@ -18,6 +18,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -211,14 +212,15 @@ export default function BatailleGame({ gameId }: { gameId: string }) {
 			const dk = DIFF_ORDER[di] ?? 'moyen';
 			dailySeedRef.current = { seed: run.seed, diffIndex: di };
 			const p = generateHunt(SIZES[dk], mulberry32(run.seed));
-			const st = run.state as DailyHunt | undefined;
+			const st = restore(run.state, { shots: emptyShots(p.size), sonar: [] as DailyHunt['sonar'], shotsUsed: 0, sonarsUsed: 0 },
+				(s) => s.sonar.every((x) => typeof x[0] === 'string' && Number.isFinite(x[1])));
 			setDailyLoading(false);
 			setDiffKey(dk);
 			setPuzzle(p);
-			setShots(st?.shots ?? emptyShots(p.size));
-			setSonarReveals(st ? Object.fromEntries(st.sonar) : {});
-			setShotsUsed(st?.shotsUsed ?? 0);
-			setSonarsUsed(st?.sonarsUsed ?? 0);
+			setShots(st.shots);
+			setSonarReveals(Object.fromEntries(st.sonar));
+			setShotsUsed(st.shotsUsed);
+			setSonarsUsed(st.sonarsUsed);
 			setStarted(true);
 			if (run.done) {
 				setAlreadyPlayed(true);

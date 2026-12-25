@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -870,7 +871,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 		dailyRef.current = true;
 		setDaily(true);
 		runningRef.current = false;
-		const apply = (seed: number, di: number, st: DailyState | null): void => {
+		const apply = (seed: number, di: number, st: { best: number | null } | null): void => {
 			seedRef.current = seed >>> 0;
 			diffRef.current = clamp(di, 0, 2);
 			speedRef.current = SPEEDS[diffRef.current].speed;
@@ -883,7 +884,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 		};
 		const run = loadDailyRun(gameId);
 		if (run && run.seed != null) {
-			apply(run.seed, run.diffIndex ?? dailyDifficultyIndex(), (run.state as DailyState) ?? null);
+			apply(run.seed, run.diffIndex ?? dailyDifficultyIndex(), restore<{ best: number | null }>(run.state, { best: null }, (s) => typeof s.best !== 'string'));
 			return;
 		}
 		setDailyLoading(true);
@@ -1519,7 +1520,7 @@ const CSS = `
 .tp-loadhint { font-size: 11.5px; color: var(--gray-300); margin-top: 8px; }
 .tp-hud { display: flex; gap: 0.5rem; font-size: 14px; font-weight: 600; margin-bottom: 0.6rem; }
 .tp-stat { background: var(--gray-900); border-radius: 999px; padding: 6px 14px; font-variant-numeric: tabular-nums; }
-.tp-stat strong { margin-left: 4px; color: var(--tp); }
+.tp-stat strong { margin-left: 4px; color: var(--link-color); }
 .tp-stat.hot { background: #3a2f14; color: #ffe08a; }
 .tp-stat.hot strong { color: #ffe08a; }
 .tp-stat em { font-style: normal; color: #ffd166; margin-left: 3px; }

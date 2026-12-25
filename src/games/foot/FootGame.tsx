@@ -9,6 +9,7 @@ import {
 import { joinRandom, joinByCode, makeCode, multiplayerAvailable, type Match, type PosMsg, type StateMsg } from './net';
 import { footLevels } from './levels';
 import { playerName, setPlayerName, loadDailyRun, saveDailyRun, dailyWeekdayLabel } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import { fmtCentis } from '../../lib/scoreFormat';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
@@ -522,7 +523,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		const run = loadDailyRun(gameId);
 		if (run && run.done) {
 			// Already cleared today — show the result + leaderboard, no replay.
-			const t = (run.state as { time?: number } | undefined)?.time ?? null;
+			const t = restore<{ time: number | null }>(run.state, { time: null }, (s) => typeof s.time !== 'string').time;
 			setDailyTime(t);
 			setYouWon(true);
 			setScoreMe(DAILY_GOALS);

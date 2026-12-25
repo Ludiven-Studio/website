@@ -30,6 +30,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -71,7 +72,9 @@ const GEN_V = 9;
 const packBoard = (ropes: Board) => ({ v: GEN_V, ropes });
 const unpackBoard = (saved: unknown, n: number): Board | null => {
 	const o = saved as { v?: number; ropes?: Board } | null;
-	return o && o.v === GEN_V && Array.isArray(o.ropes) && o.ropes.length === n ? o.ropes : null;
+	if (!o || o.v !== GEN_V || !Array.isArray(o.ropes) || o.ropes.length !== n) return null;
+	const sound = o.ropes.every((r) => r === null || (Array.isArray(r) && r.every((q) => sameShape(q, { x: 0, y: 0 }))));
+	return sound ? o.ropes : null;
 };
 
 const dist = (a: Pt, b: Pt): number => Math.hypot(a.x - b.x, a.y - b.y);

@@ -8,6 +8,7 @@ import { isTypingTarget } from '../../lib/keyboard';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -135,7 +136,7 @@ export default function FlechettesGame({ gameId }: { gameId: string }) {
 		dailyRef.current = { seed, diffIndex };
 		const key = DIFF_ORDER[diffIndex] ?? 'facile';
 		setDiffKey(key);
-		const st = (run?.state as DailyState) ?? { tries: 0 };
+		const st = restore<DailyState>(run?.state, { tries: 0 }, (s) => s.best == null || Number.isFinite(s.best));
 		triesRef.current = st.tries ?? 0;
 		bestRef.current = st.best ?? null;
 		setBest(st.best ?? null);

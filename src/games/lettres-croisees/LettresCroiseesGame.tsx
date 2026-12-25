@@ -3,6 +3,7 @@ import { fmtCentis } from '../../lib/scoreFormat';
 import { generatePuzzle, DIFFS, type Puzzle } from './engine';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -127,7 +128,8 @@ export default function LettresCroiseesGame({ gameId }: { gameId: string }) {
 		const run = loadDailyRun(gameId);
 		if (run && run.seed != null) {
 			const p = lay(run.seed, run.diffIndex ?? 0);
-			const st = (run.state as DailyState) ?? { found: [], bonusFound: [] };
+			const words = (l: unknown): boolean => l === undefined || (Array.isArray(l) && l.every((w) => typeof w === 'string'));
+			const st = restore<DailyState>(run.state, { found: [], bonusFound: [] }, (s) => words(s.found) && words(s.bonusFound) && words(s.hinted));
 			// re-mark found cells without replay animation
 			for (const w of p.words) if ((st.found ?? []).includes(w.word)) wordCells(w).forEach((k) => revealDelay.current.set(k, 0));
 			setFoundBoth(st.found ?? []); setBonusBoth(st.bonusFound ?? []); setHintedBoth(new Set(st.hinted ?? []));
@@ -511,7 +513,7 @@ const CSS = `
 .lc-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .lc-pill.active { background: var(--lc); color: var(--accent-text-over); border-color: var(--lc); }
 .lc-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.lc-act:hover { background: var(--gray-800); border-color: var(--lc); color: var(--lc); }
+.lc-act:hover { background: var(--gray-800); border-color: var(--lc); color: var(--link-color); }
 .lc-status { display: flex; gap: 0.5rem; align-items: center; font-weight: 700; font-size: 13px; margin-bottom: 0.7rem; }
 .lc-count, .lc-time, .lc-bonus { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
 .lc-bonus { color: #8a5f00; }
@@ -556,7 +558,7 @@ const CSS = `
 .lc-overlay-card.start p { margin: 0 0 0.8rem; font-size: 13px; }
 .lc-startbtn { border: none; background: var(--lc); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 17px; border-radius: 999px; padding: 12px 34px; cursor: pointer; box-shadow: var(--shadow-lg); }
 .lc-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1rem; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.lc-won strong { color: var(--lc); font-variant-numeric: tabular-nums; }
+.lc-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 .lc-replay { border: none; background: var(--lc); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .lc-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;

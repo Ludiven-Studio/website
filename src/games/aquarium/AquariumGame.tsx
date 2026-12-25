@@ -11,6 +11,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -131,7 +132,7 @@ export default function AquariumGame({ gameId }: { gameId: string }) {
 			setDiffKey(dk);
 			const d = DIFFS[dk];
 			setPuzzle(generateAquarium(d, mulberry32(run.seed)));
-			setGrid((run.state as Mark[][]) ?? emptyGrid(d.size));
+			setGrid(restore(run.state, emptyGrid(d.size)));
 			setStarted(true);
 			if (run.done && run.abandoned) {
 				// Gave up earlier today: the stored grid IS the solution, and it never won.

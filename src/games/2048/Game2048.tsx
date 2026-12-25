@@ -17,6 +17,7 @@ import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
 import ModeToggle from '../../components/ModeToggle';
@@ -307,14 +308,15 @@ export default function Game2048({ gameId }: { gameId: string }) {
 		setTimedOut(false);
 		setRemaining(TIME_LIMIT_MS);
 		const run = loadDailyRun(gameId);
-		if (run && run.seed != null && run.state) {
+		if (run && run.seed != null) {
 			const diffIndex = run.diffIndex ?? 0;
 			const key = DIFF_ORDER[diffIndex] ?? DEFAULT_DIFF;
 			dailySeedRef.current = { seed: run.seed, diffIndex };
 			diffKeyRef.current = key;
 			setDiffKey(key);
 			streamRef.current = makeStream(mulberry32(run.seed));
-			const st = run.state as DailyState;
+			const { board, score: score0, cursor } = createBoard(DIFFS[key].size, streamRef.current);
+			const st = restore<DailyState>(run.state, { board, score: score0, cursor });
 			stateRef.current = { board: st.board, score: st.score, size: st.board.length, cursor: st.cursor };
 			startedAtRef.current = run.startedAt;
 			showBoard(false);

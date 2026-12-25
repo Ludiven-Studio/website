@@ -4,6 +4,7 @@ import { diffKeys } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyTierOrdinal, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { isIndex, restore, sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
 import LevelSelect from '../../components/LevelSelect';
@@ -140,7 +141,10 @@ export default function MotSecretGame({ gameId }: { gameId: string }) {
 		const run = loadDailyRun(gameId);
 		if (run && run.seed != null) {
 			const s = lay(run.seed, run.diffIndex ?? 0);
-			const st = (run.state as DailyState) ?? { rows: [], current: s[0], status: 'playing' };
+			const st = restore<DailyState>(run.state, { rows: [], current: s[0], status: 'playing' }, (d) =>
+				d.rows.every((x) => sameShape(x, { guess: '', states: [] }) && x.guess.length === s.length && x.states.length === s.length)
+				&& (d.hinted === undefined || (Array.isArray(d.hinted) && d.hinted.every((i) => isIndex(i, s.length))))
+				&& (d.extra === undefined || isIndex(d.extra, EXTRA_MAX + 1)));
 			setRowsBoth(st.rows ?? []); setCurrentBoth(st.current || s[0]);
 			setExtraBoth(st.extra ?? 0);
 			// Letters already paid for stay uncovered across a reload.

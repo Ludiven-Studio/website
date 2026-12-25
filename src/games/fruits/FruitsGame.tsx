@@ -4,6 +4,7 @@ import { DIFFS, generateQuestion, type Question } from './engine';
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -150,7 +151,7 @@ export default function FruitsGame({ gameId }: { gameId: string }) {
 			dailySeedRef.current = { seed: run.seed, diffIndex: di };
 			setDailyLoading(false);
 			setDiffKey(DIFF_ORDER[di] ?? 'facile');
-			const st = (run.state as DailyState) ?? { solved: 0, qIndex: 0 };
+			const st = restore<DailyState>(run.state, { solved: 0, qIndex: 0 });
 			setScore(st.solved);
 			setQIndex(st.qIndex);
 			setQuestion(dailyQ(run.seed, di, st.qIndex));

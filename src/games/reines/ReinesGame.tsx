@@ -10,6 +10,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -57,9 +58,7 @@ const GEN_V = 3;
 const packMarks = (marks: CellState[][]) => ({ v: GEN_V, marks });
 const unpackMarks = (state: unknown, n: number): CellState[][] => {
 	const s = state as { v?: number; marks?: CellState[][] } | null;
-	return s && s.v === GEN_V && Array.isArray(s.marks) && s.marks.length === n
-		? s.marks
-		: emptyMarks(n);
+	return s && s.v === GEN_V ? restore(s.marks, emptyMarks(n)) : emptyMarks(n);
 };
 
 const fmtTime = fmtCentis;

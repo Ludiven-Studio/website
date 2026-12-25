@@ -12,6 +12,7 @@ import {
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
 import ModeToggle from '../../components/ModeToggle';
@@ -412,7 +413,7 @@ export default function FlappyGame({ gameId }: { gameId: string }) {
 		if (run && run.seed != null) {
 			// Resume today's daily: restore best + tries used; lock once tries are spent.
 			applyLevel(run.seed, run.diffIndex ?? dailyDifficultyIndex());
-			const st = (run.state as DailyState | undefined) ?? { best: 0, tries: 0 };
+			const st = restore<DailyState>(run.state, { best: 0, tries: 0 });
 			triesRef.current = st.tries ?? 0;
 			setTries(triesRef.current);
 			setBest(st.best ?? 0);

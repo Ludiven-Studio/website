@@ -4,6 +4,7 @@ import { generatePuzzle, spell, findHint, DIFFS, type Puzzle, type Cell } from '
 import { trackGame } from '../../lib/analytics';
 import { diffKeys } from '../../lib/difficulty';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -143,7 +144,7 @@ export default function MotsTournesGame({ gameId }: { gameId: string }) {
 		if (run && run.seed != null) {
 			const di = run.diffIndex ?? 0;
 			lay(run.seed, di);
-			const st = (run.state as DailyState) ?? { found: [] };
+			const st = restore<DailyState>(run.state, { found: [] }, (s) => s.found.every((i) => isIndex(i, puzzleRef.current.regions.length)));
 			setFoundBoth(st.found ?? []);
 			setDailyLoading(false); setStarted(true);
 			if (run.done) { setStatus('won'); setAlreadyPlayed(true); setElapsed(run.finalTime ?? 0); }
@@ -420,7 +421,7 @@ const CSS = `
 .wt-pill { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .wt-pill.active { background: var(--wt); color: var(--accent-text-over); border-color: var(--wt); }
 .wt-act { border: 1.5px solid var(--gray-700); background: transparent; color: var(--gray-300); font: inherit; font-weight: 500; font-size: 13px; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-.wt-act:hover { background: var(--gray-800); border-color: var(--wt); color: var(--wt); }
+.wt-act:hover { background: var(--gray-800); border-color: var(--wt); color: var(--link-color); }
 .wt-status { display: flex; gap: 0.5rem; align-items: center; font-weight: 700; font-size: 13px; margin-bottom: 0.7rem; }
 .wt-theme { background: var(--wt); color: var(--accent-text-over); border-radius: 999px; padding: 5px 12px; }
 .wt-count, .wt-time { background: var(--gray-900); color: var(--gray-0); border-radius: 999px; padding: 5px 12px; font-variant-numeric: tabular-nums; }
@@ -456,7 +457,7 @@ const CSS = `
 .wt-btn.hint:not(:disabled):hover { border-color: #eec95c; color: #eec95c; }
 .wt-hintnote { text-align: center; color: #eec95c; font-size: 12.5px; font-weight: 600; margin-top: 0.6rem; }
 .wt-won { text-align: center; font-size: 16px; color: var(--gray-0); margin-top: 1rem; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.wt-won strong { color: var(--wt); font-variant-numeric: tabular-nums; }
+.wt-won strong { color: var(--link-color); font-variant-numeric: tabular-nums; }
 .wt-replay { border: none; background: var(--wt); color: var(--accent-text-over); font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 24px; cursor: pointer; }
 .wt-help { max-width: 420px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1rem; }
 `;
