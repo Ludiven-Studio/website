@@ -5619,3 +5619,6 @@
 - Ressources : eslint, `astro check`. Build annoncé ici avant.
 - 09:49 : page publique de Google Play : 1.5.5 ; App Store : encore 1.4.1, latest_ios ne bouge donc pas ; min reste
   1.4.0. Commit sur la branche, en attente du mot de Raphaël pour main
+- 09:51 : poussé sur main au mot de Raphaël tapé dans la session (« Pousse sur main la branche dg-version-155 :
+  latest_android 1.5.5 de Dragon Gems. ») ; latest_ios reste 1.4.1, sa réponse est attendue. Statut : terminé.
+  Réservations libérées.
