@@ -62,6 +62,9 @@ export default defineConfig({
                 !page.includes('/petanque-scanner/test') &&
                 !page.includes('/prototypes') &&
                 !page.includes('/jeux/mistral') &&
+                !page.includes('/jeux/boutique') &&
+                !page.includes('/jeux/petanque/coruna') &&
+                !page.includes('/nino-rush/telecharger') &&
                 !page.includes('/tests/') &&
                 !page.includes('/jeux/petanque/test') &&
                 !page.includes('/jeux/eclats/test') &&
