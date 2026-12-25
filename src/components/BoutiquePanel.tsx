@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
 	claimDailyReward, BLASONS, buyBlason, equipBlason, owns,
 	buyUnlock, hasUnlock, UNLOCK_PRICE, type Blason,
@@ -22,6 +22,7 @@ export default function BoutiquePanel({ games }: { games: PackGame[] }) {
 	const { balance, equipped, reward, unlocked, refresh } = useWallet();
 	const [msg, setMsg] = useState('');
 	const [filter, setFilter] = useState('');
+	const boughtAt = useRef(0);
 
 	const flash = (t: string) => {
 		setMsg(t);
@@ -40,10 +41,13 @@ export default function BoutiquePanel({ games }: { games: PackGame[] }) {
 		if (buyBlason(b.id)) {
 			trackEvent('cocottes:buy_blason', { blason: b.id, price: b.price });
 			equipBlason(b.id);
+			boughtAt.current = Date.now();
 			flash(`${b.emoji} ${b.label} débloqué et équipé !`);
 		}
 	};
 	const toggleEquip = (id: string) => {
+		// The « Équipé » button takes the buy button's place: a double tap to buy must not take the blason off.
+		if (Math.abs(Date.now() - boughtAt.current) < 600) return;
 		const on = equipped !== id;
 		equipBlason(on ? id : null);
 		trackEvent('cocottes:equip_blason', { blason: on ? id : 'none' });
