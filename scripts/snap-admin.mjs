@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { startServer } from './preview-server.mjs';
 import { revenueSummary } from '../supabase/functions/_shared/statsAdmin.mjs';
 import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
+import { CUPS, LEAGUE_PERIODS, leagueFigures } from '../supabase/functions/_shared/leagues.mjs';
 import { projectStats } from '../supabase/functions/_shared/projectStats.mjs';
 import { ordersByMonth } from '../supabase/functions/_shared/playSales.mjs';
 import { CHART_COUNTRIES, GENRE_NAMES, RANK_APPS, RANK_WORDS } from '../supabase/functions/_shared/storeRanks.mjs';
@@ -430,6 +431,36 @@ function retentionOf(id, start, size) {
 }
 const RETENTION = { pg: retentionOf('pg', '2026-12-23', 170), dg: retentionOf('dg', '2027-01-12', 60), meet: retentionOf('meet', '2027-02-01', 9) };
 
+// Leagues (action « leagues »): the function's own counting over made-up players, on 25-12-2026. Each climbs its cups
+// over the weeks, loses some and plays some again; 260 phone models, a few of them very common.
+const LG_NOW = new Date('2026-12-25T10:00:00Z');
+const LEAGUES = await (async () => {
+	let s = 20261225;
+	const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+	const wins = [], phones = 2360;
+	for (const [players, share, keeps] of [[1, 0.42, 0.86], [2, 0.2, 0.84], [3, 0.11, 0.82]]) for (let i = 0; i < phones * share; i++) {
+		const phone = `m${Math.floor(260 * rnd() ** 2.2)}|${11 + Math.floor(rnd() * 6)}`;
+		let t = LG_NOW.getTime() - rnd() * 40 * 86_400_000;
+		for (let cup = 0; cup < CUPS && rnd() < keeps + cup * 0.004 && t < LG_NOW.getTime(); cup++) for (let again = rnd() < 0.12 ? 2 : 1; again > 0; again--) {
+			t += rnd() * 1.1 * 86_400_000;
+			wins.push({ t, players, cup, phone });
+		}
+	}
+	const api = {
+		async values(event, property, a, b, f) {
+			if (event === 'onboarding') return [{ key: 'launch', count: phones }];
+			const list = wins.filter((w) => w.t >= a && w.t <= b && (property === 'won' || f.epf3 === `1.eq.players.${w.players}`));
+			return property === 'won' ? [{ key: 'yes', count: list.length }] : [...new Set(list.map((w) => w.cup))].map((cup) => ({ key: String(cup), count: list.filter((w) => w.cup === cup).length }));
+		},
+		async events(event, a, b, f, page, size) {
+			const cups = f.epf4.split('.').pop().split(',').map(Number);
+			const list = wins.filter((w) => w.t >= a && w.t <= b && f.epf3 === `1.eq.players.${w.players}` && cups.includes(w.cup));
+			return { count: list.length, data: list.slice((page - 1) * size, page * size).map((w) => ({ eventProperties: [{ dataKey: 'device_model', stringValue: w.phone.split('|')[0] }, { dataKey: 'os_version', stringValue: w.phone.split('|')[1] }] })) };
+		},
+	};
+	return Object.fromEntries(await Promise.all(LEAGUE_PERIODS.map(async (days) => [days, await leagueFigures(api, { id: 'pg' }, LG_NOW, days)])));
+})();
+
 const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
@@ -460,7 +491,7 @@ const versionsOf = (site, days) => {
 	const scale = (list) => list.map((c, i) => ({ key: c.key, count: Math.round(c.count * (days / 28) * (days <= 3 ? (i === 0 ? 1.4 : 0.35) : 1)) })).filter((c) => c.count > 0);
 	return { generatedAt: NOW_ISO, days, errors: [], versions: { ...v, days, total: scale(v.total), platforms: v.platforms?.map((p) => ({ ...p, versions: scale(p.versions) })) ?? null } };
 };
-const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'retention' ? RETENTION[site] : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
+const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'leagues' ? !process.env.SNAP_OLD_FUNCTION && LEAGUES[days] : action === 'retention' ? RETENTION[site] : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');

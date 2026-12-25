@@ -11,6 +11,7 @@ import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
 import { dbGameDays, umamiGameDays } from './gameDays.mjs';
+import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
 import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
 import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, retentionDays } from './retention.mjs';
@@ -727,6 +728,18 @@ export async function retentionFigures(env, fetchFn, now, siteId, store, opts) {
 		hosts: async (startAt, endAt) =>
 			((await metrics('hostname', startAt, endAt).catch(() => null)) ?? await metrics('host', startAt, endAt)).map((h) => h.key),
 	}, site, now, store, opts);
+}
+
+/** Pétanque Game's league levels over `days` (leagues.mjs); null for a website the Umami user does not see, or another app's. */
+export async function leaguesOf(env, fetchFn, now, siteId, days, opts) {
+	const { u, sites } = await umamiSites(env, fetchFn);
+	const site = sites.find((s) => String(s.id) === siteId);
+	if (!site || !hasLeagues(site)) return null;
+	const id = encodeURIComponent(site.id);
+	return leagueFigures({
+		values: umamiValues(u, readCounts, site.id),
+		events: (event, startAt, endAt, filters, page, pageSize) => u.get(`/websites/${id}/event-data?${query({ startAt, endAt, event, page, pageSize, ...filters })}`),
+	}, site, now, days, opts);
 }
 
 // The periods of the « Versions en usage » card, in days.
@@ -1724,6 +1737,25 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			if (!data) return json({ error: 'unknown site' }, 404);
 			// Days still to read, or one that failed: the next call reads them.
 			if (!data.pending && !data.errors.length) await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		}
+		if (body?.action === 'leagues') {
+			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
+			const days = LEAGUE_PERIODS.includes(body.days) ? body.days : null;
+			if (!site || days === null) return json({ error: 'bad site or days' }, 400);
+			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
+			const at = now();
+			const key = `${LEAGUES_KEY}${site}:${days}`;
+			const hit = await kept(key, LEAGUES_CACHE_MINUTES, at, body.refresh === true);
+			if (hit) return json({ ...hit, cached: true });
+			let data;
+			try {
+				data = await leaguesOf(env, fetchFn, at, site, days, { until: Date.now() + Math.max(5_000, Math.min(45_000, wallLeft() - 20_000)) });
+			} catch (e) {
+				return lastGood(key, json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
+			}
+			if (!data) return json({ error: 'unknown site' }, 404);
+			if (!data.errors.length) await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
 		if (body?.action === 'versions') {

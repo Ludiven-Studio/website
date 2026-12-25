@@ -8,7 +8,7 @@ import {
 	type Cell, type Duel, type Rate, type VersionChange,
 } from '../../lib/retention';
 import { appKey } from '../../lib/appColors';
-import { AppName, DayStack, Help, Pill, Tile } from './AdminParts';
+import { AppName, DayStack, Help, Pill, Tile, Toggle } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const one = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -54,14 +54,6 @@ function useRetention(site: string | null, stamp?: string): Read {
 		};
 	}, [site, stamp]);
 	return read;
-}
-
-function Toggle<T extends string | number | null>({ label, options, value, onPick }: { label: string; options: readonly (readonly [T, string])[]; value: T; onPick: (v: T) => void }) {
-	return (
-		<span className="ah-toggle" role="group" aria-label={label}>
-			{options.map(([v, text]) => <button key={text} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{text}</button>)}
-		</span>
-	);
 }
 
 type Point = Rate & { step: number };

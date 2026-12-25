@@ -431,6 +431,32 @@
 .ak-table :is(th, td).ak-left.ak-left { text-align: left; }
 .ak-table td.ak-small.ak-small { font-size: var(--text-sm); color: var(--sc-muted); min-width: 18rem; white-space: normal; }
 
+/* Leagues (AdminLeagues.tsx): the sure part of the bar in full colour, the possible one lighter. */
+.lg-lead { margin: 0; color: var(--sc-ink); }
+.lg-table :is(td, th) { white-space: normal; vertical-align: top; }
+.lg-table :is(td, th):last-child, .lg-table :is(td, thead th) { text-align: left; font-variant-numeric: tabular-nums; }
+.lg-table thead small { display: block; font-size: 0.7rem; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.lg-table tbody th small { display: block; font-size: 0.72rem; color: var(--sc-muted); }
+.lg-table strong { font-weight: 600; color: var(--sc-ink); }
+.lg-table td:nth-child(2) { width: 45%; }
+.lg-table .lg-last > * { border-top: 1px solid var(--sc-line); }
+.lg-track { position: relative; display: block; height: 0.4rem; margin-top: 0.3rem; }
+.lg-track > * { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; background: var(--app); }
+.lg-track > i { opacity: 0.3; }
+/* A phone has no room for four columns: each level on its own lines, players on the right, bar, then the two shares. */
+@media (max-width: 40em) {
+	.lg-table, .lg-table tbody { display: block; }
+	.lg-table thead, .lg-table .lg-none { display: none; }
+	.lg-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid color-mix(in srgb, var(--sc-line) 55%, transparent); }
+	.lg-table tbody tr:last-child { border-bottom: 0; }
+	.lg-table tbody tr > :is(th, td):nth-child(n) { width: auto; padding: 0; border: 0; }
+	.lg-table td:nth-child(2):not(.as-muted) { display: contents; }
+	.lg-track { grid-column: 1 / -1; margin: 0.15rem 0 0.1rem; }
+	.lg-table td[data-label]::before { content: attr(data-label) ' '; color: var(--sc-muted); }
+	.lg-table td.as-muted { text-align: right; }
+	.lg-table .as-muted:nth-child(3) { grid-column: 1 / -1; text-align: left; }
+}
+
 /* Retention (AdminRetention.tsx): --rt-two is the second series beside the app's colour, a slate both themes keep apart. */
 .rt-section { --rt-two: var(--src-ads); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .rt-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }

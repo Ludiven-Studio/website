@@ -1,6 +1,7 @@
 // Types of statsAdmin.mjs, for the site's TypeScript and the function's Deno check.
 import type { RankRow } from './storeRanks.d.mts';
 import type { ProjectApi, ProjectStats } from './projectStats.d.mts';
+import type { LeagueFigures } from './leagues.d.mts';
 import type { RetentionDays, RetentionStore } from './retention.d.mts';
 
 export interface Count { key: string; count: number }
@@ -265,6 +266,7 @@ export const VERSIONS_KEY: string;
 export interface VersionFigures { generatedAt: string; days: number; versions: AppVersions | null; errors: string[]; cached?: boolean }
 export function versionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, days: number): Promise<VersionFigures | null>;
 export function retentionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, store: RetentionStore, opts?: { until?: number; clock?: () => number }): Promise<RetentionDays | null>;
+export function leaguesOf(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, days: number, opts?: { until?: number; clock?: () => number }): Promise<LeagueFigures | null>;
 export function projectFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string): Promise<ProjectStats | null>;
 export const BOARD_FIELDS: string[];
 export function readBoard(rows: unknown, now: Date): Board;

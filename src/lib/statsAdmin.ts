@@ -9,7 +9,9 @@ import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs'
 import type { Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
+import type { LeagueFigures } from '../../supabase/functions/_shared/leagues.mjs';
 import type { RetentionDays } from '../../supabase/functions/_shared/retention.mjs';
+export type { LeagueFigures, LeagueFormat, LeagueLadder } from '../../supabase/functions/_shared/leagues.mjs';
 export type { RetentionDays, RetentionPlatform } from '../../supabase/functions/_shared/retention.mjs';
 export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
 export type { CampaignDay, CampaignStats, Campaigns, LandingDay, LandingStats, SourceCell } from '../../supabase/functions/_shared/campaigns.mjs';
@@ -144,6 +146,11 @@ export function versionsInUse(site: string, days: number, refresh = false): Prom
 /** One app's `active` events per day and platform (its Umami website id), cached 10 minutes unless refresh. */
 export function retention(site: string, refresh = false): Promise<RetentionDays> {
 	return call<RetentionDays>({ action: 'retention', site, refresh });
+}
+
+/** Pétanque Game's league levels over `days` (LEAGUE_PERIODS, 0: everything), cached an hour unless refresh. */
+export function leagues(site: string, days: number, refresh = false): Promise<LeagueFigures> {
+	return call<LeagueFigures>({ action: 'leagues', site, days, refresh });
 }
 
 /** Each project's figures from the database (counts only), cached 5 minutes unless refresh. */

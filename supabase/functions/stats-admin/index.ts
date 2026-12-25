@@ -1,5 +1,5 @@
 // stats-admin — the studio dashboard's figures (/admin/stats/ and the tiles of /admin/), for Raphaël's account
-// only: each app's visitors, purchases, sign-ins, house ads and retention (retention.mjs: the `active` event), read from the self-hosted Umami with a
+// only: each app's visitors, purchases, sign-ins, house ads and retention (retention.mjs: the `active` event), Pétanque Game's league levels (leagues.mjs: bounds, counts only), read from the self-hosted Umami with a
 // view-only user, cached 10 minutes in admin_stats_cache; and the studio board of /admin/versions/ (studio_board,
 // written by the studio's board.py); and the ad revenue of /admin/revenus/, read from the LevelPlay Reporting API
 // and cached 10 minutes in admin_stats_cache; and the Google Play orders of /admin/stats/, read from the Play Console's

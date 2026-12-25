@@ -25,6 +25,7 @@ import { RewardedCard, ScreensCard, VisitsCard } from './AdminProjectExtras';
 import { AppCard as RevenueCard, InAppCard } from './AdminRevenue';
 import { AppCard as BoardCard } from './AdminVersions';
 import VersionsInUse from './AdminVersionsInUse';
+import Leagues from './AdminLeagues';
 import Progression from './AdminProgression';
 import { RetentionSection } from './AdminRetention';
 import { Rating, ReviewItem } from './AdminReviews';
@@ -200,6 +201,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 			{games.length > 0 && <GameDaysCard rows={games} />}
 			{d.stats ? <StatsCard app={d.stats} catalog={catalog} title="Statistiques Umami" /> : data.overview && <p className="pa-card as-muted">Aucun site Umami pour ce projet.</p>}
 			{d.stats?.levels && <Progression levels={d.stats.levels} color={color} />}
+			{d.stats && project.key === 'petanque-game' && <Leagues key={`leagues-${d.stats.id}`} site={d.stats.id} color={color} stamp={data.overview?.generatedAt} />}
 			{extra && <ScreensCard p={extra} color={color} />}
 			{extra && <RewardedCard p={extra} color={color} />}
 			{d.revenue && data.revenue && (

@@ -19,6 +19,15 @@ export function Help({ children, label = 'Comment lire' }: { children: ReactNode
 	);
 }
 
+/** A row of choices, one pressed. */
+export function Toggle<T extends string | number | null>({ label, options, value, onPick }: { label: string; options: readonly (readonly [T, string])[]; value: T; onPick: (v: T) => void }) {
+	return (
+		<span className="ah-toggle" role="group" aria-label={label}>
+			{options.map(([v, text]) => <button key={text} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{text}</button>)}
+		</span>
+	);
+}
+
 export type Tone = 'ok' | 'warn' | 'bad' | 'mixed' | 'plain';
 const ICON: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', mixed: '?', plain: '·' };
 
