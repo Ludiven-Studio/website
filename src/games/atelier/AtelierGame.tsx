@@ -26,6 +26,7 @@ import { CHARACTERS, ERAS, FAMILIES, type Character } from './characters';
 import * as sfx from './sfx';
 import { usePointerDrag } from '../usePointerDrag';
 import { useWallet } from '../../lib/useWallet';
+import { DOUBLE_TAP_MS, useConfirmTap } from '../useConfirmTap';
 import { spend, earnOnce } from '../../lib/wallet';
 import { trackGame, trackEvent } from '../../lib/analytics';
 import Cocoin from '../../components/Cocoin';
@@ -120,7 +121,8 @@ export default function AtelierGame({ gameId }: { gameId: string }) {
 	const [energyOpen, setEnergyOpen] = useState(false);
 	const [genPop, setGenPop] = useState<GenId | null>(null);
 	const [confirmSell, setConfirmSell] = useState<number | null>(null);
-	const [confirmReset, setConfirmReset] = useState(false);
+	const sellAskedAt = useRef(0);
+	const { armed: confirmReset, ask: askReset } = useConfirmTap(() => reset());
 	const [sound, setSound] = useState(true);
 	const [puzzle, setPuzzle] = useState(false);
 	const [orderSel, setOrderSel] = useState<string | null>(null);
@@ -356,7 +358,8 @@ export default function AtelierGame({ gameId }: { gameId: string }) {
 		const p = s.board[cell];
 		if (!p || !parse(p)) return;
 		const inOrder = activeOrders(s).some((o) => o.needs.includes(p));
-		if (inOrder && confirmSell !== cell) { setConfirmSell(cell); return; }
+		if (inOrder && confirmSell !== cell) { sellAskedAt.current = performance.now(); setConfirmSell(cell); return; }
+		if (inOrder && performance.now() - sellAskedAt.current < DOUBLE_TAP_MS) return;
 		setConfirmSell(null);
 		const before = s;
 		fly(cellEl(cell), { coins: sellValue(p) });
@@ -457,7 +460,6 @@ export default function AtelierGame({ gameId }: { gameId: string }) {
 		setScenes([{ kind: 'talk', id: 'intro', lines: INTRO }]);
 		setSel(null);
 		setView('etabli');
-		setConfirmReset(false);
 		revealRef.current = null;
 		setReveal(null);
 	};
@@ -684,7 +686,7 @@ export default function AtelierGame({ gameId }: { gameId: string }) {
 					onPuzzle={() => setPuzzle(true)}
 					awaited={blocker?.kind === 'upgrade' ? blocker.id : null}
 					confirmReset={confirmReset}
-					onReset={() => (confirmReset ? reset() : setConfirmReset(true))}
+					onReset={askReset}
 					onReplay={() => {
 						const p = currentProject(s);
 						const lines = [

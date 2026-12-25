@@ -4,7 +4,7 @@
    real choice, so the button asks once before doing it; on a lost or stuck board
    the run is already over and there is nothing left to confirm. */
 
-import { useState } from 'react';
+import { useConfirmTap } from '../games/useConfirmTap';
 import type { ReactNode } from 'react';
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
 }
 
 export default function GiveUp({ onGiveUp, over, warn }: Props): ReactNode {
-	const [armed, setArmed] = useState(false);
+	const { armed, ask, disarm } = useConfirmTap(onGiveUp);
 
 	return (
 		<div className="gu">
@@ -25,12 +25,12 @@ export default function GiveUp({ onGiveUp, over, warn }: Props): ReactNode {
 				<div className="gu-confirm">
 					<span className="gu-warn">{warn ?? 'Le défi du jour sera terminé, sans temps classé.'}</span>
 					<span className="gu-row">
-						<button className="gu-btn gu-danger" onClick={onGiveUp}>Voir la solution</button>
-						<button className="gu-btn" onClick={() => setArmed(false)}>Annuler</button>
+						<button className="gu-btn gu-danger" onClick={ask}>Voir la solution</button>
+						<button className="gu-btn" onClick={disarm}>Annuler</button>
 					</span>
 				</div>
 			) : (
-				<button className="gu-btn" onClick={() => (over ? onGiveUp() : setArmed(true))}>
+				<button className="gu-btn" onClick={over ? onGiveUp : ask}>
 					{over ? '👁 Voir la solution' : '🏳️ J’abandonne'}
 				</button>
 			)}

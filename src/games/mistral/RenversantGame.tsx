@@ -15,6 +15,7 @@ import { dailyNumber, dailyPicture, freePicture, GAME_ID, renversantLevels } fro
 import { GAME_NAME } from './settings';
 import { thumbUrl } from './thumb';
 import { sfx } from './sound';
+import { DOUBLE_TAP_MS } from '../useConfirmTap';
 
 const MUTE_KEY = 'renversant:mute';
 // The daily board: moves first, then the play time in centiseconds (ascending is better).
@@ -50,6 +51,7 @@ export default function RenversantGame() {
 	const copiedTimer = useRef(0);
 	// In the daily, the first tap on Solution only warns: seeing it spends the day's attempt.
 	const [solArmed, setSolArmed] = useState(false);
+	const solArmedAt = useRef(0);
 	const startedRef = useRef(0);
 	// A tab picked while the progression still loads wins over the landing resume() would choose.
 	const pickedRef = useRef(false);
@@ -187,9 +189,11 @@ export default function RenversantGame() {
 		if (!b || !bs) return;
 		if (daily && !dailyDone) {
 			if (!solArmed) {
+				solArmedAt.current = performance.now();
 				setSolArmed(true);
 				return;
 			}
+			if (performance.now() - solArmedAt.current < DOUBLE_TAP_MS) return;
 			saveDailyRun(GAME_ID, { startedAt: startedRef.current || Date.now(), done: true, finalTime: bs.moves, abandoned: true });
 			setDailyDone({ moves: bs.moves, cs: 0, stars: 0, solUsed: true, earlier: false });
 			trackGame(GAME_ID, 'daily_revealed', { mode: 'daily', moves: bs.moves });

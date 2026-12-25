@@ -190,9 +190,11 @@ try {
 	const sp = await spoil.newPage();
 	await sp.goto(`http://localhost:${PORT}${PATH}?defi`, { waitUntil: 'networkidle' });
 	await sp.waitForSelector('.rv-chip');
-	await sp.locator('.rv-row button', { hasText: 'Solution' }).click();
+	// Two clicks at once, as a double tap: one question, no answer.
+	await sp.locator('.rv-row button', { hasText: 'Solution' }).evaluate((b) => { b.click(); setTimeout(() => b.click(), 90); });
+	await sp.waitForTimeout(700);
 	const warn = await sp.locator('.rv-msg').innerText();
-	ok(/abandonne le défi/.test(warn) && (await sp.locator('.rv-solbar').count()) === 0, `the daily's first tap on Solution only warns (« ${warn} »)`);
+	ok(/abandonne le défi/.test(warn) && (await sp.locator('.rv-solbar').count()) === 0, `the daily's first tap on Solution only warns, a double tap too (« ${warn} »)`);
 	const confirmBtn = sp.locator('.rv-row button', { hasText: 'Voir quand même' });
 	if (await confirmBtn.count()) await confirmBtn.click();
 	const daySteps = [];
