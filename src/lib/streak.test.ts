@@ -96,4 +96,37 @@ describe('streak', () => {
 		expect(gameStreak('sudoku').atRisk).toBe(true);
 		expect(gameStreak('mots-meles').count).toBe(1);
 	});
+
+	it("survives a day played while the device's date was ahead", () => {
+		setDay('2026-03-10');
+		recordDailyDone('sudoku');
+		setDay('2026-03-11');
+		recordDailyDone('sudoku');
+		setDay('2026-03-12'); // the clock runs a day ahead
+		recordDailyDone('sudoku');
+		setDay('2026-03-11'); // and is put right
+		expect(gameStreak('sudoku')).toEqual({ count: 3, playedToday: false, atRisk: true });
+		setDay('2026-03-12');
+		recordDailyDone('sudoku');
+		expect(gameStreak('sudoku').count).toBeGreaterThanOrEqual(3);
+	});
+
+	it('a date years ahead does not freeze the streak', () => {
+		setDay('2030-01-01');
+		recordDailyDone('sudoku');
+		setDay('2026-03-10');
+		recordDailyDone('sudoku');
+		expect(gameStreak('sudoku')).toEqual({ count: 2, playedToday: true, atRisk: false });
+		setDay('2026-03-11');
+		recordDailyDone('sudoku');
+		expect(gameStreak('sudoku').count).toBe(3);
+	});
+
+	it('a broken count reads as none', () => {
+		setDay('2026-03-10');
+		for (const count of ['1e999', '-4', '"x"', 'null']) {
+			localStorage.setItem('ludiven-streak-sudoku', `{"count":${count},"lastDate":"2026-03-10"}`);
+			expect(gameStreak('sudoku').count).toBe(0);
+		}
+	});
 });

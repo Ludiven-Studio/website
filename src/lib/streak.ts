@@ -24,7 +24,12 @@ const read = (key: string): Streak => {
 		const raw = localStorage.getItem(key);
 		if (!raw) return { count: 0, lastDate: '' };
 		const s = JSON.parse(raw) as Streak;
-		return { count: Number(s.count) || 0, lastDate: String(s.lastDate || '') };
+		const today = challengeDay();
+		const last = String(s.lastDate || '');
+		// Saved while the device's clock ran ahead: count it as yesterday, or the right date would end the streak.
+		const lastDate = /^\d{4}-\d\d-\d\d$/.test(last) && last > today ? dayBefore(today) : last;
+		const n = Number(s.count);
+		return { count: Number.isFinite(n) && n > 0 ? Math.floor(n) : 0, lastDate };
 	} catch {
 		return { count: 0, lastDate: '' };
 	}
