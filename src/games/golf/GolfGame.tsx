@@ -26,6 +26,7 @@ import {
 	surfaceY,
 } from './render3d';
 import { mulberry32 } from '../prng';
+import { useSingleFlight } from '../useSingleFlight';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { joinGolf, multiplayerAvailable, MAX_PLAYERS, type Lobby, type Peer, type PosMsg, type ScoreMsg } from './net';
@@ -988,7 +989,7 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 		if (lobbyRef.current) lobbyRef.current.sendScore({ strokes: 0, done: false, time: 0 });
 	}, [gameId, diffKey, placeBallAtStart]);
 
-	const play = useCallback(async (m: Mode) => {
+	const play = useSingleFlight(useCallback(async (m: Mode) => {
 		const nm = (name || playerName()).trim();
 		if (m === 'defi' && !nm) { setStatus('Entre un pseudo.'); return; }
 		if (nm && !setPlayerName(nm)) { setStatus('Ce pseudo n’est pas accepté.'); return; }
@@ -1030,7 +1031,7 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 			setStatus('');
 		}
 		beginHole(fixedSeed ?? randomSeed(), lobby, m, dk);
-	}, [name, initScene, diffKey, gameId, beginHole]);
+	}, [name, initScene, diffKey, gameId, beginHole]));
 
 	const quit = useCallback(() => {
 		stop();

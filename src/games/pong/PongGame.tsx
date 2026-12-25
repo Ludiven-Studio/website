@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { PONG, createState, serve, movePaddle, stepBall, activatePower, addPickup, type PongState, type PowerId } from './engine';
 import { joinRandom, joinByCode, makeCode, multiplayerAvailable, type Match, type PaddleMsg } from './net';
 import { mulberry32 } from '../prng';
+import { useSingleFlight } from '../useSingleFlight';
 import { usePointerDrag } from '../usePointerDrag';
 import { playerName, setPlayerName, getDaily, loadDailyRun, saveDailyRun, dailyWeekdayLabel } from '../../lib/leaderboard';
 import { restore } from '../../lib/savedState';
@@ -438,7 +439,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		return nm;
 	}, [name]);
 
-	const playQuick = useCallback(async () => {
+	const playQuick = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		if (!multiplayerAvailable()) {
@@ -455,9 +456,9 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		}
 		setStatus('');
 		beginNetMatch(m);
-	}, [ensureName, beginNetMatch, powers]);
+	}, [ensureName, beginNetMatch, powers]));
 
-	const playJoinCode = useCallback(async () => {
+	const playJoinCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		const code = codeInput.trim().toUpperCase();
@@ -475,9 +476,9 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		setStatus('');
 		setRoomCode(code);
 		beginNetMatch(m);
-	}, [ensureName, codeInput, beginNetMatch, powers]);
+	}, [ensureName, codeInput, beginNetMatch, powers]));
 
-	const playCreateCode = useCallback(async () => {
+	const playCreateCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		if (!multiplayerAvailable()) {
@@ -494,7 +495,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		}
 		setRoomCode(code);
 		beginNetMatch(m);
-	}, [ensureName, beginNetMatch, powers]);
+	}, [ensureName, beginNetMatch, powers]));
 
 	const playAI = useCallback(() => {
 		const nm = ensureName();

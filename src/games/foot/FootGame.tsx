@@ -10,6 +10,7 @@ import { joinRandom, joinByCode, makeCode, multiplayerAvailable, type Match, typ
 import { footLevels } from './levels';
 import { playerName, setPlayerName, loadDailyRun, saveDailyRun, dailyWeekdayLabel } from '../../lib/leaderboard';
 import { restore } from '../../lib/savedState';
+import { useSingleFlight } from '../useSingleFlight';
 import { fmtCentis } from '../../lib/scoreFormat';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
@@ -443,7 +444,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		return nm;
 	}, [name]);
 
-	const playQuick = useCallback(async () => {
+	const playQuick = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		curTeamRef.current = teamSize;
@@ -451,9 +452,9 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		const m = await joinRandom(nm, teamSize);
 		if (!m) { setStatus('Aucune partie libre. Réessaie ou joue contre le bot.'); return; }
 		setStatus(''); setRoomCode(null); beginNetMatch(m);
-	}, [ensureName, beginNetMatch, teamSize]);
+	}, [ensureName, beginNetMatch, teamSize]));
 
-	const playCreateCode = useCallback(async () => {
+	const playCreateCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		curTeamRef.current = teamSize;
@@ -461,9 +462,9 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		const m = await joinByCode(nm, code);
 		if (!m) { setStatus('Impossible de créer la partie.'); return; }
 		setStatus(''); setRoomCode(code); beginNetMatch(m);
-	}, [ensureName, beginNetMatch, teamSize]);
+	}, [ensureName, beginNetMatch, teamSize]));
 
-	const playJoinCode = useCallback(async () => {
+	const playJoinCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		curTeamRef.current = teamSize;
@@ -472,7 +473,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		const m = await joinByCode(nm, code);
 		if (!m) { setStatus('Partie pleine ou introuvable.'); return; }
 		setStatus(''); setRoomCode(code); beginNetMatch(m);
-	}, [ensureName, codeInput, beginNetMatch, teamSize]);
+	}, [ensureName, codeInput, beginNetMatch, teamSize]));
 
 	const playAI = useCallback(() => {
 		levelsRef.current = false;

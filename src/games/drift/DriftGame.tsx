@@ -18,6 +18,7 @@ import {
 	type DriftDiff,
 } from './engine';
 import { mulberry32 } from '../prng';
+import { useSingleFlight } from '../useSingleFlight';
 import { joinRace, multiplayerAvailable, MAX_PLAYERS, type Race, type Peer, type PosMsg, type LapMsg } from './net';
 import { playerName, setPlayerName, getDaily, dailyWeekdayLabel, saveDailyRun, loadDailyRun, readDailyRun } from '../../lib/leaderboard';
 import { trackGame } from '../../lib/analytics';
@@ -947,7 +948,7 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 		setCurMs(0);
 	}, [clearSkid]);
 
-	const play = useCallback(async (m: 'libre' | 'defi') => {
+	const play = useSingleFlight(useCallback(async (m: 'libre' | 'defi') => {
 		const nm = (name || playerName()).trim();
 		if (!nm) {
 			setStatus('Entre un pseudo.');
@@ -981,7 +982,7 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 			setStatus('Multijoueur indisponible — course solo.');
 		}
 		beginRace(fixedSeed ?? randomSeed(), null, m, dk, kindId); // solo fallback
-	}, [name, initScene, resize, beginRace, gameId, diffKey, kindId]);
+	}, [name, initScene, resize, beginRace, gameId, diffKey, kindId]));
 
 	/* Levels: start a solo, deterministic run for a level (seed + ramped track); grade on lap. */
 	const startLevel = useCallback((level: number) => {
