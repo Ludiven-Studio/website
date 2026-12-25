@@ -211,7 +211,7 @@ try {
 		await ctx.close();
 	}
 
-	// 3. A phone: swipe, slides, Nino Rush's test version, the menu panel, the tab bar.
+	// 3. A phone: swipe, slides, the menu panel, the tab bar.
 	{
 		const { ctx, page, errors } = await open('/', 'phone', { reduced: 'no-preference' });
 		await page.evaluate(() => {
@@ -241,7 +241,7 @@ try {
 		);
 		const want = [
 			['Dragon Gems Swipe', 'play.google.com apps.apple.com', 0, '/dragons-gems/', 'Découvrir le jeu'],
-			['Nino Rush', '', 2, '/nino-rush/', 'Découvrir le jeu'],
+			['Nino Rush', 'play.google.com apps.apple.com', 0, '/nino-rush/', 'Découvrir le jeu'],
 			['Pétanque Game', 'play.google.com apps.apple.com', 0, '/petanque-game/', 'Découvrir le jeu'],
 			['Pétanque Meet', 'play.google.com apps.apple.com', 0, '/petanque-meet/', "Découvrir l'appli"],
 			['Pétanque Scan', 'play.google.com apps.apple.com', 0, '/petanque-scanner/', "Découvrir l'appli"],
@@ -251,8 +251,8 @@ try {
 			line(g && g.name === name && g.stores === stores && g.faded === faded && g.main === main && g.label === label,
 				`slide ${i + 1}: ${name}, its stores, faded badges and main link`, JSON.stringify(g));
 		});
-		const test = await page.$$eval('[data-slide]', (els) => els[1].querySelector('.slide-link')?.getAttribute('href'));
-		line(test === '/nino-rush/telecharger/', 'Nino Rush: the test build as its second link', String(test));
+		const test = await page.$$eval('[data-slide]', (els) => els[1].querySelector('.slide-link')?.getAttribute('href') ?? null);
+		line(test === null, 'Nino Rush, on both stores: no link to its test build any more', String(test));
 		if (shots) await page.locator('[data-stage]').screenshot({ path: `${shots}/stage-phone-slide4.png` });
 
 		const tb = await page.evaluate(() => ({
@@ -360,7 +360,7 @@ try {
 		['/de/dragons-gems/herunterladen/', 'dragons-gems', true],
 		['/nino-rush/', 'nino-rush', true],
 		['/nino-rush/telecharger/', 'nino-rush', true],
-		['/petanque-game/', 'petanque-game', true],
+		['/petanque-game/', 'petanque-game', false],
 		['/es/petanque-game/descargar/', 'petanque-game', false],
 		['/en/petanque-scanner/', 'petanque-scan', true],
 		['/petanque-meet/telecharger/', 'petanque-meet', false],
