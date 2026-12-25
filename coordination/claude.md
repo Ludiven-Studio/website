@@ -5622,3 +5622,13 @@
 - 09:51 : poussé sur main au mot de Raphaël tapé dans la session (« Pousse sur main la branche dg-version-155 :
   latest_android 1.5.5 de Dragon Gems. ») ; latest_ios reste 1.4.1, sa réponse est attendue. Statut : terminé.
   Réservations libérées.
+
+## 2026-12-25 — Admin : fiabilité de la rétention J1 / J7, dite sur les cartes (session website)
+- Statut : en cours (2026-12-25T10:44+01:00). Demande de l'utilisateur : Raphaël, relayé par le Producteur : page du
+  retour le lendemain et après une semaine, « Oui, la préparer (Recommandé) » ; branche et maquette, rien en ligne
+- Réservations actives : branche admin-retention-note : `src/components/admin/AdminRetention.tsx`.
+- Ressources : serveur de dev sur le port 4472 ; eslint, `astro check`. Build annoncé ici avant.
+- 10:44 : J1, J7 et J30 sont déjà en ligne depuis le 24/12 (/admin/stats/ et pages projet, action « retention ») :
+  seule la ligne de fiabilité manquait. eslint, 2 617 tests et build complet (281 pages) au vert ; maquette aux
+  chiffres inventés dans shots/admin-retention-note/. Pas de déploiement de fonction ; attend le mot de Raphaël pour
+  main

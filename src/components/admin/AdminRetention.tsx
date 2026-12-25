@@ -124,6 +124,9 @@ function Curve({ rows }: { rows: Point[] }) {
 /** Why a figure is not shown, in two words. */
 const missing = (c: Cell): string => (c.state === 'wait' ? `le ${date(c.ready)}` : c.state === 'few' ? 'trop peu' : '–');
 
+/** How far the figures can be trusted, said without unfolding the help. */
+const RELIABLE = "Fiable : chaque téléphone dit lui-même, une fois par jour, depuis combien de jours il a l'appli, et recommence si l'envoi échoue. Deux écarts restent : une journée entière sans réseau n'est pas comptée, et une réinstallation compte comme un nouveau joueur.";
+
 function CurveCard({ d, os, last }: { d: RetentionDays; os: RetentionPlatform | null; last: number }) {
 	const list = cohorts(d, os), rows = curve(d, os, last);
 	return (
@@ -142,6 +145,7 @@ function CurveCard({ d, os, last }: { d: RetentionDays; os: RetentionPlatform | 
 					);
 				})}
 			</div>
+			<p className="ak-foot rt-foot">{RELIABLE}</p>
 			<Help>
 				<p>
 					Sur 100 personnes qui ouvrent l'appli pour la première fois, combien la rouvrent le lendemain (J1), le septième jour
@@ -149,8 +153,8 @@ function CurveCard({ d, os, last }: { d: RetentionDays; os: RetentionPlatform | 
 					anciens pour lui : J1 et J30 ne parlent donc pas tout à fait des mêmes joueurs.
 				</p>
 				<p>
-					La bande claire et le « ± » disent la marge due au hasard. Sous {MIN_PLAYERS} nouveaux joueurs, rien ne s'affiche. Une
-					réinstallation peut compter comme un nouveau joueur. Aucun identifiant : seulement des totaux par jour (heure de Paris).
+					La bande claire et le « ± » disent la marge due au hasard. Sous {MIN_PLAYERS} nouveaux joueurs, rien ne s'affiche. Aucun
+					identifiant : seulement des totaux par jour (heure de Paris).
 				</p>
 			</Help>
 		</section>
@@ -402,6 +406,7 @@ export function RetentionTable({ apps }: { apps: AppStats[] }) {
 				</table>
 			</div>
 			<p className="ak-foot rt-foot">Les 28 derniers jours d'arrivée assez anciens. Une date : le jour où la case sera lisible. « Trop peu » : moins de {MIN_PLAYERS} nouveaux joueurs. Le détail est sur la page de chaque projet.</p>
+			<p className="ak-foot rt-foot">{RELIABLE}</p>
 		</section>
 	);
 }
