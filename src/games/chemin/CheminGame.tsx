@@ -61,6 +61,7 @@ export default function CheminGame({ gameId }: { gameId: string }) {
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false); // daily already completed today
 	const startRef = useRef<number>(0);
 	const dailySeedRef = useRef<{ seed: number; diffIndex: number } | null>(null);
+	const drawTimer = useRef<number | undefined>(undefined); // the free board on its way: a daily or a level cancels it
 	const lv = useLevels(gameId, cheminLevels);
 	const boardRef = useRef<HTMLDivElement>(null);
 	const drawing = useRef(false);
@@ -78,7 +79,8 @@ export default function CheminGame({ gameId }: { gameId: string }) {
 		setHintNote('');
 		setElapsed(0);
 		// Generate off the paint frame (7×7 can take a few hundred ms).
-		setTimeout(() => {
+		clearTimeout(drawTimer.current);
+		drawTimer.current = window.setTimeout(() => {
 			const p = generateChemin(DIFFS[dk]);
 			setPuzzle(p);
 			setPath([startCellOf(p)]);
@@ -88,10 +90,12 @@ export default function CheminGame({ gameId }: { gameId: string }) {
 
 	useEffect(() => {
 		newGame('facile');
+		return () => clearTimeout(drawTimer.current);
 	}, [newGame]);
 
 	/* Levels mode: start a level from its config; grade on solve. */
 	const startLevel = useCallback((level: number) => {
+		clearTimeout(drawTimer.current);
 		const cfg = lv.play(level);
 		setDaily(false);
 		setDiffKey('facile');
@@ -133,6 +137,7 @@ export default function CheminGame({ gameId }: { gameId: string }) {
 
 	/* Daily challenge: one attempt per device, resumable. Server-issued seed + difficulty. */
 	const startDaily = useCallback(async () => {
+		clearTimeout(drawTimer.current); // a daily reopened from its link was covered by that random easy board
 		setDaily(true);
 		setRevealed(false);
 		setHintNote('');
