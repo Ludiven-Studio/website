@@ -25,7 +25,7 @@ tags:
       <li>Portage du jeu sur le casque VR Meta Quest 2
       <li>Créaton du système de profiles
       <li>Mise en place d'une sauvegarde locale par profile
-      <li>Essais d'intégration d'un choix d'avatar 3D <a href ="https://readyplayer.me/fr" target="_blank"> ReadyPlayerMe</a>
+      <li>Essais d'intégration d'un choix d'avatar 3D ReadyPlayerMe
       <li>Création du mini-jeu de natation
       <li>Création du mini-jeu du lance-pierre
       <li>Amélioration du mini-jeu de boxe

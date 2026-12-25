@@ -22,7 +22,7 @@ tags:
   <p>
     <ul>
       <li>Jeu développé par <a href ="https://www.linkedin.com/company/la-suite-studio/" target="_blank">La Suite Studio</a>
-      <li>Jeu VR exploité dans les salles d'Arcade en France comme <a href ="https://www.multiworld.com/jeux/86/kaireyhs/" target="_blank"> MultiWorld</a> ou <a href ="https://ereel.fr/experiences/shooting/kaireyhs-le-defi-vr-ultime-pour-tireurs-delite-e-reel/" target="_blank"> EReel</a>
+      <li>Jeu VR exploité dans les salles d'Arcade en France comme <a href ="https://www.multiworld.com/jeux/86/kaireyhs/" target="_blank"> MultiWorld</a> ou EReel
       <li>Aussi dans les salles d'Arcade à l'étranger avec <a href ="https://games.synthesisvr.com/games/kaireyhs" target="_blank"> Sysnthesis VR </a>
       <li>Utilisation de <a href ="https://www.photonengine.com/#" target="_blank"> Photon</a> pour gérer le multijoueur
       <li>Utilisation du système <a href ="http://www.root-motion.com/finalikdox/html/page16.html" target="_blank"> VRIK</a> pour la gestion des avatars

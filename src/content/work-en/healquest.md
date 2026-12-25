@@ -25,7 +25,7 @@ tags:
       <li>Ported the game to the Meta Quest 2 headset
       <li>Built the profile system
       <li>Added a local save per profile
-      <li>Prototyped 3D avatar selection with <a href ="https://readyplayer.me/" target="_blank"> ReadyPlayerMe</a>
+      <li>Prototyped 3D avatar selection with ReadyPlayerMe
       <li>Created the swimming mini-game
       <li>Created the slingshot mini-game
       <li>Improved the boxing mini-game

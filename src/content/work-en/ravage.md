@@ -22,7 +22,7 @@ tags:
   <p>
     <ul>
       <li>Game built by <a href ="https://www.linkedin.com/company/la-suite-studio/" target="_blank">La Suite Studio</a>
-      <li>A VR title running in French arcades such as <a href ="https://www.vr-paradoxe.re/nos-jeux/ravage-k1s1/" target="_blank"> VR Paradoxe</a>
+      <li>A VR title running in French arcades such as VR Paradoxe
       <li>And in arcades abroad through <a href ="https://games.synthesisvr.com/games/ravage-k1s1" target="_blank"> Synthesis VR</a>
       <li>Multiplayer handled with <a href ="https://www.photonengine.com/#" target="_blank"> Photon</a>
       <li>Avatars driven by the <a href ="http://www.root-motion.com/finalikdox/html/page16.html" target="_blank"> VRIK</a> system

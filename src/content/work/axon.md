@@ -20,7 +20,7 @@ tags:
   <p>
     <ul>
       <li>Jeu développé par Bigpoint Lyon en 2017
-      <li>Le jeu est actuellement disponible sur <a href ="https://play.google.com/store/apps/details?id=com.bigpoint.axon" target="_blank">Google Play</a>
+      <li>Le jeu est sorti sur Google Play
       et sur l' <a href ="https://apps.apple.com/fr/app/axon-challenge-your-brain/id1235005654" target="_blank"> Apple Store</a> 
       <li>Mise en place de l'architecture du projet
       <li>Implémentation du gameplay

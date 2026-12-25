@@ -38,7 +38,7 @@ gallery:
 </p>
 <p>
   The app is available on the <a href="https://play.google.com/store/apps/details?id=com.meltyn.higow&hl=en" target="_blank">Google Play Store</a>
-  and the <a href="https://apps.apple.com/app/higow/id6760266096" target="_blank">App Store</a>.
+  and the <a href="https://apps.apple.com/fr/app/higow/id6760266096" target="_blank">App Store</a>.
 </p>
 <p>
   More on the <a href="https://www.higow.com/" target="_blank">official Higow website</a>.
