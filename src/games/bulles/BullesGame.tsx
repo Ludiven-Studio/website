@@ -36,6 +36,7 @@ import {
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { store, storedNumber } from '../../lib/stored';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
@@ -460,8 +461,8 @@ export default function BullesGame({ gameId }: { gameId: string }) {
 
 	/* Free-play records, per difficulty. */
 	useEffect(() => {
-		setBestWin(Number(localStorage.getItem(winKey(diffKey)) || 0));
-		setBestSurv(Number(localStorage.getItem(survKey(diffKey)) || 0));
+		setBestWin(storedNumber(winKey(diffKey)) ?? 0);
+		setBestSurv(storedNumber(survKey(diffKey)) ?? 0);
 	}, [diffKey]);
 
 	// Freeze the finish time and file it: fastest clear on a win, longest hold on a loss.
@@ -472,12 +473,12 @@ export default function BullesGame({ gameId }: { gameId: string }) {
 		setElapsed(centis);
 		if (status === 'won') {
 			if (bestWinRef.current === 0 || centis < bestWinRef.current) {
-				localStorage.setItem(winKey(diffKey), String(centis));
+				store(winKey(diffKey), centis);
 				setBestWin(centis);
 				setNewRecord(true);
 			}
 		} else if (centis > bestSurvRef.current) {
-			localStorage.setItem(survKey(diffKey), String(centis));
+			store(survKey(diffKey), centis);
 			setBestSurv(centis);
 			setNewRecord(true);
 		}

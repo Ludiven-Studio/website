@@ -710,17 +710,12 @@ const searchText = [title, pitch, id]
 	import { challengeDay, dayBefore } from '../lib/day';
 	import { hasUnlock } from '../lib/wallet';
 	import { LEVEL_COUNT } from '../lib/progression';
+	import { storedIds } from '../lib/stored';
 
 	// Favorites toggle — persisted in localStorage, shared key with the home page.
 	const KEY = 'ludiven-favorites';
 
-	const read = (): string[] => {
-		try {
-			return JSON.parse(localStorage.getItem(KEY) || '[]');
-		} catch {
-			return [];
-		}
-	};
+	const read = (): string[] => storedIds(KEY);
 
 	const sync = () => {
 		const favs = read();
@@ -741,7 +736,11 @@ const searchText = [title, pitch, id]
 		const i = favs.indexOf(id);
 		if (i >= 0) favs.splice(i, 1);
 		else favs.push(id);
-		localStorage.setItem(KEY, JSON.stringify(favs));
+		try {
+			localStorage.setItem(KEY, JSON.stringify(favs));
+		} catch {
+			/* storage full or blocked */
+		}
 		sync();
 	});
 
@@ -772,7 +771,7 @@ const searchText = [title, pitch, id]
 			} catch {
 				/* ignore */
 			}
-			const recTxt = rec?.t ? `${rec.t}${rec.m === 'score' ? ' pts' : ''}` : '';
+			const recTxt = typeof rec?.t === 'string' && rec.t ? `${rec.t}${rec.m === 'score' ? ' pts' : ''}` : '';
 			// Compact tiles split the record: the value in the chip, who holds it below.
 			const short = chip.hasAttribute('data-short');
 			const note = short ? chip.closest('.game-card')?.querySelector<HTMLElement>('.tile-note') : null;
@@ -873,7 +872,7 @@ const searchText = [title, pitch, id]
 			let stars: Record<string, number> = {};
 			try {
 				const raw = localStorage.getItem(`ludiven-progress-${id}`);
-				if (raw) stars = JSON.parse(raw)?.stars ?? {};
+				if (raw) stars = Object(JSON.parse(raw)?.stars);
 			} catch {
 				/* ignore */
 			}

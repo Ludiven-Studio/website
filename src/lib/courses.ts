@@ -135,7 +135,8 @@ export interface RecentSpace { id: string; title: string; savedAt: number; }
 export function recentSpaces(): RecentSpace[] {
 	try {
 		const raw = localStorage.getItem(RECENT_KEY);
-		return raw ? (JSON.parse(raw) as RecentSpace[]) : [];
+		const v: unknown = JSON.parse(raw || '[]');
+		return Array.isArray(v) ? v.filter((s): s is RecentSpace => typeof s?.id === 'string') : [];
 	} catch {
 		return [];
 	}

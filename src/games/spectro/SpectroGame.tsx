@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
@@ -264,15 +265,8 @@ export default function SpectroGame({ gameId }: { gameId: string }) {
 			seedRef.current = (Math.random() * 2 ** 32) >>> 0;
 			loadMelody(seedRef.current, di);
 			setStat('ready');
-			let b: number | null = null;
-			try {
-				const v = localStorage.getItem(bestKey(di));
-				if (v != null) b = Number(v);
-			} catch {
-				/* ignore */
-			}
 			dailyBestRef.current = null;
-			setBest(b);
+			setBest(storedNumber(bestKey(di)));
 		},
 		[loadMelody],
 	);

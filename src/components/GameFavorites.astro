@@ -5,6 +5,7 @@
 ---
 
 <script>
+	import { storedIds } from '../lib/stored';
 
 	const KEY = 'ludiven-favorites';
 
@@ -20,14 +21,7 @@
 			li.set(id, item);
 		});
 
-		const read = (): string[] => {
-			try {
-				const v = JSON.parse(localStorage.getItem(KEY) || '[]');
-				return Array.isArray(v) ? v : [];
-			} catch {
-				return [];
-			}
-		};
+		const read = (): string[] => storedIds(KEY);
 
 		const apply = () => {
 			const favs = read().filter((id) => li.has(id));

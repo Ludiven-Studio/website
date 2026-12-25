@@ -282,7 +282,7 @@ export default function AtelierGame({ gameId }: { gameId: string }) {
 		if (!found.current) {
 			let saved: string[] | null = null;
 			try { saved = JSON.parse(localStorage.getItem(FOUND_KEY) ?? 'null'); } catch { /* storage blocked */ }
-			found.current = new Set(saved ?? (sRef.current?.board.filter((x): x is string => !!x) ?? []));
+			found.current = new Set(Array.isArray(saved) ? saved : (sRef.current?.board.filter((x): x is string => !!x) ?? []));
 		}
 		if (found.current.has(p)) return false;
 		found.current.add(p);

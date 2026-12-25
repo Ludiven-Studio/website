@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { store, storedNumber } from '../../lib/stored';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
 import ModeToggle from '../../components/ModeToggle';
@@ -190,8 +191,8 @@ export default function ReussiteGame({ gameId }: { gameId: string }) {
 			trackGame(gameId, 'game_over', { cards: fc, centis, mode: 'daily' });
 		} else {
 			const key = bestKey(diffKey);
-			const prev = Number(localStorage.getItem(key) ?? 0);
-			if (fc > prev) { localStorage.setItem(key, String(fc)); setBest(fc); }
+			const prev = storedNumber(key) ?? 0;
+			if (fc > prev) { store(key, fc); setBest(fc); }
 			trackGame(gameId, 'game_over', { cards: fc, mode: 'free' });
 		}
 	};
@@ -234,7 +235,7 @@ export default function ReussiteGame({ gameId }: { gameId: string }) {
 		resetCommon();
 		startedRef.current = true; setStarted(true); // free mode has no Start gate
 		setCards(foundationCount(gameRef.current));
-		setBest(Number(localStorage.getItem(bestKey(d)) ?? 0) || null);
+		setBest(storedNumber(bestKey(d)) || null);
 		geoRef.current = null;
 		trackGame(gameId, 'game_started', { difficulty: d, mode: 'free' });
 	}, [gameId]);

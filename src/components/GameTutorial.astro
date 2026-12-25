@@ -54,6 +54,7 @@ const steps = TUTORIALS[gameId] ?? [];
 }
 
 <script>
+	import { storedIds } from '../lib/stored';
 
 	const root = document.querySelector<HTMLElement>('.tuto');
 	if (root) {
@@ -68,14 +69,14 @@ const steps = TUTORIALS[gameId] ?? [];
 		const SEEN_KEY = 'ludiven-tuto-seen';
 		let i = 0;
 
-		const readSeen = (): string[] => {
+		const readSeen = (): string[] => storedIds(SEEN_KEY);
+		const writeSeen = (s: string[]) => {
 			try {
-				return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
+				localStorage.setItem(SEEN_KEY, JSON.stringify(s));
 			} catch {
-				return [];
+				/* storage full or blocked: the popup must still close */
 			}
 		};
-		const writeSeen = (s: string[]) => localStorage.setItem(SEEN_KEY, JSON.stringify(s));
 		const markSeen = () => {
 			const s = readSeen();
 			if (!s.includes(gameId)) {

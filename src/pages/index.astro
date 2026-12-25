@@ -87,6 +87,7 @@ const full = (g: GameTile): string => `/assets/jeux/${g.id}.jpg`;
 
 <script>
 	import { globalStreak } from '../lib/streak';
+	import { storedIds } from '../lib/stored';
 
 	const NBSP = String.fromCharCode(160);
 	const days = (n: number): string => `${n} jour${n > 1 ? 's' : ''}`;
@@ -103,13 +104,7 @@ const full = (g: GameTile): string => `/assets/jeux/${g.id}.jpg`;
 
 	// The visitor's favorites lead the mini-games, then the build's pick fills the row up to four.
 	const SHOW = 4;
-	let favs: string[] = [];
-	try {
-		const raw: unknown = JSON.parse(localStorage.getItem('ludiven-favorites') || '[]');
-		favs = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
-	} catch {
-		favs = [];
-	}
+	const favs = storedIds('ludiven-favorites');
 	const list = document.querySelector<HTMLElement>('[data-mini]');
 	if (list && favs.length) {
 		const items = Array.from(list.querySelectorAll<HTMLElement>('[data-game-id]'));

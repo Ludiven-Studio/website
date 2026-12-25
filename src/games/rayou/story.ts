@@ -1,3 +1,4 @@
+import { sameShape } from '../../lib/savedState';
 
 export type Who = 'Feuille' | 'Rayou' | 'Caillou' | 'Nestor' | 'Simone' | 'Câline' | 'Pépin' | 'Gribouille' | 'Petit';
 export interface Line { who: Who; text: string }
@@ -79,7 +80,15 @@ export function loadState(): State | null {
 		const raw = localStorage.getItem(KEY);
 		if (!raw) return null;
 		const s = JSON.parse(raw) as State;
-		return s.v === 1 ? { ...newState(), ...s } : null;
+		if (s.v !== 1) return null;
+		// A field of the wrong kind takes its starting value: the story goes on without it.
+		const out = newState();
+		for (const k of Object.keys(out) as (keyof State)[]) {
+			if (k !== 'pos' && sameShape(s[k], out[k])) Object.assign(out, { [k]: s[k] });
+		}
+		for (const k of ['taken', 'broken', 'souvenirs', 'seen'] as const) out[k] = out[k].filter((x) => typeof x === 'string');
+		if (sameShape(s.pos, { x: 0, y: 0, z: 0, yaw: 0 })) out.pos = s.pos;
+		return out;
 	} catch {
 		return null;
 	}

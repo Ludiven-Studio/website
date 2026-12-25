@@ -218,7 +218,8 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 	useEffect(() => {
 		try {
 			const key = `ludiven-dayrec-${game}-${todayKey()}`;
-			const prev = JSON.parse(localStorage.getItem(key) || 'null') as { v: number } | null;
+			const kept = JSON.parse(localStorage.getItem(key) || 'null') as { v: number } | null;
+			const prev = kept && Number.isFinite(kept.v) ? kept : null;
 			if (submitValue == null) {
 				setDayValue(prev ? prev.v : null);
 				return;

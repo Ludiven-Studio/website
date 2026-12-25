@@ -9,6 +9,7 @@ import {
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -77,7 +78,7 @@ export default function SuiteGame({ gameId }: { gameId: string }) {
 	const gate = useHintGate(timed, status === 'playing' && (!timed || started));
 
 	useEffect(() => {
-		const stored = Number(localStorage.getItem(BEST_KEY) ?? '0');
+		const stored = storedNumber(BEST_KEY) ?? 0;
 		if (stored > 0) setBest(stored);
 		return () => {
 			if (timer.current) clearTimeout(timer.current);

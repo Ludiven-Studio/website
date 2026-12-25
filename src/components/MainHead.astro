@@ -145,20 +145,22 @@ if (image) {
 <script is:inline>
 	// This code is inlined in the head to make dark mode instant & blocking.
 	const getThemePreference = () => {
-		if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
-			return localStorage.getItem('theme');
+		try {
+			if (localStorage.getItem('theme')) return localStorage.getItem('theme');
+		} catch {
+			/* storage blocked: follow the system */
 		}
 		return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 	};
 	const isDark = getThemePreference() === 'dark';
 	document.documentElement.classList[isDark ? 'add' : 'remove']('theme-dark');
 
-	if (typeof localStorage !== 'undefined') {
-		// Watch the document element and persist user preference when it changes.
-		const observer = new MutationObserver(() => {
-			const isDark = document.documentElement.classList.contains('theme-dark');
-			localStorage.setItem('theme', isDark ? 'dark' : 'light');
-		});
-		observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-	}
+	// Watch the document element and persist user preference when it changes.
+	new MutationObserver(() => {
+		try {
+			localStorage.setItem('theme', document.documentElement.classList.contains('theme-dark') ? 'dark' : 'light');
+		} catch {
+			/* storage full or blocked */
+		}
+	}).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 </script>

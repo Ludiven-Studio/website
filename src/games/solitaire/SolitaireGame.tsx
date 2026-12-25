@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { storedNumber } from '../../lib/stored';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
 import ModeToggle from '../../components/ModeToggle';
@@ -151,12 +152,7 @@ export default function SolitaireGame({ gameId }: { gameId: string }) {
 
 	/* ---------- Free-mode record (fewest pegs) ---------- */
 	const loadBest = (v: Variant): number | null => {
-		try {
-			const r = localStorage.getItem(bestKey(v));
-			return r == null ? null : Number(r);
-		} catch {
-			return null;
-		}
+		return storedNumber(bestKey(v));
 	};
 
 	/* ---------- End of game ---------- */

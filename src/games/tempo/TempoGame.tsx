@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -855,14 +856,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 			prepare(speedRef.current);
 			setStat('ready');
 			dailyBestRef.current = null;
-			let b: number | null = null;
-			try {
-				const v = localStorage.getItem(bestKey(di));
-				if (v != null) b = Number(v);
-			} catch {
-				/* ignore */
-			}
-			setBest(b);
+			setBest(storedNumber(bestKey(di)));
 		},
 		[prepare],
 	);

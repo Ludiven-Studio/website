@@ -8,6 +8,7 @@ import { diffKeys } from '../../lib/difficulty';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { store, storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
@@ -126,8 +127,7 @@ export default function AngryGame({ gameId }: { gameId: string }) {
 	const newFree = useCallback((key: keyof typeof DIFFS) => {
 		setDaily(false);
 		setDiffKey(key);
-		const lb = localStorage.getItem(freeBestKey(key));
-		const stored = lb ? Number(lb) : null;
+		const stored = storedNumber(freeBestKey(key));
 		bestRef.current = stored; // seed the ref so win() keeps the real record, not just this session's
 		setBest(stored);
 		lay(key, (Math.random() * 2 ** 31) >>> 0);
@@ -193,7 +193,7 @@ export default function AngryGame({ gameId }: { gameId: string }) {
 			triesRef.current += 1;
 			saveDailyRun(gameId, { startedAt: startRef.current, done: true, seed: dailyRef.current?.seed, diffIndex: dailyRef.current?.diffIndex, state: { best: nb, tries: triesRef.current } satisfies DailyState });
 		} else {
-			localStorage.setItem(freeBestKey(diffKey), String(nb));
+			store(freeBestKey(diffKey), nb);
 		}
 	}, [daily, diffKey, gameId]);
 

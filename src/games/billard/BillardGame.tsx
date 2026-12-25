@@ -18,6 +18,7 @@ import { trackGame } from '../../lib/analytics';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun, playerName } from '../../lib/leaderboard';
+import { store, storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
@@ -549,8 +550,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		setDiffKey(key);
 		triesRef.current = 0;
 		setTries(0);
-		const lb = localStorage.getItem(freeBestKey(key));
-		const stored = lb ? Number(lb) : null;
+		const stored = storedNumber(freeBestKey(key));
 		bestRef.current = stored;
 		setBest(stored);
 		layTable(key, (Math.random() * 2 ** 31) >>> 0);
@@ -628,7 +628,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 					state: { best: newBest, tries: triesRef.current } satisfies DailyState,
 				});
 			} else {
-				localStorage.setItem(freeBestKey(diffKey), String(newBest));
+				store(freeBestKey(diffKey), newBest);
 			}
 		} else {
 			const sank = shotAccRef.current.potted.length;
