@@ -107,25 +107,6 @@ function zoneSizes(zones: number[][], size: number): number[] {
 	return counts;
 }
 
-/** Is `v` a legal placement at (r,c) given current grid (zone + adjacency)? */
-function legal(
-	grid: (number | null)[][],
-	zones: number[][],
-	zoneOf: Map<number, [number, number][]>,
-	size: number,
-	r: number,
-	c: number,
-	v: number,
-): boolean {
-	for (const [nr, nc] of N8) {
-		const rr = r + nr, cc = c + nc;
-		if (rr >= 0 && rr < size && cc >= 0 && cc < size && grid[rr][cc] === v) return false;
-	}
-	for (const [zr, zc] of zoneOf.get(zones[r][c])!)
-		if (grid[zr][zc] === v) return false;
-	return true;
-}
-
 function zoneCells(zones: number[][], size: number): Map<number, [number, number][]> {
 	const map = new Map<number, [number, number][]>();
 	for (let r = 0; r < size; r++)
@@ -137,6 +118,44 @@ function zoneCells(zones: number[][], size: number): Map<number, [number, number
 	return map;
 }
 
+/** The searches' board: each cell keeps its candidates as bits, updated as digits come and go. */
+class Board {
+	readonly mask: Uint8Array; // bit v set = v still fits
+	private readonly blocks: Uint8Array; // per cell and digit: how many neighbours or zone mates hold it
+	private readonly peers: number[][] = [];
+
+	constructor(zones: number[][], size: number) {
+		const zSize = zoneSizes(zones, size);
+		const zoneOf = zoneCells(zones, size);
+		this.mask = new Uint8Array(size * size);
+		this.blocks = new Uint8Array(size * size * 8);
+		for (let r = 0; r < size; r++)
+			for (let c = 0; c < size; c++) {
+				const near = new Set<number>(zoneOf.get(zones[r][c])!.map(([zr, zc]) => zr * size + zc));
+				for (const [dr, dc] of N8) {
+					const rr = r + dr, cc = c + dc;
+					if (rr >= 0 && rr < size && cc >= 0 && cc < size) near.add(rr * size + cc);
+				}
+				near.delete(r * size + c);
+				this.peers.push([...near]);
+				this.mask[r * size + c] = (1 << (zSize[zones[r][c]] + 1)) - 2;
+			}
+		this.full = this.mask.slice();
+	}
+
+	private readonly full: Uint8Array;
+
+	put(cell: number, v: number): void {
+		for (const p of this.peers[cell]) if (this.blocks[p * 8 + v]++ === 0) this.mask[p] &= ~(1 << v);
+	}
+
+	take(cell: number, v: number): void {
+		for (const p of this.peers[cell]) if (--this.blocks[p * 8 + v] === 0) this.mask[p] |= this.full[p] & (1 << v);
+	}
+}
+
+const BITS = Uint8Array.from({ length: 256 }, (_, m) => m.toString(2).replace(/0/g, '').length);
+
 /** Count solutions of a partial grid, stopping at `limit` (uniqueness check). */
 export function countSolutions(
 	zones: number[][],
@@ -144,12 +163,15 @@ export function countSolutions(
 	size: number,
 	limit = 2,
 ): number {
-	const zSize = zoneSizes(zones, size);
-	const zoneOf = zoneCells(zones, size);
-	const grid = given.map((row) => [...row]);
-	const empties: [number, number][] = [];
+	const board = new Board(zones, size);
+	const { mask } = board;
+	const empties: number[] = [];
 	for (let r = 0; r < size; r++)
-		for (let c = 0; c < size; c++) if (grid[r][c] == null) empties.push([r, c]);
+		for (let c = 0; c < size; c++) {
+			const v = given[r][c];
+			if (v == null) empties.push(r * size + c);
+			else board.put(r * size + c, v);
+		}
 
 	let count = 0;
 	let nodes = 0;
@@ -164,27 +186,27 @@ export function countSolutions(
 			return;
 		}
 		// MRV: pick the remaining empty with the fewest candidates.
-		let bestK = i, bestCand: number[] | null = null;
+		let bestK = i, best = 99;
 		for (let k = i; k < empties.length; k++) {
-			const [r, c] = empties[k];
-			const max = zSize[zones[r][c]];
-			const cand: number[] = [];
-			for (let v = 1; v <= max; v++) if (legal(grid, zones, zoneOf, size, r, c, v)) cand.push(v);
-			if (bestCand == null || cand.length < bestCand.length) {
-				bestCand = cand;
+			const n = BITS[mask[empties[k]]];
+			if (n < best) {
+				best = n;
 				bestK = k;
-				if (cand.length <= 1) break;
+				if (n <= 1) break;
 			}
 		}
-		[empties[i], empties[bestK]] = [empties[bestK], empties[i]];
-		const [r, c] = empties[i];
-		for (const v of bestCand!) {
-			grid[r][c] = v;
+		const cell = empties[bestK];
+		empties[bestK] = empties[i];
+		empties[i] = cell;
+		for (let left = mask[cell], v = 0; left; left >>= 1, v++) {
+			if (!(left & 1)) continue;
+			board.put(cell, v);
 			dfs(i + 1);
-			grid[r][c] = null;
+			board.take(cell, v);
 			if (count >= limit) break;
 		}
-		[empties[i], empties[bestK]] = [empties[bestK], empties[i]];
+		empties[i] = empties[bestK];
+		empties[bestK] = cell;
 	};
 	dfs(0);
 	return count;
@@ -193,9 +215,9 @@ export function countSolutions(
 /** Fill a partition with one random valid solution, or null if impossible.
     MRV ordering (most-constrained cell first) keeps backtracking cheap. */
 function solveOne(zones: number[][], size: number, rng: Rng): number[][] | null {
-	const zSize = zoneSizes(zones, size);
-	const zoneOf = zoneCells(zones, size);
-	const grid: (number | null)[][] = Array.from({ length: size }, () => new Array(size).fill(null));
+	const board = new Board(zones, size);
+	const { mask } = board;
+	const digits = new Uint8Array(size * size); // 0 = empty
 
 	let nodes = 0;
 	// Node cap: a few partitions backtrack exponentially. Abort (null) so the caller
@@ -203,29 +225,29 @@ function solveOne(zones: number[][], size: number, rng: Rng): number[][] | null 
 	const NODE_CAP = 200000;
 	const solve = (): boolean => {
 		if (++nodes > NODE_CAP) return false;
-		let bestR = -1, bestC = -1, bestCand: number[] | null = null;
-		for (let r = 0; r < size; r++)
-			for (let c = 0; c < size; c++) {
-				if (grid[r][c] != null) continue;
-				const max = zSize[zones[r][c]];
-				const cand: number[] = [];
-				for (let v = 1; v <= max; v++) if (legal(grid, zones, zoneOf, size, r, c, v)) cand.push(v);
-				if (cand.length === 0) return false; // dead end
-				if (bestCand == null || cand.length < bestCand.length) {
-					bestCand = cand;
-					bestR = r;
-					bestC = c;
-				}
+		let cell = -1, best = 99;
+		for (let k = 0; k < digits.length; k++) {
+			if (digits[k]) continue;
+			const n = BITS[mask[k]];
+			if (n === 0) return false; // dead end
+			if (n < best) {
+				best = n;
+				cell = k;
 			}
-		if (bestR === -1) return true; // all filled
-		for (const v of shuffle(bestCand!, rng)) {
-			grid[bestR][bestC] = v;
+		}
+		if (cell === -1) return true; // all filled
+		const cand: number[] = [];
+		for (let v = 1; v < 8; v++) if (mask[cell] & (1 << v)) cand.push(v);
+		for (const v of shuffle(cand, rng)) {
+			digits[cell] = v;
+			board.put(cell, v);
 			if (solve()) return true;
-			grid[bestR][bestC] = null;
+			board.take(cell, v);
+			digits[cell] = 0;
 		}
 		return false;
 	};
-	return solve() ? (grid as number[][]) : null;
+	return solve() ? Array.from({ length: size }, (_, r) => Array.from(digits.subarray(r * size, (r + 1) * size))) : null;
 }
 
 export function generateSuguru(diff: DiffLevel, rng: Rng = Math.random): SuguruPuzzle {
