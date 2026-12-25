@@ -5653,3 +5653,14 @@
 - 10:48 : poussé sur main au mot de Raphaël tapé dans la session (« Déploie la fonction stats-admin depuis la branche
   admin-pg-leagues, puis pousse sur main les branches admin-pg-leagues et admin-retention-note. »). Statut : terminé.
   Réservations libérées.
+
+## 2026-12-25 — Pétanque Scan 1.2.25 et Pétanque Meet 1.1.9 : versions recommandées (session website)
+- Statut : en cours (2026-12-25T16:26+01:00). Demande de l'utilisateur : Raphaël, relayé par le Producteur : « J ai
+  publié meet et Scan, on peut mettre a jour le site web avec les versions recommandées »
+- Réservations actives : `public/petanque-scanner/version.json`, `public/petanque-meet/version.json`, branche
+  versions-scan-meet.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 16:27 : 16:26, stores publics lus : Scan 1.2.25 et Meet 1.1.9 sur Google Play et sur l'App Store (FR, US, GB, DE,
+  trois lectures de suite) ; min inchangés (0.0.0 et 0.1.5) ; 63 tests des fichiers de version au vert
+- 16:27 : poussé sur main à la décision de Raphaël relayée par le Producteur : les 2 fichiers et cette section. Statut
+  : terminé. Réservations libérées.
