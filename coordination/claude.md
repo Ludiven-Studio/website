@@ -5664,3 +5664,16 @@
   trois lectures de suite) ; min inchangés (0.0.0 et 0.1.5) ; 63 tests des fichiers de version au vert
 - 16:27 : poussé sur main à la décision de Raphaël relayée par le Producteur : les 2 fichiers et cette section. Statut
   : terminé. Réservations libérées.
+
+## 2026-12-25 — Pétanque Game 1.0.41 : les pages du site qui nomment un chemin d'Options (session website)
+- Statut : en cours (2026-12-25T23:03+01:00). Demande de l'utilisateur : Raphaël, relayé par le Producteur : nouvelles
+  Options en sous-pages, « ok ca me va » ; préparer seulement, rien en ligne sans son mot
+- Réservations actives : `src/pages/**/petanque-game/cgu.astro`, `src/pages/**/petanque-game/confidentialite.astro`,
+  `src/pages/petanque-game/beta-drm50otf.astro`, `src/data/petanqueGame.ts`, branche pg-options-pages.
+- Ressources : serveur de dev sur le port 4474 ; eslint, `astro check`. Build annoncé ici avant.
+- 23:06 : aussi réservés : `src/pages/**/publicite/societes.astro` (même chemin d'Options) ; build complet lancé dans
+  le worktree seulement
+- 23:10 : les 5 langues écrites : chemins d'Options justes avant et depuis la 1.0.41, et les statistiques de la 1.0.41
+  dans la politique de confidentialité (demande de la session PetanqueGame) ; eslint, 2 633 tests et build complet (281
+  pages) au vert. Branche locale seulement : ni sur origin ni sur main ; attend la 1.0.41 sur les stores et le mot de
+  Raphaël ; dates du haut des pages à mettre au jour de la publication

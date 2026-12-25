@@ -233,7 +233,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: "La publicité, si tu l'acceptes",
-				body: "Au premier lancement, le jeu te demande si tu acceptes la publicité. Si tu refuses, tu joues normalement, sans pub : les vidéos qui donnent des pièces montrent alors nos propres jeux. Tu peux changer d'avis dans Options › Choix publicitaires.",
+				body: "Au premier lancement, le jeu te demande si tu acceptes la publicité. Si tu refuses, tu joues normalement, sans pub : les vidéos qui donnent des pièces montrent alors nos propres jeux. Tu peux changer d'avis dans Options, à la ligne « Choix publicitaires ».",
 			},
 			{
 				title: 'Pas de chat',
@@ -401,7 +401,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Ads, only if you accept them',
-				body: 'At first launch, the game asks whether you accept ads. If you decline, you play as usual, with no ads: the videos that give coins then show our own games. You can change your mind in Options › Ad choices.',
+				body: 'At first launch, the game asks whether you accept ads. If you decline, you play as usual, with no ads: the videos that give coins then show our own games. You can change your mind in Options, on the "Ad choices" line.',
 			},
 			{
 				title: 'No chat',
@@ -569,7 +569,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Publicidad, solo si la aceptas',
-				body: 'En el primer inicio, el juego te pregunta si aceptas la publicidad. Si la rechazas, juegas igual, sin anuncios: los vídeos que dan monedas muestran entonces nuestros propios juegos. Puedes cambiar de opinión en Opciones › Opciones de anuncios.',
+				body: 'En el primer inicio, el juego te pregunta si aceptas la publicidad. Si la rechazas, juegas igual, sin anuncios: los vídeos que dan monedas muestran entonces nuestros propios juegos. Puedes cambiar de opinión en Opciones, en la línea «Opciones de anuncios».',
 			},
 			{
 				title: 'Sin chat',
@@ -737,7 +737,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Werbung nur, wenn du zustimmst',
-				body: 'Beim ersten Start fragt dich das Spiel, ob du Werbung akzeptierst. Lehnst du ab, spielst du ganz normal, ohne Werbung: Die Videos, die Münzen bringen, zeigen dann unsere eigenen Spiele. Ändern kannst du das unter Optionen › Werbeeinstellungen.',
+				body: 'Beim ersten Start fragt dich das Spiel, ob du Werbung akzeptierst. Lehnst du ab, spielst du ganz normal, ohne Werbung: Die Videos, die Münzen bringen, zeigen dann unsere eigenen Spiele. Ändern kannst du das unter Optionen, in der Zeile „Werbeeinstellungen“.',
 			},
 			{
 				title: 'Kein Chat',
@@ -905,7 +905,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Pubblicità solo se la accetti',
-				body: 'Al primo avvio, il gioco ti chiede se accetti la pubblicità. Se rifiuti, giochi normalmente, senza pubblicità: i video che danno monete mostrano allora i nostri giochi. Puoi cambiare idea in Opzioni › Scelte pubblicitarie.',
+				body: 'Al primo avvio, il gioco ti chiede se accetti la pubblicità. Se rifiuti, giochi normalmente, senza pubblicità: i video che danno monete mostrano allora i nostri giochi. Puoi cambiare idea in Opzioni, alla voce «Scelte pubblicitarie».',
 			},
 			{
 				title: 'Niente chat',
