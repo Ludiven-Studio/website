@@ -31,6 +31,12 @@ const { align = 'center', tagline, title } = Astro.props;
 	.title {
 		font-size: var(--text-3xl);
 		color: var(--sc-ink);
+		overflow-wrap: break-word;
+	}
+
+	/* « Nutzungsbedingungen » alone is wider than a phone at this size. */
+	:global(html[lang='de']) .title {
+		hyphens: auto;
 	}
 
 	@media (min-width: 50em) {

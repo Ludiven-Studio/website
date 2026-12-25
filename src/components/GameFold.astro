@@ -61,6 +61,8 @@ const { id, title, count, hidden = false, meta, extra = false } = Astro.props;
 		transform: rotate(90deg);
 	}
 	.fold-title {
+		flex-shrink: 0;
+		max-width: calc(100% - 6rem);
 		font-family: var(--font-brand);
 		font-weight: 700;
 		font-size: var(--text-lg);
@@ -71,7 +73,7 @@ const { id, title, count, hidden = false, meta, extra = false } = Astro.props;
 		font-size: 0.9375rem;
 		font-weight: 600;
 		color: var(--sc-muted);
-		white-space: nowrap;
+		text-align: right;
 	}
 	.fold-body {
 		padding-top: 1rem;
