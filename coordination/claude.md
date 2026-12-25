@@ -5634,3 +5634,22 @@
 - 10:07 : commit 288a359b sur la branche : action « leagues » de stats-admin (bornes, comptes seulement) et carte sur
   la page projet ; deno check, eslint, 2 633 tests, build complet (281 pages) au vert ; maquette aux chiffres inventés
   dans shots/admin-pg-leagues/. Ni déployé ni sur main : attend le mot de Raphaël
+- 10:48 : stats-admin déployée depuis 942eefa1 au mot de Raphaël tapé dans la session (« Déploie la fonction
+  stats-admin depuis la branche admin-pg-leagues, puis pousse sur main les branches admin-pg-leagues et
+  admin-retention-note. ») : version 56, verify_jwt gardé, code servi identique à la branche, inconnus refusés (401,
+  403) ; la version 55 était bien le code de main
+- 10:48 : poussé sur main au même mot ; reste à voir par Raphaël : les vrais chiffres de la carte. Statut : terminé.
+  Réservations libérées.
+
+## 2026-12-25 — Admin : fiabilité de la rétention J1 / J7, dite sur les cartes (session website)
+- Statut : en cours (2026-12-25T10:44+01:00). Demande de l'utilisateur : Raphaël, relayé par le Producteur : page du
+  retour le lendemain et après une semaine, « Oui, la préparer (Recommandé) » ; branche et maquette, rien en ligne
+- Réservations actives : branche admin-retention-note : `src/components/admin/AdminRetention.tsx`.
+- Ressources : serveur de dev sur le port 4472 ; eslint, `astro check`. Build annoncé ici avant.
+- 10:44 : J1, J7 et J30 sont déjà en ligne depuis le 24/12 (/admin/stats/ et pages projet, action « retention ») :
+  seule la ligne de fiabilité manquait. eslint, 2 617 tests et build complet (281 pages) au vert ; maquette aux
+  chiffres inventés dans shots/admin-retention-note/. Pas de déploiement de fonction ; attend le mot de Raphaël pour
+  main
+- 10:48 : poussé sur main au mot de Raphaël tapé dans la session (« Déploie la fonction stats-admin depuis la branche
+  admin-pg-leagues, puis pousse sur main les branches admin-pg-leagues et admin-retention-note. »). Statut : terminé.
+  Réservations libérées.
