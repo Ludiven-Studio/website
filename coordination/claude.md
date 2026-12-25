@@ -5622,3 +5622,15 @@
 - 09:51 : poussé sur main au mot de Raphaël tapé dans la session (« Pousse sur main la branche dg-version-155 :
   latest_android 1.5.5 de Dragon Gems. ») ; latest_ios reste 1.4.1, sa réponse est attendue. Statut : terminé.
   Réservations libérées.
+
+## 2026-12-25 — Admin : ligues de Pétanque Game, joueurs arrivés à chaque niveau (session website)
+- Statut : en cours (2026-12-25T10:06+01:00). Demande de l'utilisateur : Raphaël, relayé par le Producteur : « il
+  faudrait sur le site admin voir pour PG la proportion de personnes qui ont atteind chaque niveau de ligue » ; branche
+  et capture d'abord, ni push sur main ni déploiement
+- Réservations actives : branche admin-pg-leagues, worktree website-worktrees/admin-pg-leagues :
+  `supabase/functions/_shared/leagues.*`, `supabase/functions/_shared/statsAdmin.*`, `src/lib/leagues*`,
+  `src/lib/statsAdmin.ts`, `src/components/admin/`, `scripts/snap-admin.mjs`.
+- Ressources : serveur de dev sur le port 4470 ; eslint, `astro check`. Build annoncé ici avant.
+- 10:07 : commit 288a359b sur la branche : action « leagues » de stats-admin (bornes, comptes seulement) et carte sur
+  la page projet ; deno check, eslint, 2 633 tests, build complet (281 pages) au vert ; maquette aux chiffres inventés
+  dans shots/admin-pg-leagues/. Ni déployé ni sur main : attend le mot de Raphaël
