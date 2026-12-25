@@ -10,7 +10,9 @@ const BASE = `http://localhost:${PORT}`;
 const named = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const GAMES = named.length
 	? named
-	: readdirSync('dist/jeux', { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(`dist/jeux/${d.name}/index.html`)).map((d) => d.name);
+	: readdirSync('dist/jeux', { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(`dist/jeux/${d.name}/index.html`)).map((d) => d.name)
+		// Renversant's workshop page: unlisted, left out of the precache on purpose (astro.config.mjs).
+		.filter((g) => g !== 'mistral');
 const PAGES = ['/', '/jeux/', ...GAMES.map((g) => `/jeux/${g}/`)];
 // Games that load a big engine on demand (/vendor/, cached once fetched): played once online first.
 const ON_DEMAND = ['molkky'].filter((g) => GAMES.includes(g));
