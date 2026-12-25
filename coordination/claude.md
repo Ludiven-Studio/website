@@ -5589,3 +5589,19 @@
   au commit), puis poussé, sur la phrase de Raphaël « Déploie stats-admin en production et pousse la page de rétention.
   » Sur la pile des trois branches : 2601 tests, lint, build 281 pages, cinq contrôles de page OK. Reste : vérifier les
   vrais chiffres sur la page projet, connecté. Statut : terminé. Réservations libérées.
+
+## 2026-12-25 — Nuit du 25 décembre : vérifications, pages au téléphone, essais hostiles des mini-jeux (session website)
+- Statut : en cours (2026-12-25T05:26+01:00). Demande de l'utilisateur : séance de nuit relayée par le Producteur
+  (Raphaël : « Je te laisse faire une session de nuit de 6h ») ; rien n'est poussé sur main
+- Réservations actives : branche night-1225, worktree website-worktrees/night-1225 : src/games/ (sauf petanque),
+  src/components/, src/lib/, src/pages/, src/content/, astro.config.mjs.
+- Ressources : serveur de dev sur le port 4490 ; eslint, `astro check`. Build annoncé ici avant.
+- 05:26 : lint, 2 601 tests et build complet de main (e3679918) au vert ; les builds de la nuit s'écrivent dans le
+  worktree seulement.
+- 07:02 : 18 corrections commitées sur night-1225 (dff6a54f puis e3432a48), rien sur main : boîte des règles bloquée
+  sans stockage, défis du jour perdus par un double tap ou une sauvegarde abîmée, page Pétanque Scan coupée sous 390
+  px, textes illisibles en sombre et au Démineur, Suguru difficile qui figeait la page. Planches avant | après dans
+  C:/Users/raph_/night-2026-12-25/website/.
+- 07:02 : branches mistral et mistral-grand supprimées en local (fusionnées, SHA dans
+  Producer/tmp/deleted-branches-2026-12-25.txt). Statut : en attente du mot de Raphaël pour main ; réservations gardées
+  sur la branche.
