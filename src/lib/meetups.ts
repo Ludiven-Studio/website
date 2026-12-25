@@ -5,6 +5,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../data/site';
 import { MAX_ACTIVE_EVENTS } from './meetupRules';
 import { accessToken } from './meetupAuth';
+import { fetchOrSay } from './netFetch';
 import type { Format, MeetupEvent, MeetupSignup, MeetupSpot, ReportReason, Role } from './meetupRules';
 
 export const meetupsEnabled = (): boolean => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
@@ -16,7 +17,7 @@ async function call<T>(action: string, payload: Record<string, unknown> = {}): P
 	// The account when there is one; legacy playerId / secret fields still ride in
 	// the body for games and signups made before accounts.
 	const token = await accessToken();
-	const res = await fetch(`${SUPABASE_URL}/functions/v1/meetups`, {
+	const res = await fetchOrSay(`${SUPABASE_URL}/functions/v1/meetups`, {
 		method: 'POST',
 		headers: {
 			apikey: SUPABASE_ANON_KEY,

@@ -4,6 +4,7 @@
 // src/games/courses/net.ts (Supabase Realtime broadcast).
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../data/site';
+import { fetchOrSay } from './netFetch';
 
 export interface CourseItem {
 	id: string;
@@ -41,7 +42,7 @@ export interface Snapshot {
 export const coursesEnabled = (): boolean => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 async function call<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
-	const res = await fetch(`${SUPABASE_URL}/functions/v1/courses`, {
+	const res = await fetchOrSay(`${SUPABASE_URL}/functions/v1/courses`, {
 		method: 'POST',
 		headers: {
 			apikey: SUPABASE_ANON_KEY,
