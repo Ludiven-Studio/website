@@ -21,6 +21,7 @@ import { mulberry32 } from '../prng';
 import { useSingleFlight } from '../useSingleFlight';
 import { joinRace, multiplayerAvailable, MAX_PLAYERS, type Race, type Peer, type PosMsg, type LapMsg } from './net';
 import { playerName, setPlayerName, getDaily, dailyWeekdayLabel, saveDailyRun, loadDailyRun, readDailyRun } from '../../lib/leaderboard';
+import { storedNumber } from '../../lib/stored';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { formatScore } from '../../lib/scoreFormat';
@@ -434,7 +435,7 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 
 	useEffect(() => {
 		setName(playerName());
-		const on = localStorage.getItem(GHOST_TOGGLE_KEY) !== '0';
+		const on = storedNumber(GHOST_TOGGLE_KEY) !== 0;
 		setShowGhost(on);
 		showGhostRef.current = on;
 	}, []);
