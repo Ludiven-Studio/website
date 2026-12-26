@@ -506,7 +506,7 @@ const mock = createServer((req, res) => {
 		res.end(JSON.stringify(answer ?? { error: 'unknown action' }));
 	});
 });
-await new Promise((r) => mock.listen(port + 1, r));
+await new Promise((r) => mock.listen(port + 1, '127.0.0.1', r));
 process.env.PUBLIC_STATS_ADMIN_URL = `http://localhost:${port + 1}/`;
 process.env.PUBLIC_PROMO_ADMIN_URL = `http://localhost:${port + 1}/`;
 
