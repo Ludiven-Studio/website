@@ -10,6 +10,7 @@
   "trial_th_sha256": "93734a8b9da33264d2da0c4a4c51450816199ac989fa615368dab18975bb9d93",
   "async": "on",
   "async_url": "https://stats.ludiven-studio.fr/fn/async-game",
+  "aim": { "from": "2026-12-28", "ratio": 1, "min_beginner": 0, "min_normal": 0, "boule": 1.1, "jack": 1.2, "breath": 1 },
   "store_android": "https://play.google.com/store/apps/details?id=com.ludivenstudio.petanquegame",
   "store_ios": "https://apps.apple.com/app/id6827514133"
 }
