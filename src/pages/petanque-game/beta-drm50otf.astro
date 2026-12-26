@@ -2,23 +2,23 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (0e7b341a) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (817215b0) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
-	version: '1.0.28',
-	date: '2026-12-11',
-	size: 95480243,
+	version: '1.0.41',
+	date: '2026-12-27',
+	size: 99020274,
 	android: '7.1',
-	sha256: '4d358a29ab9dd81c3c0ebe3a0e93e56957c3ec4fdfe5240c179ecf03c19a86f2',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.28-beta18.apk',
+	sha256: 'f8313e39b9162fa0874c5f3f011d5a89435672d02a518e875d52b7a40c6032f8',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta21.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 ---
 
 <BaseLayout
-	title="Pétanque Game β — version 1.0.28 | Ludiven Studio"
-	description="Version bêta Android de Pétanque Game 1.0.28, pour les testeurs."
+	title="Pétanque Game β — version 1.0.41 | Ludiven Studio"
+	description="Version bêta Android de Pétanque Game 1.0.41, pour les testeurs."
 	noindex
 >
 	<div class="wrapper beta-page stack gap-6">
@@ -38,6 +38,115 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
+			<h3>Pétanque Game β 1.0.41 (beta21)</h3>
+			<p><strong>Cette bêta n'a pas encore été lancée sur un vrai téléphone.</strong></p>
+			<p><strong>À regarder en priorité</strong></p>
+			<ol>
+				<li>
+					<strong>La visée quand on tire</strong> (en partie&nbsp;: Menu › «&nbsp;Visée&nbsp;»)&nbsp;: trois choix,
+					«&nbsp;actuelle&nbsp;», «&nbsp;essai doux&nbsp;» et «&nbsp;essai fort&nbsp;». Dans les deux essais, le
+					cercle devient un ovale, plus grand au plus serré sur une boule ou sur le bouchon&nbsp;: tirer demande plus
+					de précision. Sur le bouchon, les deux essais sont pareils&nbsp;; sur une boule, le fort est plus exigeant.
+					Pointer reste à peu près pareil. Le choix agit tout de suite, il vaut pour toutes tes parties, et il n'est
+					que dans cette bêta. Fais une partie avec chacun&nbsp;: lequel te paraît juste&nbsp;? Reste-t-il agréable de
+					tirer&nbsp;?
+				</li>
+				<li>
+					<strong>Qualité de l'image</strong> (Options › Son et affichage, et dans le menu du match)&nbsp;: change-la
+					en pleine partie, dans les deux sens. Le terrain reste-t-il bien là, à chaque fois&nbsp;?
+				</li>
+				<li>
+					<strong>«&nbsp;Minimum (essai)&nbsp;»</strong>, le quatrième choix, si ton téléphone est modeste&nbsp;:
+					est-ce plus fluide que «&nbsp;Légère&nbsp;»&nbsp;? Est-ce encore agréable&nbsp;? Le cadre en haut de l'écran
+					dit combien d'images par seconde ton téléphone affiche&nbsp;: une capture de chaque choix nous aide
+					beaucoup.
+				</li>
+				<li>
+					<strong>Le nombre de joueurs dans Multi</strong>&nbsp;: «&nbsp;12 joueurs prêts à jouer&nbsp;» compte ceux
+					qu'on peut vraiment défier. Te paraît-il juste&nbsp;? Baisse-t-il quand un ami quitte le jeu&nbsp;?
+				</li>
+				<li>
+					<strong>Options</strong>&nbsp;: une page courte, puis cinq pages (Jeu, Son et affichage, Alertes et
+					messages, Compte et achats, Aide et informations). Trouves-tu tout du premier coup&nbsp;? Rien n'a
+					disparu&nbsp;; «&nbsp;Lanceur&nbsp;» s'appelle maintenant «&nbsp;Place du lanceur&nbsp;».
+				</li>
+				<li>
+					<strong>La pub à l'entrée d'une coupe</strong>, nouvelle place. Pour la voir&nbsp;:
+					<ul>
+						<li>
+							Ligues, choisis une coupe, «&nbsp;Participer&nbsp;»&nbsp;: à la première coupe depuis que le jeu est
+							ouvert, il n'y en a jamais&nbsp;;
+						</li>
+						<li>
+							«&nbsp;Abandonner la coupe&nbsp;», puis «&nbsp;Participer&nbsp;» à une autre, plus de 90 secondes après
+							toute autre pub&nbsp;: elle vient. Ensuite, une nouvelle coupe sur deux&nbsp;;
+						</li>
+						<li>
+							ferme-la, et regarde que ta coupe est là, payée une seule fois. Recommence en fermant le jeu pendant
+							qu'elle est affichée&nbsp;: au retour, ta coupe doit t'attendre.
+						</li>
+					</ul>
+					<p>
+						Dans cette bêta, aucune vraie publicité ne passe&nbsp;: si tu as accepté les pubs, une fenêtre
+						«&nbsp;Publicité de test&nbsp;»&nbsp;; si tu les as refusées, une vidéo d'un de nos jeux.
+					</p>
+				</li>
+			</ol>
+			<p>
+				Elle apporte aussi tout ce que le jeu du magasin a reçu depuis la dernière bêta (beta18, 1.0.28). Tu
+				remarqueras surtout&nbsp;: la nouvelle visée, où seul le cercle respire&nbsp;; des rebonds qui varient un peu
+				selon le sol&nbsp;; les coups décisifs revus au ralenti&nbsp;; tes partenaires qui progressent et la vitrine
+				de tes coupes.
+			</p>
+			<p><strong>Ce qui est nouveau</strong></p>
+			<ul>
+				<li>
+					<strong>La zone au sol</strong> montre maintenant où ta boule s'arrête, même quand elle touche une autre
+					boule ou le bouchon en route. Avant, elle s'arrêtait au contact.
+				</li>
+				<li>
+					<strong>«&nbsp;Jouer en groupe&nbsp;»</strong> a son bouton dans Multi, juste sous «&nbsp;Jouer en
+					ligne&nbsp;»&nbsp;: il dit quels amis sont en ligne et prépare une partie avec eux. «&nbsp;Inviter un ami
+					dans le jeu&nbsp;» est en bas de la page.
+				</li>
+				<li>
+					<strong>Qualité de l'image</strong>&nbsp;: «&nbsp;Automatique&nbsp;» choisit pour ton téléphone,
+					«&nbsp;Belle&nbsp;» montre tout, «&nbsp;Légère&nbsp;» est plus fluide. Si «&nbsp;Belle&nbsp;» saccade, le
+					jeu propose «&nbsp;Légère&nbsp;» une fois, en revenant à l'accueil. «&nbsp;Minimum (essai)&nbsp;» garde le
+					strict nécessaire, sans arbres ni ombres du soleil&nbsp;: il n'est que dans cette bêta.
+				</li>
+				<li>
+					<strong>Image plus fluide sur les téléphones modestes</strong>&nbsp;: ceux dont la puce graphique est
+					faible, ou dont une partie saccade, dessinent plus léger tout seuls.
+				</li>
+				<li>
+					<strong>Une coupe gagnée largement</strong> (6 points encaissés au plus sur les trois parties) propose de
+					passer tout de suite au niveau suivant.
+				</li>
+				<li>
+					<strong>Parties en différé</strong>&nbsp;: un coup joué juste avant de quitter arrive bien, et une réponse
+					perdue ne crée plus deux parties.
+				</li>
+				<li>
+					<strong>«&nbsp;Restaurer mes achats&nbsp;»</strong> attend la réponse du magasin et dit quand il n'a pas
+					répondu.
+				</li>
+				<li>
+					<strong>Groupe d'amis</strong>&nbsp;: la recherche ou la partie du chef n'arrive plus par-dessus la partie
+					d'un membre.
+				</li>
+				<li>
+					<strong>Moins de pubs autour du jeu en ligne</strong>&nbsp;: plus aucune pub en quittant Multi. Une à
+					l'entrée d'une nouvelle coupe à la place, une coupe sur deux.
+				</li>
+			</ul>
+			<p><strong>Ce que cette bêta ne montre pas</strong></p>
+			<ul>
+				<li>
+					Les gains du défi de tir n'arrivent jamais dans une bêta&nbsp;: on les vérifiera avec la version du magasin.
+				</li>
+				<li>Les vraies publicités&nbsp;: elles non plus ne passent que dans la version du magasin.</li>
+			</ul>
 			<h3>Pétanque Game β 1.0.28 (beta18)</h3>
 			<ul>
 				<li>
