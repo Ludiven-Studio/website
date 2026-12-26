@@ -5700,3 +5700,7 @@
   écrit (pas de mot de Raphaël pour cela)
 - 00:47 : commité et poussé sur main au mot de Raphaël relayé par le Producteur : la page et cette section seulement.
   Statut : terminé. Réservations libérées.
+- 00:48 : ac1bc078 poussé ; correction demandée par la session PetanqueGame via le Producteur, second commit : dans la
+  bêta la progression est à part et on croise les joueurs du magasin ; build complet dans mon worktree
+- 00:50 : eslint et build complet (281 pages) au vert, page relue ; second commit poussé sur main : la page et cette
+  section seulement. Statut : terminé. Réservations libérées.
