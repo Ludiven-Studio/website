@@ -5,6 +5,8 @@
 // Settings as on the stats server, given by the caller; SUPABASE_URL is a local PostgREST. TEST_JWK: the public key the
 // players' tokens are signed with. A GET /__test?shift=<ms>&fail=<n> moves the clock, or loses the answers of the next n
 // ranking writes; it answers { calls } to Unity so far.
+import { cpuUsage } from 'node:process';
+
 const [name, port] = Deno.args;
 for (const k of ['SUPABASE_URL', 'GAME_DB_HOST']) {
 	const v = Deno.env.get(k);
@@ -53,7 +55,8 @@ const serve = Deno.serve.bind(Deno) as (o: Deno.ServeTcpOptions, h: Deno.ServeHa
 		if (u.pathname !== '/__test') return h(req, info as Deno.ServeHandlerInfo<Deno.NetAddr>);
 		shift += Number(u.searchParams.get('shift') ?? 0);
 		fail = Number(u.searchParams.get('fail') ?? 0);
-		return Response.json({ calls: calls.splice(0) });
+		const { user, system } = cpuUsage();
+		return Response.json({ calls: calls.splice(0), usage: { cpuMs: (user + system) / 1000, rssMb: Math.round(Deno.memoryUsage().rss / 1048576) } });
 	});
 // FUNCTIONS: another copy of the functions, the code before a change.
 const from = Deno.env.get('FUNCTIONS');
