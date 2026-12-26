@@ -35,6 +35,8 @@ export interface ChainLine extends Chain {
 	product: string;
 	/** Where the figures come from: the store's report or the purchases the app saw. */
 	from: 'report' | 'apps';
+	/** Money given back to a buyer, on the day of the refund whatever the sale's: every amount is negative. */
+	refund?: boolean;
 	/** A purchase an app saw that the store's report, read, does not hold yet: its line until the report's own. */
 	pending?: boolean;
 	/** VAT from the buyer's country (Google's report) or estimated at 20 %. */
@@ -99,6 +101,9 @@ export function awaitsReport(b: Purchase, store: Store, orders: PlayOrders | nul
 	return !list.some((o) => appOf(o.app, o.package).key === app && t - Date.parse(o.at) <= SAME_PURCHASE_MS);
 }
 
+/** « Refund », « Partial refund »: a line of its own in Google's sales report, beside the sale's. */
+export const isRefund = (status: string): boolean => /refund/i.test(status);
+
 export function inAppLines({ orders, apple, seen, rates, cuts = DEFAULT_CUTS, now = new Date() }: {
 	orders: PlayOrders | null; apple: AppStoreSales | null; seen: Purchases | null; rates: Pick<Rates, 'perEur'> | null; cuts?: Cuts; now?: Date;
 }): Lines {
@@ -113,12 +118,16 @@ export function inAppLines({ orders, apple, seen, rates, cuts = DEFAULT_CUTS, no
 	};
 
 	for (const o of orders?.orders ?? []) {
-		if (!/^charged/.test(o.status) || !o.currency) continue;
+		const refund = isRefund(o.status);
+		if ((!refund && !/^charged/.test(o.status)) || !o.currency) continue;
 		const ttc = eur(o.charged, o.currency), ht = eur(o.price, o.currency);
 		if (ttc === null || ht === null) continue;
+		// Google gives its commission back with the refund. The report's sign is not documented: always taken off.
+		const sign = refund ? -1 : 1, t = sign * Math.abs(ttc), h = sign * Math.abs(ht);
 		lines.push({
-			...chain(1, ttc, ht, ht * (1 - cuts.play)), date: o.at.slice(0, 10), at: o.at, app: appOf(o.app, o.package), store: 'play',
+			...chain(sign, t, h, h * (1 - cuts.play)), date: o.at.slice(0, 10), at: o.at, app: appOf(o.app, o.package), store: 'play',
 			product: productName(o.product), from: 'report', vatFrom: 'country', commissionFrom: 'rate', country: o.country || null,
+			...(refund ? { refund } : {}),
 		});
 	}
 	for (const s of apple?.sales ?? []) {

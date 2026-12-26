@@ -126,7 +126,7 @@ export function InAppSales({ sold, days, apps, adsTotal }: { sold: Lines; days: 
 						rows={recent.map((l, i) => ({
 							key: `${l.at ?? l.date}-${l.app.key}-${i}`,
 							cells: [
-								short(l), <AppName key="a" name={l.app.name} />, l.units > 1 ? `${l.product} × ${l.units}` : l.product, STORES[l.store],
+								short(l), <AppName key="a" name={l.app.name} />, l.refund ? `${l.product} (remboursé)` : l.units > 1 ? `${l.product} × ${l.units}` : l.product, STORES[l.store],
 								l.vatFrom === 'country' ? (l.country ?? '?') : 'estimée 20 %', ...chainCells(l),
 							],
 						}))}
@@ -148,8 +148,8 @@ export function InAppSales({ sold, days, apps, adsTotal }: { sold: Lines; days: 
 					<p>
 						Sans le relevé d'un store, ses achats sont ceux que les applis ont vus (iap_result, réels seulement, comme « Derniers
 						achats » des statistiques), au prix du catalogue en France. Ces chiffres restent des estimations tant que les
-						relevés des stores ne sont pas branchés. Les pubs sont déjà nettes : ce que LevelPlay verse, entre entreprises,
-						sans TVA ni commission. Le total « Tout compris » plus haut compte ces mêmes lignes.
+						relevés des stores ne sont pas branchés. Un remboursement est retiré le jour où Google le fait. Les pubs sont déjà
+						nettes : ce que les régies annoncent, entre entreprises, sans TVA ni commission. Le total « Tout compris » plus haut compte ces mêmes lignes.
 					</p>
 				</Help>
 			</div>

@@ -162,16 +162,20 @@ export function lastMonths(now, n = MONTHS) {
 const dashed = (m) => `${m.slice(0, 4)}-${m.slice(4)}`;
 const cents = (n) => Math.round(n * 100) / 100;
 
-/** Charged orders summed per month, app and currency: the price before tax and what the buyers paid. */
+/** 1 for a sale, -1 for a refund (a line of its own, on its own day), 0 for anything else. */
+export const saleSign = (status) => (/refund/.test(status) ? -1 : /^charged/.test(status) ? 1 : 0);
+
+/** The orders summed per month, app and currency, refunds taken off: the price before tax and what the buyers paid. */
 export function ordersByMonth(orders) {
 	const out = new Map();
 	for (const o of orders) {
-		if (!/^charged/.test(o.status) || !o.currency) continue;
+		const sign = saleSign(o.status);
+		if (!sign || !o.currency) continue;
 		const key = `${o.at.slice(0, 7)}|${o.package}|${o.currency}`;
 		const t = out.get(key) ?? { month: o.at.slice(0, 7), app: o.app, package: o.package, currency: o.currency, orders: 0, price: 0, charged: 0 };
-		t.orders += 1;
-		t.price = cents(t.price + o.price);
-		t.charged = cents(t.charged + o.charged);
+		t.orders += sign;
+		t.price = cents(t.price + sign * Math.abs(o.price));
+		t.charged = cents(t.charged + sign * Math.abs(o.charged));
 		out.set(key, t);
 	}
 	return [...out.values()].sort((a, b) => a.month.localeCompare(b.month) || a.package.localeCompare(b.package));
@@ -257,10 +261,11 @@ export async function playOrders(env, fetchFn, now) {
 	const orders = all.filter((o) => Date.parse(o.at) >= from).sort((a, b) => b.at.localeCompare(a.at));
 	const totals = new Map();
 	for (const o of orders) {
-		if (!/^charged/.test(o.status) || !o.currency) continue;
+		const sign = saleSign(o.status);
+		if (!sign || !o.currency) continue;
 		const t = totals.get(o.currency) ?? { currency: o.currency, orders: 0, charged: 0 };
-		t.orders += 1;
-		t.charged = Math.round((t.charged + o.charged) * 100) / 100;
+		t.orders += sign;
+		t.charged = cents(t.charged + sign * Math.abs(o.charged));
 		totals.set(o.currency, t);
 	}
 	return {

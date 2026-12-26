@@ -59,8 +59,8 @@ describe('the studio income in euros', () => {
 		// Ads: 2.5 $ + 1.25 $ in November = 3 €, plus 1.25 $ in October = 4 € over 30 days.
 		expect(r.month.ads).toEqual({ net: 3, gross: 3 });
 		expect(r.last30.ads).toEqual({ net: 4, gross: 4 });
-		// Play: 10 € × 0.85 and 4 CHF × 0.85 = 6.8 €; gross 12 € + 5 CHF = 22 €; the refund and the old order left out.
-		expect(r.month.play).toEqual({ net: 15.3, gross: 22 });
+		// Play: 10 € × 0.85 and 4 CHF × 0.85 = 6.8 €, less the refund's 8.5 €; gross 12 € + 5 CHF - 12 € = 10 €; the old order left out.
+		expect(r.month.play).toEqual({ net: 6.8, gross: 10 });
 		expect(r.last30.play).toEqual(r.month.play);
 		// App Store: 7 € in November, 2.5 $ = 2 € in October; JPY has no rate.
 		expect(r.month.appstore).toEqual({ net: 7, gross: 9.99 });
@@ -72,7 +72,7 @@ describe('the studio income in euros', () => {
 		const r = income({ revenue: revenue(), orders: ORDERS, apple: APPLE, rates: RATES, now: NOW });
 		// 17-23 Nov: every November item above, nothing from 2 Nov or October.
 		expect(r.last7.ads).toEqual({ net: 3, gross: 3 });
-		expect(r.last7.play).toEqual({ net: 15.3, gross: 22 });
+		expect(r.last7.play).toEqual({ net: 6.8, gross: 10 });
 		expect(r.last7.appstore).toEqual({ net: 7, gross: 9.99 });
 	});
 
@@ -82,9 +82,9 @@ describe('the studio income in euros', () => {
 		expect(r.byDay.play.get('2026-11-20')).toBe(8.5);
 		expect(r.byDay.appstore.get('2026-11-22')).toBe(7);
 		expect(r.apps.map((a) => [a.name, a.ads, a.play, a.appstore, a.total])).toEqual([
-			['Pétanque Game', 3, 8.5, 2, 13.5],
 			['Pétanque Scan', 0, 0, 7, 7],
 			['Nino Rush', 0, 6.8, 0, 6.8],
+			['Pétanque Game', 3, 0, 2, 5],
 			['Dragon Gems', 1, 0, 0, 1],
 		]);
 	});
@@ -95,14 +95,14 @@ describe('the studio income in euros', () => {
 		// 4 CHF before tax less 15 % = 3.4 CHF = 6.8 €; 5 CHF paid = 10 €.
 		expect([nino.inApp.month, nino.inApp.last30, nino.inApp.paid30, nino.inApp.days.get('2026-11-19')]).toEqual([6.8, 6.8, 10, 6.8]);
 		const game = r.apps.find((a) => a.key === 'petanque-game')!;
-		// Play in November (8.5 €), the App Store in October (2 €): the ads stay out.
-		expect([game.inApp.month, game.inApp.last30]).toEqual([8.5, 10.5]);
+		// Play in November (8.5 € and its refund), the App Store in October (2 €): the ads stay out.
+		expect([game.inApp.month, game.inApp.last30]).toEqual([0, 2]);
 	});
 
 	it('works with only some sources, and on its own 30 days when the ads are missing', () => {
 		const r = income({ revenue: null, orders: ORDERS, apple: null, rates: null, now: NOW });
 		expect([r.days[0], r.days.length]).toEqual(['2026-10-25', 30]);
-		expect(r.month.play).toEqual({ net: 8.5, gross: 12 });
+		expect(r.month.play).toEqual({ net: 0, gross: 0 });
 		expect(r.month.ads).toEqual({ net: 0, gross: 0 });
 		expect(r.unconverted).toEqual(['CHF']);
 	});
