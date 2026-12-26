@@ -402,7 +402,9 @@ export function connect({ ca, max = 4, password, ...where }: Server): GameDb & {
 		// Given even when there is none: left out, the driver would take PGPASSWORD's.
 		password: password ?? '',
 		max,
-		connect_timeout: 8,
+		connect_timeout: 4,
+		// The driver's own wait grows to 20 s: the first queries after a cut would hang until then.
+		backoff: () => 0.25,
 		// Every value is a text: neither the driver nor the server guesses a type.
 		fetch_types: false,
 		ssl: ca ? { ca, rejectUnauthorized: true, servername: where.host } : false,

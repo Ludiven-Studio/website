@@ -44,7 +44,7 @@ const env = (name: string): string => Deno.env.get(name) ?? '';
 
 const db = openDb(env);
 // The queue in a database of its own has no pg_cron: a silent ticket is gone within a minute here too.
-if (env('GAME_DB_LOCAL') === '1') {
+if (env('GAME_DB_HOST') && env('GAME_DB_LOCAL') === '1') {
 	setInterval(async () => {
 		const r = await db.rpc('mm_expire');
 		if (r.error) console.error('matchmaker expire', r.error.message);
