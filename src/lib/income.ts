@@ -1,6 +1,7 @@
 // The studio's income in euros, the one count behind /admin/revenus/ and the admin home's tiles: ads (LevelPlay, in
 // US dollars), Google Play's and the App Store's in-app sales, each converted at the ECB's rate of the day.
-// Net is what reaches the studio: LevelPlay's figure as it is (paid business to business, no VAT), Apple's proceeds,
+// Net is what reaches the studio: LevelPlay's figure as it is (what the networks announce, business to business, no VAT;
+// Unity pays Unity Ads and ironSource, Google pays AdMob, LevelPlay pays nobody), Apple's proceeds,
 // and for Google Play an estimate, the price before tax less Google's commission. Each store's own report is used when
 // it answers; without it, the purchases its apps saw, at the French catalogue price less 20 % VAT then the store's
 // commission (`inAppFrom` says which). The in-app figures are inAppChain's lines, the ones /admin/revenus/ lists.
@@ -12,7 +13,7 @@ export { toEur };
 export const PLAY_CUT = DEFAULT_CUTS.play;
 export const SOURCES = ['ads', 'play', 'appstore'] as const;
 export type Source = (typeof SOURCES)[number];
-/** `gross`: what was paid, in euros. For the ads, what LevelPlay pays, so the same as net. */
+/** `gross`: what was paid, in euros. For the ads, what the networks announce, so the same as net. */
 export interface Amount { net: number; gross: number }
 export type InAppFrom = 'report' | 'apps' | null;
 /** Per source and `total`: net over the 30 days. `inApp`: the in-app sales alone (both stores), net this month and
@@ -219,7 +220,7 @@ export function periodLine(r: Income, period: Period): PeriodLine {
 		return p[s].gross || p[s].net ? `${label} : ${eur(p[s].gross)} payés, ${eur(p[s].net)} net (${from})` : `${label} : ${eur(0)} (${from})`;
 	};
 	const paid = [
-		ads && `Pubs : ${usdOf(ads[period])} versés par LevelPlay jusqu'à hier${ads.today ? ` · aujourd'hui, chiffres partiels LevelPlay : ${usdOf(ads.today)}` : ''}`,
+		ads && `Pubs : ${usdOf(ads[period])} annoncés par les régies jusqu'à hier${ads.today ? ` · aujourd'hui, chiffres partiels LevelPlay : ${usdOf(ads.today)}` : ''}`,
 		...(buys ? [`Achats : ${eur(buyPaid)} payés`, storeLine('play', 'Google Play'), storeLine('appstore', 'App Store')] : []),
 	].filter((l): l is string => !!l);
 
@@ -228,7 +229,7 @@ export function periodLine(r: Income, period: Period): PeriodLine {
 	const cut = r.cuts.play === r.cuts.appstore ? pct(r.cuts.play) : `(Google Play ${pct(r.cuts.play).slice(1, -1)}, App Store ${pct(r.cuts.appstore).slice(1, -1)})`;
 	const net = [
 		buys && (fromApps ? `net = payé − TVA ${pct(0.2)} − commission du store ${cut}` : "net = payé − TVA du pays de l'acheteur − commission du store"),
-		ads && (buys ? 'les pubs sont nettes telles quelles (ni TVA ni commission)' : 'net = ce que LevelPlay verse (ni TVA ni commission)'),
+		ads && (buys ? 'les pubs sont nettes telles quelles (ni TVA ni commission)' : 'net = ce que les régies annoncent (ni TVA ni commission)'),
 	].filter(Boolean).join(' ; ');
 	// Only the month runs up to today: the 30 and 7 days are whole days, and adding today would make them 31 and 8.
 	const today = period === 'month' ? r.adsToday : 0;

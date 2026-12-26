@@ -41,7 +41,7 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(page.total).toBe(14.25);
 		expect(nbsp(home.figure)).toBe('14,25 €');
 		expect(nbsp(page.sum)).toBe('Pubs 1,88 € + Achats 12,37 € = 14,25 € net');
-		expect(page.paid.map(nbsp)).toEqual(["Pubs : 2,06 $US versés par LevelPlay jusqu'à hier", "Achats : 17,47 € payés",
+		expect(page.paid.map(nbsp)).toEqual(["Pubs : 2,06 $US annoncés par les régies jusqu'à hier", "Achats : 17,47 € payés",
 			"Google Play : 17,47 € payés, 12,37 € net (vus par l'appli, pas le relevé Google)", "App Store : 0,00 € (vus par l'appli, non confirmés par Apple)"]);
 		expect(nbsp(page.net)).toBe('net = payé − TVA (20 %) − commission du store (15 %) ; les pubs sont nettes telles quelles (ni TVA ni commission)');
 		// The tile keeps the parts on one short line; the sum, what was paid and how net is counted go under « Détails ».
@@ -58,7 +58,7 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		expect(r.adsPaid).toMatchObject({ month: 2.06, last30: 2.06, today: 0.5 });
 		expect(r.byDay.ads.get('2026-11-24')).toBeGreaterThan(0);
 		expect(r.apps[0].ads).toBe(r.month.ads.net);
-		expect(nbsp(periodLine(r, 'month').paid[0])).toBe("Pubs : 2,06 $US versés par LevelPlay jusqu'à hier · aujourd'hui, chiffres partiels LevelPlay : 0,50 $US");
+		expect(nbsp(periodLine(r, 'month').paid[0])).toBe("Pubs : 2,06 $US annoncés par les régies jusqu'à hier · aujourd'hui, chiffres partiels LevelPlay : 0,50 $US");
 	});
 
 	it('makes the month an estimate with today’s partial ads, in euros, split under it (17-12-2026)', () => {
@@ -152,7 +152,7 @@ describe('one count for the admin home and /admin/revenus/', () => {
 		const none = homeIncome({ ...NOVEMBER, seen: null });
 		expect(nbsp(periodLine(none, 'month').sum)).toBe('Pubs 1,88 € = 1,88 € net · achats non relevés');
 		expect(nbsp(revenueTile(none).lines[1])).toBe('Pubs 1,88 € · achats non relevés');
-		expect(revenueTile(none).more).toContain('net = ce que LevelPlay verse (ni TVA ni commission)');
+		expect(revenueTile(none).more).toContain('net = ce que les régies annoncent (ni TVA ni commission)');
 		expect(weekLine(none, 'statistiques non branchées')).toBe('Achats intégrés : statistiques non branchées');
 		expect(weekShort(none, 'statistiques non branchées')).toBe('Achats : statistiques non branchées');
 		expect(revenueTile(homeIncome({ money: null, orders: null, apple: null, seen: null, rates: null, now: NOW }))).toEqual({ lines: [], more: [] });

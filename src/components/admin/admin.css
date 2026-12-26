@@ -122,6 +122,9 @@
 .ak-table tbody tr:last-child :is(th, td) { border-bottom: none; }
 .ak-num td { text-align: right; font-variant-numeric: tabular-nums; }
 .ak-num td.ak-name { text-align: left; }
+.ak-compare .ak-table.ak-num :is(th, td).ak-where { text-align: left; font-weight: 400; }
+.ak-compare td.ak-where { color: var(--sc-muted); }
+.ak-compare .ak-under { display: none; }
 @media (max-width: 30em) { .ak-formats th, .ak-formats td { padding-inline: 0.3rem; } .ak-formats td.ak-name { white-space: normal; } }
 .ak-formats caption { text-align: left; font-weight: 600; padding-bottom: 0.25rem; }
 .ak-table tbody tr:hover { background: color-mix(in srgb, var(--sc-surface-2) 60%, transparent); }
@@ -212,6 +215,7 @@
 	/* « 113,96 $US » never wraps: three columns ran it into the next one. */
 	.ak-appcard .ak-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.75rem; }
 	.ak-wide { display: none; }
+	.ak-compare .ak-under { display: block; margin-top: 0.15rem; font-weight: 400; color: var(--sc-muted); }
 	.ak-rows div { grid-template-columns: 6.5rem minmax(0, 1fr); }
 	.ak-waits li { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
 	.ak-num tbody th { white-space: normal; }
