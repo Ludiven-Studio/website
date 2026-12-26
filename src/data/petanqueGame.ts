@@ -242,7 +242,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Combien ça coûte',
 		priceBody:
-			"Le jeu est gratuit. Si tu acceptes la publicité, tu vois au plus une pub toutes les deux parties libres contre l'ordinateur, et des vidéos facultatives te donnent des pièces. « Sans publicité » retire les pubs entre les parties. Des pièces s'achètent aussi, mais tout ce qui coûte des pièces se gagne en jouant.",
+			"Le jeu est gratuit. Si tu acceptes la publicité, tu vois au plus une pub toutes les deux parties libres contre l'ordinateur, et parfois une à l'entrée ou avant la finale d'une coupe. Des vidéos facultatives te donnent des pièces. « Sans publicité » retire les pubs entre les parties. Des pièces s'achètent aussi, mais tout ce qui coûte des pièces se gagne en jouant.",
 		galleryTitle: 'Le jeu en images',
 		screensAlt: SHOTS.fr,
 		faqTitle: 'Questions fréquentes',
@@ -410,7 +410,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'What it costs',
 		priceBody:
-			'The game is free. If you accept ads, you see at most one ad every two free matches against the computer, and optional videos give you coins. "No ads" removes the ads between matches. Coins can also be bought, but everything that costs coins can be earned by playing.',
+			'The game is free. If you accept ads, you see at most one ad every two free matches against the computer, and sometimes one when you enter a cup or before its final. Optional videos give you coins. "No ads" removes the ads between matches. Coins can also be bought, but everything that costs coins can be earned by playing.',
 		galleryTitle: 'The game in pictures',
 		screensAlt: SHOTS.en,
 		faqTitle: 'Questions',
@@ -578,7 +578,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Cuánto cuesta',
 		priceBody:
-			'El juego es gratis. Si aceptas la publicidad, ves como mucho un anuncio cada dos partidas libres contra la máquina, y los vídeos opcionales te dan monedas. «Sin anuncios» quita los anuncios entre partidas. También se pueden comprar monedas, pero todo lo que cuesta monedas se gana jugando.',
+			'El juego es gratis. Si aceptas la publicidad, ves como mucho un anuncio cada dos partidas libres contra la máquina, y a veces uno al entrar en una copa o antes de su final. Los vídeos opcionales te dan monedas. «Sin anuncios» quita los anuncios entre partidas. También se pueden comprar monedas, pero todo lo que cuesta monedas se gana jugando.',
 		galleryTitle: 'El juego en imágenes',
 		screensAlt: SHOTS.es,
 		faqTitle: 'Preguntas frecuentes',
@@ -746,7 +746,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Was es kostet',
 		priceBody:
-			'Das Spiel ist kostenlos. Wenn du Werbung akzeptierst, siehst du höchstens eine Werbung alle zwei freien Partien gegen den Computer, und freiwillige Videos bringen dir Münzen. „Ohne Werbung“ entfernt die Werbung zwischen den Partien. Münzen kann man auch kaufen, aber alles, was Münzen kostet, lässt sich durch Spielen verdienen.',
+			'Das Spiel ist kostenlos. Wenn du Werbung akzeptierst, siehst du höchstens eine Werbung alle zwei freien Partien gegen den Computer und manchmal eine zu Beginn eines Pokals oder vor seinem Finale. Freiwillige Videos bringen dir Münzen. „Ohne Werbung“ entfernt die Werbung zwischen den Partien. Münzen kann man auch kaufen, aber alles, was Münzen kostet, lässt sich durch Spielen verdienen.',
 		galleryTitle: 'Das Spiel in Bildern',
 		screensAlt: SHOTS.de,
 		faqTitle: 'Häufige Fragen',
@@ -914,7 +914,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Quanto costa',
 		priceBody:
-			'Il gioco è gratis. Se accetti la pubblicità, vedi al massimo una pubblicità ogni due partite libere contro il computer, e i video facoltativi ti danno monete. «Senza pubblicità» toglie la pubblicità tra le partite. Le monete si possono anche comprare, ma tutto ciò che costa monete si guadagna giocando.',
+			'Il gioco è gratis. Se accetti la pubblicità, vedi al massimo una pubblicità ogni due partite libere contro il computer, e a volte una quando entri in una coppa o prima della finale. I video facoltativi ti danno monete. «Senza pubblicità» toglie la pubblicità tra le partite. Le monete si possono anche comprare, ma tutto ciò che costa monete si guadagna giocando.',
 		galleryTitle: 'Il gioco in immagini',
 		screensAlt: SHOTS.it,
 		faqTitle: 'Domande frequenti',
