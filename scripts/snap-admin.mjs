@@ -527,7 +527,7 @@ async function answerFunctions(page) {
 	await page.addInitScript((s) => localStorage.setItem('ludiven-meetup-auth', s), JSON.stringify(FAKE_SESSION));
 	await page.route(/\/functions\/v1\/(stats-admin|promo-admin)/, (route) => {
 		if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
-		const { action, site } = JSON.parse(route.request().postData() || '{}');
+		const { action, site, days } = JSON.parse(route.request().postData() || '{}');
 		const answer = answerOf(action, site, days);
 		return route.fulfill({ status: answer ? 200 : 400, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(answer ?? { error: 'unknown action' }) });
 	});
