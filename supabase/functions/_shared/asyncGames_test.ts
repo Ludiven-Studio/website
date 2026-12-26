@@ -1,5 +1,65 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027 } from './asyncGames.ts';
+import { CODE_RE, deadline, isReplay, MAX_BODY, mayMove, mayScore, newCode, readBody, nextDeadline, oneForNone, parseKit, parseMove, sideOf, tossOf, firstTurn, view, parseGround, rules2027At, says2027, aimAt, aimSaid, resignScore } from './asyncGames.ts';
+
+Deno.test('a game over days keeps the host\'s aim level when both phones name one, else none (Club\'s)', () => {
+	assertEquals(aimSaid({ aim: 'regional' }), 'regional');
+	assertEquals(aimSaid({}), null, 'a 1.0.35 says nothing');
+	assertEquals(aimSaid({ aim: 'Régional' }), null, 'no level');
+	assertEquals(aimSaid({ aim: 4 }), null);
+	assertEquals(aimAt('national', 'regional'), 'national', 'the host\'s word');
+	assertEquals(aimAt('national', null), null, 'a 1.0.35 joins a 1.0.36');
+	assertEquals(aimAt(null, 'regional'), null, 'a 1.0.36 joins a 1.0.35');
+	assertEquals(aimAt(undefined, 'club'), null, 'a game opened before the column');
+	assertEquals(view({ aim: 'national' }, 1).aim, 'national');
+	assertEquals(view({ aim: null }, 0).aim, '', 'none: Club\'s on the phone');
+});
+
+Deno.test('a match to 13 won past it is taken: 12 and three boules make 15', () => {
+	const call = (score: number[], over = true) => parseMove({ n: 40, next: 0, move: {}, ruling: {}, score, over, winner: over ? 0 : undefined });
+	const won = call([15, 3]);
+	assert(won, 'no longer « bad move »');
+	assertEquals(mayScore(13, [12, 3], 0, won), null);
+	assertEquals(mayScore(13, [12, 3], 1, won), null, 'its last boule thrown by the other side');
+	assertEquals(call([16, 0]), null, 'more than any end can give');
+	assertEquals(mayScore(13, [12, 3], 0, call([14, 3], false)!), 'bad score', 'past 13 and not over');
+});
+
+Deno.test('a score no end can give is refused, with the higher ceiling as before it', () => {
+	const call = (score: number[], over = false, winner?: number) => parseMove({ n: 40, next: 0, move: {}, ruling: {}, score, over, winner })!;
+	assertEquals(mayScore(13, [0, 0], 0, call([13, 0], true, 0)), 'bad score', 'a whole match in one end');
+	assertEquals(mayScore(13, [0, 0], 0, call([4, 0])), 'bad score', 'four points with three boules');
+	assertEquals(mayScore(7, [6, 3], 0, call([10, 3], true, 0)), 'bad score');
+	assertEquals(mayScore(7, [6, 3], 0, call([9, 3], true, 0)), null, '6 and three boules');
+	assertEquals(mayScore(13, [5, 5], 0, call([6, 6])), 'bad score', 'both sides score');
+	assertEquals(mayScore(13, [12, 3], 0, call([14, 3], true, 1)), 'bad score', 'won by the side without the points');
+	assertEquals(mayScore(13, [12, 12], 0, call([12, 14], true, 1)), null);
+});
+
+Deno.test('an empty ruling, and one without a state, are given back as they came', () => {
+	for (const ruling of [null, {}, { Bodies: [] }, { Bodies: [], Match: null }, { Bodies: [], Match: [] }]) {
+		assertEquals(oneForNone({ n: 0, ruling }), { n: 0, ruling });
+	}
+	const kept = { n: 0, ruling: { Bodies: [], Match: [1] } };
+	assertEquals(oneForNone(kept).ruling, { Bodies: [0], Match: [1] });
+	assertEquals(kept.ruling.Bodies, [], 'the row read from the table is not touched');
+});
+
+Deno.test('a jack missed and thrown again keeps its ruling readable by the versions up to 1.0.39', () => {
+	const match = Array(25).fill(0);
+	const missed = { n: 0, side: 0, move: { Jack: true }, ruling: { N: 0, Bodies: [], Rng: 12, Match: match } };
+	assertEquals(oneForNone(missed), { ...missed, ruling: { N: 0, Bodies: [0], Rng: 12, Match: match } });
+	const thrown = { n: 1, side: 1, move: {}, ruling: { N: 1, Bodies: [2, 8, 0, 1], Rng: 15, Match: match } };
+	assertEquals(oneForNone(thrown), thrown, 'a pitch with its bodies stays as it is');
+	const placed = { n: 2, side: 0, move: { Kind: 1 }, ruling: { N: 0, Bodies: [], Rng: 0, Match: [] } };
+	assertEquals(oneForNone(placed), placed, 'a jack placed by hand has no ruling');
+	assertEquals(oneForNone({ n: 3, ruling: null }), { n: 3, ruling: null });
+});
+
+Deno.test('a resigned game gives the winner the game\'s points, the side that resigned keeps its own', () => {
+	assertEquals(resignScore({ points: 13, score0: 6, score1: 9 }, 0), { score0: 6, score1: 13 });
+	assertEquals(resignScore({ points: 7, score0: 4, score1: 2 }, 1), { score0: 7, score1: 2 });
+	assertEquals(resignScore({ points: 13, score0: null, score1: null }, 1), { score0: 13, score1: 0 }, 'no end played yet');
+});
 
 Deno.test('the 2027 rules only when both phones play them, frozen as the game starts (Raphaël, 15/12)', () => {
 	assert(says2027({ rules: '2027' }));
@@ -73,7 +133,7 @@ Deno.test('a move call is checked before anything is written', () => {
 	const ok = { n: 3, next: 1, score: [2, 5], move: { Vx: 1 }, ruling: { N: 3 } };
 	assertEquals(parseMove(ok)?.n, 3);
 	assertEquals(parseMove({ ...ok, next: 2 }), null);
-	assertEquals(parseMove({ ...ok, score: [14, 0] }), null);
+	assertEquals(parseMove({ ...ok, score: [16, 0] }), null);
 	assertEquals(parseMove({ ...ok, over: true }), null, 'an end names its winner');
 	assertEquals(parseMove({ ...ok, over: true, winner: 0 })?.winner, 0);
 	assertEquals(parseMove({ ...ok, move: 'x'.repeat(10) }), null);

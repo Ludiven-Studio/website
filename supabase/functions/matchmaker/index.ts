@@ -22,12 +22,13 @@
 // Each waiting game goes to the search waiting longest for it, whoever calls first (mm_match).
 //
 // Deploy:  supabase functions deploy matchmaker --no-verify-jwt, on the stats server as async-game (Raphaël's sentence)
-// Table:   migrations/20261214200000_mm_tickets.sql, applied first
+// Table:   migrations/20261214200000_mm_tickets.sql, applied first: on the stats server, to the queue's own small database
+//          (GAME_DB_HOST, GAME_DB_LOCAL: _shared/openDb.ts), a search's calls then never leaving the server
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (as async-game)
 
-import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
+import { openDb } from '../_shared/openDb.ts';
 import { hostView, isProto, isSession, isTicket, listFor, lookFor, MAX_BLOCKED, parseSeek, type Ticket } from '../_shared/matchmaking.ts';
 
 const CORS = {
@@ -41,7 +42,14 @@ const json = (body: unknown, status = 200): Response =>
 
 const env = (name: string): string => Deno.env.get(name) ?? '';
 
-const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+const db = openDb(env);
+// The queue in a database of its own has no pg_cron: a silent ticket is gone within a minute here too.
+if (env('GAME_DB_HOST') && env('GAME_DB_LOCAL') === '1') {
+	setInterval(async () => {
+		const r = await db.rpc('mm_expire');
+		if (r.error) console.error('matchmaker expire', r.error.message);
+	}, 60_000);
+}
 
 const ISSUER = 'https://player-auth.services.api.unity.com';
 const JWKS = createRemoteJWKSet(new URL(ISSUER + '/.well-known/jwks.json'));
