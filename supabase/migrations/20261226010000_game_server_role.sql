@@ -6,15 +6,20 @@
 do $$
 begin
 	if not exists (select 1 from pg_roles where rolname = 'game_server') then
-		create role game_server login noinherit connection limit 12;
+		create role game_server login noinherit connection limit 14;
 	end if;
 end;
 $$;
 -- A query stuck behind a lock gives up as it did through REST; a transaction is never left open.
 alter role game_server set statement_timeout = '8s';
 alter role game_server set idle_in_transaction_session_timeout = '15s';
+-- After a silent cut the servers open new connections while the dead ones still count here: 7 and 7, freed in five minutes.
+alter role game_server set idle_session_timeout = '5min';
 
 grant usage on schema public to game_server;
+-- From nothing, whatever an earlier version of this file gave.
+revoke all on public.rated_matches, public.ratings, public.rated_board_again, public.rated_seen, public.async_games,
+	public.async_moves, public.async_states from game_server;
 -- What a phone says of a match, never its ruling: winner, coins and ratings move in rated_apply alone, as its owner.
 grant select on public.rated_matches, public.ratings to game_server;
 grant insert (session, mode, one_player, other, one_tally, one_theirs, one_nick) on public.rated_matches to game_server;

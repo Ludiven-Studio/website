@@ -20,6 +20,8 @@ create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 create schema if not exists net;
 create schema if not exists vault;
+-- A slow query, for the line at the connections (game_db_cuts.ts).
+create function public.test_sleep(s double precision) returns void language sql as 'select pg_sleep(s)';
 create view vault.decrypted_secrets as select ''::text as name, ''::text as decrypted_secret where false;
 create table net.calls (id bigserial primary key, url text, headers jsonb, body jsonb);
 create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds integer) returns bigint language sql as

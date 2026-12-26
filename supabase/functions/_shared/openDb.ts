@@ -2,8 +2,8 @@
 // settings name a database, else through Supabase's REST gateway as before. Taking GAME_DB_HOST out of a service's
 // compose.yaml and restarting it goes back to REST: same tables, nothing lost (matchmaker: the searches of the moment).
 //
-// Settings: GAME_DB_HOST, GAME_DB_PORT (5432), GAME_DB_USER, GAME_DB_NAME (postgres), GAME_DB_PASSWORD (secret, in the env
-// file). GAME_DB_LOCAL=1: a database on the service's own private Docker network, no password and no TLS.
+// Settings: GAME_DB_HOST, GAME_DB_PORT (5432), GAME_DB_USER, GAME_DB_NAME (postgres), GAME_DB_MAX (4 connections),
+// GAME_DB_PASSWORD (secret, in the env file). GAME_DB_LOCAL=1: a database on the service's own private Docker network, no password and no TLS.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { connect, type GameDb } from './gameDb.ts';
@@ -45,6 +45,7 @@ export function openDb(env: (name: string) => string): GameDb {
 	if (!local && !password) throw new Error('GAME_DB_HOST without GAME_DB_PASSWORD');
 	return connect({
 		host, port: Number(env('GAME_DB_PORT') || 5432), user: env('GAME_DB_USER'), database: env('GAME_DB_NAME') || 'postgres',
+		max: Number(env('GAME_DB_MAX') || 4),
 		...(local ? {} : { password, ca: SUPABASE_CA }),
 	});
 }

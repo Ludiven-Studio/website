@@ -157,8 +157,9 @@ export function gameDb(run: Run): GameDb {
 		try {
 			return await ask();
 		} catch (e) {
-			const code = (e as { code?: unknown })?.code;
-			return { data: null, error: { message: e instanceof Error ? e.message : String(e), code: typeof code === 'string' ? code : undefined }, count: null };
+			// A code only when Postgres itself said no (it gives a severity): a socket's « EPIPE » has the look of one.
+			const { code, severity } = (e ?? {}) as { code?: string; severity?: string };
+			return { data: null, error: { message: e instanceof Error ? e.message : String(e), code: severity ? code : undefined }, count: null };
 		}
 	};
 
@@ -286,7 +287,7 @@ export function gameDb(run: Run): GameDb {
 			const columns = await columnsOf(this.table);
 			const type = (c: string): string => {
 				const t = columns.get(c);
-				if (!t) throw Object.assign(new Error(`gameDb: no column ${c} in ${this.table}`), { code: '42703' });
+				if (!t) throw Object.assign(new Error(`gameDb: no column ${c} in ${this.table}`), { code: '42703', severity: 'ERROR' });
 				return t;
 			};
 			const params: (string | null)[] = [];
@@ -380,14 +381,16 @@ export function gameDb(run: Run): GameDb {
 	};
 }
 
-/** Past this a query is given up: the network went silent. The server gives up first (the role's own statement_timeout,
- *  8 s), so a query sent in time has ended by then, and one still waiting for a connection is never sent (see `renew`). */
-const GIVE_UP_MS = 12_000;
+/** A query waits this long for one of the connections, then fails without having been sent. */
+const WAIT_MS = 8_000;
+/** A query sent has this long to answer: the server ends it itself at 8 s (the role's statement_timeout), so past this the
+ *  network went silent. */
+const SILENT_MS = 10_000;
 /** After a write whose answer never came, how long it may still be carried out: told to who keeps what it reads. */
 export const UNSURE_MS = 30_000;
 
 /** Whether a failure leaves the write in doubt: anything but Postgres' own refusal, which wrote nothing. */
-export const inDoubt = (e: DbError | null): boolean => e !== null && !/^[0-9A-Z]{5}$/.test(e.code ?? '');
+export const inDoubt = (e: DbError | null): boolean => e !== null && !/^(?!E[A-Z]{4})[0-9A-Z]{5}$/.test(e.code ?? '');
 
 export interface Server {
 	host: string;
@@ -398,6 +401,7 @@ export interface Server {
 	/** What must have signed the server's certificate, checked with its name. Without it the connection is in clear: a
 	 *  database on the service's own private network only. */
 	ca?: string;
+	/** Connections, and so queries at once. */
 	max?: number;
 }
 
@@ -408,6 +412,8 @@ export function connect({ ca, max = 4, password, ...where }: Server): GameDb & {
 		password: password ?? '',
 		max,
 		connect_timeout: 4,
+		// Before the server closes it (the role's idle_session_timeout, 5 min), so a query never meets a closing connection.
+		idle_timeout: 120,
 		// The driver's own wait grows to 20 s: the first queries after a cut would hang until then.
 		backoff: () => 0.25,
 		// Every value is a text: neither the driver nor the server guesses a type.
@@ -417,20 +423,48 @@ export function connect({ ca, max = 4, password, ...where }: Server): GameDb & {
 	});
 	let sql = open();
 	/** A silent network closes nothing: the driver would keep its dead connections, and the queries lined up behind them,
-	 *  for minutes. New connections, the old ones dropped with all they held: what was not sent yet never is. */
+	 *  for minutes. New connections, the old ones dropped with all they held: what was not sent yet never is. The server may
+	 *  hold the old ones for five minutes more: the role's limit leaves room for both. */
 	const renew = (silent: typeof sql) => {
 		if (sql !== silent) return;
 		sql = open();
 		silent.end({ timeout: 0 }).catch(() => {});
 	};
+	// One query a connection at a time, the others in line here: a query behind slow ones is told from one the network
+	// swallowed, and is never sent once its caller has given up.
+	let free = max;
+	const line: (() => void)[] = [];
+	const enter = (): Promise<void> => {
+		if (free > 0) {
+			free--;
+			return Promise.resolve();
+		}
+		return new Promise((yes, no) => {
+			const go = () => {
+				clearTimeout(timer);
+				yes();
+			};
+			const timer = setTimeout(() => {
+				line.splice(line.indexOf(go), 1);
+				no(new Error('gameDb: every connection busy'));
+			}, WAIT_MS);
+			line.push(go);
+		});
+	};
+	const leave = () => {
+		const next = line.shift();
+		if (next) next();
+		else free++;
+	};
 	const run: Run = async (query, params) => {
+		await enter();
 		const pool = sql;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<never>((_, no) => {
 			timer = setTimeout(() => {
 				renew(pool);
 				no(new Error('gameDb: no answer'));
-			}, GIVE_UP_MS);
+			}, SILENT_MS);
 		});
 		try {
 			// Prepared once a connection: after that a query sends its values and gets values back, no column names.
@@ -438,6 +472,7 @@ export function connect({ ca, max = 4, password, ...where }: Server): GameDb & {
 			return { rows: r as unknown as Record<string, string | null>[], count: r.count };
 		} finally {
 			clearTimeout(timer);
+			leave();
 		}
 	};
 	return { ...gameDb(run), end: () => sql.end({ timeout: 2 }) };

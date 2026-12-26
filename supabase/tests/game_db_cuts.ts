@@ -54,7 +54,7 @@ for (const [i, name] of SERVERS.entries()) {
 		env: {
 			TEST_JWK, UNITY_PROJECT_ID: 'project', UNITY_ENVIRONMENT_ID: 'env', UNITY_SERVICE_KEY_ID: 'k', UNITY_SERVICE_SECRET: 's', RATED_CRON_KEY: 'cron-test', RATED_JOURNAL: journal,
 			GAME_DB_HOST: '127.0.0.1', GAME_DB_PORT: String((l.addr as Deno.NetAddr).port), GAME_DB_LOCAL: '1', GAME_DB_NAME: 'cuts_direct',
-			GAME_DB_USER: name === 'matchmaker' ? Deno.env.get('PGUSER')! : 'game_server',
+			GAME_DB_USER: name === 'matchmaker' ? Deno.env.get('PGUSER')! : 'game_server', GAME_DB_MAX: name === 'async-game' ? '3' : '4',
 		},
 		stdout: 'piped', stderr: 'null',
 	}).spawn();
@@ -193,6 +193,16 @@ check((await rows('rated_board_again', 'player')).length === 0, 'lines to write 
 const moves = await rows('async_moves', 'game, n');
 for (const id of games) check(moves.filter((m) => m.game === id).length === 20, `a game with ${moves.filter((m) => m.game === id).length} moves of 20`);
 await db.end();
+
+// --- A slow database: twenty-four queries of three seconds on four connections. Those that wait too long fail without being
+// sent, and never take the others' connections with them ---
+const slow = connect({ host: pgHost, port: Number(pgPort), user: Deno.env.get('PGUSER')!, database: 'cuts_direct', max: 4 });
+const t2 = Date.now();
+const crowd = await Promise.all(Array.from({ length: 24 }, async () => ({ r: await slow.rpc('test_sleep', { s: 3 }), s: Math.round((Date.now() - t2) / 1000) })));
+const refused = crowd.filter((c) => c.r.error);
+check(refused.length === 12 && refused.every((c) => c.r.error!.message.includes('busy') && c.s === 8), `a slow database: ${JSON.stringify(crowd.map((c) => [c.s, c.r.error?.message]))}`);
+check(!(await slow.rpc('test_sleep', { s: 0 })).error, 'the line does not move on after a crowd');
+await slow.end();
 for (const h of hosts) { h.kill(); await h.status; }
 l.close();
 await Deno.remove(journal).catch(() => {});

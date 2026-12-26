@@ -19,7 +19,10 @@ const md5 = async (s: string) => {
 	return createHash('md5').update(s).digest('hex');
 };
 
-function wire(to: { hostname: string; port: number }) {
+/** A wire that counts what comes back and, `far`, takes LATENCY ms each way: the database is in Ireland, the servers in
+ *  Germany (some 25 to 30 ms there and back). */
+const LATENCY = Number(Deno.env.get('LATENCY') ?? 0) / 2;
+function wire(to: { hostname: string; port: number }, far: boolean) {
 	const seen = { down: 0 };
 	const l = Deno.listen({ hostname: '127.0.0.1', port: 0 });
 	(async () => {
@@ -27,12 +30,18 @@ function wire(to: { hostname: string; port: number }) {
 			const b = await Deno.connect(to);
 			a.setNoDelay(); b.setNoDelay();
 			const pipe = async (from: Deno.Conn, dest: Deno.Conn, down: boolean) => {
-				const buf = new Uint8Array(65536);
+				let before: Promise<unknown> = Promise.resolve();
 				try {
-					for (let n; (n = await from.read(buf)) !== null;) {
+					for (;;) {
+						const buf = new Uint8Array(65536), n = await from.read(buf);
+						if (n === null) break;
 						if (down) seen.down += n;
-						for (let w = 0; w < n;) w += await dest.write(buf.subarray(w, n));
+						const there = far && LATENCY ? new Promise((f) => setTimeout(f, LATENCY)) : Promise.resolve();
+						// In the order they left, each its own time on the way.
+						before = Promise.all([before, there]).then(async () => { for (let w = 0; w < n;) w += await dest.write(buf.subarray(w, n)); });
+						before.catch(() => {});
 					}
+					await before;
 				} catch { /* closed */ }
 				for (const c of [from, dest]) try { c.close(); } catch { /* closed already */ }
 			};
@@ -48,7 +57,7 @@ type Server = typeof SERVERS[number];
 const journal = await Deno.makeTempFile({ suffix: '.sqlite' });
 const hosts: Record<string, { child: Deno.ChildProcess; wire: ReturnType<typeof wire> }> = {};
 for (const [i, name] of SERVERS.entries()) {
-	const w = wire(REST ? { hostname: '127.0.0.1', port: Number(new URL(REST).port) } : { hostname: pgHost, port: Number(pgPort) });
+	const w = wire(REST ? { hostname: '127.0.0.1', port: Number(new URL(REST).port) } : { hostname: pgHost, port: Number(pgPort) }, name !== 'matchmaker' || !!REST);
 	const child = new Deno.Command(Deno.execPath(), {
 		args: ['run', '-A', '--no-lock', '--node-modules-dir=none', new URL('./game_server_host.ts', import.meta.url).pathname.replace(/^\/(?=[A-Za-z]:)/, ''), name, String(BASE + i)],
 		env: {
@@ -56,6 +65,7 @@ for (const [i, name] of SERVERS.entries()) {
 			SUPABASE_URL: `http://127.0.0.1:${w.port}`, SUPABASE_SERVICE_ROLE_KEY: 'test',
 			...(REST ? (Deno.env.get('BASE_FUNCTIONS') ? { FUNCTIONS: Deno.env.get('BASE_FUNCTIONS')! } : {}) : {
 				GAME_DB_HOST: '127.0.0.1', GAME_DB_PORT: String(w.port), GAME_DB_LOCAL: '1', GAME_DB_NAME: DB, GAME_DB_USER: name === 'matchmaker' ? Deno.env.get('PGUSER')! : 'game_server',
+				GAME_DB_MAX: name === 'async-game' ? '3' : '4',
 			}),
 		},
 		stdout: 'piped', stderr: 'null',
@@ -131,7 +141,7 @@ await Promise.all([
 	every(a(3_900), async () => { await say('async-game', await tokenOf((await md5('p' + Math.floor(Math.random() * 20000))).slice(0, 28)), { action: 'list' }); }),
 ]);
 const span = (seconds + (performance.now() - until) / 1000);
-console.log(`${REST ? 'REST' : 'direct'}, ${times} times the peak hour, ${seconds} s`);
+console.log(`${REST ? 'REST' : 'direct'}, ${times} times the peak hour, ${seconds} s${LATENCY ? `, the database ${LATENCY * 2} ms away` : ''}`);
 let total = 0;
 for (const [k, v] of Object.entries(took).sort()) {
 	v.sort((p, q) => p - q);
