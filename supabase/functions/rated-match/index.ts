@@ -57,7 +57,7 @@
 
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
-import { inDoubt, UNSURE_MS } from '../_shared/gameDb.ts';
+import { inDoubt } from '../_shared/gameDb.ts';
 import { openDb } from '../_shared/openDb.ts';
 import {
 	adminAuth, ERASE_DELAY_S, ERASE_PER_CALL, ERASE_PER_SWEEP, eraseCalls, eraseOne, erasedBy, type EraseStep, sameSecret,
@@ -269,13 +269,13 @@ function matchOf(r: Row, scores = scoresOf(r.session)): Match {
 /** The matches as last read, so that a score after each end reads nothing. This process alone writes them, and the calls on
  *  one match run one after the other (locked): each write here goes through `writing`, which drops the row; a deletion
  *  (`deleting`) drops them all; a ruling that finds its match moved (rated_apply's « retry ») reads it again. A write whose
- *  answer never came may still be carried out for a while: nothing it touches is kept until then. Kept ROW_MS at most, for
- *  a row changed by hand in the database. */
+ *  answer never came may still be carried out, nobody knows when: its match is never kept again, nor any for a while after a
+ *  deletion's. Kept ROW_MS at most, for a row changed by hand in the database. */
 const lastRead = new Map<string, { row: Row; at: number }>();
 const ROW_MS = 10 * 60_000, ROWS_MAX = 5_000;
-/** The matches with a write in doubt, until when; `everyRow` for a deletion's. */
-const unsure = new Map<string, number>();
-let everyRow = 0;
+/** The matches with a write in doubt, read each time from then on; `nothingBefore`: until when none is kept, after a deletion's. */
+const unsure = new Set<string>();
+let nothingBefore = 0;
 /** The reads under way: a row asked for before a write or a deletion, and come after it, is not kept. */
 const reading = new Set<{ session: string; stale: boolean }>();
 
@@ -290,9 +290,8 @@ async function writing<T extends Written>(session: string, write: () => PromiseL
 	const r = await write();
 	drop();
 	if (inDoubt(r.error)) {
-		const now = Date.now();
-		if (unsure.size > 1_000) for (const [k, until] of unsure) if (until <= now) unsure.delete(k);
-		unsure.set(session, now + UNSURE_MS);
+		if (unsure.size >= 10_000) unsure.delete(unsure.values().next().value!);
+		unsure.add(session);
 	}
 	return r;
 }
@@ -305,7 +304,7 @@ async function deleting<T extends Written>(write: () => PromiseLike<T>): Promise
 	drop();
 	const r = await write();
 	drop();
-	if (inDoubt(r.error)) everyRow = Date.now() + UNSURE_MS;
+	if (inDoubt(r.error)) nothingBefore = Date.now() + ROW_MS;
 	return r;
 }
 
@@ -321,8 +320,7 @@ async function readMatch(session: string): Promise<Row | undefined> {
 		reading.delete(read);
 	}
 	lastRead.delete(session);
-	if ((unsure.get(session) ?? 0) <= now) unsure.delete(session);
-	if (row && !read.stale && everyRow <= now && !unsure.has(session)) {
+	if (row && !read.stale && nothingBefore <= now && !unsure.has(session)) {
 		if (lastRead.size >= ROWS_MAX) lastRead.delete(lastRead.keys().next().value!);
 		lastRead.set(session, { row, at: now });
 	}

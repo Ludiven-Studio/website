@@ -386,10 +386,8 @@ const WAIT_MS = 8_000;
 /** A query sent has this long to answer: the server ends it itself at 8 s (the role's statement_timeout), so past this the
  *  network went silent. */
 const SILENT_MS = 10_000;
-/** After a write whose answer never came, how long it may still be carried out: told to who keeps what it reads. */
-export const UNSURE_MS = 30_000;
-
-/** Whether a failure leaves the write in doubt: anything but Postgres' own refusal, which wrote nothing. */
+/** Whether a failure leaves the write in doubt, done, not done or still to come: anything but Postgres' own refusal, which
+ *  wrote nothing. */
 export const inDoubt = (e: DbError | null): boolean => e !== null && !/^(?!E[A-Z]{4})[0-9A-Z]{5}$/.test(e.code ?? '');
 
 export interface Server {
