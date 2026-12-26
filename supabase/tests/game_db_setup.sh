@@ -29,6 +29,8 @@ create function net.http_post(url text, headers jsonb, body jsonb, timeout_milli
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on functions to service_role;
 grant usage on schema public to service_role;
+-- PostgREST switches to it, which an owner that is no superuser must be allowed.
+grant service_role to current_user;
 SQL
 # The shooting challenge's migration needs pg_cron and pg_net: its table alone, which a deletion clears.
 q -c "$(tr -d '\r' < "$HERE/20261118120000_shot_prizes.sql" | sed -n '/^create table if not exists public.shot_prizes /,/^);/p')"

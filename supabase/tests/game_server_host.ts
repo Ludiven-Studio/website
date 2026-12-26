@@ -56,7 +56,9 @@ const serve = Deno.serve.bind(Deno) as (o: Deno.ServeTcpOptions, h: Deno.ServeHa
 		shift += Number(u.searchParams.get('shift') ?? 0);
 		fail = Number(u.searchParams.get('fail') ?? 0);
 		const { user, system } = cpuUsage();
-		return Response.json({ calls: calls.splice(0), usage: { cpuMs: (user + system) / 1000, rssMb: Math.round(Deno.memoryUsage().rss / 1048576) } });
+		// Only the tests read them: a long load would pile them up.
+		if (u.searchParams.has('usage')) calls.length = 0;
+		return Response.json({ calls: calls.splice(0), usage: { cpuMs: (user + system) / 1000, rssMb: Math.round(Deno.memoryUsage().rss / 1048576), heapMb: Math.round(Deno.memoryUsage().heapUsed / 1048576) } });
 	});
 // FUNCTIONS: another copy of the functions, the code before a change.
 const from = Deno.env.get('FUNCTIONS');

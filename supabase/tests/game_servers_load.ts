@@ -79,7 +79,7 @@ for (const [i, name] of SERVERS.entries()) {
 	}
 	(async () => { while (!(await out.read()).done); })();
 }
-const usage = async (s: Server) => (await (await fetch(`http://127.0.0.1:${BASE + SERVERS.indexOf(s)}/__test?usage=1`)).json()).usage as { cpuMs: number; rssMb: number };
+const usage = async (s: Server) => (await (await fetch(`http://127.0.0.1:${BASE + SERVERS.indexOf(s)}/__test?usage=1`)).json()).usage as { cpuMs: number; rssMb: number; heapMb: number };
 
 const took: Record<string, number[]> = {}, bad: Record<string, number> = {};
 const say = async (s: Server, token: string, body: Record<string, unknown>) => {
@@ -132,6 +132,11 @@ const rated = async () => {
 	await say('rated-match', tx, { action: 'end', session, word: 'won', how: 'played', ends: 6, me: 7, them: 0 });
 	await say('rated-match', ty, { action: 'end', session, word: 'lost', how: 'played', ends: 6, me: 0, them: 7 });
 };
+// Every two minutes, what each holds: a number that only climbs is a leak.
+const held: string[] = [];
+const watch = setInterval(async () => {
+	held.push((await Promise.all(SERVERS.map(usage))).map((u) => `${u.heapMb}/${u.rssMb}`).join('  '));
+}, 120_000);
 const before = Object.fromEntries(await Promise.all(SERVERS.map(async (s) => [s, { ...(await usage(s)), down: hosts[s].wire.seen.down }])));
 await Promise.all([
 	every(a(6_500), search),
@@ -140,6 +145,7 @@ await Promise.all([
 	every(a(1_580), rated),
 	every(a(3_900), async () => { await say('async-game', await tokenOf((await md5('p' + Math.floor(Math.random() * 20000))).slice(0, 28)), { action: 'list' }); }),
 ]);
+clearInterval(watch);
 const span = (seconds + (performance.now() - until) / 1000);
 console.log(`${REST ? 'REST' : 'direct'}, ${times} times the peak hour, ${seconds} s${LATENCY ? `, the database ${LATENCY * 2} ms away` : ''}`);
 let total = 0;
@@ -153,6 +159,7 @@ for (const s of SERVERS) {
 	const u = await usage(s), b = before[s];
 	console.log(`  ${s.padEnd(12)} processor ${((u.cpuMs - b.cpuMs) / span / 10).toFixed(1)} % of one core, memory ${u.rssMb} MB, from the database ${((hosts[s].wire.seen.down - b.down) / span / 1024).toFixed(1)} KB/s`);
 }
+if (held.length) console.log(`  heap/memory every two minutes, ${SERVERS.join(', ')}:\n    ${held.join('\n    ')}`);
 for (const h of Object.values(hosts)) { h.child.kill(); await h.child.status; }
 await Deno.remove(journal).catch(() => {});
 Deno.exit(0);
