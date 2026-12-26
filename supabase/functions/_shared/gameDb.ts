@@ -380,9 +380,14 @@ export function gameDb(run: Run): GameDb {
 	};
 }
 
-/** Past this a query is given up, its answer lost: the network went silent. The server gives up first (the role's own
- *  statement_timeout, 8 s). */
+/** Past this a query is given up: the network went silent. The server gives up first (the role's own statement_timeout,
+ *  8 s), so a query sent in time has ended by then, and one still waiting for a connection is never sent (see `renew`). */
 const GIVE_UP_MS = 12_000;
+/** After a write whose answer never came, how long it may still be carried out: told to who keeps what it reads. */
+export const UNSURE_MS = 30_000;
+
+/** Whether a failure leaves the write in doubt: anything but Postgres' own refusal, which wrote nothing. */
+export const inDoubt = (e: DbError | null): boolean => e !== null && !/^[0-9A-Z]{5}$/.test(e.code ?? '');
 
 export interface Server {
 	host: string;
@@ -397,7 +402,7 @@ export interface Server {
 }
 
 export function connect({ ca, max = 4, password, ...where }: Server): GameDb & { end(): Promise<void> } {
-	const sql = postgres({
+	const open = () => postgres({
 		...where,
 		// Given even when there is none: left out, the driver would take PGPASSWORD's.
 		password: password ?? '',
@@ -410,14 +415,26 @@ export function connect({ ca, max = 4, password, ...where }: Server): GameDb & {
 		ssl: ca ? { ca, rejectUnauthorized: true, servername: where.host } : false,
 		onnotice: () => {},
 	});
+	let sql = open();
+	/** A silent network closes nothing: the driver would keep its dead connections, and the queries lined up behind them,
+	 *  for minutes. New connections, the old ones dropped with all they held: what was not sent yet never is. */
+	const renew = (silent: typeof sql) => {
+		if (sql !== silent) return;
+		sql = open();
+		silent.end({ timeout: 0 }).catch(() => {});
+	};
 	const run: Run = async (query, params) => {
+		const pool = sql;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<never>((_, no) => {
-			timer = setTimeout(() => no(new Error('gameDb: no answer')), GIVE_UP_MS);
+			timer = setTimeout(() => {
+				renew(pool);
+				no(new Error('gameDb: no answer'));
+			}, GIVE_UP_MS);
 		});
 		try {
 			// Prepared once a connection: after that a query sends its values and gets values back, no column names.
-			const r = await Promise.race([sql.unsafe(query, params, { prepare: true }), late]);
+			const r = await Promise.race([pool.unsafe(query, params, { prepare: true }), late]);
 			return { rows: r as unknown as Record<string, string | null>[], count: r.count };
 		} finally {
 			clearTimeout(timer);

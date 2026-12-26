@@ -1,5 +1,5 @@
 // gameDb.ts against the client it stands in for: the same calls on two databases alike, one through supabase-js and a real
-// PostgREST, one straight from Postgres as the role game_server. Every answer must be the same, and so must the tables at
+// PostgREST, one straight from Postgres. Every answer must be the same, and so must the tables at
 // the end. Run by game_db.sh, on scratch databases only (never production).
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { type Answer, connect, type GameDb, parseOr } from '../functions/_shared/gameDb.ts';
@@ -10,7 +10,9 @@ const rest = createClient(REST, 'none', {
 	auth: { persistSession: false },
 	global: { fetch: (u, i) => fetch(String(u).replace('/rest/v1', ''), { ...i, headers: Object.fromEntries([...new Headers(i?.headers)].filter(([k]) => k !== 'authorization')) }) },
 }) as unknown as GameDb;
-const direct = connect({ host, port: Number(port), user: 'game_server', database: 'parity_direct' });
+// As its owner, to write any row a case needs; as the servers' own role for what must be refused.
+const direct = connect({ host, port: Number(port), user: Deno.env.get('PGUSER')!, database: 'parity_direct' });
+const role = connect({ host, port: Number(port), user: 'game_server', database: 'parity_direct' });
 
 const id = (n: number) => `00000000-0000-0000-0000-00000000000${n}`;
 const T = '2026-12-25T10:20:30.123Z', LATER = '2026-12-25T10:21:00+00:00';
@@ -145,9 +147,12 @@ const refused: Record<string, (db: GameDb) => PromiseLike<Answer>> = {
 	'an unknown operator': (db) => db.from('ratings').select('player').or('player.like.p%'),
 	'a value with a parenthesis': (db) => db.from('ratings').select('player').or('player.eq.a),(b'),
 	'a function out of its rights': (db) => db.rpc('rated_expire'),
+	'a rating by hand': (db) => db.from('ratings').update({ rating: 3000 }).eq('player', 'pA0000'),
+	'a winner by hand': (db) => db.from('rated_matches').update({ winner: 'pA0000' }).eq('session', 's3xxxx'),
+	'coins by hand': (db) => db.from('rated_matches').update({ comp_to: 'pA0000' }).eq('session', 's3xxxx'),
 };
 for (const [name, ask] of Object.entries(refused)) {
-	const a = await Promise.resolve().then(() => ask(direct)).catch((e) => ({ error: e, data: null }));
+	const a = await Promise.resolve().then(() => ask(role)).catch((e) => ({ error: e, data: null }));
 	if (!a.error) {
 		failed++;
 		console.log('NOT REFUSED ' + name);
@@ -163,6 +168,6 @@ if (or !== '[{"column":"a","op":"eq","value":"x\\"y,)"},{"and":[{"column":"b","o
 	failed++;
 	console.log('parseOr ' + or);
 }
-await direct.end();
+await Promise.all([direct.end(), role.end()]);
 console.log(failed ? `${failed} different` : `game_db_parity: ${Object.keys(CASES).length} calls alike, 5 tables alike, ${Object.keys(refused).length} refused`);
 Deno.exit(failed ? 1 : 0);

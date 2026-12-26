@@ -57,6 +57,7 @@
 
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
+import { inDoubt, UNSURE_MS } from '../_shared/gameDb.ts';
 import { openDb } from '../_shared/openDb.ts';
 import {
 	adminAuth, ERASE_DELAY_S, ERASE_PER_CALL, ERASE_PER_SWEEP, eraseCalls, eraseOne, erasedBy, type EraseStep, sameSecret,
@@ -266,39 +267,64 @@ function matchOf(r: Row, scores = scoresOf(r.session)): Match {
 }
 
 /** The matches as last read, so that a score after each end reads nothing. This process alone writes them, and the calls on
- *  one match run one after the other (locked): each write here first drops the row it is about to change (dropRow), so a
- *  write whose answer is lost is read again too; a deletion drops them all; a ruling that finds its match moved
- *  (rated_apply's « retry ») reads it again. Kept ROW_MS at most, for a row changed by hand in the database. */
+ *  one match run one after the other (locked): each write here goes through `writing`, which drops the row; a deletion
+ *  (`deleting`) drops them all; a ruling that finds its match moved (rated_apply's « retry ») reads it again. A write whose
+ *  answer never came may still be carried out for a while: nothing it touches is kept until then. Kept ROW_MS at most, for
+ *  a row changed by hand in the database. */
 const lastRead = new Map<string, { row: Row; at: number }>();
 const ROW_MS = 10 * 60_000, ROWS_MAX = 5_000;
-/** Moves at each deletion: a row asked for before one, and come after it, is not kept. */
-let deletions = 0;
+/** The matches with a write in doubt, until when; `everyRow` for a deletion's. */
+const unsure = new Map<string, number>();
+let everyRow = 0;
+/** The reads under way: a row asked for before a write or a deletion, and come after it, is not kept. */
+const reading = new Set<{ session: string; stale: boolean }>();
 
-const dropRow = (session: string): void => void lastRead.delete(session);
+type Written = { error: { message: string; code?: string } | null };
 
-/** Runs a deletion of a player's rows, every match read before its end forgotten. */
-async function deleting<T>(fn: () => PromiseLike<T>): Promise<T> {
+async function writing<T extends Written>(session: string, write: () => PromiseLike<T>): Promise<T> {
 	const drop = () => {
-		deletions++;
+		for (const r of reading) if (r.session === session) r.stale = true;
+		lastRead.delete(session);
+	};
+	drop();
+	const r = await write();
+	drop();
+	if (inDoubt(r.error)) {
+		const now = Date.now();
+		if (unsure.size > 1_000) for (const [k, until] of unsure) if (until <= now) unsure.delete(k);
+		unsure.set(session, now + UNSURE_MS);
+	}
+	return r;
+}
+
+async function deleting<T extends Written>(write: () => PromiseLike<T>): Promise<T> {
+	const drop = () => {
+		for (const r of reading) r.stale = true;
 		lastRead.clear();
 	};
 	drop();
-	try {
-		return await fn();
-	} finally {
-		drop();
-	}
+	const r = await write();
+	drop();
+	if (inDoubt(r.error)) everyRow = Date.now() + UNSURE_MS;
+	return r;
 }
 
 async function readMatch(session: string): Promise<Row | undefined> {
-	const had = lastRead.get(session);
-	if (had && Date.now() - had.at < ROW_MS) return had.row;
-	const before = deletions;
-	const row = (must(await db.from('rated_matches').select('*').eq('session', session), 'read') as Row[])[0];
+	const now = Date.now(), had = lastRead.get(session);
+	if (had && now - had.at < ROW_MS) return had.row;
+	const read = { session, stale: false };
+	reading.add(read);
+	let row: Row | undefined;
+	try {
+		row = (must(await db.from('rated_matches').select('*').eq('session', session), 'read') as Row[])[0];
+	} finally {
+		reading.delete(read);
+	}
 	lastRead.delete(session);
-	if (row && deletions === before) {
+	if ((unsure.get(session) ?? 0) <= now) unsure.delete(session);
+	if (row && !read.stale && everyRow <= now && !unsure.has(session)) {
 		if (lastRead.size >= ROWS_MAX) lastRead.delete(lastRead.keys().next().value!);
-		lastRead.set(session, { row, at: Date.now() });
+		lastRead.set(session, { row, at: now });
 	}
 	return row;
 }
@@ -330,11 +356,10 @@ async function rule(session: string, now: number): Promise<boolean> {
 			player, ...tally, nick: player === r.one_player ? r.one_nick : r.two_nick, from_games: held.get(player)?.games ?? null,
 		}));
 		const left = abandoner(m, winner, decided.by);
-		dropRow(session);
-		const said = must(await db.rpc('rated_apply', {
+		const said = must(await writing(session, () => db.rpc('rated_apply', {
 			p_session: session, p_winner: winner, p_at: new Date(now).toISOString(),
 			p_words: { one: r.one_word, two: r.two_word, one_player: r.one_player, two_player: r.two_player }, p_rows: rows, p_abandon: left,
-		}), 'apply') as string;
+		})), 'apply') as string;
 		if (said === 'retry') continue;
 		if (said === 'ruled') {
 			// Counted for nobody, and against both in rated_disputes, which the fair-play pass reads (Raphaël's B3, 16/12): the
@@ -349,8 +374,7 @@ async function rule(session: string, now: number): Promise<boolean> {
 				score: agreed && { end: agreed.end, one: agreed.one, two: agreed.two },
 			}, now);
 			if (flagged) console.warn('rated-match dispute');
-			dropRow(session);
-			const mark = await db.from('rated_matches').update({ disputed: flagged }).eq('session', session);
+			const mark = await writing(session, () => db.from('rated_matches').update({ disputed: flagged }).eq('session', session));
 			if (mark.error) console.error('rated-match dispute flag', mark.error.message);
 			const held = new Set([...kept.map((k) => k.player), ...rows.map((x) => x.player)]);
 			// Unity's lines after the match's lock is let go: the other phone's call never waits for them (Codex, 18/12).
@@ -535,10 +559,9 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 			// Ruled and purged already: a start sent again so late is no new match.
 			if (await seen(b.session)) return json({ ok: true });
 			if (await openOf(player) >= OPEN_MAX) throw new Refused('too many open matches', 429);
-			dropRow(b.session);
-			const ins = await db.from('rated_matches').insert({
+			const ins = await writing(b.session, () => db.from('rated_matches').insert({
 				session: b.session, mode: b.mode, one_player: player, other: b.other, one_tally: tally, one_theirs: theirs, one_nick: nick,
-			});
+			}));
 			if (!ins.error) {
 				note(b.session, player, 'start', { mode: b.mode, side: 'one', ...factsOf(b) }, Date.now());
 				return json({ ok: true });
@@ -549,9 +572,9 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 		// Ruled already, or due before this start came (counted for nobody: it came too late), so no second side joins it.
 		if (r.ruled_at || await rule(b.session, Date.now())) return json({ ok: true });
 		if (r.two_player || r.other !== player || b.other !== r.one_player || r.mode !== b.mode) throw new Refused('not this match', 409);
-		dropRow(b.session);
-		const joined = must(await db.from('rated_matches').update({ two_player: player, two_tally: tally, two_theirs: theirs, two_nick: nick })
-			.eq('session', b.session).is('two_player', null).is('ruled_at', null).select('session'), 'second start') as unknown[];
+		const joined = must(await writing(r.session, () => db.from('rated_matches')
+			.update({ two_player: player, two_tally: tally, two_theirs: theirs, two_nick: nick })
+			.eq('session', r.session).is('two_player', null).is('ruled_at', null).select('session')), 'second start') as unknown[];
 		if (joined.length === 0) continue;
 		note(b.session, player, 'start', { mode: b.mode, side: 'two', ...factsOf(b) }, Date.now());
 		return json({ ok: true });
@@ -583,10 +606,9 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	// The first word stands: a phone sending its end again changes nothing.
 	if (first) {
 		const column = one ? 'one_word' : 'two_word';
-		dropRow(b.session);
-		must(await db.from('rated_matches').update({ [column]: b.word, [column + '_at']: at, [one ? 'one_how' : 'two_how']: b.how ?? null })
-			.eq('session', b.session)
-			.is(column, null), 'word');
+		must(await writing(r.session, () => db.from('rated_matches')
+			.update({ [column]: b.word, [column + '_at']: at, [one ? 'one_how' : 'two_how']: b.how ?? null })
+			.eq('session', b.session).is(column, null)), 'word');
 	}
 	note(b.session, player, 'end', {
 		word: b.word, how: b.how ?? null, ...factsOf(b), ...(first ? {} : { again: true }), ...(r.ruled_at ? { late: true } : {}),
@@ -595,9 +617,8 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	if (r.ruled_at && r.abandoned_by === player) {
 		const late = await readMatch(b.session);
 		if (late && abandonLifted(matchOf(late), late.abandoned_by)) {
-			dropRow(b.session);
-			const lifted = must(await db.from('rated_matches').update({ abandoned_by: null }).eq('session', b.session)
-				.eq('abandoned_by', player).select('session'), 'lift') as unknown[];
+			const lifted = must(await writing(late.session, () => db.from('rated_matches').update({ abandoned_by: null }).eq('session', late.session)
+				.eq('abandoned_by', player).select('session')), 'lift') as unknown[];
 			if (lifted.length > 0) note(b.session, player, 'lift', {}, now);
 		}
 	}
@@ -699,9 +720,9 @@ async function owedTo(player: string): Promise<{ session: string; coins: number;
 
 async function claim(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
 	if (!isSession(b.session)) throw new Refused('bad claim');
-	dropRow(b.session);
-	const claimed = must(await db.from('rated_matches').update({ comp_claimed_at: new Date(now).toISOString() }).eq('session', b.session)
-		.eq('comp_to', player).is('comp_claimed_at', null).select('session'), 'claim') as unknown[];
+	const session = b.session;
+	const claimed = must(await writing(session, () => db.from('rated_matches').update({ comp_claimed_at: new Date(now).toISOString() })
+		.eq('session', session).eq('comp_to', player).is('comp_claimed_at', null).select('session')), 'claim') as unknown[];
 	if (claimed.length > 0) note(b.session, player, 'claim', {}, now);
 	return json({ ok: true });
 }

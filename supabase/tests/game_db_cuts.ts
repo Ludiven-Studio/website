@@ -17,7 +17,7 @@ const tokenOf = (player: string) =>
 		.setIssuer('https://player-auth.services.api.unity.com').setIssuedAt().setExpirationTime('90d').sign(privateKey);
 
 // The wire: each packet may cut it, on the way in (the query never came) or on the way back (it did its work).
-let cutting = 0, cutIn = 0, cutBack = 0;
+let cutting = 0, cutIn = 0, cutBack = 0, silence = 0;
 const l = Deno.listen({ hostname: '127.0.0.1', port: 0 });
 (async () => {
 	for await (const a of l) {
@@ -26,7 +26,10 @@ const l = Deno.listen({ hostname: '127.0.0.1', port: 0 });
 		const pipe = async (from: Deno.Conn, to: Deno.Conn, back: boolean) => {
 			const buf = new Uint8Array(65536);
 			try {
+				const born = silence;
 				for (let n; (n = await from.read(buf)) !== null;) {
+					// The network gone silent under the connections of before: nothing passes, nothing closes.
+					if (born !== silence) return;
 					if (rnd() < cutting) {
 						if (back) cutBack++;
 						else cutIn++;
@@ -150,8 +153,24 @@ await Promise.all(Array.from({ length: 20 }, async (_, i) => {
 	else problems.push(`search ${i}: ${JSON.stringify(r.body).slice(0, 120)}`);
 }));
 
-// --- The wire holds again: the passes finish what is left, then everything is counted ---
+// --- The network goes silent under every connection open: the servers must open others by themselves, nothing lost ---
 cutting = 0;
+const t1 = Date.now();
+silence++;
+const late = Array.from({ length: 4 }, (_, i) => i);
+await Promise.all(late.map(async (i) => {
+	const [a, b] = [`cL${i}xxxx`, `cM${i}xxxx`], [ta, tb] = [await tokenOf(a), await tokenOf(b)], session = `silent-${i}`;
+	const start = (me: string, other: string, t: string) => until('rated-match', t, { action: 'start', session, mode: 'short', other, tally, theirs: 1000, nick: me });
+	await Promise.all([start(a, b, ta), start(b, a, tb)]);
+	await until('rated-match', ta, { action: 'end', session, word: 'won' });
+	await until('rated-match', tb, { action: 'end', session, word: 'lost' });
+}));
+await until('async-game', await tokenOf('cH0xxxx'), { action: 'list' });
+await until('matchmaker', await tokenOf('cS0xxxx'), { action: 'look', proto: '100', account: true, blocked: [] });
+const silentS = Math.round((Date.now() - t1) / 1000);
+check(silentS < 40, `${silentS} s to come back from a silent network`);
+
+// --- The wire holds again: the passes finish what is left, then everything is counted ---
 const cron = await tokenOf('cZ0000');
 for (let i = 0; i < 6 + pairs / 2; i++) {
 	await shift('rated-match', 121_000);
@@ -159,11 +178,13 @@ for (let i = 0; i < 6 + pairs / 2; i++) {
 }
 const db = connect({ host: pgHost, port: Number(pgPort), user: Deno.env.get('PGUSER')!, database: 'cuts_direct' });
 const rows = async (table: string, columns: string) => (await db.from(table).select(columns)).data as Record<string, unknown>[];
-const matches = await rows('rated_matches', 'session, winner, ruled_at, one_word, two_word');
+const every = await rows('rated_matches', 'session, winner, ruled_at, one_word, two_word');
+const matches = every.filter((m) => String(m.session).startsWith('cut-'));
+check(every.filter((m) => String(m.session).startsWith('silent-') && String(m.winner).startsWith('cL')).length === 4, 'a match of the silence lost');
 check(matches.length === pairs * 2, `${matches.length} matches kept of ${pairs * 2}`);
 const unruled = matches.filter((m) => !m.ruled_at || !String(m.winner).startsWith('cA'));
 check(unruled.length === 0, `${unruled.length} matches not ruled for their winner: ${JSON.stringify(unruled[0])}`);
-const ratings = await rows('ratings', 'player, games, wins, losses, rating, board_synced');
+const ratings = (await rows('ratings', 'player, games, wins, losses, rating, board_synced')).filter((r) => /^c[AB]/.test(String(r.player)));
 const wrong = ratings.filter((r) => r.games !== 22 || r.wins !== (String(r.player).startsWith('cA') ? 12 : 10) || r.losses !== (String(r.player).startsWith('cA') ? 10 : 12));
 check(ratings.length === pairs * 2 && wrong.length === 0, `${wrong.length} of ${ratings.length} ratings counted wrong: ${JSON.stringify(wrong[0])}`);
 check(new Set(ratings.filter((r) => String(r.player).startsWith('cA')).map((r) => r.rating)).size === 1, 'the winners do not share one rating');
@@ -177,5 +198,5 @@ l.close();
 await Deno.remove(journal).catch(() => {});
 const said = Object.entries(statuses).sort().map(([k, v]) => `${k}: ${v}`).join(', ');
 if (problems.length) console.log(problems.slice(0, 15).join('\n'));
-console.log(`${problems.length ? problems.length + ' wrong' : 'game_db_cuts: nothing lost, nothing twice'} | seed ${SEED}, ${cutIn} cuts before the query, ${cutBack} after it | ${pairs * 2} rated matches (${ratedS} s), ${games.length} games of 20 moves, ${met} searches met | ${said}`);
+console.log(`${problems.length ? problems.length + ' wrong' : 'game_db_cuts: nothing lost, nothing twice'} | seed ${SEED}, ${cutIn} cuts before the query, ${cutBack} after it | ${pairs * 2} rated matches (${ratedS} s), ${games.length} games of 20 moves, ${met} searches met, ${silentS} s to come back from a silent network | ${said}`);
 Deno.exit(problems.length ? 1 : 0);

@@ -15,8 +15,12 @@ alter role game_server set statement_timeout = '8s';
 alter role game_server set idle_in_transaction_session_timeout = '15s';
 
 grant usage on schema public to game_server;
-grant select, insert, update on public.rated_matches to game_server;
-grant select, update on public.ratings to game_server;
+-- What a phone says of a match, never its ruling: winner, coins and ratings move in rated_apply alone, as its owner.
+grant select on public.rated_matches, public.ratings to game_server;
+grant insert (session, mode, one_player, other, one_tally, one_theirs, one_nick) on public.rated_matches to game_server;
+grant update (two_player, two_tally, two_theirs, two_nick, one_word, one_word_at, one_how, two_word, two_word_at, two_how, disputed,
+	abandoned_by, comp_claimed_at) on public.rated_matches to game_server;
+grant update (board_synced) on public.ratings to game_server;
 grant select, insert, update, delete on public.rated_board_again to game_server;
 grant select on public.rated_seen to game_server;
 grant select, insert, update, delete on public.async_games to game_server;
