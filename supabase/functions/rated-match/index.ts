@@ -52,11 +52,12 @@
 //          _shared/ratedJournal_test.ts
 // Journal: RATED_JOURNAL, default /data/rated-journal.sqlite (the container's own volume); read with journal.ts
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID, UNITY_SERVICE_KEY_ID, UNITY_SERVICE_SECRET (async-game's env file; the
-//          service account with the roles accountErase.ts names), RATED_CRON_KEY (also in the vault as « rated_cron_key »)
+//          service account with the roles accountErase.ts names), RATED_CRON_KEY (also in the vault as « rated_cron_key »);
+//          GAME_DB_PASSWORD where it asks Postgres directly (_shared/openDb.ts)
 
-import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import { readBody } from '../_shared/asyncGames.ts';
+import { openDb } from '../_shared/openDb.ts';
 import {
 	adminAuth, ERASE_DELAY_S, ERASE_PER_CALL, ERASE_PER_SWEEP, eraseCalls, eraseOne, erasedBy, type EraseStep, sameSecret,
 } from '../_shared/accountErase.ts';
@@ -78,7 +79,7 @@ const json = (body: unknown, status = 200): Response =>
 
 const env = (name: string): string => Deno.env.get(name) ?? '';
 
-const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+const db = openDb(env);
 
 const JOURNAL = env('RATED_JOURNAL') || '/data/rated-journal.sqlite';
 let journalOpen: Journal | null = openJournal(JOURNAL, Date.now());
@@ -264,10 +265,45 @@ function matchOf(r: Row, scores = scoresOf(r.session)): Match {
 	return { startedAt: Date.parse(r.started_at), one, two, other: r.other, target: TARGET[r.mode], agreed };
 }
 
-const readMatch = async (session: string): Promise<Row | undefined> =>
-	(must(await db.from('rated_matches').select('*').eq('session', session), 'read') as Row[])[0];
+/** The matches as last read, so that a score after each end reads nothing. This process alone writes them, and the calls on
+ *  one match run one after the other (locked): each write here first drops the row it is about to change (dropRow), so a
+ *  write whose answer is lost is read again too; a deletion drops them all; a ruling that finds its match moved
+ *  (rated_apply's « retry ») reads it again. Kept ROW_MS at most, for a row changed by hand in the database. */
+const lastRead = new Map<string, { row: Row; at: number }>();
+const ROW_MS = 10 * 60_000, ROWS_MAX = 5_000;
+/** Moves at each deletion: a row asked for before one, and come after it, is not kept. */
+let deletions = 0;
 
-/** Rules a match when it is due, read afresh: its ruling, both ratings and the claim in one transaction (rated_apply),
+const dropRow = (session: string): void => void lastRead.delete(session);
+
+/** Runs a deletion of a player's rows, every match read before its end forgotten. */
+async function deleting<T>(fn: () => PromiseLike<T>): Promise<T> {
+	const drop = () => {
+		deletions++;
+		lastRead.clear();
+	};
+	drop();
+	try {
+		return await fn();
+	} finally {
+		drop();
+	}
+}
+
+async function readMatch(session: string): Promise<Row | undefined> {
+	const had = lastRead.get(session);
+	if (had && Date.now() - had.at < ROW_MS) return had.row;
+	const before = deletions;
+	const row = (must(await db.from('rated_matches').select('*').eq('session', session), 'read') as Row[])[0];
+	lastRead.delete(session);
+	if (row && deletions === before) {
+		if (lastRead.size >= ROWS_MAX) lastRead.delete(lastRead.keys().next().value!);
+		lastRead.set(session, { row, at: Date.now() });
+	}
+	return row;
+}
+
+/** Rules a match when it is due: its ruling, both ratings and the claim in one transaction (rated_apply),
  *  tried again when a rating or the match moved meanwhile; then the ranking lines. True once it is ruled, now or before. */
 async function rule(session: string, now: number): Promise<boolean> {
 	for (let attempt = 0; attempt < 3; attempt++) {
@@ -294,6 +330,7 @@ async function rule(session: string, now: number): Promise<boolean> {
 			player, ...tally, nick: player === r.one_player ? r.one_nick : r.two_nick, from_games: held.get(player)?.games ?? null,
 		}));
 		const left = abandoner(m, winner, decided.by);
+		dropRow(session);
 		const said = must(await db.rpc('rated_apply', {
 			p_session: session, p_winner: winner, p_at: new Date(now).toISOString(),
 			p_words: { one: r.one_word, two: r.two_word, one_player: r.one_player, two_player: r.two_player }, p_rows: rows, p_abandon: left,
@@ -312,6 +349,7 @@ async function rule(session: string, now: number): Promise<boolean> {
 				score: agreed && { end: agreed.end, one: agreed.one, two: agreed.two },
 			}, now);
 			if (flagged) console.warn('rated-match dispute');
+			dropRow(session);
 			const mark = await db.from('rated_matches').update({ disputed: flagged }).eq('session', session);
 			if (mark.error) console.error('rated-match dispute flag', mark.error.message);
 			const held = new Set([...kept.map((k) => k.player), ...rows.map((x) => x.player)]);
@@ -442,7 +480,7 @@ async function isErased(player: string): Promise<boolean> {
 /** One step of a deletion: Unity's Admin calls, with the service account, or our tables. Never logs the player. */
 async function eraseStep(player: string, step: EraseStep): Promise<boolean> {
 	if (step === 'tables') {
-		must(await db.rpc('account_erase_tables', { p_player: player }), 'erase tables');
+		must(await deleting(() => db.rpc('account_erase_tables', { p_player: player })), 'erase tables');
 		// Again here, should the phone's forget have stopped before the journal; not done while the journal cannot be opened
 		// (Codex, 18/12): its file may still hold the player.
 		const j = journal();
@@ -497,6 +535,7 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 			// Ruled and purged already: a start sent again so late is no new match.
 			if (await seen(b.session)) return json({ ok: true });
 			if (await openOf(player) >= OPEN_MAX) throw new Refused('too many open matches', 429);
+			dropRow(b.session);
 			const ins = await db.from('rated_matches').insert({
 				session: b.session, mode: b.mode, one_player: player, other: b.other, one_tally: tally, one_theirs: theirs, one_nick: nick,
 			});
@@ -510,6 +549,7 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 		// Ruled already, or due before this start came (counted for nobody: it came too late), so no second side joins it.
 		if (r.ruled_at || await rule(b.session, Date.now())) return json({ ok: true });
 		if (r.two_player || r.other !== player || b.other !== r.one_player || r.mode !== b.mode) throw new Refused('not this match', 409);
+		dropRow(b.session);
 		const joined = must(await db.from('rated_matches').update({ two_player: player, two_tally: tally, two_theirs: theirs, two_nick: nick })
 			.eq('session', b.session).is('two_player', null).is('ruled_at', null).select('session'), 'second start') as unknown[];
 		if (joined.length === 0) continue;
@@ -543,6 +583,7 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	// The first word stands: a phone sending its end again changes nothing.
 	if (first) {
 		const column = one ? 'one_word' : 'two_word';
+		dropRow(b.session);
 		must(await db.from('rated_matches').update({ [column]: b.word, [column + '_at']: at, [one ? 'one_how' : 'two_how']: b.how ?? null })
 			.eq('session', b.session)
 			.is(column, null), 'word');
@@ -554,6 +595,7 @@ async function end(player: string, b: Record<string, unknown>, now: number): Pro
 	if (r.ruled_at && r.abandoned_by === player) {
 		const late = await readMatch(b.session);
 		if (late && abandonLifted(matchOf(late), late.abandoned_by)) {
+			dropRow(b.session);
 			const lifted = must(await db.from('rated_matches').update({ abandoned_by: null }).eq('session', b.session)
 				.eq('abandoned_by', player).select('session'), 'lift') as unknown[];
 			if (lifted.length > 0) note(b.session, player, 'lift', {}, now);
@@ -614,7 +656,7 @@ async function inMatches(player: string): Promise<boolean> {
 async function forget(player: string): Promise<Response> {
 	// Filed first: its hash keeps every write of the player out from now on, and the sweep finishes the deletion.
 	must(await db.rpc('account_erase_ask', { p_player: player, p_delay_s: ERASE_DELAY_S }), 'erase ask');
-	const said = must(await db.rpc('rated_forget', { p_player: player }), 'forget') as { modes: Mode[]; matches: number };
+	const said = must(await deleting(() => db.rpc('rated_forget', { p_player: player })), 'forget') as { modes: Mode[]; matches: number };
 	try {
 		journal()?.forget(player);
 	} catch (e) {
@@ -657,6 +699,7 @@ async function owedTo(player: string): Promise<{ session: string; coins: number;
 
 async function claim(player: string, b: Record<string, unknown>, now: number): Promise<Response> {
 	if (!isSession(b.session)) throw new Refused('bad claim');
+	dropRow(b.session);
 	const claimed = must(await db.from('rated_matches').update({ comp_claimed_at: new Date(now).toISOString() }).eq('session', b.session)
 		.eq('comp_to', player).is('comp_claimed_at', null).select('session'), 'claim') as unknown[];
 	if (claimed.length > 0) note(b.session, player, 'claim', {}, now);

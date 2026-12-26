@@ -21,9 +21,9 @@
 // Deploy:  supabase functions deploy async-game --no-verify-jwt   (the game holds no Supabase session)
 // Table:   migrations/20261209200000_async_games.sql, 20261209200100_async_games_ground.sql and 20261215160000_async_rules.sql,
 //          applied first
-// Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (as shot-prizes)
+// Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (as shot-prizes); GAME_DB_PASSWORD where it asks Postgres directly
+//          (_shared/openDb.ts)
 
-import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { createRemoteJWKSet, jwtVerify } from 'jsr:@panva/jose@6.1.0';
 import {
 	CODE_RE,
@@ -53,6 +53,7 @@ import {
 	resignScore,
 	view,
 } from '../_shared/asyncGames.ts';
+import { openDb } from '../_shared/openDb.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -65,7 +66,7 @@ const json = (body: unknown, status = 200): Response =>
 
 const env = (name: string): string => Deno.env.get(name) ?? '';
 
-const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+const db = openDb(env);
 
 const ISSUER = 'https://player-auth.services.api.unity.com';
 const JWKS = createRemoteJWKSet(new URL(ISSUER + '/.well-known/jwks.json'));
