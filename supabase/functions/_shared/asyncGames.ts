@@ -76,12 +76,18 @@ export interface MoveCall {
 	winner: 0 | 1 | null;
 }
 
+/** The most one end can give: three boules each, a game over days being played one against one. */
+const END_MAX = 3;
+/** The most a side can stand at: 12, then such an end (24/12: 13 refused for ever the last boule of a match to 13 won 14 or
+ *  15, four in ten). */
+const MAX_SCORE = 12 + END_MAX;
+
 /** A move's call checked: its number, the side playing next, the score, the end. Null when it is not one. */
 export function parseMove(b: Record<string, unknown>): MoveCall | null {
 	const n = b.n, next = b.next, score = b.score, over = b.over === true, winner = b.winner;
 	if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 10_000) return null;
 	if (next !== 0 && next !== 1) return null;
-	if (!Array.isArray(score) || score.length !== 2 || !score.every((s) => Number.isInteger(s) && s >= 0 && s <= 13)) return null;
+	if (!Array.isArray(score) || score.length !== 2 || !score.every((s) => Number.isInteger(s) && s >= 0 && s <= MAX_SCORE)) return null;
 	if (over && winner !== 0 && winner !== 1) return null;
 	if (!jsonOk(b.move)) return null;
 	if (b.ruling !== undefined && b.ruling !== null && !jsonOk(b.ruling)) return null;
@@ -117,12 +123,15 @@ export function isReplay(kept: { side: number; move: unknown } | null, side: 0 |
 	return !!kept && kept.side === side && JSON.stringify(canon(kept.move)) === JSON.stringify(canon(move));
 }
 
-/** Whether a move's score and end hold together: no score goes down, a game ends when a side reaches its points, and a
- * side may declare itself the winner only with those points (the other side may win by this side's timeouts). */
+/** Whether a move's score and end hold together: no score goes down, one side at most scores, no more than an end gives, a
+ * game ends when a side reaches its points, that side winning it, and a side may declare itself the winner only with those
+ * points (the other side may win by this side's timeouts). */
 export function mayScore(points: number, before: [number, number], side: 0 | 1, call: MoveCall): string | null {
-	if (call.score[0] < before[0] || call.score[1] < before[1]) return 'bad score';
+	const won = [call.score[0] - before[0], call.score[1] - before[1]];
+	if (won[0] < 0 || won[1] < 0 || won[0] > END_MAX || won[1] > END_MAX || (won[0] > 0 && won[1] > 0)) return 'bad score';
 	const reached = call.score[0] >= points || call.score[1] >= points;
 	if (reached && !call.over) return 'bad score';
+	if (reached && call.score[call.winner as 0 | 1] < points) return 'bad score';
 	if (call.over && call.winner === side && call.score[side] < points) return 'bad score';
 	return null;
 }
@@ -172,6 +181,35 @@ export const says2027 = (b: Record<string, unknown>): boolean => b.rules === '20
  * or one opened before them, keeps the rules before 2027 on both boards. */
 export const rules2027At = (hostSaid: unknown, guestSays: boolean): boolean => hostSaid === true && guestSays;
 
+/** The aim levels a phone may name, in the game's order (OnlineRules.AimWords). */
+export const AIM_WORDS = ['debutant', 'amateur', 'club', 'departemental', 'regional', 'national', 'professionnel'];
+
+/** The aim level the phone plays at, as a 1.0.36 says it (« aim: "regional" », the site's word); null for an older one. */
+export const aimSaid = (b: Record<string, unknown>): string | null =>
+	typeof b.aim === 'string' && AIM_WORDS.includes(b.aim) ? b.aim : null;
+
+/** The game's aim level, frozen as it starts: the host's word when both phones name one, else none, which every phone
+ * plays as Club's (Raphaël, 21/12: « réglable »). */
+export const aimAt = (hostSaid: unknown, guestSaid: string | null): string | null =>
+	typeof hostSaid === 'string' && AIM_WORDS.includes(hostSaid) && guestSaid !== null ? hostSaid : null;
+
+/** A resigned game's score: the winner reaches the game's points, the side that resigned keeps its own (Raphaël, 21/12:
+ * « 13 contre score atteint »). */
+export function resignScore(g: Record<string, unknown>, resigning: 0 | 1): { score0: number; score1: number } {
+	const target = Number(g.points) || 13;
+	const own = Number(resigning === 0 ? g.score0 : g.score1) || 0;
+	return resigning === 0 ? { score0: own, score1: target } : { score0: target, score1: own };
+}
+
+/** A move as `get` gives it. The first jack missed under the 2027 rules is thrown again by the other side: its ruling holds no
+ *  body, and Pétanque Game's versions 1.0.29 to 1.0.39 drop such a ruling, so the player to throw waits for ever and loses on
+ *  time (24/12). One number in place of none: every version takes the ruling, and no version lays a body from it. */
+export function oneForNone<T extends { ruling?: unknown }>(row: T): T {
+	const r = row.ruling as { Bodies?: unknown; Match?: unknown } | null | undefined;
+	if (!r || !Array.isArray(r.Bodies) || r.Bodies.length > 0 || !Array.isArray(r.Match) || r.Match.length === 0) return row;
+	return { ...row, ruling: { ...r, Bodies: [0] } };
+}
+
 export function view(g: Record<string, unknown>, me: 0 | 1) {
 	const them = me === 0 ? g.guest_kit : g.host_kit;
 	return {
@@ -180,6 +218,7 @@ export function view(g: Record<string, unknown>, me: 0 | 1) {
 		side: me, turn: g.turn, deadline: g.deadline, moves: g.moves,
 		score: [g.score0, g.score1], winner: g.winner ?? -1, reason: g.reason, seed: g.seed, proto: g.proto,
 		surface: g.surface ?? -1, pitch: g.pitch ?? -1, rules2027: g.rules2027 === true,
+		aim: typeof g.aim === 'string' ? g.aim : '',
 		seen: me === 0 ? g.seen0 : g.seen1,
 		mine: me === 0 ? g.host_kit : g.guest_kit, them: them ?? null,
 		updated: g.updated_at,
