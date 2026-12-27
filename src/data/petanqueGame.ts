@@ -188,7 +188,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'En ligne',
-				body: '« Avec un ami » : une partie privée grâce à un code. « Trouver un adversaire » : un joueur en ligne, et tes tête-à-tête te font monter ou descendre au classement, de Place du village à National.',
+				body: '« Avec un ami » : une partie privée grâce à un code. « Jouer en groupe » : tes amis et toi cherchez ensemble et jouez dans la même équipe. « Trouver un adversaire » : un joueur en ligne, et tes tête-à-tête te font monter ou descendre au classement, de Place du village à National.',
 			},
 			{
 				title: 'Les ligues',
@@ -233,7 +233,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: "La publicité, si tu l'acceptes",
-				body: "Au premier lancement, le jeu te demande si tu acceptes la publicité. Si tu refuses, tu joues normalement, sans pub : les vidéos qui donnent des pièces montrent alors nos propres jeux. Tu peux changer d'avis dans Options › Choix publicitaires.",
+				body: "Au premier lancement, le jeu te demande si tu acceptes la publicité. Si tu refuses, tu joues normalement, sans pub : les vidéos qui donnent des pièces montrent alors nos propres jeux. Tu peux changer d'avis dans Options, à la ligne « Choix publicitaires ».",
 			},
 			{
 				title: 'Pas de chat',
@@ -242,7 +242,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Combien ça coûte',
 		priceBody:
-			"Le jeu est gratuit. Si tu acceptes la publicité, tu vois au plus une pub toutes les deux parties libres contre l'ordinateur, et des vidéos facultatives te donnent des pièces. « Sans publicité » retire les pubs entre les parties. Des pièces s'achètent aussi, mais tout ce qui coûte des pièces se gagne en jouant.",
+			"Le jeu est gratuit. Si tu acceptes la publicité, tu vois au plus une pub toutes les deux parties libres contre l'ordinateur, et parfois une pendant les coupes ou, jusqu'à la version 1.0.40, en quittant Multi. Des vidéos facultatives te donnent des pièces. « Sans publicité » retire les pubs entre les parties. Des pièces s'achètent aussi, mais tout ce qui coûte des pièces se gagne en jouant.",
 		galleryTitle: 'Le jeu en images',
 		screensAlt: SHOTS.fr,
 		faqTitle: 'Questions fréquentes',
@@ -356,7 +356,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Online',
-				body: '"With a friend": a private game through a code. "Find an opponent": a player online, and your singles matches move you up or down the ranking, from Village square to National.',
+				body: '"With a friend": a private game through a code. "Play as a group": you and your friends search together and play on the same team. "Find an opponent": a player online, and your singles matches move you up or down the ranking, from Village square to National.',
 			},
 			{
 				title: 'Leagues',
@@ -401,7 +401,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Ads, only if you accept them',
-				body: 'At first launch, the game asks whether you accept ads. If you decline, you play as usual, with no ads: the videos that give coins then show our own games. You can change your mind in Options › Ad choices.',
+				body: 'At first launch, the game asks whether you accept ads. If you decline, you play as usual, with no ads: the videos that give coins then show our own games. You can change your mind in Options, on the "Ad choices" line.',
 			},
 			{
 				title: 'No chat',
@@ -410,7 +410,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'What it costs',
 		priceBody:
-			'The game is free. If you accept ads, you see at most one ad every two free matches against the computer, and optional videos give you coins. "No ads" removes the ads between matches. Coins can also be bought, but everything that costs coins can be earned by playing.',
+			'The game is free. If you accept ads, you see at most one ad every two free matches against the computer, and sometimes one during cups or, up to version 1.0.40, when you leave Multi. Optional videos give you coins. "No ads" removes the ads between matches. Coins can also be bought, but everything that costs coins can be earned by playing.',
 		galleryTitle: 'The game in pictures',
 		screensAlt: SHOTS.en,
 		faqTitle: 'Questions',
@@ -524,7 +524,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'En línea',
-				body: '«Con un amigo»: una partida privada gracias a un código. «Buscar un rival»: un jugador en línea, y tus partidas uno contra uno te hacen subir o bajar en la clasificación, de Plaza del pueblo a Nacional.',
+				body: '«Con un amigo»: una partida privada gracias a un código. «Jugar en grupo»: tus amigos y tú buscáis juntos y jugáis en el mismo equipo. «Buscar un rival»: un jugador en línea, y tus partidas uno contra uno te hacen subir o bajar en la clasificación, de Plaza del pueblo a Nacional.',
 			},
 			{
 				title: 'Ligas',
@@ -569,7 +569,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Publicidad, solo si la aceptas',
-				body: 'En el primer inicio, el juego te pregunta si aceptas la publicidad. Si la rechazas, juegas igual, sin anuncios: los vídeos que dan monedas muestran entonces nuestros propios juegos. Puedes cambiar de opinión en Opciones › Opciones de anuncios.',
+				body: 'En el primer inicio, el juego te pregunta si aceptas la publicidad. Si la rechazas, juegas igual, sin anuncios: los vídeos que dan monedas muestran entonces nuestros propios juegos. Puedes cambiar de opinión en Opciones, en la línea «Opciones de anuncios».',
 			},
 			{
 				title: 'Sin chat',
@@ -578,7 +578,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Cuánto cuesta',
 		priceBody:
-			'El juego es gratis. Si aceptas la publicidad, ves como mucho un anuncio cada dos partidas libres contra la máquina, y los vídeos opcionales te dan monedas. «Sin anuncios» quita los anuncios entre partidas. También se pueden comprar monedas, pero todo lo que cuesta monedas se gana jugando.',
+			'El juego es gratis. Si aceptas la publicidad, ves como mucho un anuncio cada dos partidas libres contra la máquina, y a veces uno en las copas o, hasta la versión 1.0.40, al salir de Multi. Los vídeos opcionales te dan monedas. «Sin anuncios» quita los anuncios entre partidas. También se pueden comprar monedas, pero todo lo que cuesta monedas se gana jugando.',
 		galleryTitle: 'El juego en imágenes',
 		screensAlt: SHOTS.es,
 		faqTitle: 'Preguntas frecuentes',
@@ -692,7 +692,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Online',
-				body: '„Mit einem Freund“: eine private Partie über einen Code. „Gegner finden“: ein Spieler online, und deine Partien eins gegen eins bringen dich in der Rangliste nach oben oder unten, vom Dorfplatz bis National.',
+				body: '„Mit einem Freund“: eine private Partie über einen Code. „In der Gruppe spielen“: Du und deine Freunde sucht zusammen und spielt im selben Team. „Gegner finden“: ein Spieler online, und deine Partien eins gegen eins bringen dich in der Rangliste nach oben oder unten, vom Dorfplatz bis National.',
 			},
 			{
 				title: 'Ligen',
@@ -737,7 +737,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Werbung nur, wenn du zustimmst',
-				body: 'Beim ersten Start fragt dich das Spiel, ob du Werbung akzeptierst. Lehnst du ab, spielst du ganz normal, ohne Werbung: Die Videos, die Münzen bringen, zeigen dann unsere eigenen Spiele. Ändern kannst du das unter Optionen › Werbeeinstellungen.',
+				body: 'Beim ersten Start fragt dich das Spiel, ob du Werbung akzeptierst. Lehnst du ab, spielst du ganz normal, ohne Werbung: Die Videos, die Münzen bringen, zeigen dann unsere eigenen Spiele. Ändern kannst du das unter Optionen, in der Zeile „Werbeeinstellungen“.',
 			},
 			{
 				title: 'Kein Chat',
@@ -746,7 +746,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Was es kostet',
 		priceBody:
-			'Das Spiel ist kostenlos. Wenn du Werbung akzeptierst, siehst du höchstens eine Werbung alle zwei freien Partien gegen den Computer, und freiwillige Videos bringen dir Münzen. „Ohne Werbung“ entfernt die Werbung zwischen den Partien. Münzen kann man auch kaufen, aber alles, was Münzen kostet, lässt sich durch Spielen verdienen.',
+			'Das Spiel ist kostenlos. Wenn du Werbung akzeptierst, siehst du höchstens eine Werbung alle zwei freien Partien gegen den Computer und manchmal eine bei den Pokalen oder, bis Version 1.0.40, beim Verlassen von Multi. Freiwillige Videos bringen dir Münzen. „Ohne Werbung“ entfernt die Werbung zwischen den Partien. Münzen kann man auch kaufen, aber alles, was Münzen kostet, lässt sich durch Spielen verdienen.',
 		galleryTitle: 'Das Spiel in Bildern',
 		screensAlt: SHOTS.de,
 		faqTitle: 'Häufige Fragen',
@@ -860,7 +860,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Online',
-				body: '«Con un amico»: una partita privata grazie a un codice. «Trova un avversario»: un giocatore online, e le tue partite uno contro uno ti fanno salire o scendere in classifica, da Piazza del paese a Nazionale.',
+				body: '«Con un amico»: una partita privata grazie a un codice. «Gioca in gruppo»: tu e i tuoi amici cercate insieme e giocate nella stessa squadra. «Trova un avversario»: un giocatore online, e le tue partite uno contro uno ti fanno salire o scendere in classifica, da Piazza del paese a Nazionale.',
 			},
 			{
 				title: 'Leghe',
@@ -905,7 +905,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Pubblicità solo se la accetti',
-				body: 'Al primo avvio, il gioco ti chiede se accetti la pubblicità. Se rifiuti, giochi normalmente, senza pubblicità: i video che danno monete mostrano allora i nostri giochi. Puoi cambiare idea in Opzioni › Scelte pubblicitarie.',
+				body: 'Al primo avvio, il gioco ti chiede se accetti la pubblicità. Se rifiuti, giochi normalmente, senza pubblicità: i video che danno monete mostrano allora i nostri giochi. Puoi cambiare idea in Opzioni, alla voce «Scelte pubblicitarie».',
 			},
 			{
 				title: 'Niente chat',
@@ -914,7 +914,7 @@ const copy: Record<LandingLang, AppCopy> = {
 		],
 		priceTitle: 'Quanto costa',
 		priceBody:
-			'Il gioco è gratis. Se accetti la pubblicità, vedi al massimo una pubblicità ogni due partite libere contro il computer, e i video facoltativi ti danno monete. «Senza pubblicità» toglie la pubblicità tra le partite. Le monete si possono anche comprare, ma tutto ciò che costa monete si guadagna giocando.',
+			'Il gioco è gratis. Se accetti la pubblicità, vedi al massimo una pubblicità ogni due partite libere contro il computer, e a volte una nelle coppe o, fino alla versione 1.0.40, quando lasci Multi. I video facoltativi ti danno monete. «Senza pubblicità» toglie la pubblicità tra le partite. Le monete si possono anche comprare, ma tutto ciò che costa monete si guadagna giocando.',
 		galleryTitle: 'Il gioco in immagini',
 		screensAlt: SHOTS.it,
 		faqTitle: 'Domande frequenti',
