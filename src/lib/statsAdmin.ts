@@ -39,6 +39,30 @@ export function overview(refresh = false): Promise<Overview> {
 	return call<Overview>({ action: 'overview', refresh });
 }
 
+const AGAIN_MS = 15_000;
+const AGAIN_TIMES = 24;
+/** Asks, and while the answer is the last copy being read again (« reading »), asks every 15 s for six minutes: `got`
+ *  receives each answer, until `alive` says the page wants no more. Resolves once the first one is in. */
+export async function follow<T extends { reading?: boolean }>(ask: (refresh?: boolean) => Promise<T>, got: (v: T) => void, alive: () => boolean, refresh = false): Promise<void> {
+	let last = await ask(refresh);
+	if (!alive()) return;
+	got(last);
+	void (async () => {
+		for (let i = 0; last.reading && i < AGAIN_TIMES; i++) {
+			await new Promise((r) => setTimeout(r, AGAIN_MS));
+			if (!alive()) return;
+			try {
+				last = await ask();
+			} catch {
+				continue; // the copy on screen stays
+			}
+			if (!alive()) return;
+			got(last);
+		}
+		if (last.reading) got({ ...last, reading: false });
+	})();
+}
+
 /** The purchases that went through over the last 30 days, newest first (Umami's iap_result events). */
 export async function purchases(refresh = false): Promise<Purchases> {
 	try {

@@ -82,7 +82,7 @@ export interface Board { generatedAt: string; apps: BoardApp[] }
 export interface BoardRow { app: string; data: unknown; updated_at: string }
 
 /** pending: the apps still being read when the overview answered, left out of apps. */
-export interface Overview { generatedAt: string; apps: AppStats[]; pending?: { id: string; name: string }[]; cached?: boolean }
+export interface Overview { generatedAt: string; apps: AppStats[]; pending?: { id: string; name: string }[]; cached?: boolean; /** The last copy, being read again right now: ask again soon. */ reading?: boolean }
 
 /** networks: that day's revenue per LevelPlay network key; missing on days read before the split. */
 export interface RevenueDay { date: string; revenue: number; networks?: Record<string, number> }
@@ -123,7 +123,7 @@ export interface Revenue {
 export type PurchaseKind = 'real' | 'unchecked' | 'tester' | 'promo' | 'dev' | 'beta';
 export interface Purchase { at: string; app: string; item: string; store: string; later: boolean; kind: PurchaseKind; buyer: number | null; tx?: string }
 export function onePerTransaction<P extends { at: string; app: string; tx?: string }>(list: P[], seen?: Set<string>): P[];
-export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean; /** Kept days before the 30 days, since historyFrom. */ older?: Purchase[]; historyFrom?: string; /** Stale copy: when it dates from (the server) or why the read failed (the page). */ stale?: string; staleWhy?: string }
+export interface Purchases { generatedAt: string; from: string; purchases: Purchase[]; counted: number; buyers: number; errors: string[]; cached?: boolean; reading?: boolean; /** Kept days before the 30 days, since historyFrom. */ older?: Purchase[]; historyFrom?: string; /** Stale copy: when it dates from (the server) or why the read failed (the page). */ stale?: string; staleWhy?: string }
 
 export interface Cache {
 	get(key: string): Promise<{ body: unknown; fetchedAt: string } | null> | { body: unknown; fetchedAt: string } | null;

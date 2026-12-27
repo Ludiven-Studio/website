@@ -40,7 +40,7 @@ export interface SourceCell { visits: number; taps: number; os: Record<string, {
  *  « rest » (the page's views and taps minus the ad's). read is false when Umami refused a count. */
 export interface LandingDay { day: string; detailed: boolean; views: number | null; sources: Record<string, SourceCell>; read: boolean }
 export interface LandingStats extends Landing { days: LandingDay[] }
-export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; errors: string[]; cached?: boolean }
+export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; errors: string[]; cached?: boolean; reading?: boolean }
 
 export const CAMPAIGNS_KEY: string;
 export const CAMPAIGNS_CACHE_MINUTES: number;

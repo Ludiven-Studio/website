@@ -282,6 +282,55 @@ describe('the stats-admin function', () => {
 		expect(cache.rows.has(CACHE_KEY)).toBe(true);
 	});
 
+	it('gives the last copy at once while Umami is read again behind it, one reading at a time (27-12-2026)', async () => {
+		let t = NOW.getTime();
+		const rows = new Map<string, { body: unknown; fetchedAt: string }>();
+		const cache = { get: async (k: string) => rows.get(k) ?? null, put: async (k: string, body: unknown) => void rows.set(k, { body: structuredClone(body), fetchedAt: new Date(t).toISOString() }) };
+		const { fetchFn, calls } = fakeUmami(3);
+		let held: Promise<void> | null = null, down = false;
+		const umami = (async (url: string | URL | Request, init?: RequestInit) => {
+			await held;
+			if (down) throw new Error('Umami is down');
+			return fetchFn(url, init);
+		}) as typeof fetch;
+		const deferred: Promise<unknown>[] = [];
+		const handle = statsHandler({ env: ENV, isAdmin, cache, fetch: umami, now: () => new Date(t), defer: (p) => deferred.push(p) });
+		const ask = async (more = {}) => await (await handle(post({ action: 'overview', ...more }))).json() as Overview & { stale?: string; staleWhy?: string };
+		const first = await ask();
+		expect(first).toMatchObject({ cached: false });
+		// Three hours later Umami takes its time: the answer does not wait for it.
+		t += 3 * 3_600_000;
+		let release = () => {};
+		held = new Promise<void>((r) => { release = r; });
+		const before = calls.length;
+		expect(await ask()).toMatchObject({ generatedAt: first.generatedAt, cached: true, reading: true });
+		t += 15_000;
+		expect(await ask({ refresh: true })).toMatchObject({ generatedAt: first.generatedAt, reading: true });
+		expect(deferred).toHaveLength(1);
+		expect(calls.length).toBe(before);
+		release();
+		await Promise.all(deferred);
+		const fresh = await ask();
+		expect(fresh.reading).toBeUndefined();
+		expect(Date.parse(fresh.generatedAt)).toBeGreaterThan(Date.parse(first.generatedAt));
+		// Umami down: the copy stays, says why, and nobody asks Umami again for two minutes.
+		down = true;
+		t += 3 * 3_600_000;
+		await ask();
+		await Promise.all(deferred);
+		expect(deferred).toHaveLength(2);
+		t += 15_000;
+		expect(await ask()).toMatchObject({ generatedAt: fresh.generatedAt, cached: true, staleWhy: expect.stringContaining('Umami') });
+		expect(deferred).toHaveLength(2);
+		t += 3 * 60_000;
+		down = false;
+		expect(await ask()).toMatchObject({ reading: true });
+		await Promise.all(deferred);
+		// Older than two days, a copy says too little: the page waits for the reading.
+		t += 49 * 3_600_000;
+		expect(await ask()).toMatchObject({ cached: false });
+	});
+
 	it('an app too slow for any one call gets further at each call, then shows (Pétanque Game, 15-12-2026)', async () => {
 		const { fetchFn } = fakeUmami(3);
 		// The worker stops at 150 s: here after 30 of Pétanque Game's Umami answers, and every read still running dies

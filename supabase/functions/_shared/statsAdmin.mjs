@@ -803,6 +803,12 @@ export const WALL_MS = 150_000;
 export const WALL_MARGIN_MS = 20_000;
 /** Milliseconds left before the worker's answers are due. */
 export const wallLeft = (t = Date.now(), boot = BOOT) => boot + WALL_MS - WALL_MARGIN_MS - t;
+// Reading Umami's 28 days lasts one to two minutes (27-12-2026: 36 million rows, two processors): a copy younger than
+// this goes out at once, « reading », and the reading goes on behind it, one at a time.
+export const OLD_COPY_HOURS = 48;
+const READING_KEY = 'reading-';
+// After a reading that failed, the next one waits this long: the page asks every few seconds.
+export const READING_RETRY_MINUTES = 2;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 /**
@@ -1797,19 +1803,41 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const at = now();
 		const hit = await kept(read.key, read.minutes, at, body.refresh === true);
 		if (hit) return json({ ...hit, cached: true });
-		let data;
-		const BUSY = Symbol('busy');
-		try {
-			data = await Promise.race([read.load(env, fetchFn, at), sleep(Math.max(5_000, wallLeft())).then(() => BUSY)]);
-		} catch (e) {
-			return lastGood(read.key, json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
+		const readNow = async () => {
+			let data;
+			const BUSY = Symbol('busy');
+			try {
+				data = await Promise.race([read.load(env, fetchFn, at), sleep(Math.max(5_000, wallLeft())).then(() => BUSY)]);
+			} catch (e) {
+				return lastGood(read.key, json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
+			}
+			// Out of time on this worker: the last good copy, else a quick refusal the page retries, rather than a 546.
+			if (data === BUSY) return lastGood(read.key, json({ error: 'busy, try again' }, 503));
+			// Every app failed: nothing read is not « no purchase ».
+			if (read.key === PURCHASES_KEY && data.errors?.length && !data.purchases?.length) return lastGood(read.key, json({ error: 'Umami did not answer', detail: data.errors.join(' | ').slice(0, 200) }, 502));
+			// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
+			if (!data?.pending?.length && !data?.apps?.some?.((a) => a.reading)) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
+			return json({ ...data, cached: false });
+		};
+		if (!defer || read.key === LIVE_KEY) return readNow();
+		const quiet = (work) => Promise.resolve().then(work).catch(() => null);
+		const last = await quiet(() => cache.get(read.key));
+		if (!last?.body || at.getTime() - new Date(last.fetchedAt).getTime() > OLD_COPY_HOURS * 3_600_000) return readNow();
+		const mark = `${READING_KEY}${read.key}`;
+		const going = await quiet(() => cache.get(mark));
+		const since = going ? at.getTime() - new Date(going.fetchedAt).getTime() : Infinity;
+		if (going?.body?.failed && since < READING_RETRY_MINUTES * 60_000) return json({ ...last.body, cached: true, stale: last.fetchedAt, staleWhy: going.body.failed });
+		if (!going?.body?.on || since > WALL_MS) {
+			await quiet(() => cache.put(mark, { on: true }));
+			defer((async () => {
+				const answer = await readNow().then((r) => r.json()).catch((e) => ({ error: String(e?.message ?? e).slice(0, 160) }));
+				const why = answer.error ?? answer.staleWhy;
+				// A worker at its end is no failure: the next call starts on another.
+				const failed = why && !/^busy/.test(why) ? why : null;
+				// Apps still being read go on after this: the mark stays until the worker's end, so nobody starts them over.
+				if (!answer.pending?.length) await quiet(() => cache.put(mark, failed ? { failed } : { on: false }));
+			})());
 		}
-		// Out of time on this worker: the last good copy, else a quick refusal the page retries, rather than a 546.
-		if (data === BUSY) return lastGood(read.key, json({ error: 'busy, try again' }, 503));
-		// Every app failed: nothing read is not « no purchase ».
-		if (read.key === PURCHASES_KEY && data.errors?.length && !data.purchases?.length) return lastGood(read.key, json({ error: 'Umami did not answer', detail: data.errors.join(' | ').slice(0, 200) }, 502));
-		// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
-		if (!data?.pending?.length && !data?.apps?.some?.((a) => a.reading)) await Promise.resolve().then(() => cache.put(read.key, data)).catch(() => undefined);
-		return json({ ...data, cached: false });
+		return json({ ...last.body, cached: true, reading: true });
 	};
 }
