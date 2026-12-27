@@ -49,11 +49,12 @@ const ad = (id, show, tap) => ({ ad: id, show, tap, rate: show ? tap / show : nu
 const oc = (key, ok, fail = 0, cancel = 0, later = 0, mixed = 0, again = 0) => ({ key, ok, fail, mixed, cancel, later, other: 0, again });
 const outcomes = (split, failures = [], cancels = []) => ({ split, failures, cancels, read: 0, total: 0, partial: false });
 const fail = (key, reason, platform, build, count, version = '1.0.16', outcome = 'fail') => ({ key, outcome, reason, platform, build, version, count });
-const split = (platform, visitors, answers, opens = {}) => ({ platform, visitors, answers: counts(answers), opens: counts(opens) });
-const consent = (platforms, all) => ({
+const split = (platform, visitors, answers, opens = {}, launches = null) => ({ platform, visitors, answers: counts(answers), opens: counts(opens), ...(launches && { launches: counts(launches) }) });
+const consent = (platforms, all, since = '1.0.42') => ({
 	answers: counts(all ?? platforms.reduce((o, p) => { for (const c of p.answers) o[c.key] = (o[c.key] ?? 0) + c.count; return o; }, {})),
 	opens: counts(platforms.reduce((o, p) => { for (const c of p.opens) o[c.key] = (o[c.key] ?? 0) + c.count; return o; }, {})),
 	platforms: all ? null : platforms,
+	...(platforms.some((p) => p.launches) && { since, launches: counts(platforms.reduce((o, p) => { for (const c of p.launches ?? []) o[c.key] = (o[c.key] ?? 0) + c.count; return o; }, {})) }),
 });
 
 const OVERVIEW = {
@@ -101,7 +102,7 @@ const OVERVIEW = {
 				fail('no_ads', 'store_sheet', 'ios', 'store', 1, '1.0.18', 'cancel'), fail('coins2', 'store_sheet', 'android', 'beta', 1, '1.0.18', 'cancel'),
 			]),
 			ads: [ad('dragon-gems', 4120, 61), ad('nino-rush', 3890, 44), ad('petanque-meet', 2210, 52)], events: { active: 9000 },
-			consent: consent([split('android', 905, { yes: 212, no: 61 }, { yes: 2480, no: 690, unasked: 410 }), split('ios', 299, { yes: 48, no: 37 }, { yes: 610, no: 420, unasked: 95 })]),
+			consent: consent([split('android', 905, { yes: 212, no: 61 }, { yes: 2480, no: 690, unasked: 410, google_yes: 300, google_no: 40, google_due: 35, offline: 12 }, { yes: 510, no: 160, due: 0, google_yes: 300, google_no: 40, google_due: 35, unasked: 4, offline: 12 }), split('ios', 299, { yes: 48, no: 37 }, { yes: 610, no: 420, unasked: 95 })]),
 		}),
 		app('dg', "Dragon's Gems", 'com.ludivenstudio.dragonsgems', [64, 251, 530], {
 			items: { hearts: 4, coins_m: 3 }, results: { ok: 6, cancel: 3 },
@@ -116,10 +117,11 @@ const OVERVIEW = {
 		}),
 		app('meet', 'Pétanque Meet', 'com.ludivenstudio.petanquemeet', [23, 118, 301], {
 			providers: { google: 41, apple: 9 }, signins: { ok: 47, cancel: 3 }, events: { active: 90 },
-			consent: consent([split('android', 230, { yes: 61, no: 24 }, { yes: 540, no: 160, unasked: 88 }), split('ios', 71, { yes: 14, no: 9 }, { yes: 120, no: 61, unasked: 30 })]),
+			consent: consent([split('android', 230, { yes: 21, no: 4, google_yes: 40, google_no: 20 }, { yes: 540, no: 160, unasked: 880, google_yes: 200, due: 30, error: 3 }, { yes: 90, no: 12, google_yes: 200, due: 30, error: 3 }), split('ios', 71, { yes: 14, no: 9 }, { yes: 120, no: 61, unasked: 300 }, { yes: 20, no: 11, due: 6 })], undefined, '1.1.10'),
 		}),
 		app('scan', 'Pétanque Scan', 'com.ludivenstudio.petanquescan', [12, 66, 175], {
 			items: { premium: 3 }, results: { ok: 3, cancel: 2 },
+			gameDays: { source: 'umami', unit: 'scan', days: gameDays((i) => 20 + ((i * 11) % 17)) },
 			consent: consent([], { yes: 41, no: 22 }),
 		}),
 	],
@@ -449,7 +451,19 @@ const LEAGUES = await (async () => {
 	return Object.fromEntries(await Promise.all(LEAGUE_PERIODS.map(async (days) => [days, await leagueFigures(api, { id: 'pg' }, LG_NOW, days)])));
 })();
 
-export const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
+// /admin/quotas/: the night's reading (made-up figures), Unity's from a screenshot, one limit never read.
+const quota = (key, group, label, value, limit, unit, more = {}) => ({ key, group, source: group === 'unity' ? 'capture' : 'auto', label, stops: '', value, limit, unit,
+	date: group === 'unity' ? '2026-11-15' : '2026-11-23', perDay: null, usedPct: value !== null && limit ? (value / limit) * 100 : null, fullBy: null, ...more });
+const QUOTAS = { takenAt: ago(7.3), counters: [
+	quota('server.disk_used_gb', 'server', 'Server disk used', 28.1, 32, 'GB', { perDay: 0.4, fullBy: '2026-12-03' }), quota('server.mem_used_mb', 'server', 'Server memory used', 1516, 3800, 'MB'), quota('server.load15', 'server', 'Server load', 0.7, 2, ''),
+	quota('copy.umami_age_h', 'server', 'Age of the Umami copy', 2, 30, 'h'), quota('copy.supabase_age_h', 'server', 'Age of the Supabase copy', 6, 30, 'h'),
+	quota('db.umami_gb', 'databases', 'Umami database', 14.8, null, 'GB', { perDay: 0.45 }), quota('db.mm_gb', 'databases', 'Matchmaker database', 0.008, null, 'GB'), quota('umami.website_event_rows', 'databases', 'Umami website_event rows', 5_543_140, null, '', { perDay: 348_000 }),
+	quota('supabase.db_mb', 'supabase', 'Supabase database', 61, 500, 'MB', { perDay: 0.9, fullBy: '2028-03-01' }), quota('supabase.storage_mb', 'supabase', 'Supabase files', null, 1000, 'MB', { date: null }), quota('supabase.edge_calls_day', 'supabase', 'Function calls', 45_000, 500_000, ''), quota('supabase.egress_gb_day_est', 'supabase', 'Egress (estimate)', 2.3, 5, 'GB'),
+	quota('unity.cloudsave_writes', 'unity', 'Cloud Save writes', 620_000, 1_000_000, ''), quota('unity.relay_ccu', 'unity', 'Relay players', 37, 50, '', { perDay: 0.4, fullBy: '2026-12-26' }), quota('unity.relay_traffic_gb', 'unity', 'Relay traffic', null, 100, 'GB', { date: null }),
+	quota('resend.emails_month', 'other', 'Resend emails', 180, 3000, ''), quota('new.counter_with_a_long_name', 'elsewhere', 'A counter the page does not know yet, with a rather long name', 12, 100, 'GB'),
+] };
+
+export const ANSWERS = { quotas: QUOTAS, ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
 // Google Play from its report, the App Store from what the apps saw: the mix the live page shows without an Apple key.

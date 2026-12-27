@@ -5,8 +5,8 @@ import GoogleSignIn from './GoogleSignIn';
 import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, productName, purchases, signInDown, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor, shownAppName } from '../../lib/appColors';
-import { gameRows, type GameRow } from '../../lib/gameDays';
-import { consentTable, type ConsentRow } from '../../lib/adConsent';
+import { gameDaysTitle, gameRows, type GameRow } from '../../lib/gameDays';
+import { consentTable, type ConsentRow, type LaunchRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
@@ -248,16 +248,16 @@ function ByApp({ data, orders }: { data: Overview; orders: PlayOrders | null }) 
 	);
 }
 
-/** Games between players per day, one chart per app, each on its own scale. */
+/** Games between players, or scans, per day, one chart per app, each on its own scale. */
 export function GameDaysCard({ rows }: { rows: GameRow[] }) {
-	const n = (x: number) => `${int.format(Math.round(x))} partie${Math.round(x) > 1 ? 's' : ''}`;
+	const n = (r: GameRow) => (x: number) => `${int.format(Math.round(x))} ${r.unit}${Math.round(x) > 1 ? 's' : ''}`;
 	return (
 		<section className="pa-card ak-card gd-card">
-			<header><h2>Parties par jour <small>28 j, aujourd'hui jusqu'à maintenant</small></h2></header>
+			<header><h2>{gameDaysTitle(rows)} <small>28 j, aujourd'hui jusqu'à maintenant</small></h2></header>
 			{rows.map((r) => (
 				<div key={r.key} className="gd-row">
-					<h3>{r.label ?? <AppName name={r.name} />} <small>{n(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
-					<DayStack days={r.days} series={[{ key: r.key, label: r.name, color: r.color, byDay: r.byDay }]} unit={n} partial />
+					<h3>{r.label ?? <AppName name={r.name} />} <small>{n(r)(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
+					<DayStack days={r.days} series={[{ key: r.key, label: r.name, color: r.color, byDay: r.byDay }]} unit={n(r)} partial />
 				</div>
 			))}
 			{rows.map((r) => <p key={r.key} className="gd-note">{r.note}</p>)}
@@ -270,11 +270,11 @@ export function GameDaysCard({ rows }: { rows: GameRow[] }) {
 function ConsentCard({ data }: { data: Overview }) {
 	const t = consentTable(data.apps);
 	const PLATFORM: Record<string, string> = { android: 'Android', ios: 'iPhone' };
-	const platform = (r: ConsentRow) => (r.platform ? PLATFORM[r.platform] : 'Android + iPhone');
+	const platform = (r: ConsentRow | LaunchRow) => (r.platform ? PLATFORM[r.platform] : 'Android + iPhone');
 	const none = (r: ConsentRow) => {
 		if (!r.none) return '–';
 		if (r.none.kind === 'fixing') return <span className="as-muted" title="L'appli l'envoie avant la réponse du joueur : à corriger dans l'appli">en correction</span>;
-		return r.none.kind === 'exact'
+		return r.none.kind !== 'estimate'
 			? <span title={`${int.format(r.none.launches)} lancements sur 28 j`}>{pct(r.none.rate)}<small className="as-muted ak-wide"> des lancements</small></span>
 			: <span title={`Sur ${int.format(r.none.visitors)} visiteurs en 28 j`}>≈ {pct(r.none.rate)}<small className="as-muted ak-wide"> estimé</small></span>;
 	};
@@ -306,13 +306,35 @@ function ConsentCard({ data }: { data: Overview }) {
 					</table>
 				</div>
 			)}
+			{t.launches.length > 0 && (
+				<>
+					<h3>Pubs, à chaque lancement</h3>
+					<div className="as-scroll">
+						<table className="ak-table ak-num ak-consent">
+							<thead><tr><th scope="col">Appli</th><th scope="col" className="ak-wide">Plateforme</th><th scope="col" className="ak-wide">Lancements</th><th scope="col">Permises</th><th scope="col">Refusées</th><th scope="col">En attente</th><th scope="col" className="ak-wide">Pas su</th></tr></thead>
+							<tbody>
+								{t.launches.map((r) => (
+									<tr key={r.key} style={{ '--app': appColor(r.app, r.domain) } as CSSProperties}>
+										<th scope="row"><AppName name={r.app} /><small className="ak-consent-since">{r.old ? `avant la ${r.since} : ancienne mesure` : `dès la ${r.since}`}</small><small className="ak-consent-plat">{platform(r)}</small></th>
+										<td className="ak-wide">{platform(r)}</td>
+										<td className="ak-wide">{int.format(r.launches)}</td>
+										<td><strong>{pct(r.allowed)}</strong></td><td>{pct(r.refused)}</td><td>{pct(r.waiting)}</td><td className="ak-wide">{r.old ? '–' : pct(r.unknown)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</>
+			)}
 			{t.silent.length > 0 && <p className="as-muted">Sans événement de consentement sur 28 j : {t.silent.join(', ')}.</p>}
 			{t.unread.length > 0 && <p className="as-muted">Non lu : {t.unread.join(', ')} (Actualiser, ou stats-admin pas encore redéployée).</p>}
 			<Help>
 				Accepter et Refuser : les réponses à la fenêtre de consentement des pubs sur 28 jours (événement ad_consent), en part des réponses.
 				Un joueur à qui l'appli redemande (après 6 mois, ou depuis les options) compte une fois de plus.
-				Sans réponse « des lancements » : la part des lancements où le joueur n'avait pas encore répondu. Seule Pétanque Game le dit juste aujourd'hui. « En correction » : l'appli l'envoie
+				Sans réponse « des lancements » : la part des lancements où le joueur n'avait pas encore répondu. « En correction » : l'appli l'envoie
 				avant la réponse, et ne voit pas un oui donné dans le formulaire de Google ; le chiffre reviendra avec sa prochaine version.
+				À chaque lancement : ce que l'appli savait en s'ouvrant, notre fenêtre et le formulaire de Google ensemble. En attente : la question est posée, le joueur n'a pas répondu.
+				Pas su : pas de réseau, une erreur, ou le pays pas encore connu. L'ancienne mesure reste sur sa ligne : elle ne se compare pas à la nouvelle.
 				Sans réponse « estimé » (≈) : les visiteurs de la période sans réponse dans la période, approximatif (un joueur qui a répondu avant les 28 jours y compte).
 				Android et iPhone d'après le système qu'Umami lit dans chaque appel ; une ligne « Android + iPhone » quand il n'a pas pu les séparer.
 			</Help>
@@ -508,7 +530,7 @@ export function AppCard({ app, catalog, title = shownAppName(app.name) }: { app:
 				<UmamiLink id={app.id} name={shownAppName(app.name)} />
 			</header>
 			<section>
-				<h3>Visiteurs</h3>
+				<h3>Visiteurs {p.d28?.until && <small>7 et 28 jours : jusqu'à hier soir</small>}</h3>
 				<div className="ak-nums">
 					{([['1 jour', p.d1], ['7 jours', p.d7], ['28 jours', p.d28]] as const).map(([label, s]) => (
 						<div key={label}>

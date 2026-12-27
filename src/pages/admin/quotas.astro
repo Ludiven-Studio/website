@@ -1,0 +1,14 @@
+---
+// Every limit that could stop a game or a service, read each night, and when it would be full (his account only).
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdminQuotas from '../../components/admin/AdminQuotas';
+import '../../components/admin/admin.css';
+---
+
+<BaseLayout title="Quotas — admin | Ludiven Studio" description="Limites des services du studio." noindex>
+	<div class="wrapper stack gap-6">
+		<p class="pa-note"><a href="/admin/">← Admin du studio</a></p>
+		<h1 class="pa-h1">Quotas</h1>
+		<AdminQuotas client:only="react" />
+	</div>
+</BaseLayout>

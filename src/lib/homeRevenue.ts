@@ -7,6 +7,10 @@ const eur = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', curren
 
 export interface HomeMoney { money: Revenue | null; orders: PlayOrders | null; apple: AppStoreSales | null; seen: Purchases | null; rates: Rates | null; now: Date }
 
+/** The latest of two readings of the ads: a slow reload of every source must not bring back an older one. */
+export const latestAds = (read: Revenue | null, shown: Revenue | null): Revenue | null =>
+	read && shown && read.generatedAt < shown.generatedAt ? shown : read ?? shown;
+
 export const homeIncome = (h: HomeMoney): Income =>
 	income({ revenue: h.money, orders: h.orders, apple: h.apple, seen: h.seen, rates: h.rates, now: h.now });
 

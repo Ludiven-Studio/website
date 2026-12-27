@@ -3,13 +3,18 @@
 import { appKey } from './appColors';
 import type { AppStats, ConsentPlatform, Count } from './statsAdmin';
 
-/** The apps whose app_open says the answer once it is known, Google's form included. The others send it at the launch,
- *  before the player answers, and never see a yes given in Google's form: all Europe reads « unasked » (found on
- *  2026-12-27, being fixed in the template). */
+/** AdsStat's words (LudivenTools, 2026-12-27): our card's answer, then Google's form's. Any other word is a launch that
+ *  could not know: unasked (region not known yet), offline, error. */
+const ALLOWED = ['yes', 'google_yes'], REFUSED = ['no', 'google_no'], WAITING = ['due', 'google_due'];
+
+/** The apps whose app_open said the answer once it was known before AdsStat too. The others sent it at the launch,
+ *  before the player answered, and never saw a yes given in Google's form: all Europe reads « unasked » there. */
 const SAYS_RIGHT = new Set<string>(['petanque-game']);
 
-/** Share of the launches still without an answer (app_open { ads: unasked }), or an estimate from visitors. */
+/** Share of the launches still without an answer, or an estimate from visitors. */
 export type NoAnswer =
+	/** From `since` on, the version that sends AdsStat's words. */
+	| { kind: 'measured'; rate: number; launches: number; since: string }
 	| { kind: 'exact'; rate: number; launches: number }
 	| { kind: 'estimate'; rate: number; visitors: number }
 	/** The app says it wrongly: nothing to show until its fix is out. */
@@ -28,24 +33,60 @@ export interface ConsentRow {
 	none: NoAnswer | null;
 }
 
+/** The launches of 28 days by what the app knew of the consent, in shares of `launches`. */
+export interface LaunchRow {
+	key: string;
+	app: string;
+	domain: string;
+	platform: ConsentPlatform | null;
+	/** The first version that sends AdsStat's words; `old`: the versions before it, never to be added to the others. */
+	since: string;
+	old: boolean;
+	launches: number;
+	allowed: number;
+	refused: number;
+	waiting: number;
+	unknown: number;
+}
+
 export interface ConsentTable {
 	rows: ConsentRow[];
+	/** Empty until an app's first version with AdsStat's words is launched. */
+	launches: LaunchRow[];
 	/** Apps whose figures came back without either consent event. */
 	silent: string[];
 	/** Apps whose consent figures could not be read (or a cache from before them). */
 	unread: string[];
 }
 
-const count = (rows: Count[] | null | undefined, key: string): number => rows?.find((r) => r.key === key)?.count ?? 0;
+const count = (rows: Count[] | null | undefined, ...keys: string[]): number => (rows ?? []).reduce((s, r) => (keys.includes(r.key) ? s + r.count : s), 0);
 const sum = (rows: Count[] | null | undefined): number => (rows ?? []).reduce((s, r) => s + r.count, 0);
 
-function row(app: AppStats, platform: ConsentPlatform | null, answers: Count[] | null, opens: Count[] | null, visitors: number): ConsentRow {
-	const yes = count(answers, 'yes');
-	const no = count(answers, 'no');
+const saysRight = (app: AppStats): boolean => SAYS_RIGHT.has(appKey(app.name, app.domain) ?? '');
+
+function launchRows(app: AppStats, platform: ConsentPlatform | null, opens: Count[] | null, measured: Count[] | undefined): LaunchRow[] {
+	const since = app.consent?.since;
+	const launches = sum(measured);
+	if (!since || !launches) return [];
+	const line = (old: boolean, n: number, allowed: number, refused: number, waiting: number): LaunchRow => ({
+		key: `${app.id}-${platform ?? 'all'}-${old ? 'old' : 'new'}`, app: app.name, domain: app.domain, platform, since, old, launches: n,
+		allowed: allowed / n, refused: refused / n, waiting: waiting / n, unknown: (n - allowed - refused - waiting) / n,
+	});
+	const lines = [line(false, launches, count(measured, ...ALLOWED), count(measured, ...REFUSED), count(measured, ...WAITING))];
+	// `opens` holds every version: what is left once the new ones are out.
+	const [yes, no, unasked] = ['yes', 'no', 'unasked'].map((k) => Math.max(0, count(opens, k) - count(measured, k)));
+	if (saysRight(app) && yes + no + unasked > 0) lines.push(line(true, yes + no + unasked, yes, no, unasked));
+	return lines;
+}
+
+function row(app: AppStats, platform: ConsentPlatform | null, answers: Count[] | null, opens: Count[] | null, visitors: number, measured?: Count[]): ConsentRow {
+	const yes = count(answers, ...ALLOWED);
+	const no = count(answers, ...REFUSED);
 	const answered = yes + no;
 	const launches = sum(opens);
 	let none: NoAnswer | null = null;
-	if (launches > 0 && !SAYS_RIGHT.has(appKey(app.name, app.domain) ?? '')) none = { kind: 'fixing' };
+	if (app.consent?.since && sum(measured)) none = { kind: 'measured', rate: count(measured, ...WAITING) / sum(measured), launches: sum(measured), since: app.consent.since };
+	else if (launches > 0 && !saysRight(app)) none = { kind: 'fixing' };
 	else if (launches > 0) none = { kind: 'exact', rate: count(opens, 'unasked') / launches, launches };
 	else if (visitors > 0) none = { kind: 'estimate', rate: Math.max(0, visitors - answered) / visitors, visitors };
 	return {
@@ -57,6 +98,7 @@ function row(app: AppStats, platform: ConsentPlatform | null, answers: Count[] |
 /** One row per app and platform, apps with the most answers first. */
 export function consentTable(apps: AppStats[]): ConsentTable {
 	const rows: ConsentRow[][] = [];
+	const launches: LaunchRow[] = [];
 	const silent: string[] = [];
 	const unread: string[] = [];
 	for (const app of apps) {
@@ -72,9 +114,10 @@ export function consentTable(apps: AppStats[]): ConsentTable {
 			continue;
 		}
 		rows.push(c.platforms
-			? c.platforms.map((p) => row(app, p.platform, p.answers, p.opens, p.visitors))
-			: [row(app, null, c.answers, c.opens, app.periods.d28?.visitors ?? 0)]);
+			? c.platforms.map((p) => row(app, p.platform, p.answers, p.opens, p.visitors, p.launches))
+			: [row(app, null, c.answers, c.opens, app.periods.d28?.visitors ?? 0, c.launches)]);
+		launches.push(...(c.platforms ? c.platforms.flatMap((p) => launchRows(app, p.platform, p.opens, p.launches)) : launchRows(app, null, c.opens, c.launches)));
 	}
 	rows.sort((a, b) => b.reduce((s, r) => s + r.yes + r.no, 0) - a.reduce((s, r) => s + r.yes + r.no, 0));
-	return { rows: rows.flat(), silent, unread };
+	return { rows: rows.flat(), launches, silent, unread };
 }

@@ -7,12 +7,12 @@ export const CACHE_MINUTES = {
 	purchases: 10,
 	campaigns: 10,
 	project: 10,
-	revenue: 10,
+	revenue: 4,
 	orders: 60,
 	appstore: 60,
 	reviews: 60,
 	rates: 12 * 60,
-	ranks: 8 * 60,
+	ranks: 2 * 60,
 } as const;
 
 export type CachedSource = keyof typeof CACHE_MINUTES;

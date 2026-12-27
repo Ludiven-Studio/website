@@ -30,7 +30,7 @@ const only = opt('only', '') ? opt('only', '').split(',') : PARTS;
 const LONG = args.includes('--long');
 const SEED = Number(opt('seed', 1227));
 const PORT = Number(opt('port', 4744));
-const PAGES = ['/admin/', '/admin/stats/', '/admin/revenus/', '/admin/projet/', '/admin/projet/?app=petanque-game', '/admin/projet/?app=site', '/admin/versions/', '/admin/avis/', '/admin/classements/', '/admin/campagnes/', '/admin/pubs/'];
+const PAGES = ['/admin/', '/admin/stats/', '/admin/revenus/', '/admin/projet/', '/admin/projet/?app=petanque-game', '/admin/projet/?app=site', '/admin/versions/', '/admin/avis/', '/admin/classements/', '/admin/campagnes/', '/admin/quotas/', '/admin/pubs/'];
 // Git Bash turns /admin/x/ into C:/Program Files/Git/admin/x/.
 const paths = opt('path', '') ? [opt('path', '').replace(/^[A-Z]:.*?\/Git(?=\/)/, '')] : PAGES;
 const SESSION = 'ludiven-meetup-auth';
@@ -215,6 +215,45 @@ async function states(browser, base) {
 		await page.clock.runFor(60_000);
 		await sleep(500);
 		check(asked() === first + 1, `states ${short(path)}: and stops asking`);
+		await ctx.close();
+	}
+	// Pétanque Scan plays no game: its scans have their row, in scans, and « Agrandir » covers no bar.
+	for (const [path, title] of [['/admin/stats/', 'Parties et scans par jour'], ['/admin/projet/?app=petanque-scan', 'Scans par jour']]) {
+		if (!paths.includes(path) && !paths.includes('/admin/stats/')) continue;
+		const { page, ctx, seen } = await open(browser, base, path, { clock: true });
+		await settled(page, seen);
+		const card = page.locator('.gd-card', { has: page.locator('h2', { hasText: title }) }).first();
+		const text = await card.innerText().catch(() => '');
+		check(/\d scans en 28 j/.test(text) && /Pétanque Scan : un scan compte/.test(text), `states ${short(path)}: shows Pétanque Scan's scans per day`, flat(text).slice(0, 200));
+		const over = await card.locator('.ak-days').evaluateAll((figs) => figs.filter((f) => {
+			const b = f.querySelector('.ak-grow').getBoundingClientRect();
+			return [...f.querySelectorAll('svg rect:not([fill="transparent"])')].some((r) => { const x = r.getBoundingClientRect(); return x.right > b.left && x.left < b.right && x.top < b.bottom - 1; });
+		}).length).catch(() => -1);
+		check(over === 0, `states ${short(path)}: « Agrandir » covers no bar`, `${over} chart(s)`);
+		await ctx.close();
+	}
+	// The home reads the ads again after 5 minutes, and nothing slower with them.
+	if (paths.includes('/admin/')) {
+		const ads = structuredClone(answerOf('revenue'));
+		ads.generatedAt = new Date(NOW + 9 * 60_000).toISOString();
+		for (const a of ads.apps) a.days.at(-2).revenue += 1000;
+		let later = false;
+		const { page, ctx, seen } = await open(browser, base, '/admin/', { clock: true, play: { answer: (a) => (a === 'revenue' && later ? { body: ads } : undefined) } });
+		const asked = (action) => seen.calls.filter((c) => c.action === action).length;
+		const tile = () => page.locator('.ah-tile', { hasText: 'Revenus' }).filter({ has: page.locator('a[href="/admin/revenus/"]') }).innerText();
+		await settled(page, seen);
+		const before = await tile(), slow = asked('purchases');
+		check(asked('revenue') === 1, 'states accueil: the ads are read once at first', `${asked('revenue')}`);
+		later = true;
+		await page.clock.runFor(4 * 60_000);
+		await sleep(500);
+		check(asked('revenue') === 1, 'states accueil: and not again within 4 minutes', `${asked('revenue')}`);
+		await page.clock.runFor(60_000);
+		await sleep(800);
+		const after = await tile();
+		check(asked('revenue') === 2 && after !== before, 'states accueil: then again at 5 minutes, and the tile moves', `${asked('revenue')} | ${flat(before)} | ${flat(after)}`);
+		check(asked('purchases') === slow, 'states accueil: without reading the purchases again', `${asked('purchases')} for ${slow}`);
+		check(seen.errors.length === 0, 'states accueil: no script error over the reload', seen.errors[0]);
 		await ctx.close();
 	}
 }

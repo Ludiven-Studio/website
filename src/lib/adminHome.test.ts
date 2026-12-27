@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsLines, statsShort, testLines, track, trendLine, waitLines } from './adminHome';
+import { ADS_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsLines, statsShort, testLines, track, trendLine, waitLines } from './adminHome';
+import { REVENUE_CACHE_MINUTES } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import type { Board, BoardApp, Overview } from './statsAdmin';
 
 const nbsp = (s: string) => s.replace(/\s/g, ' ');
@@ -68,6 +69,16 @@ describe('admin home reloads', () => {
 		expect(dueReload('visible', 10 * min, 20 * min)).toBe(true);
 		expect(dueReload('hidden', 10 * min, 60 * min)).toBe(false);
 		expect(dueReload('visible', 10 * min, 60 * min)).toBe(true); // back on the tab after a long while
+	});
+
+	it('reads the ads every 5 minutes, and the server never answers that question with the copy before', () => {
+		expect(dueReload('visible', 10 * min, 14 * min, ADS_RELOAD_MS)).toBe(false);
+		expect(dueReload('visible', 10 * min, 15 * min, ADS_RELOAD_MS)).toBe(true);
+		// The minute's look a few milliseconds early does not wait for the next one.
+		expect(dueReload('visible', 10 * min, 15 * min - 20, ADS_RELOAD_MS)).toBe(true);
+		// The copy is dated when LevelPlay has answered, up to half a minute after the question.
+		const age = ADS_RELOAD_MS - min / 2;
+		expect(age).toBeGreaterThanOrEqual(REVENUE_CACHE_MINUTES * min);
 	});
 
 	it('badges a figure that moved, and clears it at the next reading that brings no change', () => {
