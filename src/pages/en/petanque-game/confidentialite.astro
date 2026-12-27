@@ -111,7 +111,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				items you bought and the ones you use (boules, jacks, throwing circles, scenery, outfits), your daily
 				bonus and your streak, your challenges and your achievements, your wins and your losses, your leagues,
 				your current cup and your trophies, your online ratings (one per mode: 7 points, 13 points, games over days with 1 or 3 days a turn) and the games over days already counted, your game settings, your name, the player you
-				chose, your bests in both shooting challenges (quick and classic), the players you blocked (their Unity player ID and their name), while a rated match is under way, a number drawn at random for this phone and its start time (so another of your phones neither starts a second one nor counts it lost), the rated games whose compensation coins were paid to you (the last 50), since version 1.0.41 the tournaments whose entry you settled or got back, the entries earned with a video, the coins you still owe for an entry, the tournaments you won, the tournament and referral coins already paid to you, your referral code, whether you have already typed a friend's and, if so, the end time and the number drawn at random of the games not sent yet (10 at most), the "No ads" option if you bought it, and the numbers of the purchases already credited (so the
+				chose, your bests in both shooting challenges (quick and classic), the players you blocked (their Unity player ID and their name), while a rated match is under way, a number drawn at random for this phone and its start time (so another of your phones neither starts a second one nor counts it lost), the rated games whose compensation coins were paid to you (the last 50), since version 1.0.41 the tournaments whose entry you settled or got back, the entries earned with a video, the coins you still owe for an entry, the tournaments you won, the tournament and referral coins already paid to you, your referral code, whether you have already typed a friend's and, if so, that code until our server answers, the date you first opened the game, the time your last counted game ended, and the end time and the number drawn at random of the games not sent yet (10 at most), the "No ads" option if you bought it, and the numbers of the purchases already credited (so the
 				same payment is never credited twice).
 			</p>
 			<p>
@@ -178,8 +178,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				keeps it with your Unity player ID and the number of friends who typed it and of rewards received (plain
 				counters, with no ID, which do not go down if a friend deletes their account). A new player can type your
 				code, with or without an account (without one, they are known by their anonymous player ID, see §2), within 7
-				days of opening the game for the first time: their phone sends that date with the code, to check it, and we
-				do not keep it. Our server then keeps the IDs of you both, the date the code was typed, then, for each game
+				days of opening the game for the first time: their phone sends that date with the code, to check it, and our server does not keep it (it stays in your friend's progress, see §3). Our server then keeps the IDs of you both, the date the code was typed, then, for each game
 				your friend finishes, with or without internet, the time it ended and a number drawn at random: neither the
 				kind of game nor the score. At 5 games on 2 different days, these times and numbers are deleted; only the
 				number of games and days, and the date your friend got there, remain. This serves only to pay your reward,
