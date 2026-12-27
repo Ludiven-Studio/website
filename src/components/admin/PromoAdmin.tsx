@@ -5,9 +5,10 @@ import type { Session } from '@supabase/supabase-js';
 import { accountLabel, currentSession, onSessionChange, signOut, takeRedirectError } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
 import {
-	AdminError, LOCAL_RUN, fileBase64, load, publish, revert, upload, versionAt, versions,
+	AdminError, LOCAL_RUN, adminMessage, fileBase64, load, publish, revert, upload, versionAt, versions,
 	type Catalog, type CatalogEntry, type Loaded, type Published, type Upload, type Version,
 } from '../../lib/promoAdmin';
+import { forgetFigures } from '../../lib/statsAdmin';
 import PromoWeights, { SHOWING_OTHERS } from './PromoWeights';
 import PromoMix from './PromoMix';
 import { Help, Loading, Pill, Spin, appStyle } from './AdminParts';
@@ -99,11 +100,7 @@ export default function PromoAdmin() {
 			return await job();
 		} catch (e) {
 			const err = e instanceof AdminError ? e : new AdminError(0, String(e));
-			// The id is what PROMO_ADMIN_USER_ID must hold for this account.
-			const text = err.status === 403 ? `Ce compte n'a pas accès à l'admin des pubs${session ? ` (${accountLabel(session)}, identifiant ${session.user.id})` : ''}.`
-				: err.status === 409 ? 'Le catalogue a changé entre-temps : recharge-le, puis refais tes changements.'
-					: err.status === 0 ? 'Le serveur ne répond pas.' : `Refusé : ${err.message}`;
-			setMessage({ kind: 'error', text, problems: err.problems });
+			setMessage({ kind: 'error', text: adminMessage(err, session ? `${accountLabel(session)}, identifiant ${session.user.id}` : ''), problems: err.problems });
 			return undefined;
 		} finally {
 			setBusy('');
@@ -236,7 +233,7 @@ export default function PromoAdmin() {
 					<button type="button" className="pa-btn" disabled={!!busy} onClick={() => void reload()}>Recharger</button>
 					<button type="button" className="pa-btn" disabled={!dirty || !!busy} onClick={() => { setDraft(clone(loaded!.catalog)); setUploads(new Map()); setMessage(null); }}>Annuler mes changements</button>
 					<button type="button" className="pa-btn pa-primary" disabled={!dirty || problems.length > 0 || !!busy || !!peek} onClick={() => void doPublish()}>Publier</button>
-					{!LOCAL_RUN && <button type="button" className="pa-btn" onClick={() => void signOut()}>Se déconnecter</button>}
+					{!LOCAL_RUN && <button type="button" className="pa-btn" onClick={() => { forgetFigures(); void signOut(); }}>Se déconnecter</button>}
 				</span>
 			</div>
 

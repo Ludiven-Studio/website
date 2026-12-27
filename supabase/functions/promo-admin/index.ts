@@ -10,6 +10,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/promoRules.d.mts"
 import { CATALOG_PATH, PROMO_DIR, UPLOAD_PATH, checkCatalog, checkClip, checkImage } from '../_shared/promoRules.mjs';
 import type { Catalog } from '../_shared/promoRules.d.mts';
+// @deno-types="../_shared/adminAuth.d.mts"
+import { adminJwtLook, authStatus } from '../_shared/adminAuth.mjs';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -175,11 +177,19 @@ async function publish(next: Catalog, baseBlob: string | null, uploads: Upload[]
 	}
 }
 
+/** Raphaël's account only. A session past its time or refused throws a 401, a sign-in service that does not answer a 502:
+ *  told « not allowed », the page said this account has no access. */
 async function isAdmin(req: Request): Promise<boolean> {
 	const admin = Deno.env.get('PROMO_ADMIN_USER_ID');
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
 	if (!admin || !jwt) return false;
-	const { data } = await createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!).auth.getUser(jwt);
+	const look = adminJwtLook(jwt, admin, Date.now());
+	if (look === 'other') return false;
+	const no = (status: number) => new Refused(status, status === 401 ? 'session expired' : 'auth not reachable');
+	if (look === 'expired') throw no(401);
+	const { data, error } = await createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!).auth.getUser(jwt)
+		.catch(() => { throw no(502); });
+	if (error) throw no(authStatus(error));
 	return data?.user?.id === admin;
 }
 
@@ -191,8 +201,8 @@ Deno.serve(async (req) => {
 	if (!Deno.env.get('PROMO_GITHUB_TOKEN') || !Deno.env.get('PROMO_ADMIN_USER_ID')) return json({ error: 'not configured' }, 503);
 	try {
 		if (!(await isAdmin(req))) return json({ error: 'not allowed' }, 403);
-	} catch {
-		return json({ error: 'not allowed' }, 403);
+	} catch (e) {
+		return json({ error: e instanceof Refused ? e.message : 'auth not reachable' }, e instanceof Refused ? e.status : 502);
 	}
 
 	let body: Record<string, unknown>;
@@ -245,7 +255,8 @@ Deno.serve(async (req) => {
 				return json({ error: 'unknown action' }, 400);
 		}
 	} catch (e) {
-		if (e instanceof Refused) return json({ error: e.message, ...e.extra }, e.status >= 500 || e.status === 422 || e.status === 404 ? 502 : e.status);
+		// GitHub's own refusals (its key past its date, too many calls) are neither this account's nor a changed catalogue's.
+		if (e instanceof Refused) return json({ error: e.message, ...e.extra }, 'github' in e.extra || e.status >= 500 ? 502 : e.status);
 		return json({ error: 'failed', detail: String(e).slice(0, 200) }, 500);
 	}
 });

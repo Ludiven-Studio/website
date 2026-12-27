@@ -29,6 +29,16 @@ export class AdminError extends Error {
 	}
 }
 
+/** The error in French for the page; `who`: the account signed in, whose id PROMO_ADMIN_USER_ID must hold. */
+export function adminMessage(err: AdminError, who = ''): string {
+	if (err.status === 401) return 'Ta session a expiré : déconnecte-toi puis reconnecte-toi.';
+	if (err.status === 403) return `Ce compte n'a pas accès à l'admin des pubs${who ? ` (${who})` : ''}.`;
+	if (err.status === 409) return 'Le catalogue a changé entre-temps : recharge-le, puis refais tes changements.';
+	if (err.status === 0) return 'Le serveur ne répond pas.';
+	if (err.status === 502) return /auth/i.test(err.message) ? "La connexion n'a pas pu être vérifiée : réessaie dans un moment." : `GitHub n'a pas répondu ou a refusé (${err.message}) : recharge pour voir ce qui est en ligne.`;
+	return `Refusé : ${err.message}`;
+}
+
 async function call<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
 	const token = LOCAL_RUN ? 'local-dev' : await accessToken();
 	if (!token) throw new AdminError(401, 'not signed in');
