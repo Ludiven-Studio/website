@@ -2,7 +2,7 @@
 // Inactive until SUPABASE_URL + SUPABASE_ANON_KEY are set in src/data/site.ts.
 
 import { dateSeed } from '../games/prng';
-import { challengeDay, challengeDayOrdinal, challengeWeekday } from './day';
+import { boardOpen, challengeDay, challengeDayOrdinal, challengeWeekday } from './day';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../data/site';
 import { cleanPlayerName } from './names';
 import { trackGame } from './analytics';
@@ -101,7 +101,7 @@ const keyFor = (game: string, day: string): string => `ludiven-dailyrun-${game}-
 /* The day of the board on screen, set when a game opens its daily (loadDailyRun). A run opened at 23:59
    and finished at 00:01 belongs to that day: saving it under the new day would spend tomorrow's attempt
    with yesterday's board. Every save, checkpoint and read follows it until the next open, which moves to
-   today unless the pinned run is still in progress (then it resumes). */
+   today unless the pinned run is still in progress and its board still takes it (then it resumes). */
 const openedDay = new Map<string, string>();
 
 /** Forget the opened days: for tests, whose stores start empty. */
@@ -123,7 +123,7 @@ function dayToOpen(game: string): string {
 	if (!pinned || pinned === today) return today;
 	try {
 		const run = decodeRun(localStorage.getItem(keyFor(game, pinned)));
-		if (run && !run.done) return pinned;
+		if (run && !run.done && boardOpen(pinned)) return pinned;
 	} catch {
 		/* storage unavailable */
 	}

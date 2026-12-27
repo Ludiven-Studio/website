@@ -265,6 +265,15 @@ describe('a daily run across midnight', () => {
 		expect(loadDailyRun('sudoku')?.seed).toBe(7);
 	});
 
+	it('a run left unfinished never keeps the next days from their own daily, once its board is closed', () => {
+		at('2026-03-10T12:00:00Z');
+		loadDailyRun('sudoku');
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: false, seed: 7 });
+		at('2026-03-11T08:00:00Z'); // the same tab, the next morning
+		expect(loadDailyRun('sudoku')).toBeNull();
+		expect(boardDay('sudoku')).toBe('2026-03-11');
+	});
+
 	it('a board opened and started after midnight is played on the day it shows', () => {
 		at('2026-03-10T22:58:00Z');
 		expect(loadDailyRun('sudoku')).toBeNull(); // the 10th's fresh board, Start not pressed yet
