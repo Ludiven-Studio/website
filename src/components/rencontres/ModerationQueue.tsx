@@ -85,6 +85,7 @@ export default function ModerationQueue() {
 		writeCred(null);
 		setCred(null);
 		setData(null);
+		setDraft(''); // the next person at this computer must not find the key in the field
 	};
 
 	if (!cred) {

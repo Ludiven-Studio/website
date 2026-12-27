@@ -160,6 +160,7 @@ const makeBackend = () => {
 				e.seats_taken += b.seats;
 				return ok({ ok: true });
 			}
+			case 'mod_list': return b.adminKey === 'la-cle' ? ok({ tournaments: [], events: [], claims: [] }) : bad('forbidden', 403);
 			case 'leave': {
 				const e = find();
 				if (!e) return bad('unknown event', 404);
@@ -510,6 +511,16 @@ try {
 	await page.goto(`${BASE}/petanque-meet/?e=${E_OTHER}`, { waitUntil: 'networkidle' });
 	await page.waitForSelector('.re-panel', { timeout: 10000 });
 	check((await page.locator('.re-panel h2').innerText()).includes('Doublette'), 'sinon il ouvre bien la sienne');
+
+	// ---- 15. The moderation key leaves with the moderator ----
+	await page.goto(`${BASE}/petanque-meet/moderation/`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: "J'ai la clé d'administration" }).click();
+	await page.locator('#mod-key').fill('la-cle');
+	await page.getByRole('button', { name: 'Ouvrir' }).click();
+	await page.getByRole('button', { name: 'Se déconnecter' }).click();
+	const again = page.getByRole('button', { name: "J'ai la clé d'administration" });
+	if (await again.count()) await again.click();
+	check(await page.locator('#mod-key').inputValue() === '', 'la cle ne reste pas dans le champ apres la deconnexion');
 
 } catch (e) {
 	// With the stack: a thrown step has no check line, so without it the failure
