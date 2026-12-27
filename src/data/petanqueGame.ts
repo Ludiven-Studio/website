@@ -188,7 +188,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'En ligne',
-				body: '« Avec un ami » : une partie privée grâce à un code. « Trouver un adversaire » : un joueur en ligne, et tes tête-à-tête te font monter ou descendre au classement, de Place du village à National.',
+				body: '« Avec un ami » : une partie privée grâce à un code. « Jouer en groupe » : tes amis et toi cherchez ensemble et jouez dans la même équipe. « Trouver un adversaire » : un joueur en ligne, et tes tête-à-tête te font monter ou descendre au classement, de Place du village à National.',
 			},
 			{
 				title: 'Les ligues',
@@ -356,7 +356,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Online',
-				body: '"With a friend": a private game through a code. "Find an opponent": a player online, and your singles matches move you up or down the ranking, from Village square to National.',
+				body: '"With a friend": a private game through a code. "Play as a group": you and your friends search together and play on the same team. "Find an opponent": a player online, and your singles matches move you up or down the ranking, from Village square to National.',
 			},
 			{
 				title: 'Leagues',
@@ -524,7 +524,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'En línea',
-				body: '«Con un amigo»: una partida privada gracias a un código. «Buscar un rival»: un jugador en línea, y tus partidas uno contra uno te hacen subir o bajar en la clasificación, de Plaza del pueblo a Nacional.',
+				body: '«Con un amigo»: una partida privada gracias a un código. «Jugar en grupo»: tus amigos y tú buscáis juntos y jugáis en el mismo equipo. «Buscar un rival»: un jugador en línea, y tus partidas uno contra uno te hacen subir o bajar en la clasificación, de Plaza del pueblo a Nacional.',
 			},
 			{
 				title: 'Ligas',
@@ -692,7 +692,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Online',
-				body: '„Mit einem Freund“: eine private Partie über einen Code. „Gegner finden“: ein Spieler online, und deine Partien eins gegen eins bringen dich in der Rangliste nach oben oder unten, vom Dorfplatz bis National.',
+				body: '„Mit einem Freund“: eine private Partie über einen Code. „In der Gruppe spielen“: Du und deine Freunde sucht zusammen und spielt im selben Team. „Gegner finden“: ein Spieler online, und deine Partien eins gegen eins bringen dich in der Rangliste nach oben oder unten, vom Dorfplatz bis National.',
 			},
 			{
 				title: 'Ligen',
@@ -860,7 +860,7 @@ const copy: Record<LandingLang, AppCopy> = {
 			},
 			{
 				title: 'Online',
-				body: '«Con un amico»: una partita privata grazie a un codice. «Trova un avversario»: un giocatore online, e le tue partite uno contro uno ti fanno salire o scendere in classifica, da Piazza del paese a Nazionale.',
+				body: '«Con un amico»: una partita privata grazie a un codice. «Gioca in gruppo»: tu e i tuoi amici cercate insieme e giocate nella stessa squadra. «Trova un avversario»: un giocatore online, e le tue partite uno contro uno ti fanno salire o scendere in classifica, da Piazza del paese a Nazionale.',
 			},
 			{
 				title: 'Leghe',
