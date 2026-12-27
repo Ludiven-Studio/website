@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Pétanque Game's servers asking Postgres directly (functions/_shared/gameDb.ts), against the REST way: the client call by
 # call (game_db_parity.ts), the three servers through the same games (game_servers_twin.ts), then the servers on a wire cut
-# at random (game_db_cuts.ts; SEED, MATCHES, RATE to do more). On a scratch Postgres
+# at random (game_db_cuts.ts; SEED, MATCHES, RATE to do more), then two calls on one row (game_servers_races.ts). On a scratch Postgres
 # only, never production; it makes the databases, starts a PostgREST on the REST one, and stops it at the end.
 # BASE=<commit>: the REST side then runs the servers as they were at that commit.
-#   PSQL="psql -h localhost -p 55461 -U t" PG=localhost:55461 PGUSER=t POSTGREST=<postgrest binary> bash supabase/tests/game_db.sh [parity|twin|cuts]
+#   PSQL="psql -h localhost -p 55461 -U t" PG=localhost:55461 PGUSER=t POSTGREST=<postgrest binary> bash supabase/tests/game_db.sh [parity|twin|cuts|races]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ONLY=${1:-all}
@@ -34,4 +34,8 @@ if [ "$ONLY" = all ] || [ "$ONLY" = twin ]; then stage twin; "${RUN[@]}" supabas
 if [ "$ONLY" = all ] || [ "$ONLY" = cuts ]; then
 	bash supabase/tests/game_db_setup.sh cuts_direct >/dev/null 2>&1
 	"${RUN[@]}" supabase/tests/game_db_cuts.ts "$PG" "${SEED:-1}" "${MATCHES:-60}" "${RATE:-0.004}"
+fi
+if [ "$ONLY" = all ] || [ "$ONLY" = races ]; then
+	bash supabase/tests/game_db_setup.sh races_direct >/dev/null 2>&1
+	BASE_FUNCTIONS='' "${RUN[@]}" supabase/tests/game_servers_races.ts "$PG"
 fi

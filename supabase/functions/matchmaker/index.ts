@@ -8,8 +8,8 @@
 //   look  { proto, account, blocked }   -> { result: 'look', list, searching }: « Qui cherche » before any search
 //   seek  { proto, format, points, rated, account, tier, nick, blocked, pick? }   a new search, met at once if a game
 //                                       fits; `pick`: a line tapped before searching, joined at its terms
-//   poll  { ticket, session?, widen?, pick? }   every 2 s while searching: its public game just opened, the
-//                                       preferences dropped (sent with each poll once chosen, at 30 s), a player of
+//   poll  { ticket, session?, widen?, pick? }   every 2 s while searching: its public game for as long as it holds
+//                                       it (left out, its game is offered no more), the preferences dropped (sent with each poll once chosen, at 30 s), a player of
 //                                       the list asked for by its ticket
 //   taken { ticket, host }              the game of that host was full or gone (« Partie déjà prise »): next one, first
 //                                       in line, never that game again
@@ -22,7 +22,7 @@
 // Each waiting game goes to the search waiting longest for it, whoever calls first (mm_match).
 //
 // Deploy:  supabase functions deploy matchmaker --no-verify-jwt, on the stats server as async-game (Raphaël's sentence)
-// Table:   migrations/20261214200000_mm_tickets.sql, applied first: on the stats server, to the queue's own small database
+// Table:   migrations/20261214200000_mm_tickets.sql, then 20261227010000_mm_full_games.sql, applied first: on the stats server, to the queue's own small database
 //          (GAME_DB_HOST, GAME_DB_LOCAL: _shared/openDb.ts), a search's calls then never leaving the server
 // Secrets: UNITY_PROJECT_ID, UNITY_ENVIRONMENT_ID (as async-game)
 

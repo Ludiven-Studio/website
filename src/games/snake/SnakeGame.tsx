@@ -26,6 +26,7 @@ import { useLevels } from '../../lib/useLevels';
 import { withExpert } from '../../lib/difficulty';
 import { usePointerDrag } from '../usePointerDrag';
 import { snakeLevels } from './levels';
+import { roundRect } from '../../lib/roundRect';
 
 /* =====================================================
    SNAKE — real-time React island (canvas + rAF loop).
@@ -173,11 +174,11 @@ export default function SnakeGame({ gameId }: { gameId: string }) {
 			const m = cell * 0.1;
 			ctx.fillStyle = colors.rockDark;
 			ctx.beginPath();
-			ctx.roundRect(x + m, y + m, cell - 2 * m, cell - 2 * m, cell * 0.22);
+			roundRect(ctx, x + m, y + m, cell - 2 * m, cell - 2 * m, cell * 0.22);
 			ctx.fill();
 			ctx.fillStyle = colors.rock;
 			ctx.beginPath();
-			ctx.roundRect(x + m, y + m, cell - 2 * m, cell - 2.4 * m, cell * 0.22);
+			roundRect(ctx, x + m, y + m, cell - 2 * m, cell - 2.4 * m, cell * 0.22);
 			ctx.fill();
 			ctx.fillStyle = colors.rockDark;
 			ctx.globalAlpha = 0.6;

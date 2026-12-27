@@ -170,18 +170,44 @@ async function seek(player: string, b: Record<string, unknown>) {
 	// version's players (Codex's reviews, 11/12: an update kept the player waiting there).
 	must(await db.from('async_games').delete().eq('status', 'open').eq('public', true).eq('host', player)
 		.eq('mode', b.mode).eq('points', b.points).neq('proto', b.proto), 'stale search');
-	if (await active(player) >= MAX_ACTIVE) throw new Refused('too many games', 409);
+	// One public game waiting per player and mode: a second search finds the first, at the cap too.
+	const mine = (must(await db.from('async_games').select('*').eq('status', 'open').eq('public', true).eq('host', player)
+		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).limit(1), 'mine') as Record<string, unknown>[])[0];
+	if (await active(player) >= MAX_ACTIVE) {
+		if (mine) return mine;
+		throw new Refused('too many games', 409);
+	}
 	const waiting = must(await db.from('async_games').select('*').eq('status', 'open').eq('public', true)
 		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).neq('host', player)
 		.order('created_at', { ascending: true }).limit(5), 'seek') as Record<string, unknown>[];
 	for (const g of waiting) {
 		const taken = await take(g, player, kit, says2027(b), aimSaid(b));
-		if (taken) return taken;
+		if (!taken) continue;
+		// Met: its own waiting game goes, else a third player would open a second match nobody asked for.
+		if (mine) {
+			const gone = await db.from('async_games').delete().eq('id', mine.id as string).eq('status', 'open');
+			// The game is on: a clean-up that failed must not tell the player otherwise.
+			if (gone.error) console.error('search met: ' + gone.error.message);
+		}
+		return taken;
 	}
-	// One public game waiting per player and mode: a second search finds the first.
-	const mine = must(await db.from('async_games').select('*').eq('status', 'open').eq('public', true).eq('host', player)
-		.eq('mode', b.mode).eq('points', b.points).eq('proto', b.proto).limit(1), 'mine') as Record<string, unknown>[];
-	return mine[0] ?? await open(player, b, true);
+	return mine ?? await open(player, b, true);
+}
+
+/** `side` gives game `g` up, at the score it has by then: a move of the other side counted meanwhile keeps its points, and
+ *  a game that ended meanwhile keeps its end. */
+async function giveUp(g: Record<string, unknown>, side: 0 | 1): Promise<Record<string, unknown>> {
+	for (let attempt = 0; attempt < 5 && g.status === 'playing'; attempt++) {
+		const r = must(await db.from('async_games').update({ status: 'over', winner: 1 - side, reason: 'resign', deadline: null,
+			...resignScore(g, side), updated_at: new Date().toISOString() })
+			.eq('id', g.id as string).eq('status', 'playing').eq('moves', g.moves as number).select('*').maybeSingle(), 'resign') as Record<string, unknown> | null;
+		if (r) return r;
+		const now = must(await db.from('async_games').select('*').eq('id', g.id as string).maybeSingle(), 'resign') as Record<string, unknown> | null;
+		if (!now) throw new Refused('no such game', 404);
+		g = now;
+	}
+	if (g.status === 'playing') throw new Error('resign: the game keeps moving');
+	return g;
 }
 
 async function move(player: string, b: Record<string, unknown>) {
@@ -276,26 +302,26 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 		case 'resign': {
 			const { g, side } = await game(String(b.id ?? ''), player);
 			if (g.status !== 'playing') throw new Refused('not under way', 409);
-			const r = must(await db.from('async_games').update({ status: 'over', winner: 1 - side, reason: 'resign', deadline: null,
-				...resignScore(g, side), updated_at: new Date().toISOString() })
-				.eq('id', g.id as string).eq('status', 'playing').select('*').maybeSingle(), 'resign') as Record<string, unknown> | null;
-			return json({ game: view(r ?? g, side) });
+			return json({ game: view(await giveUp(g, side), side) });
 		}
 		case 'cancel': {
 			const { g, side } = await game(String(b.id ?? ''), player);
 			if (side !== 0 || g.status !== 'open') throw new Refused('not an open game of yours', 409);
-			must(await db.from('async_games').delete().eq('id', g.id as string).eq('status', 'open'), 'cancel');
+			const gone = must(await db.from('async_games').delete().eq('id', g.id as string).eq('status', 'open').select('id').maybeSingle(), 'cancel');
+			// A friend came in meanwhile.
+			if (!gone) throw new Refused('not an open game of yours', 409);
 			return json({ ok: true });
 		}
 		case 'forget': {
-			// The games under way are lost, the open ones go, the player's name leaves every game.
+			// The open games go first, so that nobody joins one any more; the ones under way are lost, then the player's name
+			// leaves every game.
+			must(await db.from('async_games').delete().eq('host', player).eq('status', 'open'), 'forget');
 			for (const side of [0, 1] as const) {
 				const col = side === 0 ? 'host' : 'guest';
-				must(await db.from('async_games').update({ status: 'over', winner: 1 - side, reason: 'resign', deadline: null })
-					.eq(col, player).eq('status', 'playing'), 'forget');
+				const playing = must(await db.from('async_games').select('*').eq(col, player).eq('status', 'playing'), 'forget') as Record<string, unknown>[];
+				for (const g of playing) await giveUp(g, side);
 				must(await db.from('async_games').update({ [col]: 'gone', [col + '_kit']: { Nick: '', Rating: 0 } }).eq(col, player), 'forget');
 			}
-			must(await db.from('async_games').delete().eq('host', 'gone').eq('status', 'open'), 'forget');
 			return json({ ok: true });
 		}
 		default:

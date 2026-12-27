@@ -32,6 +32,9 @@ export class Journal {
 	/** readOnly: to read the journal beside the server (journal.ts), never writing it. */
 	constructor(path: string, readOnly = false) {
 		this.#db = new DatabaseSync(path, { readOnly });
+		// Another process on the file for a moment (journal.ts reading it, a copy): waited for, else a score said then is lost,
+		// and the match may be ruled on the one before (seen once on 26/12: « database is locked »).
+		this.#db.exec('pragma busy_timeout = 2000');
 		if (readOnly) return;
 		this.#db.exec(`
 			pragma secure_delete = on;

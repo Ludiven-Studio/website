@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { playerId } from '../../lib/scores';
 import { trackEvent } from '../../lib/analytics';
 import {
-	listMeetups, getMeetup, createMeetup, updateMeetup, cancelMeetup, deleteMeetup, joinMeetup, leaveMeetup,
+	listMeetups, getMeetup, createMeetup, createKeyFor, forgetCreateKey, updateMeetup, cancelMeetup, deleteMeetup, joinMeetup, leaveMeetup,
 	myMeetups, meetupsEnabled, rememberSecret, secretFor, forgetSecret, hasSecret, savedName, saveName,
 	reportMeetup, reportSignup, readMuted, saveMuted, deleteAccount, LoginRequired, getTournament,
 	type MeetupTournament,
@@ -122,16 +122,24 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 	const [resumeCreate, setResumeCreate] = useState(false);
 	const [note, setNote] = useState<string | null>(null);
 	const uidRef = useRef<string | null | undefined>(undefined);
+	/** What the player asked to see last: an answer to anything before it opens nothing. */
+	const askedRef = useRef(0);
 	const mapRef = useRef<MapHandle>(null);
 	const okRef = useRef<HTMLDivElement>(null);
 
 	const load = useCallback(async (): Promise<MeetupEvent[]> => {
 		const r = await listMeetups();
-		setEvents(r.events);
-		setSpots(r.spots);
+		setEvents(r.events ?? []);
+		setSpots(r.spots ?? []);
 		setTournaments(r.tournaments ?? []);
-		return r.events;
+		return r.events ?? [];
 	}, []);
+
+	/** The list again after a write that went through: kept as it is when it cannot be read, never told as the write's failure
+	 *  (the player posted or joined twice). */
+	const reload = useCallback(async () => {
+		try { await load(); } catch { /* keep the last list */ }
+	}, [load]);
 
 	/** Never fatal: « Mes parties » is a convenience, and the map has to open even
 	 *  when a stored secret points at a game that no longer exists. */
@@ -145,8 +153,10 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 
 	/** The ?t= link a club shares. Cancelled and past ones still open. */
 	const openTournament = useCallback(async (id: string) => {
+		const asked = ++askedRef.current;
 		try {
 			const r = await getTournament(id);
+			if (asked !== askedRef.current) return;
 			setTournament(r.tournament);
 			setDetail(null);
 			setSpotId(null);
@@ -156,19 +166,23 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 			window.history.replaceState(null, '', url);
 			mapRef.current?.flyTo(r.tournament.lat, r.tournament.lng);
 		} catch (e) {
+			if (asked !== askedRef.current) return;
 			setError(message(e, failed));
 		}
 	}, [failed]);
 
 	const closeTournament = useCallback(() => {
+		askedRef.current++;
 		setTournament(null);
 		setUrl(null);
 	}, []);
 
-	const openEvent = useCallback(async (id: string, fromUrl?: string | null) => {
+	const openEvent = useCallback(async (id: string, fromUrl?: string | null): Promise<boolean> => {
 		const secret = secretFor(id, fromUrl);
+		const asked = ++askedRef.current;
 		try {
 			const d = await getMeetup(id, pid, secret);
+			if (asked !== askedRef.current) return false;
 			setTournament(null);
 			setDetail(d);
 			setCreating(false);
@@ -177,9 +191,12 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 			// The account proves ownership now; only a ?k= already there stays.
 			setUrl(id, d.isOrganizer && fromUrl ? fromUrl : null);
 			mapRef.current?.flyTo(d.event.lat, d.event.lng);
+			return true;
 		} catch (e) {
+			if (asked !== askedRef.current) return false;
 			setError(message(e, failed));
 			setUrl(null);
+			return false;
 		}
 	}, [pid, failed]);
 
@@ -206,6 +223,7 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 		const url = new URLSearchParams(window.location.search);
 		const wanted = url.get('e');
 		const wantedTournament = url.get('t');
+		const at = askedRef.current;
 		void (async () => {
 			// Waits for the ?code= exchange, so every call below already carries the account.
 			const s = await currentSession();
@@ -219,8 +237,11 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 				setLoading(false);
 			}
 			await loadMine();
-			if (wanted) await openEvent(wanted, url.get('k'));
-			else if (wantedTournament) await openTournament(wantedTournament);
+			// The link opens its game unless the player opened something first.
+			if (at === askedRef.current) {
+				if (wanted) await openEvent(wanted, url.get('k'));
+				else if (wantedTournament) await openTournament(wantedTournament);
+			}
 			if (s && takeResume() === 'create') setResumeCreate(true);
 		})();
 	}, [load, loadMine, openEvent, openTournament, failed]);
@@ -236,12 +257,13 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 	}, [loading]);
 
 	/** After any write: the list and the open card must agree, or the seat counter
-	 *  on the map contradicts the one in the panel. */
-	const refresh = useCallback(async (eventId: string) => {
-		await load();
+	 *  on the map contradicts the one in the panel. `at`: askedRef before the write. False when the player closed the
+	 *  card or opened another meanwhile: left there, with nothing to say on it. */
+	const refresh = useCallback(async (eventId: string, at: number): Promise<boolean> => {
+		await reload();
 		await loadMine();
-		await openEvent(eventId);
-	}, [load, loadMine, openEvent]);
+		return at === askedRef.current && await openEvent(eventId);
+	}, [reload, loadMine, openEvent]);
 
 	useEffect(() => {
 		if (!detail) return undefined;
@@ -252,6 +274,7 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 	}, [detail]);
 
 	const closeEvent = useCallback(() => {
+		askedRef.current++;
 		setDetail(null);
 		setCreated(null);
 		setFlash(null);
@@ -304,23 +327,23 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 		if (!session) { setLoginOpen('act'); return; }
 		const problem = validateSignup(who, seats, role);
 		if (problem) { setError(problem); return; }
+		const at = askedRef.current;
 		void run(async () => {
 			await joinMeetup(detail.event.id, pid, who, seats, role);
 			saveName(who);
 			setName(who);
 			trackEvent('meetup_join', { format: detail.event.format });
-			await refresh(detail.event.id);
-			setFlash(tr('Inscription enregistrée.', 'You are signed up.'));
+			if (await refresh(detail.event.id, at)) setFlash(tr('Inscription enregistrée.', 'You are signed up.'));
 		});
 	}, [detail, pid, refresh, run, session, tr]);
 
 	const onLeave = useCallback(() => {
 		if (!detail) return;
+		const at = askedRef.current;
 		void run(async () => {
 			await leaveMeetup(detail.event.id, pid);
 			trackEvent('meetup_leave');
-			await refresh(detail.event.id);
-			setFlash(tr('Tu es désinscrit.', 'You have left the game.'));
+			if (await refresh(detail.event.id, at)) setFlash(tr('Tu es désinscrit.', 'You have left the game.'));
 		});
 	}, [detail, pid, refresh, run, tr]);
 
@@ -328,6 +351,7 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 		if (!detail) return;
 		const secret = secretOf(detail.event.id);
 		if (!secret && !session) { setError(noOwner); return; }
+		const at = askedRef.current;
 		void run(async () => {
 			// Only what update_event accepts. The organizer name and seats are not in the
 			// patch, so sending them would be a silent no-op the form would take for a save.
@@ -336,9 +360,8 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 				playersNeeded: v.playersNeeded, roleNeeded: v.roleNeeded,
 			});
 			trackEvent('meetup_edit', { format: v.format });
-			setEditing(false);
-			await refresh(detail.event.id);
-			setFlash(tr('Modifications enregistrées.', 'Changes saved.'));
+			if (at === askedRef.current) setEditing(false);
+			if (await refresh(detail.event.id, at)) setFlash(tr('Modifications enregistrées.', 'Changes saved.'));
 		});
 	}, [detail, refresh, run, session, noOwner, tr]);
 
@@ -350,10 +373,11 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 			'Annuler cette partie ? Les inscrits ne seront pas prévenus.',
 			'Cancel this game? The players who signed up will not be told.',
 		))) return;
+		const at = askedRef.current;
 		void run(async () => {
 			await cancelMeetup(detail.event.id, secret);
 			trackEvent('meetup_cancel');
-			await refresh(detail.event.id);
+			await refresh(detail.event.id, at);
 		});
 	}, [detail, refresh, run, session, noOwner, tr]);
 
@@ -385,11 +409,11 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 				trackEvent('meetup_delete');
 			}
 			if (detail?.event.id === e.id && joined === 0) closeEvent();
-			await load();
+			await reload();
 			await loadMine();
 			setFlash(joined > 0 ? tr('Partie annulée.', 'Game cancelled.') : tr('Partie supprimée.', 'Game deleted.'));
 		});
-	}, [closeEvent, detail, load, loadMine, run, session, noOwner, tr]);
+	}, [closeEvent, detail, reload, loadMine, run, session, noOwner, tr]);
 
 	/** Only forgets the secret. The game stays up — this is the exit for a finished
 	 *  one whose signups keep it from being deleted. */
@@ -433,13 +457,14 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 	}, []);
 
 	const onEditMine = useCallback((id: string) => {
-		void (async () => { await openEvent(id); setEditing(true); })();
+		void (async () => { if (await openEvent(id)) setEditing(true); })();
 	}, [openEvent]);
 
 	/** `at` = a known terrain the player clicked, so posting there is one tap and the
 	 *  pin lands exactly on the spot instead of near it. */
 	const startCreate = useCallback((at?: { lat: number; lng: number }) => {
 		if (!session) { setLoginOpen('create'); return; }
+		askedRef.current++;
 		setCreating(true);
 		setEditing(false);
 		setDetail(null);
@@ -488,16 +513,18 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 			trackEvent('meetup_account_delete');
 			setCreating(false);
 			closeEvent();
-			await load();
+			await reload();
 			await loadMine();
 			setNote(tr('Ton compte est supprimé.', 'Your account is deleted.'));
 		});
-	}, [closeEvent, load, loadMine, run, tr]);
+	}, [closeEvent, reload, loadMine, run, tr]);
 
 	const onCreateSubmit = useCallback((v: Draft) => {
 		if (!pin) { setError(tr('Pose une épingle sur la carte.', 'Drop a pin on the map.')); return; }
 		void run(async () => {
-			const r = await createMeetup({ playerId: pid, lat: pin.lat, lng: pin.lng, ...v });
+			const input = { playerId: pid, lat: pin.lat, lng: pin.lng, ...v };
+			const r = await createMeetup(input, createKeyFor(input));
+			forgetCreateKey();
 			rememberSecret(r.id, r.secret);
 			saveName(v.organizerName);
 			setName(v.organizerName);
@@ -505,11 +532,11 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 			setCreating(false);
 			setPin(null);
 			setCreated(r);
-			await load();
+			await reload();
 			await loadMine();
 			await openEvent(r.id);
 		});
-	}, [load, loadMine, openEvent, pid, pin, run, tr]);
+	}, [reload, loadMine, openEvent, pid, pin, run, tr]);
 
 	// Button only, never on load (spec §8): a map that asks for your position the
 	// second it opens reads as a tracker, and the answer is usually "block".
@@ -1098,8 +1125,9 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 				/>
 			)}
 
-			{detail && (
-				// Over the map, like a tournament: on a phone a panel under the map is a screen away.
+			{detail && !editing && (
+				// Over the map, like a tournament: on a phone a panel under the map is a screen away. Not while its game is
+				// edited: the form is in the page, under it, and a click beside the card closed both (27/12).
 				<div className="re-modal re-modal--tournament" onClick={closeEvent}>
 					<div className="re-sheet re-sheet--event" onClick={(e) => e.stopPropagation()}>
 						<EventPanel

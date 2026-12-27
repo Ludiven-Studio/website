@@ -21,7 +21,7 @@ q -c "do \$\$ begin
 	if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
 	if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if;
 end \$\$;" 2>/dev/null
-q -f "$HERE/../migrations/20261214200000_mm_tickets.sql" >/dev/null 2>&1
+q -f "$HERE/../migrations/20261214200000_mm_tickets.sql" -f "$HERE/../migrations/20261227010000_mm_full_games.sql" >/dev/null 2>&1
 
 # Sixty players waiting in their open game, half at 7 points, half at 13, as if no search fitted them when they came
 # (they block each other, so that they wait for the searches).
@@ -37,13 +37,13 @@ cat > "$WORK/seek.sql" <<'EOF'
 \set h random(1, 60)
 \set act random(1, 4)
 select public.mm_seek('s' || :p, 'S', '19', 1::smallint, (case when :pts = 0 then 7 else 13 end)::smallint, false, true, 1::smallint, '{}');
-select public.mm_poll(player, id, null, :act = 1, case when :act = 2 then (select id from public.mm_tickets where player = 'h' || :h) end)
+select public.mm_poll(player, id, session, :act = 1, case when :act = 2 then (select id from public.mm_tickets where player = 'h' || :h) end)
 from public.mm_tickets where player = 's' || :p;
 EOF
 # A waiting player's sign of life.
 cat > "$WORK/poll.sql" <<'EOF'
 \set h random(1, 60)
-select public.mm_poll(player, id, null, false, null) from public.mm_tickets where player = 'h' || :h;
+select public.mm_poll(player, id, session, false, null) from public.mm_tickets where player = 'h' || :h;
 EOF
 # A search that ends: cancelled, or in its game.
 cat > "$WORK/leave.sql" <<'EOF'
@@ -91,10 +91,10 @@ failed=$(echo "$out" | sed -n 's/^number of failed transactions: \([0-9]*\).*/\1
 [ "$(q -c "select count(*) from public.mm_tickets where session is not null and (host is not null or given_at is not null)")" = 0 ] ||
 	fail 'a guest offers its own game'
 # After one round of signs of life, the longest waiting first, no search waits while a free game may go to it.
-q -c "select count(public.mm_poll(player, id, null, false, null)) from (select player, id from public.mm_tickets
+q -c "select count(public.mm_poll(player, id, session, false, null)) from (select player, id, session from public.mm_tickets
 	where player like 's%' and host is null order by entered_at, id) x" >/dev/null
 [ "$(q -c "select count(*) from public.mm_tickets s join public.mm_tickets h on h.session is not null and h.id <> s.id and public.mm_free(h)
 	where s.player like 's%' and public.mm_free(s) and public.mm_fits(s, h, false) and not (h.session = any (s.tried))
-		and (s.session is null or (h.entered_at, h.id) < (s.entered_at, s.id))")" = 0 ] || fail 'a search waits while a game fits it'
+		and (s.session is null or (h.entered_at, h.id) < (s.entered_at, s.id) or not public.mm_fits(h, s, false))")" = 0 ] || fail 'a search waits while a game fits it'
 met=$(q -c "select count(*) from public.mm_tickets where host is not null")
 echo "mm_race: ok ($(q -c "select meets from public.mm_days") meetings, $met held now, none twice)"

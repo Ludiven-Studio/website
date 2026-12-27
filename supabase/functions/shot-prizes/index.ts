@@ -233,6 +233,7 @@ async function snapshot(day: string): Promise<Response> {
 	const periods = closing(day, new Date());
 	if (!periods) {
 		await alert(DAY_BOARD, /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '1970-01-01', 'late_call', `snapshot of ${day} called at ${new Date().toISOString()}`);
+		if (caughtUp.length) await republish('a late snapshot');
 		return json({ error: 'not today: the rankings may have reset', caughtUp }, 409);
 	}
 	const read = async (p: Period, stopAt?: number, pauseMs?: number): Promise<boolean> => {
@@ -292,7 +293,8 @@ Deno.serve(async (req) => {
 		const player = await playerOf(req.headers.get('x-unity-token') ?? '');
 		if (!player) return json({ error: 'sign in first' }, 401);
 		if (action === 'forget') {
-			for (const table of ['shot_prizes', 'shot_prizes_draft']) {
+			// The draft first: a close in between copies it into the prizes, deleted next.
+			for (const table of ['shot_prizes_draft', 'shot_prizes']) {
 				const { error } = await db.from(table).delete().eq('player_id', player);
 				if (error) throw new Error('forget: ' + error.message);
 			}

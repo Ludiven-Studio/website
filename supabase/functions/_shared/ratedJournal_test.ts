@@ -173,3 +173,21 @@ Deno.test('a journal file kept on disk opens again with what it held, and reads 
 	b.close();
 	Deno.removeSync(dir, { recursive: true });
 });
+
+Deno.test('a score said while another process holds the file is kept', async () => {
+	const path = await Deno.makeTempFile({ suffix: '.sqlite' });
+	const j = new Journal(path);
+	const other = new Deno.Command(Deno.execPath(), {
+		args: ['eval', `import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(${JSON.stringify(path)});
+			db.exec('begin immediate'); console.log('held'); await new Promise((r) => setTimeout(r, 400)); db.exec('commit'); db.close();`],
+		stdout: 'piped',
+	}).spawn();
+	const out = other.stdout.getReader();
+	await out.read();
+	score(j, 's1', H, 6, 7, 3, 1000);
+	assertEquals(j.scores('s1').get(H), { end: 6, me: 7, them: 3, at: 1000 });
+	while (!(await out.read()).done);
+	await other.status;
+	j.close();
+	await Deno.remove(path);
+});

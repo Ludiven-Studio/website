@@ -18,6 +18,7 @@ import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
 import ModeToggle from '../../components/ModeToggle';
 import { withExpert } from '../../lib/difficulty';
+import { roundRect } from '../../lib/roundRect';
 
 /* =====================================================
    COCOTTE MINEUSE — real-time React island (canvas + rAF loop).
@@ -941,7 +942,7 @@ function drawStone(ctx: CanvasRenderingContext2D, x: number, y: number, cell: nu
 	const rad = cell * 0.34; // well rounded → reads as "rolls"
 	ctx.fillStyle = '#6b7480';
 	ctx.beginPath();
-	ctx.roundRect(x + m, y + m, s, s, rad);
+	roundRect(ctx, x + m, y + m, s, s, rad);
 	ctx.fill();
 	// top bevel highlight, bottom shadow → a chunky loose rock
 	ctx.fillStyle = '#8b94a1';
@@ -951,7 +952,7 @@ function drawStone(ctx: CanvasRenderingContext2D, x: number, y: number, cell: nu
 	ctx.strokeStyle = 'rgba(0,0,0,0.4)';
 	ctx.lineWidth = Math.max(1, cell * 0.03);
 	ctx.beginPath();
-	ctx.roundRect(x + m, y + m, s, s, rad);
+	roundRect(ctx, x + m, y + m, s, s, rad);
 	ctx.stroke();
 }
 

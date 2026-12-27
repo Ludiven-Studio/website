@@ -13,6 +13,7 @@ import { diffKeys } from '../../lib/difficulty';
 import { tempoLevels } from './levels';
 import { LANES, SPEEDS, SPEED_TIERS, ENDLESS_OPTS, buildEndlessChart, judgeTiming, comboMult, rankOf, type Chart, type ChordBar, type Grade } from './engine';
 import { startSamplerLoad, playSample, samplerReady, samplerLoading, onSamplerChange } from './sampler';
+import { roundRect } from '../../lib/roundRect';
 
 /* =====================================================
    TEMPO — piano-tiles rhythm game (prototype).
@@ -1249,11 +1250,11 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 			const bh = 8;
 			ctx.fillStyle = 'rgba(255,255,255,0.12)';
 			ctx.beginPath();
-			ctx.roundRect(bx, by, bw, bh, 4);
+			roundRect(ctx, bx, by, bw, bh, 4);
 			ctx.fill();
 			ctx.fillStyle = e > 0.5 ? '#3ddc84' : e > 0.25 ? '#ffd166' : '#ff6a6a';
 			ctx.beginPath();
-			ctx.roundRect(bx, by, Math.max(2, bw * e), bh, 4);
+			roundRect(ctx, bx, by, Math.max(2, bw * e), bh, 4);
 			ctx.fill();
 		}
 
@@ -1277,14 +1278,14 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 					ctx.shadowColor = `hsl(${hue}, 85%, 60%)`;
 					ctx.shadowBlur = 10;
 					ctx.beginPath();
-					ctx.roundRect(x, yTop, wdt, hh, 8);
+					roundRect(ctx, x, yTop, wdt, hh, 8);
 					ctx.fill();
 					ctx.shadowBlur = 0;
 					if (t.hold) {
 						ctx.strokeStyle = 'rgba(255,255,255,0.7)';
 						ctx.lineWidth = 2;
 						ctx.beginPath();
-						ctx.roundRect(x + 3, yTop + 3, wdt - 6, hh - 6, 6);
+						roundRect(ctx, x + 3, yTop + 3, wdt - 6, hh - 6, 6);
 						ctx.stroke();
 					}
 				} else if (s === 'holding') {
@@ -1295,7 +1296,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 						ctx.shadowColor = 'hsl(140,85%,60%)';
 						ctx.shadowBlur = 14;
 						ctx.beginPath();
-						ctx.roundRect(x, top, wdt, hy - top, 8);
+						roundRect(ctx, x, top, wdt, hy - top, 8);
 						ctx.fill();
 						ctx.shadowBlur = 0;
 					}

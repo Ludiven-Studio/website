@@ -9,6 +9,7 @@
 // Local:   supabase functions serve submit-score
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
+import { challengeDateOf } from '../_shared/challengeDate.ts';
 import { cleanPlayerName } from '../_shared/names.ts';
 
 const CORS = {
@@ -187,13 +188,7 @@ Deno.serve(async (req) => {
 	// The server decides the challenge date. Europe/Paris, mirroring src/lib/day.ts: the puzzle, the
 	// local keys and these rows must roll over at the same instant. A run dealt before midnight and
 	// sent just after may name the day of its board: yesterday is accepted until 01:00, else today.
-	const parisDay = (at: Date): string =>
-		new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
-	const now = new Date();
-	const today = parisDay(now);
-	const parisHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(now));
-	const yesterday = parisDay(new Date(now.getTime() - 86_400_000));
-	const challengeDate = payload.challenge_date === yesterday && parisHour < 1 ? yesterday : today;
+	const challengeDate = challengeDateOf(payload.challenge_date, new Date());
 
 	const { data: existing, error: exErr } = await supabase
 		.from('game_scores')

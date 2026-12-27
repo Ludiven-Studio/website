@@ -44,6 +44,10 @@ const makeBackend = () => {
 	let next = 900;
 	const state = {
 		refuseNextCreate: false,
+		loseNextCreate: false,  // done, its answer lost on the way
+		refuseNextList: false,
+		slow: {},               // event id or action -> ms its answer takes to come
+		keys: {},
 		spots: [
 			{ id: S1, lat: HOME.lat, lng: HOME.lng, label: 'Boulodrome du Parc', commune: 'Saint-Jean-de-Bournay', confirmed: true },
 			{ id: S2, lat: 45.4700, lng: 5.1700, label: 'Terrain des Écoles', commune: 'Artas', confirmed: false },
@@ -80,6 +84,10 @@ const makeBackend = () => {
 		).length;
 		switch (b.action) {
 			case 'list':
+				if (state.refuseNextList) {
+					state.refuseNextList = false;
+					return bad('server error', 500);
+				}
 				return ok({ events: state.events.filter((e) => e.status === 'open'), spots: state.spots });
 			case 'get_event': {
 				const e = find();
@@ -109,6 +117,7 @@ const makeBackend = () => {
 					state.refuseNextCreate = false;
 					return bad("Trop de parties créées aujourd'hui. Réessaie demain.", 429);
 				}
+				if (b.createKey && state.keys[b.createKey]) return ok(state.keys[b.createKey]);
 				if (activeMine() >= MAX_ACTIVE) {
 					return bad(`Tu as déjà ${MAX_ACTIVE} parties en ligne. Supprimes-en une dans « Mes parties ».`, 429);
 				}
@@ -123,6 +132,7 @@ const makeBackend = () => {
 					lat: b.lat, lng: b.lng, label: 'Boulodrome du Parc', commune: 'Saint-Jean-de-Bournay',
 					confirmed: true, seats_taken: b.organizerSeats,
 				});
+				if (b.createKey) state.keys[b.createKey] = { id, secret };
 				return ok({ id, secret });
 			}
 			case 'update_event': {
@@ -150,6 +160,7 @@ const makeBackend = () => {
 				e.seats_taken += b.seats;
 				return ok({ ok: true });
 			}
+			case 'mod_list': return b.adminKey === 'la-cle' ? ok({ tournaments: [], events: [], claims: [] }) : bad('forbidden', 403);
 			case 'leave': {
 				const e = find();
 				if (!e) return bad('unknown event', 404);
@@ -179,6 +190,12 @@ const ctx = await browser.newContext({ viewport: { width: 900, height: 700 }, se
 await ctx.route('**/functions/v1/meetups', async (route) => {
 	const body = JSON.parse(route.request().postData() || '{}');
 	const r = backend.handle(body);
+	if (body.action === 'get_event' && backend.state.slow[body.eventId]) await sleep(backend.state.slow[body.eventId]);
+	if (backend.state.slow[body.action]) await sleep(backend.state.slow[body.action]);
+	if (body.action === 'create_event' && backend.state.loseNextCreate) {
+		backend.state.loseNextCreate = false;
+		return route.abort();
+	}
 	await route.fulfill({ status: r.status, contentType: 'application/json', body: JSON.stringify(r.body) });
 });
 await ctx.route(/tile\.openstreetmap\.org/, (route) => route.abort());
@@ -222,7 +239,7 @@ const clickMap = async (fx, fy) => {
 try {
 	await page.goto(`${BASE}/petanque-meet/`, { waitUntil: 'networkidle' });
 	await page.waitForSelector('.re-map', { timeout: 15000 });
-	await page.locator('.re-segbtn', { hasText: 'Tout' }).click();
+	await page.getByLabel('Quand').getByRole('button', { name: 'Tout' }).click();
 	check(await page.locator('.re-item').count() === 2, 'les deux parties du faux serveur sont listees');
 
 	// ---- 1. A refused publish must say so, under the button that was pressed ----
@@ -318,13 +335,11 @@ try {
 	// Its tooltip named it and that was all it did; 115 of them shipped that way.
 	await page.locator('.re-map').scrollIntoViewIfNeeded();
 	await page.locator('.re-pin--spot').first().click();
-	await page.waitForSelector('.re-panel', { timeout: 10000 });
-	check((await page.locator('.re-panel h2').innerText()).includes('Boulodrome'), 'cliquer un terrain ouvre sa fiche');
-	await page.locator('.re-panel .re-btn', { hasText: 'Enregistrer ce lieu' }).click();
+	await page.waitForSelector('.re-tournament', { timeout: 10000 });
+	check((await page.locator('.re-tournament h2').innerText()).includes('Boulodrome'), 'cliquer un terrain ouvre sa fiche');
+	await page.locator('.re-tournament .re-btn', { hasText: 'Enregistrer ce lieu' }).click();
 	check(await page.locator('.re-place').count() === 2, 'un terrain peut devenir un lieu enregistre');
-	await page.locator('.re-pin--spot').first().click();
-	await page.waitForSelector('.re-panel', { timeout: 10000 });
-	await page.locator('.re-panel .re-btn', { hasText: 'Poser une partie ici' }).click();
+	await page.locator('.re-tournament .re-btn', { hasText: 'Poser une partie ici' }).click();
 	await page.waitForSelector('.re-form', { timeout: 10000 });
 	check(await page.locator('.re-pinstate--set').count() === 1, 'poser une partie sur ce terrain part avec l epingle deja posee');
 	check(await page.locator('.re-form button[type="submit"]').isEnabled(), 'donc le bouton publier est actif tout de suite');
@@ -336,13 +351,14 @@ try {
 	const postGame = async () => {
 		await page.locator('.re-bar .re-btn', { hasText: 'Poser une partie' }).click();
 		await page.waitForSelector('.re-form');
-		await clickMap(0.5, 0.5);
+		// Off the centre, where the game posted before stands: a pin there opens its card instead.
+		await clickMap(0.3, 0.75);
 		await field('Ton prénom').locator('input').fill('Raph');
 		const go = page.locator('.re-form button[type="submit"]');
 		await go.scrollIntoViewIfNeeded();
 		await go.click();
 		await page.waitForSelector('.re-secret', { timeout: 10000 });
-		await page.locator('.re-secret .re-btn', { hasText: 'OK' }).click();
+		// Its card is open over the page: closing it takes the confirmation along.
 		await page.locator('.re-panel .re-close').click();
 	};
 	const mineRows = async (n) => page.waitForFunction(
@@ -425,6 +441,104 @@ try {
 		await page.locator('.re-mine-row', { hasText: 'Mini-tournoi' }).count() === 1,
 		'et la liste montre le nouveau format sans recharger',
 	);
+
+	// ---- 10. The last thing asked for wins, however late the answer before it ----
+	await page.goto(`${BASE}/petanque-meet/`, { waitUntil: 'networkidle' });
+	await page.waitForSelector('.re-item', { timeout: 15000 });
+	await page.getByLabel('Quand').getByRole('button', { name: 'Tout' }).click();
+	const lea = page.locator('.re-card', { hasText: 'Doublette' }).filter({ hasText: 'Artas' }).first();
+	backend.state.slow[E_OTHER] = 1500;
+	await lea.click();
+	await page.locator('.re-card', { hasText: 'Triplette' }).first().click();
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	await sleep(2000);
+	check((await page.locator('.re-panel h2').innerText()).includes('Triplette'), 'une reponse tardive ne remplace pas la partie ouverte ensuite');
+	await page.locator('.re-panel .re-close').click();
+	await lea.click();
+	await page.locator('.re-bar .re-btn', { hasText: 'Poser une partie' }).click();
+	await page.waitForSelector('.re-form');
+	await sleep(2000);
+	check(await page.locator('.re-form').count() === 1 && await page.locator('.re-panel').count() === 0, 'ni le formulaire ouvert entre-temps');
+	backend.state.slow = {};
+
+	// ---- 11. A publish whose answer is lost, sent again: one game, not two ----
+	const free = backend.state.events.find((e) => backend.state.secrets[e.id] && e.status === 'open');
+	if (free) free.status = 'cancelled';
+	const before = backend.state.events.length;
+	await clickMap(0.3, 0.75);
+	await field('Ton prénom').locator('input').fill('Raph');
+	backend.state.loseNextCreate = true;
+	await submit.scrollIntoViewIfNeeded();
+	await submit.click();
+	await page.waitForSelector('.re-form .re-error', { timeout: 10000 });
+	await submit.click();
+	await page.waitForSelector('.re-secret', { timeout: 10000 });
+	check(backend.state.events.length === before + 1, 'publier deux fois apres une reponse perdue ne pose qu une partie');
+	await page.locator('.re-panel .re-close').click();
+
+	// ---- 12. The write went through, the list did not come back: said as done ----
+	await lea.click();
+	await page.waitForSelector('.re-join', { timeout: 10000 });
+	await page.locator('.re-join label').filter({ hasText: 'Prénom' }).locator('input').fill('Raph');
+	backend.state.refuseNextList = true;
+	await page.locator('.re-join button[type="submit"]').click();
+	await sleep(1500);
+	check(await page.locator('.re-panel .re-ok--loud').count() === 1 && await page.locator('.re-error').count() === 0, 'une inscription faite ne se lit pas comme un echec quand la liste ne revient pas');
+
+	// ---- 13. A signup answered late opens nothing over the game chosen meanwhile ----
+	const triplette = page.locator('.re-card', { hasText: 'Triplette' }).first();
+	await page.locator('.re-actions .re-btn', { hasText: 'désinscrire' }).click();
+	await page.waitForSelector('.re-join', { timeout: 10000 });
+	backend.state.slow = { join: 1500 };
+	await page.locator('.re-join button[type="submit"]').click();
+	await page.locator('.re-panel .re-close').click();
+	await triplette.click();
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	await sleep(3000);
+	check((await page.locator('.re-panel h2').innerText()).includes('Triplette'), 'une inscription confirmee tard ne rouvre pas sa partie par-dessus une autre');
+	check(await page.locator('.re-panel .re-ok--loud').count() === 0, 'et ne se dit pas sur la fiche de cette autre');
+
+	// ---- 14. Nor does a shared link, once something else is open ----
+	backend.state.slow = { my_events: 2500 };
+	await page.goto(`${BASE}/petanque-meet/?e=${E_OTHER}`, { waitUntil: 'domcontentloaded' });
+	await page.waitForSelector('.re-item', { timeout: 15000 });
+	await page.getByLabel('Quand').getByRole('button', { name: 'Tout' }).click();
+	await triplette.click();
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	await sleep(3500);
+	check((await page.locator('.re-panel h2').innerText()).includes('Triplette'), 'le lien partage ne remplace pas la partie ouverte pendant le chargement');
+	backend.state.slow = {};
+	await page.goto(`${BASE}/petanque-meet/?e=${E_OTHER}`, { waitUntil: 'networkidle' });
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	check((await page.locator('.re-panel h2').innerText()).includes('Doublette'), 'sinon il ouvre bien la sienne');
+
+	// ---- 15. The moderation key leaves with the moderator ----
+	await page.goto(`${BASE}/petanque-meet/moderation/`, { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: "J'ai la clé d'administration" }).click();
+	await page.locator('#mod-key').fill('la-cle');
+	await page.getByRole('button', { name: 'Ouvrir' }).click();
+	await page.getByRole('button', { name: 'Se déconnecter' }).click();
+	const again = page.getByRole('button', { name: "J'ai la clé d'administration" });
+	if (await again.count()) await again.click();
+	check(await page.locator('#mod-key').inputValue() === '', 'la cle ne reste pas dans le champ apres la deconnexion');
+
+	// ---- 16. One clock on the map and on the card, wherever the player is ----
+	const far = await browser.newContext({ viewport: { width: 900, height: 700 }, serviceWorkers: 'block', timezoneId: 'America/Montreal' });
+	await far.route('**/functions/v1/meetups', async (route) => {
+		const r = backend.handle(JSON.parse(route.request().postData() || '{}'));
+		await route.fulfill({ status: r.status, contentType: 'application/json', body: JSON.stringify(r.body) });
+	});
+	await far.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+	const abroad = await far.newPage();
+	const event = backend.state.events.find((e) => e.id === E_FULL);
+	await abroad.goto(`${BASE}/petanque-meet/?e=${E_FULL}`, { waitUntil: 'networkidle' });
+	await abroad.waitForSelector('.re-panel', { timeout: 10000 });
+	const paris = (o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(event.starts_at));
+	const want = `${paris({ weekday: 'short' })} ${paris({ hour: '2-digit', minute: '2-digit' })}`;
+	const boards = await abroad.locator('.re-cp--game b').allInnerTexts();
+	check((await abroad.locator('.re-panel').innerText()).includes(paris({ hour: '2-digit', minute: '2-digit' })), 'de Montreal, la fiche dit l heure de Paris');
+	check(boards.includes(want), `et la carte la meme (${want}, lu : ${boards.join(', ')})`);
+	await far.close();
 } catch (e) {
 	// With the stack: a thrown step has no check line, so without it the failure
 	// names an action that appears five times in this file.

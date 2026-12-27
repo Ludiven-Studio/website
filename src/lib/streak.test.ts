@@ -52,6 +52,33 @@ describe('streak', () => {
 		expect(globalStreak().count).toBe(3);
 	});
 
+	it('a daily of the day before, finished after midnight, goes on with the streak instead of ending it', () => {
+		setDay('2026-03-10');
+		recordDailyDone('sudoku');
+		setDay('2026-03-12'); // the 11th's board, finished at 00:05 on the 12th
+		recordDailyDone('sudoku', '2026-03-11');
+		expect(gameStreak('sudoku')).toEqual({ count: 2, playedToday: false, atRisk: true });
+		recordDailyDone('sudoku');
+		expect(gameStreak('sudoku').count).toBe(3);
+		recordDailyDone('sudoku', '2026-03-11'); // an older day never takes the streak back
+		expect(gameStreak('sudoku')).toEqual({ count: 3, playedToday: true, atRisk: false });
+	});
+
+	it('two dailies across midnight, the new day’s ended first: the streak goes on', () => {
+		setDay('2026-03-09');
+		for (const d of ['2026-03-07', '2026-03-08', '2026-03-09']) recordDailyDone('sudoku', d);
+		setDay('2026-03-11'); // 00:02: the 11th's Reines, then the 10th's Sudoku at 00:05
+		recordDailyDone('reines');
+		expect(globalStreak().count).toBe(1);
+		recordDailyDone('sudoku', '2026-03-10');
+		expect(globalStreak()).toEqual({ count: 5, playedToday: true, atRisk: false });
+		recordDailyDone('sudoku', '2026-03-10');
+		expect(globalStreak().count).toBe(5);
+		setDay('2026-03-12');
+		recordDailyDone('sudoku');
+		expect(globalStreak().count).toBe(6);
+	});
+
 	it('is idempotent within a day', () => {
 		setDay('2026-03-10');
 		recordDailyDone('sudoku');

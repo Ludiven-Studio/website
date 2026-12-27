@@ -1110,13 +1110,16 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		setElapsed(0);
 		setPhase('idle');
 		trackGame(gameId, 'game_started');
-		// The page opens on its header: bring the goal, the counters and the board into view.
-		const tag = rootRef.current?.querySelector('.ec-tag');
-		const board = boardRef.current?.getBoundingClientRect();
-		if (tag && board && board.bottom > innerHeight && !document.fullscreenElement && !document.documentElement.classList.contains('gf-full')) {
-			const by = Math.min(board.bottom - innerHeight + 12, tag.getBoundingClientRect().top - 8);
-			if (by > 0) window.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-		}
+		// The page opens on its header: bring the goal, the counters and the board into view, once the counters have taken their place
+		// (measured before, the board's last line stayed under the edge of an iPhone).
+		requestAnimationFrame(() => requestAnimationFrame(() => {
+			const tag = rootRef.current?.querySelector('.ec-tag');
+			const board = boardRef.current?.getBoundingClientRect();
+			if (tag && board && board.bottom > innerHeight && !document.fullscreenElement && !document.documentElement.classList.contains('gf-full')) {
+				const by = Math.min(board.bottom - innerHeight + 12, tag.getBoundingClientRect().top - 8);
+				if (by > 0) window.scrollBy({ top: by, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+			}
+		}));
 		if (modeRef.current === 'daily') {
 			const sd = dailySeedRef.current;
 			saveDailyRun(gameId, { startedAt: startRef.current, done: false, seed: sd?.seed, diffIndex: sd?.diffIndex, state: packRun(st, butinRef.current, lockedRef.current) });

@@ -48,7 +48,7 @@ export async function fetchPlayRows(days: number, now: Date = new Date()): Promi
 		for (let offset = 0; ; offset += PAGE) {
 			const res = await fetch(
 				`${SUPABASE_URL}/rest/v1/game_scores?challenge_date=gte.${since}&select=game_id&order=id&limit=${PAGE}&offset=${offset}`,
-				{ headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, signal: AbortSignal.timeout(10_000) },
+				{ headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, signal: AbortSignal.timeout?.(10_000) },
 			);
 			// 416: the offset went past the last row, which a full last page leads to.
 			if (res.status === 416) return rows;
