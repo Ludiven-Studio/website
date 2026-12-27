@@ -24,7 +24,8 @@ const play = async (openAt, endAt) => {
 		if (url.pathname.endsWith('/game_scores')) return r.fulfill({ json: [], headers: { ...cors, 'Content-Range': '*/0' } });
 		return r.abort();
 	});
-	await ctx.addInitScript(() => { localStorage.setItem('ludiven-player', 'Testeur'); });
+	// The rules seen already: open, they keep the keys from the game (check-tutorial-keys.mjs).
+	await ctx.addInitScript(() => { localStorage.setItem('ludiven-player', 'Testeur'); localStorage.setItem('ludiven-tuto-seen', '["snake"]'); });
 	const page = await ctx.newPage();
 	await page.clock.install({ time: new Date(openAt) });
 	await page.goto(server.base + '/jeux/snake/?mode=daily', { waitUntil: 'load' });
