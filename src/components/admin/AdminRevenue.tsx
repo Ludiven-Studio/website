@@ -425,7 +425,8 @@ export default function AdminRevenue() {
 	const sold = inAppLines({ orders: orders.data, apple: apple.data, seen, rates: fx.data, cuts, now });
 	// An app with ads but no LevelPlay revenue yet is not « sans publicité »: only the apps with no ad network get a card.
 	const withAds = new Set((data?.apps ?? []).map((a) => appKey(a.name) ?? a.name));
-	const noAds = NO_ADS.filter((k) => !withAds.has(k));
+	// Nor before a sale was read: « 0,00 € » would stand for figures nobody has.
+	const noAds = orders.data || apple.data || seen ? NO_ADS.filter((k) => !withAds.has(k)) : [];
 	return (
 		<div className="as-root">
 			<div className="pa-bar">
