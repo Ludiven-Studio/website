@@ -36,8 +36,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 		<div class="summary">
 			<p><strong>L'essentiel&nbsp;:</strong></p>
 			<ul>
-				<li>Contre l'ordinateur ou à deux sur un téléphone, tu joues <strong>sans compte</strong>, même hors ligne. Quand le téléphone a internet, seules partent la publicité si tu l'as acceptée, des statistiques d'usage anonymes, quelques demandes à notre site (la dernière version du jeu, nos propres publicités) et, toutes les 5 minutes pendant que tu joues, une connexion à Unity sous un identifiant de joueur anonyme, qui sert à compter les joueurs en ligne en ce moment (voir §2).</li>
-				<li>Le jeu en ligne se joue avec ou sans compte&nbsp;: sans compte, tu joues en invité et tes parties ne comptent pas au classement. Les classements, les amis, les parties en différé, les tournois et le parrainage demandent un <strong>compte Google</strong> (Android ou iPhone) <strong>ou Apple</strong> (iPhone). Les pièces, le magasin et les ligues marchent aussi sans compte&nbsp;: ta progression reste alors sur ton téléphone. Avec un compte, elle est sauvegardée chez <strong>Unity</strong>, notre prestataire, pour la retrouver sur tous tes téléphones.</li>
+				<li>Contre l'ordinateur ou à deux sur un téléphone, tu joues <strong>sans compte</strong>, même hors ligne. Quand le téléphone a internet, seules partent la publicité si tu l'as acceptée, des statistiques d'usage anonymes, quelques demandes à notre site (la dernière version du jeu, nos propres publicités) et, toutes les 5 minutes pendant que tu joues, une connexion à Unity sous un identifiant de joueur anonyme, qui sert à compter les joueurs en ligne en ce moment (voir §2)&nbsp;; et, si tu as tapé le code de parrainage d'un ami, l'heure de fin de tes 5 premières parties (voir §4).</li>
+				<li>Le jeu en ligne se joue avec ou sans compte&nbsp;: sans compte, tu joues en invité et tes parties ne comptent pas au classement. Les classements, les amis, les parties en différé, les tournois et ton code de parrainage demandent un <strong>compte Google</strong> (Android ou iPhone) <strong>ou Apple</strong> (iPhone). Les pièces, le magasin et les ligues marchent aussi sans compte&nbsp;: ta progression reste alors sur ton téléphone. Avec un compte, elle est sauvegardée chez <strong>Unity</strong>, notre prestataire, pour la retrouver sur tous tes téléphones.</li>
 				<li><strong>Ton pseudo est public</strong>&nbsp;: dans la liste des parties publiques, chez ton adversaire et au classement, avec ta note, et, le temps que tu cherches un adversaire, dans un bandeau chez les joueurs qui ont le jeu ouvert. Il n'y a pas de texte libre&nbsp;: en partie en ligne, seuls passent des messages tout prêts du jeu (phrases et émojis), et entre amis des invitations du jeu. Tu peux bloquer ou signaler un joueur.</li>
 				<li>La publicité des régies ne s'affiche <strong>qu'avec ton accord</strong>&nbsp;: sur Android, dans le formulaire de Google ou notre fenêtre, au premier lancement&nbsp;; sur iPhone, dans le formulaire de Google là où Google pose la question (depuis la version 1.0.32), sinon en autorisant le suivi quand Apple te le demande (jusqu'à la version 1.0.19, dans notre fenêtre d'abord). Sans lui, tu joues normalement, sans publicité de nos partenaires entre les parties&nbsp;; seules des vidéos de nos autres jeux et applis peuvent passer, quand tu demandes une récompense et, depuis la version 1.0.26, parfois entre les parties. Aucune revente de données.</li>
 				<li>Tu peux <strong>supprimer ton compte</strong> à tout moment&nbsp;: Options › «&nbsp;Supprimer mon compte&nbsp;», dans «&nbsp;Compte et achats&nbsp;» depuis la version 1.0.41 (<a href="#suppression">voir §11</a>).</li>
@@ -81,11 +81,12 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>des <strong>statistiques d'usage</strong> sans identifiant (voir §7)&nbsp;;</li>
 				<li>la lecture du <strong>numéro de la dernière version</strong> du jeu sur notre site (voir §9)&nbsp;;</li>
 				<li>le <strong>compte des joueurs en ligne</strong>&nbsp;: depuis la version 1.0.26, le jeu se connecte à <strong>Unity</strong> sous un <strong>identifiant de joueur anonyme</strong>, tiré au hasard par Unity pour ce téléphone, sans nom ni adresse mail. Toutes les 5 minutes tant que le jeu est ouvert, et toutes les 5 secondes tant qu'un écran du jeu en ligne est affiché, il lit chez Unity combien de joueurs sont là et quelles parties attendent un adversaire. Pendant que tu es sur un écran du jeu en ligne, que tu cherches un adversaire ou que tu joues en ligne, ton téléphone rejoint aussi un groupe de comptage de 25 téléphones au plus, renouvelé toutes les 10 minutes&nbsp;: Unity et les autres téléphones de ce groupe peuvent voir son identifiant anonyme, que le jeu n'affiche pas. Si nous revenons à notre ancien système, c'est notre fonction qui reçoit un numéro tiré au hasard à chaque lancement (voir §5 et §12)&nbsp;;</li>
+				<li>depuis la version 1.0.41, si tu as tapé le <strong>code de parrainage</strong> d'un ami, ce code, puis l'heure de fin de tes parties, envoyés à notre serveur avec cet identifiant anonyme (voir §4)&nbsp;;</li>
 				<li>la lecture de la liste de <strong>nos propres publicités</strong> sur notre site, à chaque lancement, puis de l'image et de la vidéo de celle qui passe (voir §6).</li>
 			</ul>
 			<p>
 				Cet identifiant anonyme sert aussi si tu joues en ligne sans compte (voir §4) ou si tu ouvres un
-				classement. Il reste chez Unity, qui ne le relie à aucun compte tant que tu ne te connectes pas&nbsp;; pendant que tu cherches un adversaire en ligne, notre serveur de rencontres le reçoit aussi (voir §4)&nbsp;; sa
+				classement. Il reste chez Unity, qui ne le relie à aucun compte tant que tu ne te connectes pas&nbsp;; pendant que tu cherches un adversaire en ligne, notre serveur de rencontres le reçoit aussi (voir §4), comme notre serveur du parrainage si tu tapes un code&nbsp;; sa
 				session est gardée sur ton téléphone.
 			</p>
 		</section>
@@ -93,7 +94,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>3. Ton compte</h2>
 			<p>
-				Les classements, les amis, les parties en différé et, depuis la version 1.0.41, les tournois et le parrainage demandent un compte. Le jeu en ligne se joue aussi sans compte, en invité (voir §4). Sans compte, les pièces, le magasin, les défis, les ligues et les achats marchent aussi, gardés sur ton téléphone&nbsp;; le jeu te propose un compte pour sauvegarder ta progression, après ta 3e et ta 15e partie contre l'ordinateur, ou quand tu en as besoin&nbsp;: tu te connectes avec <strong>Google</strong> sur Android&nbsp;; sur iPhone, au choix avec <strong>Apple</strong> («&nbsp;Se connecter avec Apple&nbsp;») ou avec <strong>Google</strong>. Nous ne recevons
+				Les classements, les amis, les parties en différé et, depuis la version 1.0.41, les tournois et ton code de parrainage demandent un compte. Le jeu en ligne se joue aussi sans compte, en invité (voir §4). Sans compte, les pièces, le magasin, les défis, les ligues et les achats marchent aussi, gardés sur ton téléphone&nbsp;; le jeu te propose un compte pour sauvegarder ta progression, après ta 3e et ta 15e partie contre l'ordinateur, ou quand tu en as besoin&nbsp;: tu te connectes avec <strong>Google</strong> sur Android&nbsp;; sur iPhone, au choix avec <strong>Apple</strong> («&nbsp;Se connecter avec Apple&nbsp;») ou avec <strong>Google</strong>. Nous ne recevons
 				jamais ton mot de passe.
 			</p>
 			<p>
@@ -108,7 +109,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				joueur&nbsp;: tes pièces, les objets achetés et ceux que tu portes (boules, bouchons, cercles, décors,
 				tenues), ton bonus du jour et ta série, tes défis et tes succès, tes victoires et tes défaites, tes
 				ligues, ta coupe en cours et tes trophées, tes notes en ligne (une par mode&nbsp;: 7 points, 13 points, parties en différé en 1 jour ou en 3 jours) et les parties en différé déjà comptées, tes réglages de jeu, ton pseudo, le joueur
-				que tu as choisi, tes records des deux défis de tir (rapide et classique), les joueurs que tu as bloqués (leur identifiant de joueur Unity et leur pseudo), pendant une partie classée en cours, un numéro tiré au hasard pour ce téléphone et l'heure de début (pour qu'un autre de tes téléphones n'en commence pas une seconde ni ne la compte perdue), les parties classées dont les pièces de dédommagement t'ont été versées (les 50 dernières), depuis la version 1.0.41 les tournois que tu as payés ou qui t'ont été remboursés, l'entrée gratuite qu'une vidéo te laisse, les gains de tournoi et de parrainage déjà versés, si tu as déjà donné un code de parrainage et, si oui, l'heure de fin et le numéro tiré au hasard des parties pas encore envoyées (10 au plus), l'option «&nbsp;Sans publicité&nbsp;» si tu l'as achetée, et les numéros des achats
+				que tu as choisi, tes records des deux défis de tir (rapide et classique), les joueurs que tu as bloqués (leur identifiant de joueur Unity et leur pseudo), pendant une partie classée en cours, un numéro tiré au hasard pour ce téléphone et l'heure de début (pour qu'un autre de tes téléphones n'en commence pas une seconde ni ne la compte perdue), les parties classées dont les pièces de dédommagement t'ont été versées (les 50 dernières), depuis la version 1.0.41 les tournois que tu as payés ou qui t'ont été remboursés, l'entrée gratuite qu'une vidéo te laisse, les gains de tournoi et de parrainage déjà versés, ton code de parrainage, si tu as déjà tapé celui d'un ami et, si oui, l'heure de fin et le numéro tiré au hasard des parties pas encore envoyées (10 au plus), l'option «&nbsp;Sans publicité&nbsp;» si tu l'as achetée, et les numéros des achats
 				déjà crédités (pour ne jamais créditer deux fois le même paiement).
 			</p>
 			<p>
@@ -173,14 +174,14 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				Notre serveur, en Allemagne, crée ce code la première fois que tu ouvres l'écran du
 				parrainage, et le garde avec ton identifiant de joueur Unity et le nombre d'amis qui l'ont tapé et de
 				récompenses reçues (de simples compteurs, sans identifiant, qui ne baissent pas si un ami supprime son compte).
-				Un nouveau joueur peut taper ton code, avec un compte, dans les 7 jours après sa première ouverture du jeu&nbsp;: son téléphone envoie
+				Un nouveau joueur peut taper ton code, avec ou sans compte (il est alors connu par son identifiant de joueur anonyme, voir §2), dans les 7 jours après sa première ouverture du jeu&nbsp;: son téléphone envoie
 				cette date avec le code, pour le vérifier, et nous ne la gardons pas. Notre serveur garde alors vos deux
-				identifiants, la date où le code a été tapé, puis, pour chaque partie que ton ami finit, l'heure de fin et un numéro
+				identifiants, la date où le code a été tapé, puis, pour chaque partie que ton ami finit, avec ou sans internet, l'heure de fin et un numéro
 				tiré au hasard&nbsp;: ni le type de partie, ni le score. À 5 parties sur 2 jours différents, ces heures et ces
 				numéros sont effacés&nbsp;; il ne reste que le nombre de parties et de jours, et la date où ton ami y est arrivé. Cela sert seulement à te
 				verser ta récompense une seule fois par ami, pour 10 récompenses au plus. Tu vois où en est chaque ami (ses
 				parties et ses jours comptés), sans son pseudo ni la date&nbsp;; ton ami ne voit pas à qui est le code. Ce lien est
-				effacé 12 mois après la saisie du code, ou quand l'un de vous deux supprime son compte&nbsp;; une récompense déjà
+				effacé 12 mois après la saisie du code, ou quand l'un de vous deux supprime son compte (un ami sans compte peut en créer un, qui garde son identifiant, puis le supprimer)&nbsp;; une récompense déjà
 				gagnée reste au parrain, 12 mois sur notre serveur, sans rien qui désigne son ami. Un code qui n'a servi à
 				personne est effacé au bout de 12 mois, les autres après leur dernier lien.
 			</p>
