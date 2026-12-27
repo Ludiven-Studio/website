@@ -1,4 +1,4 @@
--- The deletion finished by the server (20261218120000), on a throwaway database (the shot prizes', async games' and rated
+-- The deletion finished by the server (20261218120000, 20261227020000), on a throwaway database (the shot prizes', async games' and rated
 -- migrations applied): psql -v ON_ERROR_STOP=1 -f supabase/tests/account_erase_test.sql. Each check raises on failure.
 
 create or replace function pg_temp.expect(got text, want text, what text) returns void language plpgsql as $$
@@ -81,6 +81,9 @@ insert into public.async_games (id, mode, points, proto, status, host, host_kit,
 	('00000000-0000-0000-0000-000000000004', 'daily1', 7, '18', 'playing', 'eB0000', '{"Nick": "Bruno"}', 'eC0000', '{"Nick": "Chloé"}', 4, now());
 insert into public.shot_prizes (board, period, player_id, rank, score, coins) values
 	('shots_day', '2026-12-16', 'eD0000', 1, 48, 500), ('shots_day', '2026-12-16', 'eB0000', 2, 45, 300);
+insert into public.shot_prizes_draft_head (board, period, total) values ('shots_day', '2026-12-17', 2);
+insert into public.shot_prizes_draft (board, period, player_id, rank, score, coins) values
+	('shots_day', '2026-12-17', 'eD0000', 1, 48, 500), ('shots_day', '2026-12-17', 'eB0000', 2, 45, 300);
 select public.account_erase_ask('eD0000', 0);
 select public.account_erase_tables('eD0000');
 select pg_temp.expect((select count(*)::text from public.ratings where player = 'eD0000'), '0', 'its ratings deleted');
@@ -88,9 +91,12 @@ select pg_temp.expect((select string_agg(status || ' ' || coalesce(winner::text,
 	|| ' ' || (deadline is null)::text, ',' order by id) from public.async_games),
 	'over 1 gone eB0000 true,over 0 eB0000 gone true,playing - eB0000 eC0000 false',
 	'its games under way lost, its open game gone, the others'' untouched');
+select pg_temp.expect((select string_agg(score0 || '-' || score1, ',' order by id) from public.async_games), '0-7,7-0,0-0',
+	'the ones lost, at their points');
 select pg_temp.expect((select count(*)::text from public.async_games where host_kit->>'Nick' = 'Denis' or guest_kit->>'Nick' = 'Denis'),
 	'0', 'its name in no game');
 select pg_temp.expect((select string_agg(player_id, ',') from public.shot_prizes), 'eB0000', 'its shooting prizes deleted');
+select pg_temp.expect((select string_agg(player_id, ',') from public.shot_prizes_draft), 'eB0000', 'and those of the day under way');
 select public.account_erase_tables('eD0000');
 select pg_temp.expect((select count(*)::text from public.async_games), '3', 'safe to run again');
 select pg_temp.expect(pg_temp.refused($q$select public.account_erase_tables('gone')$q$), 'refused', 'never the games'' tombstone');
