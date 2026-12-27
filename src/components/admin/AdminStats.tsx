@@ -2,7 +2,7 @@
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
 import { useEffect, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, purchases, signInDown, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor, shownAppName } from '../../lib/appColors';
 import { gameRows, type GameRow } from '../../lib/gameDays';
@@ -183,6 +183,7 @@ function Unread({ errors }: { errors: string[] }) {
 }
 
 function ordersMessage(e: unknown): string {
+	if (signInDown(e)) return statsMessage(e);
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « orders » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 503 && e.message === 'orders not configured')
 		return "Le rapport de ventes Google Play n'est pas encore branché (secrets PLAY_REPORTS_KEY et PLAY_REPORTS_BUCKET de stats-admin).";

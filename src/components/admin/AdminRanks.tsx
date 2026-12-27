@@ -2,13 +2,14 @@
 // days, through stats-admin's « ranks » action.
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, ranks, statsMessage, type Ranks } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, ranks, signInDown, statsMessage, type Ranks } from '../../lib/statsAdmin';
 import { LIST_NAMES, STORE_LABEL, appRanks, countryName, type AppRanks, type RankLine } from '../../lib/ranks';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Fresh, Help, Loading, Refresh, Tile } from './AdminParts';
 import { RANK_WORDS } from '../../../supabase/functions/_shared/storeRanks.mjs';
 
 function ranksMessage(e: unknown): string {
+	if (signInDown(e)) return statsMessage(e);
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « ranks » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 502) return "Les stores n'ont pas répondu.";
 	return statsMessage(e);

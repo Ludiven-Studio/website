@@ -3,7 +3,7 @@
 // rating beside its live version (/admin/avis/).
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, board, follow, installsProbe, overview, reviews, statsMessage, type Board, type BoardApp, type InstallsProbe, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, board, follow, installsProbe, overview, reviews, signInDown, statsMessage, type Board, type BoardApp, type InstallsProbe, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
 import { projectKey } from '../../lib/adminProject';
 import { usageLine } from '../../lib/versionShares';
 import { ratingOf, starLabel } from '../../lib/reviews';
@@ -81,6 +81,7 @@ export function probeLine(p: InstallsProbe | string): string {
 }
 
 function boardMessage(e: unknown): string {
+	if (signInDown(e)) return statsMessage(e);
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « board » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 502) return "La table studio_board n'est pas lisible : la migration attend d'être appliquée.";
 	return statsMessage(e);

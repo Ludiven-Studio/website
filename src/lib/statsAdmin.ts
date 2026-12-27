@@ -215,6 +215,9 @@ async function call<T>(payload: Record<string, unknown>): Promise<T> {
 	return body as T;
 }
 
+/** A 502 that is the sign-in's: the source the page asked for was never reached. */
+export const signInDown = (e: unknown): boolean => e instanceof StatsError && e.status === 502 && /auth/i.test(e.message);
+
 /** Which service a 502 is about, from the function's own error text. */
 export function unanswered(message: string): string {
 	if (/umami/i.test(message)) return "Umami n'a pas répondu (serveur de statistiques ou identifiants du compte « dashboard »).";

@@ -8,7 +8,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { APP_NAMES, appColor, appKey, shownAppName, type AppKey } from '../../lib/appColors';
 import { dailyByNetwork, networkColor, networkLabel, networkSplit, settledRevenue } from '../../lib/adNetworks';
 import {
-	STATS_LOCAL, StatsError, appStore, follow, overview, playOrders, purchases, rates, revenue, statsMessage,
+	STATS_LOCAL, StatsError, appStore, follow, overview, playOrders, purchases, rates, revenue, signInDown, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
 import { SOURCES, approx, income, periodLine, since, withToday, type IncomeApp, type Source } from '../../lib/income';
@@ -42,6 +42,7 @@ function money(currency: string) {
 }
 
 function revenueMessage(e: unknown): string {
+	if (signInDown(e)) return statsMessage(e);
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « revenue » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 503 && e.message === 'revenue not configured')
 		return 'Les clés LevelPlay ne sont pas encore enregistrées (secrets LEVELPLAY_SECRET_KEY et LEVELPLAY_REFRESH_TOKEN de stats-admin).';
@@ -75,6 +76,7 @@ const eur = money('EUR');
 type Loaded<T> = { data: T | null; problem: string | null };
 
 function sourceProblem(e: unknown, notSet: string): string {
+	if (signInDown(e)) return statsMessage(e);
 	if (e instanceof StatsError && e.status === 503) return notSet;
 	if (e instanceof StatsError && e.status === 400) return 'attend le redéploiement de stats-admin';
 	if (e instanceof StatsError && e.status === 502) return "n'a pas répondu";

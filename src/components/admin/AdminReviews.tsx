@@ -3,7 +3,7 @@
 // posts, through stats-admin.
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, reviews, statsMessage, type ApplePage, type Review, type Reviews, type StoreRating } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, reviews, signInDown, statsMessage, type ApplePage, type Review, type Reviews, type StoreRating } from '../../lib/statsAdmin';
 import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Fresh, Help, Loading, Pill, Refresh, Tile } from './AdminParts';
@@ -16,6 +16,7 @@ const COUNTRY = new Intl.DisplayNames(['fr'], { type: 'region' });
 const LANG = new Intl.DisplayNames(['fr'], { type: 'language' });
 
 function reviewsMessage(e: unknown): string {
+	if (signInDown(e)) return statsMessage(e);
 	if (e instanceof StatsError && e.status === 400) return "stats-admin n'a pas encore l'action « reviews » : elle attend son redéploiement.";
 	if (e instanceof StatsError && e.status === 502) return "Les stores n'ont pas répondu.";
 	return statsMessage(e);
