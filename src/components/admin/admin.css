@@ -292,6 +292,7 @@
 .ak-consent-cell strong { text-align: right; }
 .ak-consent td:nth-child(2) { text-align: left; }
 .ak-consent-plat { display: none; }
+.ak-consent-since { display: block; color: var(--sc-muted); font-size: 0.75rem; font-weight: 400; }
 @media (max-width: 30rem) {
 	.ak-consent-cell { grid-template-columns: auto; }
 	.ak-consent :is(th, td) { padding-inline: 0.35rem; }

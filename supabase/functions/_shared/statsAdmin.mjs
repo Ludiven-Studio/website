@@ -183,13 +183,55 @@ export function osPlatform(os) {
 
 const total = (counts) => (counts ?? []).reduce((s, c) => s + c.count, 0);
 
+/** The first store version of each app whose app_open says « ads » once the consent window is known, in AdsStat's words
+ *  (LudivenTools, 2026-12-27). Before it, « unasked » also covers players who had answered: never add the two up. */
+export const ADS_WORDS_FROM = [
+	{ app: /p[eé]tanque ?game/i, since: '1.0.42' },
+	{ app: /p[eé]tanque ?meet/i, since: '1.1.10' },
+	{ app: /p[eé]tanque ?(ar\b|scan)/i, since: '1.2.26' },
+];
+
+const sumCounts = (lists) => {
+	const sums = new Map();
+	for (const list of lists) for (const c of list ?? []) sums.set(c.key, (sums.get(c.key) ?? 0) + c.count);
+	return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+};
+
+/** app_open's ads words of the store builds from `since` on, one read per version: { all, by(filters) }; null when no
+ *  such version was launched, or a read failed. */
+async function readAdsWords(values, hosts, since, errors) {
+	const read = async (property, filters) => {
+		const lists = await Promise.all(hosts.map((h) => values('app_open', property, { host: h, hostname: h, ...filters })));
+		return lists.includes(null) ? null : sumCounts(lists);
+	};
+	const versions = (await read('app_version', {}))?.filter((c) => c.count > 0 && !/beta/i.test(c.key) && baseVersion(c.key) && versionAtMost(since, baseVersion(c.key)));
+	if (!versions?.length) return null;
+	const by = async (filters) => {
+		const lists = await Promise.all(versions.map((v) => read('ads', { ...filters, epf0: `1.eq.app_version.${v.key}` })));
+		return lists.includes(null) ? null : lists;
+	};
+	const lists = await by({});
+	if (!lists) return null;
+	const over = versions.find((v, i) => total(lists[i]) > v.count);
+	if (over) {
+		errors.push(`app_open.ads (${over.key}) : filtre par version ignoré par Umami`);
+		return null;
+	}
+	return { all: sumCounts(lists), by: async (filters) => { const l = await by(filters); return l && sumCounts(l); } };
+}
+
 /** The ad consent figures of one app over 28 days: the answers to its window (ad_consent { result }), the state at
- *  each launch for the apps that send it (app_open { ads: yes | no | unasked }), then the same per platform, read
- *  with Umami's OS filter. `values(event, property, filters)` reads one property; `osVisitors` is [{ key, count }]. */
-export async function readConsent(values, osVisitors, errors) {
-	const [answers, opens] = await Promise.all([values('ad_consent', 'result'), values('app_open', 'ads')]);
+ *  each launch for the apps that send it (app_open { ads }), then the same per platform, read with Umami's OS filter.
+ *  `values(event, property, filters)` reads one property; `osVisitors` is [{ key, count }]. `since` and `launches`:
+ *  the launches of ADS_WORDS_FROM's versions alone, also counted in `opens`; `app`: its name, then its domain. */
+export async function readConsent(values, osVisitors, errors, hosts = null, app = '') {
+	const since = ADS_WORDS_FROM.find((a) => a.app.test(app))?.since;
+	const [answers, opens, words] = await Promise.all([
+		values('ad_consent', 'result'), values('app_open', 'ads'),
+		since ? readAdsWords(values, storeHostsOf(hosts, app.split(' ').pop()), since, errors) : null,
+	]);
 	if (answers === null && opens === null) return null;
-	const consent = { answers, opens, platforms: null };
+	const consent = { answers, opens, platforms: null, ...(words && { since, launches: words.all }) };
 	if (!total(answers) && !total(opens)) return consent;
 	if (!osVisitors) return consent;
 	const byPlatform = new Map();
@@ -201,26 +243,30 @@ export async function readConsent(values, osVisitors, errors) {
 		row.visitors += count;
 		byPlatform.set(platform, row);
 	}
-	const sum = (lists) => {
-		const sums = new Map();
-		for (const list of lists) for (const c of list ?? []) sums.set(c.key, (sums.get(c.key) ?? 0) + c.count);
-		return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
-	};
 	const platforms = await Promise.all([...byPlatform.values()].map(async (p) => {
 		const read = (event, property, has) => (has ? Promise.all(p.os.map((os) => values(event, property, { os }))) : Promise.resolve([[]]));
-		const [a, o] = await Promise.all([read('ad_consent', 'result', total(answers) > 0), read('app_open', 'ads', total(opens) > 0)]);
-		if (a.includes(null) || o.includes(null)) return null;
-		return { platform: p.platform, visitors: p.visitors, answers: sum(a), opens: sum(o) };
+		const [a, o, w] = await Promise.all([
+			read('ad_consent', 'result', total(answers) > 0), read('app_open', 'ads', total(opens) > 0),
+			words ? Promise.all(p.os.map((os) => words.by({ os }))) : [],
+		]);
+		if (a.includes(null) || o.includes(null) || w.includes(null)) return null;
+		return { platform: p.platform, visitors: p.visitors, answers: sumCounts(a), opens: sumCounts(o), ...(words && { launches: sumCounts(w) }) };
 	}));
 	if (platforms.includes(null)) return consent;
 	// An Umami that ignores the OS filter answers every platform with the app's totals: more than the whole.
 	const over = (field, all) => platforms.reduce((s, p) => s + total(p[field]), 0) > total(all);
-	if (over('answers', answers) || over('opens', opens)) {
+	if (over('answers', answers) || over('opens', opens) || (words && over('launches', words.all))) {
 		errors.push('consent per platform: Umami did not filter by OS');
 		return consent;
 	}
 	consent.platforms = platforms.sort((x, y) => x.platform.localeCompare(y.platform));
 	return consent;
+}
+
+/** The hostnames of an app's store builds. */
+function storeHostsOf(hosts, domain) {
+	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !TEST_HOST.test(h));
+	return listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
 }
 
 /** app_open's versions, beta builds left out: one row per x.y.z, newest first. */
@@ -239,8 +285,7 @@ export function storeVersions(counts) {
  *  build's ends in .dev or .beta: each store host is read with Umami's host filter (host in v2, hostname in v3) and
  *  summed. Launches, not players. */
 export async function readVersions(values, osVisitors, hosts, domain, errors, days = 28) {
-	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !TEST_HOST.test(h));
-	const storeHosts = listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
+	const storeHosts = storeHostsOf(hosts, domain);
 	if (!storeHosts.length) return null;
 	const read = async (filters = {}) => {
 		const lists = await Promise.all(storeHosts.map((h) => values('app_open', 'app_version', { host: h, hostname: h, ...filters })));
@@ -598,7 +643,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		? part(`day ${event}.${property} ${startAt}`, () => umami(event, property, startAt, endAt, filters), PAST_DAY_MINUTES).then((r) => r.value)
 		: umami(event, property, startAt, endAt, filters);
 	const [[consent, versions], paths, coins, gameDays, levels, purchaseOutcomes, signInOutcomes] = await Promise.all([
-		piece('versions', (errs) => Promise.all([readConsent(valuesIn(errs), os, errs), readVersions(valuesIn(errs), os, hostname, site.domain, errs)])),
+		piece('versions', (errs) => Promise.all([readConsent(valuesIn(errs), os, errs, hostname, `${site.name ?? ''} ${site.domain ?? ''}`), readVersions(valuesIn(errs), os, hostname, site.domain, errs)])),
 		// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
 		String(site.id) === SITE_WEBSITE_ID
 			? piece('paths', (errs) => safeIn(errs)('paths 7 j', async () => {

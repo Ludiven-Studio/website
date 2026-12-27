@@ -54,7 +54,7 @@ describe('the ad consent card', () => {
 			app('s', 'Site', 'www.ludiven-studio.fr', { answers: [], opens: [], platforms: null }),
 			app('s2', 'Site 2', 'ludiven-studio.fr', null),
 		]);
-		expect(t).toEqual({ rows: [], silent: ['Nino Rush'], unread: ['Dominoland'] });
+		expect(t).toEqual({ rows: [], launches: [], silent: ['Nino Rush'], unread: ['Dominoland'] });
 	});
 
 	it('puts the apps with the most answers first, their platforms together', () => {
