@@ -108,7 +108,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				joueur&nbsp;: tes pièces, les objets achetés et ceux que tu portes (boules, bouchons, cercles, décors,
 				tenues), ton bonus du jour et ta série, tes défis et tes succès, tes victoires et tes défaites, tes
 				ligues, ta coupe en cours et tes trophées, tes notes en ligne (une par mode&nbsp;: 7 points, 13 points, parties en différé en 1 jour ou en 3 jours) et les parties en différé déjà comptées, tes réglages de jeu, ton pseudo, le joueur
-				que tu as choisi, tes records des deux défis de tir (rapide et classique), les joueurs que tu as bloqués (leur identifiant de joueur Unity et leur pseudo), pendant une partie classée en cours, un numéro tiré au hasard pour ce téléphone et l'heure de début (pour qu'un autre de tes téléphones n'en commence pas une seconde ni ne la compte perdue), les parties classées dont les pièces de dédommagement t'ont été versées (les 50 dernières), l'option «&nbsp;Sans publicité&nbsp;» si tu l'as achetée, et les numéros des achats
+				que tu as choisi, tes records des deux défis de tir (rapide et classique), les joueurs que tu as bloqués (leur identifiant de joueur Unity et leur pseudo), pendant une partie classée en cours, un numéro tiré au hasard pour ce téléphone et l'heure de début (pour qu'un autre de tes téléphones n'en commence pas une seconde ni ne la compte perdue), les parties classées dont les pièces de dédommagement t'ont été versées (les 50 dernières), depuis la version 1.0.41 les tournois que tu as payés ou qui t'ont été remboursés, les gains de tournoi et de parrainage déjà versés et si tu as déjà donné un code de parrainage, l'option «&nbsp;Sans publicité&nbsp;» si tu l'as achetée, et les numéros des achats
 				déjà crédités (pour ne jamais créditer deux fois le même paiement).
 			</p>
 			<p>
@@ -168,8 +168,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				après le tournoi. Ton trophée reste dans ta progression, chez Unity.
 			</p>
 			<p>
-				<strong>Parrainage.</strong> Depuis la version 1.0.41, quand nous l'ouvrons, tu peux donner un code de
-				parrainage à un ami. Notre serveur, en Allemagne, crée ce code la première fois que tu ouvres l'écran du
+				<strong>Parrainage.</strong> Depuis la version 1.0.41, quand nous l'ouvrons, tu peux donner, avec un compte, un code de
+				parrainage à un ami, par exemple avec le bouton de partage de ton téléphone (nous ne savons pas à qui tu l'envoies). Notre serveur, en Allemagne, crée ce code la première fois que tu ouvres l'écran du
 				parrainage, et le garde avec ton identifiant de joueur Unity. Si un nouveau joueur tape ton code, il garde aussi
 				vos deux identifiants, la date où le code a été tapé, le nombre d'adversaires différents que ton ami a
 				rencontrés en partie classée (de 0 à 3) et la date où il arrive à 3. Cela sert seulement à te verser ta
@@ -458,6 +458,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — ta réponse à l'invitation à jouer en ligne&nbsp;;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — une demande d'ami, une action sur un ami (retirer, bloquer, signaler), une invitation envoyée, reçue, acceptée ou refusée, un partage de ton code (où, code prêt ou non)&nbsp;; jamais le pseudo ni le code&nbsp;;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — un groupe d'amis, une partie en équipe en ligne (nombre de joueurs), une invitation à une partie en différé (résultat)&nbsp;;</li>
+				<li><code>tournament</code>, <code>referral</code> — depuis la version 1.0.41, une étape d'un tournoi (inscription, paiement en pièces, tour, fin ou annulation, avec le tour et la place en tranches) ou du parrainage (écran ouvert, code partagé, code tapé et son résultat)&nbsp;; ni identifiant, ni pseudo, ni code&nbsp;;</li>
+				<li><code>link_back</code> — depuis la version 1.0.41, une partie en ligne qui reprend après une coupure&nbsp;: la durée de la coupure, en tranches, et si la liaison est l'ancienne ou une nouvelle&nbsp;;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — un blocage ou un signalement, un déblocage&nbsp;;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — le jeu en ligne sans compte, l'offre de compte après tes parties en invité (en tranches), une recherche sans partie ouverte&nbsp;;</li>
 				<li><code>online_join</code> — depuis la version 1.0.32, comment finit une tentative de rejoindre une partie en ligne (rejointe, déjà prise, sans réponse, refusée, erreur, ou repli sur la liste de Unity quand notre serveur de rencontres ne répond pas), sans la partie ni le joueur&nbsp;;</li>
@@ -537,6 +539,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>ta réponse sur la publicité (à notre fenêtre, le jour où tu l'as donnée et la version du texte&nbsp;; au formulaire de Google, au format IAB TCF ou GPP&nbsp;; sur iPhone, la version du texte de la note déjà vue) et, si tu as accepté, les données des modules publicitaires (voir §6)&nbsp;;</li>
 				<li>tes paiements en argent réel des dernières 24 heures (heure, montant, devise), pour la question posée à un adulte avant un nouvel achat&nbsp;; ils ne quittent pas ton téléphone&nbsp;;</li>
 				<li>une partie contre l'ordinateur coupée (un appel, le jeu fermé), pour la reprendre où elle en était&nbsp;;</li>
+				<li>depuis la version 1.0.41, le tournoi en cours, pour y revenir si le jeu se ferme&nbsp;;</li>
 				<li>l'heure du jeu, pour qu'un changement de l'heure du téléphone ne donne pas le bonus du jour ni les défis en avance&nbsp;; le jeu la règle sur l'heure que donnent les réponses de notre serveur de statistiques, sans rien envoyer de plus&nbsp;;</li>
 				<li>un numéro tiré au hasard sur ce téléphone, qui n'en part que dans ta progression, pendant une partie classée (voir §3)&nbsp;;</li>
 				<li>la liste de nos propres publicités et leurs images, gardées pour la fois suivante (voir §6)&nbsp;;</li>
