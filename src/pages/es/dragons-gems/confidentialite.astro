@@ -110,7 +110,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				reto del día, tus corazones ilimitados si los has comprado, los tesoros de las cuevas de Bijou y de Perle,
 				y tus bonus (ganados, fragmentos, usados y jugados, de cada tipo). Por cada paquete de monedas
 				comprado, una marca corta, calculada a partir del número de la compra, evita contarlo dos veces: el número
-				en sí no se copia. Tus corazones y tus ajustes se quedan en el teléfono. Tu dirección de correo electrónico solo te la mostramos a ti, en
+				en sí no se copia. Las monedas gastadas se cuentan según lo que han pagado (las cuevas, cada tipo de bonus, el resto), para que ninguna vuelva. El último envío de cada teléfono deja además un número elegido al azar, nuevo cada vez, que no dice nada del teléfono: evita contar dos veces un envío cuya respuesta se perdió. Tus corazones y tus ajustes se quedan en el teléfono. Tu dirección de correo electrónico solo te la mostramos a ti, en
 				Opciones.
 			</p>
 		</section>
@@ -159,7 +159,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Supabase</td>
 						</tr>
 						<tr>
-							<td>Copia (si inicias sesión): estrellas, tesoro, partidas jugadas, mejores puntuaciones del modo infinito (sin y con bonus) y del reto de la cima, cofres de estrellas abiertos, regalo del día (día y racha), día del último reto del día, corazones ilimitados comprados, tesoros de las cuevas de Bijou y de Perle, bonus (ganados, fragmentos, usados y jugados), marca corta de cada paquete de monedas comprado</td>
+							<td>Copia (si inicias sesión): estrellas, tesoro, partidas jugadas, mejores puntuaciones del modo infinito (sin y con bonus) y del reto de la cima, cofres de estrellas abiertos, regalo del día (día y racha), día del último reto del día, corazones ilimitados comprados, tesoros de las cuevas de Bijou y de Perle, bonus (ganados, fragmentos, usados y jugados), marca corta de cada paquete de monedas comprado, monedas gastadas según lo que han pagado, número al azar del último envío de cada teléfono</td>
 							<td>Recuperar tu progreso en todos tus dispositivos</td>
 							<td>Ejecución del contrato</td>
 							<td>Supabase</td>
@@ -299,29 +299,31 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				detalles:
 			</p>
 			<ul>
-				<li><code>app_open</code> — la aplicación se inicia (primera apertura o no, tu elección sobre la publicidad: sí, no o aún no preguntado, y el nivel más lejano ganado y su zona);</li>
+				<li><code>app_open</code> — la aplicación se inicia (primera apertura o no; tu elección sobre la publicidad: sí, no o aún sin responder, en nuestra ventana o en la de Google, o por qué la de Google no pudo mostrarse, por ejemplo sin red; en iPhone, tu respuesta a la pregunta de Apple sobre el seguimiento; y el nivel más lejano ganado y su zona);</li>
 				<li><code>install_source</code> — en Android, una vez por instalación, el enlace que llevó a la instalación (su fuente, su campaña y su contenido, leídos en Google Play), sin identificador; nada para un juego instalado fuera de Google Play;</li>
 				<li><code>active</code> — una vez cada día que usas el juego, cuántos días lleva en este teléfono (de 0 a 30, luego «31+», u «old» para una instalación anterior a la versión 1.5.0), sin identificador;</li>
 				<li><code>level_start</code> / <code>level_end</code> — un nivel empieza o termina (modo de juego, número del nivel, ganado o perdido, movimientos jugados, estrellas);</li>
 				<li><code>visit_end</code> — al final de una visita, el número de niveles jugados hasta el final durante esa visita (nada si no hay ninguno), sin identificador; si no pudo enviarse, se reenvía más tarde;</li>
 				<li><code>run_end</code> — termina una partida del reto del día, del modo infinito o del reto de la cima (modo, resultado, puntuación, movimientos jugados);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — un tutorial empieza o termina (cuál, saltado o no, paso alcanzado);</li>
-				<li><code>bonus_use</code>, <code>bonus_buy</code>, <code>fragments_buy</code> — se usa o se compra con monedas un bonus (cuál, modo, nivel), se compran fragmentos de bonus con monedas (cuáles, cuántos);</li>
-				<li><code>gift_tap</code>, <code>fire_tap</code> — tocas un regalo o una gema combinada en el tablero (modo, nivel);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code> — se usa un bonus (enviado una de cada diez veces) o se compra con monedas (cuál, modo, nivel);</li>
 				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — se propone un vídeo (para un corazón, continuar un nivel, duplicar el regalo o monedas de la tienda), empieza, y luego se ve, se salta o no está disponible (vídeo de una red publicitaria o de nuestros otros juegos);</li>
-				<li><code>house_ad_shown</code>, <code>house_ad_opened</code> (y <code>house_ad_show</code>, <code>house_ad_tap</code>) — se muestra o se abre un vídeo de nuestros otros juegos o apps (cuál, dónde);</li>
-				<li><code>continue_buy</code>, <code>breath_buy</code>, <code>coins_spend</code>, <code>coins_short</code> — se gastan monedas (en qué, cuántas, modo, nivel) o faltan (en qué tramo, y si se propone un vídeo);</li>
-				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — la tienda se abre (desde qué pantalla), una compra con dinero se solicita, se completa, se cancela, queda pendiente o falla (producto, Google Play o App Store, código de error corto, y si es una compra de prueba), una restauración de las compras (resultado, número de compras devueltas);</li>
-				<li><code>daily_gift</code> (y <code>daily_claim</code>) — se recibe el regalo del día (día de la racha);</li>
-				<li><code>reminders</code> (y <code>reminders_answer</code>), <code>ad_consent</code> — tu respuesta sobre los recordatorios y sobre la publicidad (sí o no), con, para la publicidad, el momento en que la diste (primer inicio, ajustes o al pedir una recompensa) y, en iPhone, tu respuesta a la pregunta de seguimiento de Apple;</li>
-				<li><code>update_prompt</code>, <code>update_tapped</code> (y <code>update_shown</code>, <code>update_tap</code>) — el aviso de actualización se muestra o se toca (opcional u obligatoria);</li>
+				<li><code>house_ad_show</code>, <code>house_ad_tap</code> — se muestra o se abre un vídeo de nuestros otros juegos o apps (cuál, dónde);</li>
+				<li><code>coins_spend</code>, <code>coins_short</code> — se gastan monedas (en qué, cuántas, modo, nivel) o faltan (en qué tramo, y si se propone un vídeo);</li>
+				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_result</code>, <code>iap_restore</code> — la tienda se abre (desde qué pantalla), una compra con dinero se solicita, se completa, se cancela, queda pendiente o falla (producto, Google Play o App Store, código de error corto, y si es una compra de prueba), una restauración de las compras (resultado, número de compras devueltas);</li>
+				<li><code>daily_claim</code> — se recibe el regalo del día (día de la racha);</li>
+				<li><code>reminders_answer</code>, <code>ad_consent</code> — tu respuesta sobre los recordatorios y sobre la publicidad (sí o no), con, para la publicidad, la ventana en que la diste (la nuestra o la de Google), en qué momento (primer inicio, ajustes o al pedir una recompensa) y, en iPhone, tu respuesta a la pregunta de seguimiento de Apple;</li>
+				<li><code>update_shown</code>, <code>update_tap</code> — el aviso de actualización se muestra o se toca (opcional u obligatoria);</li>
 				<li><code>review_ask</code> — el juego muestra la petición de valoración de la tienda;</li>
 				<li><code>theme</code> — cambias de tema o de modo oscuro (cuál);</li>
 				<li><code>sign_in_offer</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — el juego te propone iniciar sesión (en qué momento), un inicio de sesión (Google o Apple; logrado, cancelado, fallido o aplazado), un cierre de sesión, una eliminación de cuenta (lograda o no).</li>
 			</ul>
 			<p>
-				Cada envío lleva además la plataforma, el tipo de versión (de prueba o pública), la versión de la
-				aplicación y del sistema, el modelo de teléfono, el idioma del teléfono y el tamaño de la pantalla.
+				Cada envío indica también qué aplicación lo envía (de prueba o pública), el sistema del teléfono y su versión, si es una
+				tableta, su idioma y el tamaño de la pantalla. El modelo del teléfono se envía solo una vez al día, con <code>active</code>. La
+				versión de la aplicación va con <code>active</code>, <code>app_open</code>, <code>level_end</code>, <code>sign_in</code> e
+				<code>iap_result</code>. Hasta la versión 1.5.7, el modelo y la versión iban con cada envío, y la aplicación enviaba también
+				estos nombres: <code>gift_tap</code>, <code>fire_tap</code>, <code>fragments_buy</code>, <code>house_ad_shown</code>, <code>house_ad_opened</code>, <code>continue_buy</code>, <code>breath_buy</code>, <code>iap_buy</code>, <code>daily_gift</code>, <code>reminders</code>, <code>update_prompt</code>, <code>update_tapped</code>.
 				<strong>Ningún</strong> identificador de jugador, nombre, cuenta, dirección de correo, identificador
 				publicitario ni número de pedido figura en él: estas estadísticas no están vinculadas ni a tu cuenta ni a tu identidad.
 			</p>
@@ -356,7 +358,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				Todo esto se queda en el dispositivo y desaparece cuando desinstalas la aplicación, salvo la copia de tu progreso en la copia de seguridad de tu teléfono (más abajo).
 			</p>
 			<p>
-				<strong>Copia de seguridad del teléfono.</strong> Desde la versión 1.4.0, en Android, una copia de tu progreso (estrellas, monedas, tesoro, corazones, récords, regalo del día, cofres, Corazones ilimitados, lo que ya has visto de la historia y de los tutoriales, y números de tus últimas compras) va a la copia de seguridad de Android de tu propia cuenta de Google, si está activada. Android la devuelve tras una reinstalación o en un teléfono nuevo. No contiene ni tu nombre, ni tu cuenta, ni el identificador técnico de las clasificaciones, ni tu elección sobre los anuncios. Esta copia es tuya: Google la guarda en tu cuenta, nosotros no la recibimos, y la gestionas en los ajustes de Android. En iPhone y iPad, cuando no has iniciado sesión en una cuenta, la misma copia va al almacenamiento iCloud del juego, en tu ID de Apple: te devuelve tu progreso tras una reinstalación o en otro iPhone o iPad con el mismo ID de Apple, mientras todavía no se haya jugado en él. Los dispositivos no ponen en común su progreso mientras juegan: una nueva instalación recoge las copias que los demás ya enviaron, y para jugar en varios dispositivos hace falta una cuenta. Esta copia solo contiene tu progreso, guardado con un nombre generado al azar para cada instalación, con su fecha de escritura y los nombres de las instalaciones cuya partida ha recogido: ningún identificador tuyo, de tu cuenta ni de tu dispositivo. Con la sesión iniciada, lo que cuenta es la copia en línea de tu cuenta: iCloud entonces ni se lee ni se escribe. Apple la guarda, nosotros no la recibimos; la borras desactivando iCloud para el juego, o en Ajustes › tu nombre › iCloud › Gestionar almacenamiento › Dragon's Gems. Eliminar la aplicación no la borra. Como con cualquier aplicación, la copia de seguridad del dispositivo (iCloud u ordenador) también contiene los datos del juego.
+				<strong>Copia de seguridad del teléfono.</strong> Desde la versión 1.4.0, en Android, una copia de tu progreso (estrellas, monedas (ganadas y gastadas), tesoro, corazones, récords, regalo del día, cofres, Corazones ilimitados, lo que ya has visto de la historia y de los tutoriales, y números de tus últimas compras) va a la copia de seguridad de Android de tu propia cuenta de Google, si está activada. Android la devuelve tras una reinstalación o en un teléfono nuevo. No contiene ni tu nombre, ni tu cuenta, ni el identificador técnico de las clasificaciones, ni tu elección sobre los anuncios. Esta copia es tuya: Google la guarda en tu cuenta, nosotros no la recibimos, y la gestionas en los ajustes de Android. En iPhone y iPad, cuando no has iniciado sesión en una cuenta, la misma copia va al almacenamiento iCloud del juego, en tu ID de Apple: te devuelve tu progreso tras una reinstalación o en otro iPhone o iPad con el mismo ID de Apple, mientras todavía no se haya jugado en él. Los dispositivos no ponen en común su progreso mientras juegan: una nueva instalación recoge las copias que los demás ya enviaron, y para jugar en varios dispositivos hace falta una cuenta. Esta copia solo contiene tu progreso, guardado con un nombre generado al azar para cada instalación, con su fecha de escritura y los nombres de las instalaciones cuya partida ha recogido: ningún identificador tuyo, de tu cuenta ni de tu dispositivo. Con la sesión iniciada, lo que cuenta es la copia en línea de tu cuenta: iCloud entonces ni se lee ni se escribe. Apple la guarda, nosotros no la recibimos; la borras desactivando iCloud para el juego, o en Ajustes › tu nombre › iCloud › Gestionar almacenamiento › Dragon's Gems. Eliminar la aplicación no la borra. Como con cualquier aplicación, la copia de seguridad del dispositivo (iCloud u ordenador) también contiene los datos del juego.
 			</p>
 			<p>
 				Si los aceptas, los <strong>recordatorios</strong> (el regalo del día, los corazones llenos de Bijou) son
