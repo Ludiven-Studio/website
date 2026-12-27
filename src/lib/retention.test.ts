@@ -240,6 +240,19 @@ describe('retention figures', () => {
 		expect(j30).toMatchObject({ a: { state: 'none' }, b: { state: 'wait', ready: '2027-02-20' }, diff: null });
 	});
 
+	it('never names a version almost nobody arrives on (the page of 27-12-2026 said « 1.0.20 · 24 déc. »)', () => {
+		const v = (day: string, n: number, version: string) => ({ day, os: 'android' as const, n, back: {}, v: version });
+		const d = made('2026-12-28', [
+			v('2026-12-23', 1700, '1.0.38'),
+			// Two phones take an old version from elsewhere: everybody else is on « 1.0.20 or later » already.
+			v('2026-12-24', 2, '1.0.20'), v('2026-12-24', 300, '1.0.38'), v('2026-12-24', 500, '1.0.39'),
+			v('2026-12-25', 700, '1.0.39'), v('2026-12-25', 60, '1.0.40'), v('2026-12-26', 700, '1.0.39'), v('2026-12-26', 150, '1.0.40'),
+			v('2026-12-27', 20, '1.0.39'), v('2026-12-27', 780, '1.0.40'),
+		]);
+		expect(versionChanges(d).map((c) => [c.version, c.from, c.on.android?.taken])).toEqual([['1.0.40', '2026-12-26', '2026-12-27'], ['1.0.39', '2026-12-24', '2026-12-25']]);
+		expect(weeks(d, null).find((w) => w.from === '2026-12-23')?.versions).toEqual(['1.0.40', '1.0.39']);
+	});
+
 	it('calls a gap sure only past what chance gives', () => {
 		const d = made('2027-01-10', [...run('2026-12-23', 10, 'android', 100, { 1: 20 }), ...run('2026-12-23', 10, 'ios', 30, { 1: 7 })]);
 		expect(byPlatform(d, 28)[0]).toMatchObject({ sure: false });

@@ -2,15 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (817215b0) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (b7144590) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
 	version: '1.0.41',
 	date: '2026-12-27',
-	size: 99020274,
+	size: 99197348,
 	android: '7.1',
-	sha256: 'f8313e39b9162fa0874c5f3f011d5a89435672d02a518e875d52b7a40c6032f8',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta21.apk',
+	sha256: 'e5258744ed9ca91c1630606da8e5b90216c908980c16e7f3ec8d07a342fd3d08',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta22.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
@@ -38,6 +38,87 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
+			<h3>Pétanque Game β 1.0.41 (beta22), ce qui change depuis la beta21</h3>
+			<p>
+				Elle remplace la beta21 sur ton téléphone et garde ta progression. Aucune vraie publicité n'y passe. Si tu n'as
+				pas encore répondu aux questions de la beta21 (la visée quand on tire, la qualité de l'image, les Options), elles
+				valent toujours.
+			</p>
+			<p><strong>À regarder en priorité</strong></p>
+			<ol>
+				<li>
+					<strong>Tape vite dans les menus</strong>&nbsp;: une page puis un onglet, deux fois le même bouton, une partie
+					puis une autre. Avant, on pouvait se retrouver devant un écran vide jusqu'à fermer le jeu. Y arrives-tu
+					encore&nbsp;? Si oui, dis-nous où tu étais et ce que tu as touché.
+				</li>
+				<li>
+					<strong>L'adversaire qui ne joue plus</strong>, en ligne&nbsp;: l'un de vous pose son téléphone quand c'est à lui
+					de lancer une boule, puis vous échangez. Celui qui attend lit dans combien de temps il gagne, et peut bloquer ou
+					signaler l'autre depuis le menu.
+					<p>
+						À quoi t'attendre&nbsp;: un premier carton jaune au bout de 60 secondes, un deuxième 30 secondes plus tard (la
+						boule est perdue), et le carton rouge 30 secondes après, si c'est encore à lui de jouer. Il gagne donc au bout
+						de <strong>120 secondes</strong> environ.
+					</p>
+					<p>Vous devez avoir tous les deux cette bêta. Est-ce clair&nbsp;? Resterais-tu jusqu'au bout&nbsp;?</p>
+				</li>
+				<li>
+					<strong>Le défi de tir</strong>&nbsp;: lance un essai, puis l'entraînement. Ton essai du jour est-il bien compté
+					quand il doit l'être&nbsp;?
+				</li>
+				<li>
+					<strong>Les nouveautés</strong>&nbsp;: au premier lancement, une carte dit ce que la version apporte. Se lit-elle
+					d'un coup&nbsp;? Tu la retrouves dans Options › Aide et informations.
+				</li>
+				<li>
+					<strong>La qualité de l'image</strong>&nbsp;: dans une partie, Menu › «&nbsp;Image&nbsp;». À chaque changement,
+					le jeu se fige-t-il&nbsp;? Si oui, combien de temps, et sur quel téléphone&nbsp;?
+				</li>
+			</ol>
+			<p><strong>Ce qui est corrigé</strong></p>
+			<ul>
+				<li>
+					<strong>Premier lancement</strong>&nbsp;: une partie lancée pendant que ton compte se connecte tout seul n'est
+					plus remplacée par la leçon.
+				</li>
+				<li>
+					<strong>Vidéos</strong>&nbsp;: une vidéo regardée jusqu'au bout donne toujours sa récompense, et le jeu ne reste
+					plus muet après une pub.
+				</li>
+				<li>
+					<strong>Compte</strong>&nbsp;: tes achats suivent quand tu reprends la progression de ton compte, et une
+					sauvegarde abîmée n'écrase plus la bonne.
+				</li>
+				<li>
+					<strong>Groupe d'amis</strong>&nbsp;: le «&nbsp;Non&nbsp;» d'un ami ne ferme plus le groupe où un autre est déjà.
+					Si un joueur que tu as bloqué est dans la partie du chef, tu en sors et le jeu te dit pourquoi.
+				</li>
+				<li>
+					<strong>Parties à plusieurs</strong>&nbsp;: une place vide est toujours prise par l'ordinateur, et un joueur coupé
+					garde sa propre attente.
+				</li>
+				<li>
+					<strong>Parties en différé</strong>&nbsp;: la partie proposée à un ami est toujours la bonne, même si le réseau a
+					perdu la réponse.
+				</li>
+				<li>
+					<strong>Coupes</strong>&nbsp;: si le prix change pendant que tu regardes la carte, le jeu te redemande au lieu de
+					ne rien faire.
+				</li>
+				<li>
+					<strong>Mise à jour</strong>&nbsp;: l'annonce d'une nouvelle version ne vient plus par-dessus ta partie. Options
+					la rappelle tant que tu ne l'as pas faite.
+				</li>
+				<li>
+					<strong>La crique au couchant</strong>&nbsp;: les amis près du feu ont maintenant un verre et une carafe de
+					limonade, bien tenus en main.
+				</li>
+			</ul>
+			<p><strong>Ce que cette bêta ne montre pas</strong></p>
+			<ul>
+				<li>Les vraies publicités et les gains du défi de tir&nbsp;: seulement dans la version du magasin.</li>
+				<li>Les corrections du consentement aux pubs sur iPhone&nbsp;: cette bêta est pour Android.</li>
+			</ul>
 			<h3>Pétanque Game β 1.0.41 (beta21)</h3>
 			<p><strong>Cette bêta n'a pas encore été lancée sur un vrai téléphone.</strong></p>
 			<p><strong>À regarder en priorité</strong></p>

@@ -13,6 +13,8 @@ export const WINDOW = 28;
 export const COMPLETE = 0.9;
 /** A version has taken over once this share of the new players arrive on it or a later one; it begins at 1 - this. */
 const TAKEN = 0.9;
+/** And only if it led by itself one day: a few phones on an old version always sit under « this one or later ». */
+const LEADS = 0.5;
 /** A day with fewer new players says nothing of a version's share. */
 const MIN_SHARE_PLAYERS = 5;
 const PLATFORMS: RetentionPlatform[] = ['android', 'ios'];
@@ -137,7 +139,7 @@ export function versionChanges(d: RetentionDays, os?: RetentionPlatform | null):
 			const share = (x: (typeof days)[number]) => [...x.by].reduce((s, [k, n]) => s + (compareVersions(k, v) >= 0 ? n : 0), 0) / x.n;
 			const from = days.find((x) => x.by.has(v) && share(x) >= 1 - TAKEN)?.day;
 			const taken = from && days.find((x) => x.day >= from && share(x) >= TAKEN)?.day;
-			if (!from || !taken || from <= start) continue;
+			if (!from || !taken || from <= start || !days.some((x) => (x.by.get(v) ?? 0) >= LEADS * x.n)) continue;
 			const c = found.get(v) ?? { version: v, from, on: {} };
 			c.on[p] = { from, taken };
 			if (from < c.from) c.from = from;
