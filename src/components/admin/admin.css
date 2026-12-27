@@ -157,7 +157,7 @@
 
 .ak-apps { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); }
 .ak-appcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-content: start; border-top: 4px solid var(--app) !important; }
-.ak-appcard h2 { display: flex; align-items: center; gap: 0.5rem; }
+.ak-appcard h2 { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 0.5rem; }
 .ak-appcard h2 i { width: 0.75rem; height: 0.75rem; }
 .ak-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 .ak-nums div { display: grid; gap: 0.1rem; align-content: start; }
@@ -377,7 +377,7 @@
 .vu-legend b { color: var(--sc-ink); font-weight: 600; }
 .gd-card { display: grid; gap: 0.9rem; }
 .gd-row { display: grid; gap: 0.3rem; }
-.gd-row h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--text-sm); }
+.gd-row h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--text-sm); }
 .gd-row h3 small { color: var(--sc-muted); font-weight: normal; }
 .gd-note { margin: 0; color: var(--sc-muted); font-size: 0.75rem; }
 .lf-card { display: grid; gap: 0.9rem; }
