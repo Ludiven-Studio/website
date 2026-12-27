@@ -72,3 +72,8 @@ function greedy(points: readonly ScreenPoint[], joins: (dx: number, dy: number) 
 	});
 	return clusters;
 }
+
+/** A title's words, each cut after its hyphens, where a line may break: « Saint- », « Romain ». Matched, not split on a lookbehind,
+ *  which Safari knows from iOS 16.4 only: there, one contest with no poster took the whole map down. */
+export const wrapPieces = (title: string): string[][] =>
+	title.split(/\s+/).filter(Boolean).map((word) => word.match(/[^-]*-|[^-]+/g) ?? [word]);

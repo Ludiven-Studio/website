@@ -11,6 +11,7 @@ import { useLevels } from '../../lib/useLevels';
 import { diffKeys } from '../../lib/difficulty';
 import { spectroLevels } from './levels';
 import { DIFFS, DIFF_PRESETS, generateMelody, generateMelodyDiff, judge, comboMult, rankOf, type Melody, type Grade } from './engine';
+import { roundRect } from '../../lib/roundRect';
 
 /* =====================================================
    SPECTRO — melodic pitch-tracing runner (prototype).
@@ -487,7 +488,7 @@ export default function SpectroGame({ gameId }: { gameId: string }) {
 				ctx.shadowBlur = passed ? 0 : 10;
 				const pw = Math.max(10, x1 - x0 - 4);
 				ctx.beginPath();
-				ctx.roundRect(x0 + 2, y - 6, pw, 12, 6);
+				roundRect(ctx, x0 + 2, y - 6, pw, 12, 6);
 				ctx.fill();
 				ctx.shadowBlur = 0;
 				ctx.globalAlpha = 1;

@@ -7,6 +7,7 @@ import L from 'leaflet';
 import type { MeetupEvent } from '../../lib/meetupRules';
 import type { MeetupTournament } from '../../lib/meetups';
 import type { Place } from '../../lib/meetupPlaces';
+import { wrapPieces } from '../../lib/mapClusters';
 import type { Lang } from './i18n';
 
 const esc = (s: string): string =>
@@ -115,7 +116,7 @@ function titleLines(words: string[][], size: number): number {
 function titleSize(title: string): number {
 	measure ??= document.createElement('canvas').getContext('2d');
 	// A line may also break after a hyphen: Saint-Romain-de-Surieu.
-	const words = title.split(/\s+/).filter(Boolean).map((w) => w.split(/(?<=-)/));
+	const words = wrapPieces(title);
 	for (let size = TITLE_MAX; size > TITLE_MIN; size -= 0.5) {
 		if (titleLines(words, size) * size * TITLE_LINE <= TITLE_H) return size;
 	}
