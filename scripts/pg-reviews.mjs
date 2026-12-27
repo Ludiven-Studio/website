@@ -13,7 +13,13 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const OUT = new URL('../src/data/petanqueGameReviews.json', import.meta.url);
 /** App Store countries read, and the page language each one's reviews count for. */
 const APPLE_COUNTRIES = { fr: 'fr', be: 'fr', ch: 'fr', lu: 'fr', ca: 'fr', us: 'en', gb: 'en', ie: 'en', au: 'en', es: 'es', de: 'de', at: 'de', it: 'it' };
+/** Every other App Store country, for the ratings alone: 18 of the 129 came from there on 2026-12-27. */
+const APPLE_OTHERS = ('ae af ag ai al am ao ar az ba bb bf bg bh bj bm bn bo br bs bt bw by bz cd cg ci cl cm cn co cr cv cy cz dk dm do dz '
+	+ 'ec ee eg fi fj fm ga gd ge gh gm gr gt gw gy hk hn hr hu id il in iq is jm jo jp ke kg kh kn kr kw ky kz la lb lc lk lr lt lv ly ma md me '
+	+ 'mg mk ml mm mn mo mr ms mt mu mv mw mx my mz na ne ng ni nl no np nr nz om pa pe pg ph pk pl pt pw py qa ro rs ru rw sa sb sc se sg si sk '
+	+ 'sl sn sr st sv sz tc td th tj tm tn to tr tt tw tz ua ug uy uz vc ve vg vn vu xk ye za zm zw').split(' ');
 const PLAY_LANGS = { fr: 'FR', en: 'US', es: 'ES', de: 'DE', it: 'IT' };
+const RATINGS_ONLY = process.argv.includes('--ratings-only');
 const EXCERPT = 230;
 /** Shorter than this, title and text together, a review tells the reader nothing (« Bon jeu. »). */
 const MIN_TEXT = 18;
@@ -57,14 +63,29 @@ function jsonEnd(text, from) {
 	return -1;
 }
 
+/** One country's rating, asked up to three times: a country left out would lower the count without a word. */
+async function appleRating(country) {
+	for (let left = 2; ; left--) {
+		try {
+			const r = (await (await get(`https://itunes.apple.com/lookup?id=${APPLE_ID}&country=${country}`)).json()).results?.[0];
+			return r?.userRatingCount ? { country, average: r.averageUserRating, count: r.userRatingCount } : null;
+		} catch (e) {
+			if (!left) throw e;
+			await new Promise((ok) => setTimeout(ok, 3000));
+		}
+	}
+}
+
 async function apple() {
 	const ratings = [];
 	const reviews = [];
+	for (let i = 0; i < APPLE_OTHERS.length; i += 8)
+		ratings.push(...(await Promise.all(APPLE_OTHERS.slice(i, i + 8).map(appleRating))).filter(Boolean));
 	for (const [country, lang] of Object.entries(APPLE_COUNTRIES)) {
-		const body = await (await get(`https://itunes.apple.com/lookup?id=${APPLE_ID}&country=${country}`)).json();
-		const r = body.results?.[0];
-		if (!r?.userRatingCount) continue;
-		ratings.push({ country, average: r.averageUserRating, count: r.userRatingCount });
+		const r = await appleRating(country);
+		if (!r) continue;
+		ratings.push(r);
+		if (RATINGS_ONLY) continue;
 		const html = await (await get(`https://apps.apple.com/${country}/app/id${APPLE_ID}?see-all=reviews&platform=iphone`)).text();
 		const mark = '{"$kind":"Review",';
 		const seen = new Set();
@@ -77,6 +98,7 @@ async function apple() {
 			reviews.push({ store: 'appstore', lang, stars: x.rating, date: x.date.slice(0, 10), name: x.reviewerName, title: x.title ?? '', text: x.contents ?? '' });
 		}
 	}
+	console.log('App Store:', ratings.map((r) => `${r.country} ${r.count}`).join(', '));
 	const count = ratings.reduce((n, r) => n + r.count, 0);
 	const average = count ? ratings.reduce((n, r) => n + r.average * r.count, 0) / count : null;
 	return { rating: { average: average && Math.round(average * 10) / 10, count }, reviews };
@@ -106,7 +128,7 @@ async function play() {
 }
 
 const [a, p] = await Promise.all([apple(), play()]);
-if (process.argv.includes('--ratings-only')) {
+if (RATINGS_ONLY) {
 	const kept = JSON.parse(readFileSync(OUT, 'utf8'));
 	kept.ratings = { play: p.rating, appstore: a.rating };
 	writeFileSync(OUT, `${JSON.stringify(kept, null, '\t')}\n`);

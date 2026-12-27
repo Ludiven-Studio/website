@@ -2,15 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (b7144590) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (54f03728) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
 	version: '1.0.41',
 	date: '2026-12-27',
-	size: 99197348,
+	size: 100533076,
 	android: '7.1',
-	sha256: 'e5258744ed9ca91c1630606da8e5b90216c908980c16e7f3ec8d07a342fd3d08',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta22.apk',
+	sha256: '94068d0375a031655166b7abceae997b640d745d3cff5bf7035f997360fa4103',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta24.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
@@ -38,6 +38,105 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
+			<h3>Pétanque Game β 1.0.41 (beta24), ce qui change depuis la beta22</h3>
+			<p>Elle remplace la bêta précédente sur ton téléphone et garde ta progression.</p>
+			<p><strong>1. L'essai le plus important&nbsp;: couper une partie en ligne, avec deux téléphones</strong></p>
+			<p>
+				Les deux téléphones ont la beta24. Avant, une coupure de plus de dix secondes arrêtait toujours la
+				partie. Maintenant elle doit reprendre.
+			</p>
+			<ol>
+				<li>
+					Sur le premier&nbsp;: Multi, «&nbsp;Créer une partie privée&nbsp;». Sur le second&nbsp;: tape le
+					code. Jouez chacun une boule.
+				</li>
+				<li>
+					Coupe le Wi-Fi du premier téléphone quinze secondes, puis rallume-le. La partie doit reprendre toute
+					seule, avec les mêmes boules aux mêmes places sur les deux écrans.
+				</li>
+				<li>Pareil avec le second téléphone.</li>
+				<li>
+					Pendant une partie, passe le premier du Wi-Fi à la 4G&nbsp;: coupe seulement le Wi-Fi, les données
+					restant allumées.
+				</li>
+				<li>Mets le jeu en arrière-plan vingt secondes (touche l'écran d'accueil), puis reviens.</li>
+			</ol>
+			<p>
+				À chaque fois, dis-nous&nbsp;: a-t-elle repris&nbsp;? En combien de temps&nbsp;? Les deux scores
+				sont-ils pareils&nbsp;? Finissez une partie, pour voir si le résultat est le même des deux côtés.
+			</p>
+			<p><strong>2. Le terrain est-il bien dessiné, pas noir&nbsp;?</strong></p>
+			<p>
+				Ouvre une partie contre l'ordinateur et passe les cinq niveaux d'image en touchant le cadre en haut.
+				Refais-le avec l'autre terrain («&nbsp;réglages&nbsp;», ligne «&nbsp;Terrain&nbsp;»). Si un terrain est
+				noir&nbsp;: une capture et le nom du niveau, puis remets «&nbsp;Image&nbsp;: automatique&nbsp;» dans le
+				menu.
+			</p>
+			<ul>
+				<li>À quel niveau es-tu à 30, à 40, à 60 images par seconde&nbsp;? Lequel choisirais-tu&nbsp;?</li>
+				<li>
+					Remets «&nbsp;Automatique&nbsp;» et joue une mène entière&nbsp;: descend-il tout seul si ça
+					saccade&nbsp;?
+				</li>
+			</ul>
+			<p><strong>3. La visée</strong></p>
+			<p>
+				À côté du cadre, touche «&nbsp;réglages&nbsp;». Choisis «&nbsp;essai doux&nbsp;» ou «&nbsp;essai
+				fort&nbsp;», puis change avec − et +&nbsp;: le serré, le large, et de combien ils varient. Quand elle te
+				plaît, envoie une capture du panneau.
+			</p>
+			<p><strong>4. Le cochonnet</strong></p>
+			<ul>
+				<li>
+					Lancé, il rebondit plusieurs fois et part un peu de travers, surtout sur le gravier. Est-ce trop, ou
+					pas assez&nbsp;?
+				</li>
+				<li>
+					Sa visée a changé&nbsp;: l'ovale montre où il peut s'arrêter. Vert&nbsp;: dans la zone. Jaune&nbsp;:
+					ça peut sortir. Orange&nbsp;: il sort.
+				</li>
+				<li>Touché par une boule, il doit partir aussi peu qu'avant.</li>
+			</ul>
+			<p><strong>5. Le reste</strong></p>
+			<ul>
+				<li>
+					<strong>Le terrain</strong>&nbsp;: foncé, c'est un creux&nbsp;; clair, c'est une bosse. Lis-tu mieux
+					où la boule va partir&nbsp;?
+				</li>
+				<li>
+					<strong>La force des adversaires</strong>, dans «&nbsp;réglages&nbsp;»&nbsp;: à combien le niveau
+					Professionnel devient-il un vrai défi&nbsp;?
+				</li>
+				<li><strong>Le tirage au sort</strong>&nbsp;: un vrai jeton doré qui tourne.</li>
+				<li>
+					<strong>Multi</strong>&nbsp;: toucher un joueur de la liste ne fait rejoindre que lui. S'il n'est
+					plus libre, le jeu te demande si tu veux chercher quelqu'un d'autre. Le classement est écrit à côté
+					du pseudo.
+				</li>
+				<li>
+					Le nom du sol s'affiche à côté de la mène. Un téléphone réglé dans une langue que le jeu n'a pas lit
+					celle de son pays.
+				</li>
+			</ul>
+			<p><strong>Ce qui est corrigé</strong></p>
+			<ul>
+				<li>Un seul conseil s'affiche à la fois, au lieu de quatre messages empilés.</li>
+				<li>
+					Une partie gardée après une fermeture est proposée avant toute autre carte, et «&nbsp;Nouvelle
+					partie&nbsp;» demande avant de l'effacer.
+				</li>
+				<li>Achats, comptes supprimés, signalements et parties en différé&nbsp;: des cas rares corrigés.</li>
+			</ul>
+			<p><strong>À savoir</strong></p>
+			<ul>
+				<li>Le cadre et «&nbsp;réglages&nbsp;» n'existent que dans la bêta.</li>
+				<li>Contre un joueur resté en 1.0.40, une coupure se passe comme avant.</li>
+				<li>Les parties en équipe gardent leur ancienne façon de reprendre.</li>
+				<li>
+					À partir du quatrième niveau d'image, il n'y a plus d'ombres. Au cinquième, les arbres et la
+					terrasse disparaissent, sauf dans la crique au couchant.
+				</li>
+			</ul>
 			<h3>Pétanque Game β 1.0.41 (beta22), ce qui change depuis la beta21</h3>
 			<p>
 				Elle remplace la beta21 sur ton téléphone et garde ta progression. Aucune vraie publicité n'y passe. Si tu n'as
