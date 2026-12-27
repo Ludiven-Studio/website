@@ -1001,7 +1001,7 @@ describe('the revenue action', () => {
 		expect(revenueSummary(rows, NOW).apps.map((a) => [a.name, a.month])).toEqual([['Studio: Jeu B', 2], ['Studio: Jeu A', 1]]);
 	});
 
-	it('gets a token, reads every page, then serves the cache for 10 minutes', async () => {
+	it('gets a token, reads every page, then serves the cache for 4 minutes', async () => {
 		const { fetchFn, calls } = fakeLevelPlay(REV_ROWS, { pageSize: 2 });
 		const cache = fakeCache();
 		let now = NOW;
@@ -1025,9 +1025,9 @@ describe('the revenue action', () => {
 		await handle(post({ action: 'revenue', refresh: true }));
 		expect(calls).toHaveLength(8);
 		// The fake cache stamps every copy NOW.
-		now = new Date(NOW.getTime() + 9 * 60_000);
+		now = new Date(NOW.getTime() + 3 * 60_000);
 		expect(((await (await handle(post({ action: 'revenue' }))).json()) as Revenue).cached).toBe(true);
-		now = new Date(NOW.getTime() + 10 * 60_000);
+		now = new Date(NOW.getTime() + 4 * 60_000);
 		expect(((await (await handle(post({ action: 'revenue' }))).json()) as Revenue).cached).toBe(false);
 	});
 

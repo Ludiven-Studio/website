@@ -3,7 +3,8 @@
 // same count as /admin/revenus/), what waits on the studio board, the stores' ratings, and the house ads from the
 // catalogue online. Two or three short lines under each figure, the rest folded under « Détails » (Raphaël,
 // 18-12-2026: « les infos importantes condensées et un bouton détails si on veut plus d'infos »).
-// « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible tab, keep their figures while they do, and badge what moved.
+// « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible
+// tab (the ad revenue every 5), keep their figures while they do, and badge what moved.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
@@ -11,8 +12,8 @@ import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigu
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
-import { homeIncome, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
-import { LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
+import { homeIncome, latestAds, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
+import { ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import type { Live, Overview } from '../../lib/statsAdmin';
@@ -59,6 +60,7 @@ export default function AdminHome() {
 	const [moved, setMoved] = useState<Track>(NO_TRACK);
 	const lastAt = useRef(0);
 	const liveAt = useRef(0);
+	const adsAt = useRef(0);
 	const [now, setNow] = useState<Live | null>(null);
 	const [liveError, setLiveError] = useState<string | null>(null);
 	const lastMoney = useRef<Money | null>(null);
@@ -85,6 +87,19 @@ export default function AdminHome() {
 		// A failed reload keeps the figures already shown: only an answer replaces them.
 		let on = true;
 		const alive = () => on;
+		const show = (next: Money) => {
+			lastMoney.current = next;
+			setMoney(next);
+			const counted = homeIncome(next);
+			const total = revenueTile(counted).total;
+			// Keyed by the month: a new month's first reading starts afresh instead of showing a big minus.
+			if (total !== undefined) note(`revenue:${counted.monthStart}`, total);
+		};
+		// Between two reloads, the ads alone: the purchases' reading is a long one for the statistics server.
+		const readAds = () => revenue().then((ad) => {
+			const m = lastMoney.current;
+			if (on && m) show({ ...m, money: latestAds(ad, m.money), now: new Date() });
+		}).catch(() => undefined);
 		// The purchases may be the last copy, being read again: the money is asked again a little later, its other sources kept.
 		const readMoney = (times = 20): Promise<void> => Promise.allSettled([revenue(), playOrders(), appStore(), purchases(), rates()]).then(([ad, o, a, p, r]) => {
 			if (!on) return;
@@ -92,17 +107,11 @@ export default function AdminHome() {
 			const ok = <T,>(x: PromiseSettledResult<T>): T | null => (x.status === 'fulfilled' ? x.value : null);
 			const m = lastMoney.current;
 			if (m && ![ad, o, a, p, r].some((x) => x.status === 'fulfilled')) return;
-			const next: Money = {
-				money: ok(ad) ?? m?.money ?? null, orders: ok(o) ?? m?.orders ?? null, apple: ok(a) ?? m?.apple ?? null,
+			show({
+				money: latestAds(ok(ad), m?.money ?? null), orders: ok(o) ?? m?.orders ?? null, apple: ok(a) ?? m?.apple ?? null,
 				seen: ok(p) ?? m?.seen ?? null, rates: ok(r) ?? m?.rates ?? null, now: new Date(),
 				why: p.status === 'rejected' && !m?.seen ? whyMissing(p.reason) : '',
-			};
-			lastMoney.current = next;
-			setMoney(next);
-			const counted = homeIncome(next);
-			const total = revenueTile(counted).total;
-			// Keyed by the month: a new month's first reading starts afresh instead of showing a big minus.
-			if (total !== undefined) note(`revenue:${counted.monthStart}`, total);
+			});
 		});
 		const load = () => {
 			follow(overview, (o) => {
@@ -173,9 +182,13 @@ export default function AdminHome() {
 				liveAt.current = Date.now();
 				loadLive();
 			}
-			if (!dueReload(document.visibilityState, lastAt.current, Date.now())) return;
-			lastAt.current = Date.now();
-			load();
+			if (dueReload(document.visibilityState, lastAt.current, Date.now())) {
+				lastAt.current = adsAt.current = Date.now();
+				load();
+			} else if (dueReload(document.visibilityState, adsAt.current, Date.now(), ADS_RELOAD_MS)) {
+				adsAt.current = Date.now();
+				void readAds();
+			}
 		};
 		tick();
 		const id = window.setInterval(tick, TICK_MS);

@@ -7,7 +7,7 @@ export const CACHE_MINUTES = {
 	purchases: 10,
 	campaigns: 10,
 	project: 10,
-	revenue: 10,
+	revenue: 4,
 	orders: 60,
 	appstore: 60,
 	reviews: 60,

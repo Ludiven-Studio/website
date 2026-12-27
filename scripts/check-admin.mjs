@@ -217,6 +217,30 @@ async function states(browser, base) {
 		check(asked() === first + 1, `states ${short(path)}: and stops asking`);
 		await ctx.close();
 	}
+	// The home reads the ads again after 5 minutes, and nothing slower with them.
+	if (paths.includes('/admin/')) {
+		const ads = structuredClone(answerOf('revenue'));
+		ads.generatedAt = new Date(NOW + 9 * 60_000).toISOString();
+		for (const a of ads.apps) a.days.at(-2).revenue += 1000;
+		let later = false;
+		const { page, ctx, seen } = await open(browser, base, '/admin/', { clock: true, play: { answer: (a) => (a === 'revenue' && later ? { body: ads } : undefined) } });
+		const asked = (action) => seen.calls.filter((c) => c.action === action).length;
+		const tile = () => page.locator('.ah-tile', { hasText: 'Revenus' }).filter({ has: page.locator('a[href="/admin/revenus/"]') }).innerText();
+		await settled(page, seen);
+		const before = await tile(), slow = asked('purchases');
+		check(asked('revenue') === 1, 'states accueil: the ads are read once at first', `${asked('revenue')}`);
+		later = true;
+		await page.clock.runFor(4 * 60_000);
+		await sleep(500);
+		check(asked('revenue') === 1, 'states accueil: and not again within 4 minutes', `${asked('revenue')}`);
+		await page.clock.runFor(60_000);
+		await sleep(800);
+		const after = await tile();
+		check(asked('revenue') === 2 && after !== before, 'states accueil: then again at 5 minutes, and the tile moves', `${asked('revenue')} | ${flat(before)} | ${flat(after)}`);
+		check(asked('purchases') === slow, 'states accueil: without reading the purchases again', `${asked('purchases')} for ${slow}`);
+		check(seen.errors.length === 0, 'states accueil: no script error over the reload', seen.errors[0]);
+		await ctx.close();
+	}
 }
 
 async function pubs(browser, base) {

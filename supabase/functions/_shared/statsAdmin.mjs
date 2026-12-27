@@ -1044,7 +1044,9 @@ export function readBoard(rows, now) {
 // Ad revenue from the LevelPlay Reporting API (every mediated network, Unity Ads included), per app and day.
 export const LEVELPLAY = 'https://platform.ironsrc.com';
 export const REVENUE_KEY = 'revenue';
-export const REVENUE_CACHE_MINUTES = 10;
+// Under the admin home's 5 minutes: with the same time on both, a copy written a few seconds after the question was
+// still kept at the next one, and the figure moved every other time only.
+export const REVENUE_CACHE_MINUTES = 4;
 export const REVENUE_DAYS = 30;
 const MAX_PAGES = 20;
 
