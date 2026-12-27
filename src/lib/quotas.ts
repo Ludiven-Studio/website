@@ -118,16 +118,21 @@ export function quotaSummary(q: Quotas, now: Date) {
 	return { limits: limited.length, watch, next, captures: captures.length, lastCapture, captureDue: captures.length > 0 && (!lastCapture || daysBetween(lastCapture, paris.format(now)) >= CAPTURE_DAYS), missed };
 }
 
-/** The admin home's tile: how many to watch, the first to fill, the screenshot when it is due. */
-export function quotaTile(q: Quotas, now: Date): { watch: number; lines: string[] } {
-	const s = quotaSummary(q, now), n = s.watch.length;
+const clock = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+
+/** The admin home's tile, there every day: how many to watch (0 too), the first to fill, the screenshot when it is due, the
+ *  hour of the reading; `more`, folded: each one to watch. */
+export function quotaTile(q: Quotas, now: Date): { watch: number; lines: string[]; more: string[]; read: string } {
+	const s = quotaSummary(q, now), at = q.takenAt ? new Date(q.takenAt) : null;
 	return {
-		watch: n,
+		watch: s.watch.length,
 		lines: [
-			n ? 'à surveiller' : 'rien à surveiller',
+			'à surveiller',
 			s.next ? `${quotaName(s.next)} : ${quotaFull(s.next, now)}` : '',
-			s.captureDue ? 'capture Unity à faire' : '',
-			s.missed.length ? 'relevé de la nuit en retard' : '',
+			s.captureDue ? 'Capture Unity à faire' : '',
+			s.missed.length ? 'Relevé de la nuit en retard' : '',
 		].filter(Boolean),
+		more: s.watch.map((c) => `${quotaName(c)} : ${Math.round(c.usedPct ?? 100)}\u00a0%`),
+		read: at ? `Relevé ${paris.format(at) === paris.format(now) ? '' : `le ${shortDay.format(Date.parse(`${paris.format(at)}T12:00:00Z`))} `}à ${clock.format(at)}` : 'Pas encore de relevé',
 	};
 }

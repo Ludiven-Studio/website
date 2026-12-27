@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readQuotas, type QuotaCounter } from '../../supabase/functions/_shared/quotas.mjs';
-import { quotaFull, quotaMark, quotaName, quotaRead, quotaSummary, quotaTone, quotaValue } from './quotas';
+import { quotaFull, quotaMark, quotaName, quotaRead, quotaSummary, quotaTile, quotaTone, quotaValue } from './quotas';
 
 const NOW = new Date('2026-12-27T09:00:00Z');
 const c = (more: Partial<QuotaCounter> = {}): QuotaCounter => ({ key: 'server.disk_used_gb', group: 'server', source: 'auto', label: 'Server disk used', stops: '', value: 27.8, limit: 32, unit: 'GB', date: '2026-12-27', perDay: 0.4, usedPct: 86.9, fullBy: '2027-01-06', ...more });
@@ -40,6 +40,12 @@ describe('what each line says', () => {
 		expect(quotaRead(c({ source: 'capture', date: null }), NOW)).toEqual({ text: 'attend une capture', late: true });
 		expect(quotaName(c())).toBe('Disque du serveur');
 		expect(quotaName(c({ key: 'new.one', label: 'New one' }))).toBe('New one');
+	});
+
+	it('keeps its tile when nothing is to watch, with the hour of the reading', () => {
+		const calm = c({ usedPct: 20, fullBy: null });
+		expect(quotaTile({ takenAt: '2026-12-27T02:40:00Z', counters: [calm] }, NOW)).toEqual({ watch: 0, lines: ['à surveiller'], more: [], read: 'Relevé à 03:40' });
+		expect(quotaTile({ takenAt: '2026-12-26T02:40:00Z', counters: [c()] }, NOW)).toEqual({ watch: 1, lines: ['à surveiller', 'Disque du serveur : plein vers le 6 janv.'], more: ['Disque du serveur : 87\u00a0%'], read: 'Relevé le 26 déc. à 03:40' });
 	});
 
 	it('sums the page up: what to watch, what fills first, the screenshot that is due', () => {

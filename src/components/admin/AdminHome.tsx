@@ -255,7 +255,8 @@ export default function AdminHome() {
 		},
 		{
 			href: '/admin/quotas/', title: 'Quotas', text: 'Les limites qui pourraient arrêter un jeu ou un service, relevées chaque nuit.', wait: wait('quotas'),
-			figure: quota ? <span className={quota.watch ? 'ak-warn-text' : undefined}>{quota.watch}</span> : undefined, lines: quota?.lines ?? [],
+			figure: quota ? <span className={quota.watch ? 'ak-warn-text' : undefined}>{quota.watch}</span> : undefined, lines: quota?.lines ?? [], more: quota?.more,
+			fresh: quota && <small className="as-fresh">{quota.read}</small>,
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.', wait: wait('ads'),
