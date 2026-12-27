@@ -7,7 +7,9 @@ import L from 'leaflet';
 import type { MeetupEvent } from '../../lib/meetupRules';
 import type { MeetupTournament } from '../../lib/meetups';
 import type { Place } from '../../lib/meetupPlaces';
+import { challengeDay } from '../../lib/day';
 import { wrapPieces } from '../../lib/mapClusters';
+import { TZ } from './format';
 import type { Lang } from './i18n';
 
 const esc = (s: string): string =>
@@ -31,9 +33,9 @@ const HEART = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true
 	+ '<path d="M12 15.5s-3.6-2.3-3.6-4.8A2 2 0 0 1 12 9.4a2 2 0 0 1 3.6 1.3c0 2.5-3.6 4.8-3.6 4.8z" fill="#ffffff"/></svg>';
 
 const formats = (locale: string) => ({
-	day: new Intl.DateTimeFormat(locale, { weekday: 'short' }),
-	time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }),
-	shortDate: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
+	day: new Intl.DateTimeFormat(locale, { timeZone: TZ, weekday: 'short' }),
+	time: new Intl.DateTimeFormat(locale, { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
+	shortDate: new Intl.DateTimeFormat(locale, { timeZone: TZ, day: 'numeric', month: 'short' }),
 });
 const FORMATS = { fr: formats('fr-FR'), en: formats('en-GB') };
 
@@ -41,7 +43,7 @@ const FORMATS = { fr: formats('fr-FR'), en: formats('en-GB') };
 function when(iso: string, lang: Lang): string {
 	const d = new Date(iso);
 	const time = FORMATS[lang].time.format(d);
-	return d.toDateString() === new Date().toDateString() ? time : `${FORMATS[lang].day.format(d)} ${time}`;
+	return challengeDay(d) === challengeDay() ? time : `${FORMATS[lang].day.format(d)} ${time}`;
 }
 
 /** Screen offset of a card from its pin, in px: right, then up. */

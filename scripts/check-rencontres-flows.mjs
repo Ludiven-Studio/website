@@ -522,6 +522,23 @@ try {
 	if (await again.count()) await again.click();
 	check(await page.locator('#mod-key').inputValue() === '', 'la cle ne reste pas dans le champ apres la deconnexion');
 
+	// ---- 16. One clock on the map and on the card, wherever the player is ----
+	const far = await browser.newContext({ viewport: { width: 900, height: 700 }, serviceWorkers: 'block', timezoneId: 'America/Montreal' });
+	await far.route('**/functions/v1/meetups', async (route) => {
+		const r = backend.handle(JSON.parse(route.request().postData() || '{}'));
+		await route.fulfill({ status: r.status, contentType: 'application/json', body: JSON.stringify(r.body) });
+	});
+	await far.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+	const abroad = await far.newPage();
+	const event = backend.state.events.find((e) => e.id === E_FULL);
+	await abroad.goto(`${BASE}/petanque-meet/?e=${E_FULL}`, { waitUntil: 'networkidle' });
+	await abroad.waitForSelector('.re-panel', { timeout: 10000 });
+	const paris = (o) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(event.starts_at));
+	const want = `${paris({ weekday: 'short' })} ${paris({ hour: '2-digit', minute: '2-digit' })}`;
+	const boards = await abroad.locator('.re-cp--game b').allInnerTexts();
+	check((await abroad.locator('.re-panel').innerText()).includes(paris({ hour: '2-digit', minute: '2-digit' })), 'de Montreal, la fiche dit l heure de Paris');
+	check(boards.includes(want), `et la carte la meme (${want}, lu : ${boards.join(', ')})`);
+	await far.close();
 } catch (e) {
 	// With the stack: a thrown step has no check line, so without it the failure
 	// names an action that appears five times in this file.

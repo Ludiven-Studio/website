@@ -4,7 +4,7 @@
 // that let it through.
 import type { Lang } from './i18n';
 
-const TZ = 'Europe/Paris';
+export const TZ = 'Europe/Paris';
 
 const formats = (locale: string) => ({
 	day: new Intl.DateTimeFormat(locale, { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }),
