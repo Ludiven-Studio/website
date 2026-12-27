@@ -159,7 +159,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				avec un compte à un tournoi en ligne à heure fixe. Notre serveur, en Allemagne, garde ton
 				inscription&nbsp;: ton identifiant de joueur Unity, ton pseudo, ta note, l'heure où tu t'es inscrit (ton téléphone envoie aussi la version du jeu, que nous ne gardons pas) et
 				celle où tu as réglé ta participation, en pièces ou avec une vidéo, la dernière fois où ton téléphone a répondu avant le début (pour savoir si
-				tu es là), ton groupe, tes victoires, tes parties exemptées, ta place et les pièces gagnées. Pour chaque
+				tu es là), ton groupe, tes victoires, tes parties exemptées, ta place et les pièces gagnées, avec la date où ton téléphone les a prises et un numéro qu'il tire au hasard pour cela (pour ne jamais les verser deux fois). Pour chaque
 				partie du tournoi, il garde les deux joueurs, celui qui l'ouvre, l'identifiant de la partie chez Unity,
 				l'heure où chacun est arrivé, le vainqueur, et si la partie a été jouée ou gagnée parce que l'autre
 				n'était pas là. Ton téléphone y accède avec ton jeton de connexion Unity (vérifié, pas gardé). Avant le
@@ -182,7 +182,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				verser ta récompense une seule fois par ami, pour 10 récompenses au plus. Tu vois où en est chaque ami (ses
 				parties et ses jours comptés), sans son pseudo ni la date&nbsp;; ton ami ne voit pas à qui est le code. Ce lien est
 				effacé 12 mois après la saisie du code, ou quand l'un de vous deux supprime son compte (un ami sans compte peut nous le demander par Options › «&nbsp;Contacter le support&nbsp;», dont le mail contient son identifiant&nbsp;: nous l'effaçons sous un mois)&nbsp;; une récompense déjà
-				gagnée reste au parrain, 12 mois sur notre serveur, sans rien qui désigne son ami. Un code qui n'a servi à
+				gagnée reste au parrain, 12 mois sur notre serveur, avec la date où son téléphone l'a prise et un numéro qu'il tire au hasard pour cela, sans rien qui désigne son ami. Un code qui n'a servi à
 				personne est effacé au bout de 12 mois, les autres après leur dernier lien.
 			</p>
 			<p>
@@ -287,13 +287,13 @@ import LangSwitch from '../../components/LangSwitch.astro';
 							<td>Notre fonction (serveur Hetzner, Allemagne) et notre base chez Supabase (Irlande)&nbsp;; Unity (Leaderboards)&nbsp;; les joueurs du jeu (pseudo et note au classement)</td>
 						</tr>
 						<tr>
-							<td>Tournois du jour&nbsp;: identifiant et jeton de connexion Unity, pseudo, note, heures d'inscription, de participation et de présence, participation en pièces ou avec une vidéo, groupe, parties (joueurs, vainqueur, absence), place, pièces gagnées</td>
+							<td>Tournois du jour&nbsp;: identifiant et jeton de connexion Unity, pseudo, note, heures d'inscription, de participation et de présence, participation en pièces ou avec une vidéo, groupe, parties (joueurs, vainqueur, absence), place, pièces gagnées, date où ton téléphone les a prises et numéro tiré au hasard pour cela</td>
 							<td>Tirer les parties, tenir le tableau de ton groupe et verser les gains une seule fois</td>
 							<td>Exécution du contrat</td>
 							<td>Notre serveur (Hetzner, Allemagne)&nbsp;; les joueurs de ton groupe (pseudo, victoires, défaites, place) et ton adversaire (aussi ta note)</td>
 						</tr>
 						<tr>
-							<td>Parrainage&nbsp;: identifiant Unity du parrain et de l'ami, code, nombre d'amis qui l'ont tapé et de récompenses reçues, date de saisie, date de première ouverture du jeu par l'ami (vérifiée, pas gardée), heure de fin et numéro tiré au hasard de ses parties comptées (effacés à la fin), nombre de parties et de jours, date où il y arrive</td>
+							<td>Parrainage&nbsp;: identifiant Unity du parrain et de l'ami, code, nombre d'amis qui l'ont tapé et de récompenses reçues, date de saisie, date de première ouverture du jeu par l'ami (vérifiée, pas gardée), heure de fin et numéro tiré au hasard de ses parties comptées (effacés à la fin), nombre de parties et de jours, date où il y arrive&nbsp;; date où le téléphone du parrain a pris la récompense et numéro tiré au hasard pour cela</td>
 							<td>Verser la récompense du parrain une seule fois, pour un nouvel ami qui joue vraiment, et 10 récompenses au plus</td>
 							<td>Exécution du contrat</td>
 							<td>Notre serveur (Hetzner, Allemagne)&nbsp;; le parrain (les nombres de parties et de jours seulement)</td>
@@ -660,7 +660,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><strong>Parties en différé</strong>&nbsp;: une partie qui attend un adversaire, 7 jours&nbsp;; une partie finie, 30 jours après le dernier coup&nbsp;; à la suppression de ton compte, voir §11.</li>
 				<li><strong>Tournois du jour</strong>&nbsp;: les inscriptions, les parties, les places et les gains, 30 jours après le tournoi&nbsp;; à la suppression de ton compte, voir §11.</li>
 				<li><strong>Parrainage</strong>&nbsp;: le lien entre le parrain et l'ami, 12 mois après la saisie du code&nbsp;; ta récompense, 12 mois après que tu l'as gagnée&nbsp;; un code qui n'a servi à personne, 12 mois&nbsp;; plus tôt si l'un des deux supprime son compte (voir §11).</li>
-				{/* RELEASE DAY: how long the encrypted copies of the tournaments' base are kept (72 h on the server; 90 days once the NAS pulls them). Infra says which is true. */}
+				{/* RELEASE DAY: how long the encrypted copies of the tournaments' base are kept (72 h on the server; 30 days once the NAS pulls them). Infra says which is true. */}
 				<li><strong>Amis</strong>&nbsp;: jusqu'à ce que tu retires l'ami ou supprimes ton compte (voir §11)&nbsp;; Unity garde l'adresse IP 30 jours dans ses journaux.</li>
 				<li><strong>Mails «&nbsp;Contacter le support&nbsp;»</strong>&nbsp;: nous gardons ces mails le temps de traiter ta demande, puis au plus 3 ans.</li>
 				<li><strong>Joueurs bloqués</strong>&nbsp;: dans ta progression, jusqu'à ce que tu les débloques ou supprimes ton compte.</li>
