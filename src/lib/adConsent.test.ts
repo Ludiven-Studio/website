@@ -36,7 +36,15 @@ describe('the ad consent card', () => {
 			app('b', 'B', 'com.ludivenstudio.b', { answers: [], opens: c([['unasked', 4]]), platforms: null }, 5),
 		]);
 		expect(t.rows[0].none).toEqual({ kind: 'estimate', rate: 0, visitors: 5 });
-		expect(t.rows[1]).toMatchObject({ accept: null, refuse: null, none: { kind: 'exact', rate: 1, launches: 4 } });
+		expect(t.rows[1]).toMatchObject({ accept: null, refuse: null, none: { kind: 'fixing' } });
+	});
+
+	it('gives no share of unasked launches for the apps that say it before the answer (27-12-2026)', () => {
+		const opens = c([['yes', 88], ['no', 183], ['unasked', 876]]);
+		const none = (name: string, domain: string) => consentTable([app('x', name, domain, { answers: c([['yes', 3]]), opens, platforms: null })]).rows[0].none;
+		expect(none('Pétanque Scan', 'com.raphbenpro.petanquear')).toEqual({ kind: 'fixing' });
+		expect(none('Pétanque Meet', 'com.ludivenstudio.petanquemeet')).toEqual({ kind: 'fixing' });
+		expect(none('Pétanque Game', 'com.ludivenstudio.petanquegame')).toMatchObject({ kind: 'exact' });
 	});
 
 	it('lists the apps without a consent event apart, and leaves the website out', () => {
