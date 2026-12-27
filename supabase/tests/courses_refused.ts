@@ -54,7 +54,8 @@ for (const [what, body, step] of [
 	if (body.action === 'reuse_list') is('and the list under way is not put away', done.includes('PATCH courses_lists'), false);
 }
 // The old lists are read last, for the bottom of the page: the list under way never waits on them.
-refuse = '', history = false;
+refuse = '';
+history = false;
 is('the old lists not read: the list opens', await call({ action: 'get_space' }), 200);
 is('and a new list is made once', [await call({ action: 'new_list' }), done.filter((s) => s === 'POST courses_lists').length], [200, 1]);
 history = true;
