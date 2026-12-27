@@ -230,7 +230,7 @@ export default function PromoAdmin() {
 				</span>
 				<span className="pa-actions">
 					{busy && <span className="pa-note" role="status"><Spin /> {busy}</span>}
-					<button type="button" className="pa-btn" disabled={!!busy} onClick={() => void reload()}>Recharger</button>
+					<button type="button" className="pa-btn" disabled={!!busy} onClick={() => { if (!dirty || confirm('Recharger le catalogue en ligne ? Tes changements pas encore enregistrés seront perdus.')) void reload(); }}>Recharger</button>
 					<button type="button" className="pa-btn" disabled={!dirty || !!busy} onClick={() => { setDraft(clone(loaded!.catalog)); setUploads(new Map()); setMessage(null); }}>Annuler mes changements</button>
 					<button type="button" className="pa-btn pa-primary" disabled={!dirty || problems.length > 0 || !!busy || !!peek} onClick={() => void doPublish()}>Publier</button>
 					{!LOCAL_RUN && <button type="button" className="pa-btn" onClick={() => { forgetFigures(); void signOut(); }}>Se déconnecter</button>}
