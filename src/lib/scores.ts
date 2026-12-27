@@ -35,6 +35,8 @@ export interface SubmitScoreArgs {
 	durationSeconds?: number;
 	rawData?: Record<string, unknown>;
 	isDailyChallenge?: boolean;
+	/** The day of the board played (lib/leaderboard boardDay): yesterday's, for a run that crossed midnight. */
+	challengeDate?: string;
 }
 
 export interface SubmitScoreResult {
@@ -64,6 +66,7 @@ export async function submitScore(args: SubmitScoreArgs): Promise<SubmitScoreRes
 				duration_seconds: args.durationSeconds,
 				raw_data: args.rawData ?? null,
 				is_daily_challenge: args.isDailyChallenge === true,
+				...(args.challengeDate ? { challenge_date: args.challengeDate } : {}),
 			}),
 		});
 		const body = await res.json().catch(() => ({}));

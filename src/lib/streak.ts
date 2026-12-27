@@ -46,16 +46,16 @@ const write = (key: string, s: Streak): void => {
 /** Advance one streak for "completed today". Idempotent within a challenge day. */
 const bump = (key: string, today: string): void => {
 	const s = read(key);
-	if (s.lastDate === today) return; // already counted today
+	if (s.lastDate >= today) return; // already counted, or a later day is
 	const next = s.lastDate === dayBefore(today) ? s.count + 1 : 1;
 	write(key, { count: next, lastDate: today });
 };
 
-/** Record that a daily challenge was completed — bumps the global streak and this game's. */
-export function recordDailyDone(gameId: string): void {
-	const today = challengeDay();
-	bump(GLOBAL_KEY, today);
-	bump(gameKey(gameId), today);
+/** Record that a daily challenge was completed — bumps the global streak and this game's. `day`: its board's, which may be
+ *  yesterday's when it ends after midnight; counted for today, it would have ended the streak it goes on with. */
+export function recordDailyDone(gameId: string, day: string = challengeDay()): void {
+	bump(GLOBAL_KEY, day);
+	bump(gameKey(gameId), day);
 }
 
 /** Record that ANY game was played today (free/daily/levels) — the daily-return streak. Idempotent. */

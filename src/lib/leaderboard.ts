@@ -114,6 +114,9 @@ function runDay(game: string): string {
 /** The day of the daily board on screen (after loadDailyRun): today, or the pinned day of a run resumed past midnight. */
 export const dailyRunDay = (game: string): string => runDay(game);
 
+/** The day of a leaderboard: its game's daily on screen, else today. A few boards go by « <game>-t » (the timed ones). */
+export const boardDay = (board: string): string => openedDay.get(board) ?? openedDay.get(board.replace(/-t$/, '')) ?? todayKey();
+
 function dayToOpen(game: string): string {
 	const pinned = openedDay.get(game);
 	const today = todayKey();
@@ -193,7 +196,7 @@ export function saveDailyRun(game: string, run: DailyRun): void {
 					trackGame(game, 'daily_revealed');
 				} else {
 					trackGame(game, 'daily_done');
-					recordDailyDone(game); // first completion today → advance the streaks
+					recordDailyDone(game, runDay(game)); // first completion of that board → advance the streaks
 					earn(10); // cocoins bonus for finishing a daily challenge
 				}
 			}
@@ -252,12 +255,11 @@ export async function getDaily(gameId: string): Promise<{ seed: number; diffInde
 	}
 }
 
-async function submitScore(game: string, value: number, metric: Metric): Promise<boolean> {
+async function submitScore(game: string, value: number, metric: Metric, day: string): Promise<boolean> {
 	if (!leaderboardEnabled()) return false;
 	value = Math.round(value); // p_value is a bigint: a fractional value (e.g. Drift lap ms) would 404 the RPC
 	const name = playerName().trim();
 	if (!name) return false;
-	const day = todayKey();
 	try {
 		// The RPC is the only write path, and it only accepts the games not yet in SECURED_GAMES
 		// (see the allow-list in supabase/migrations/20260923120000_legacy_scores_harden.sql).
@@ -272,13 +274,13 @@ async function submitScore(game: string, value: number, metric: Metric): Promise
 	}
 }
 
-const bestKey = (game: string): string => `ludiven-dailybest-${game}-${todayKey()}`;
+const bestKey = (game: string, day: string): string => `ludiven-dailybest-${game}-${day}`;
 
 /** Submit only when it beats the player's own best of the day (fewer rows). */
-export async function submitDaily(game: string, value: number, metric: Metric): Promise<boolean> {
+export async function submitDaily(game: string, value: number, metric: Metric, day: string = todayKey()): Promise<boolean> {
 	value = Math.round(value); // the RPC's p_value is bigint — never send a fractional value (e.g. Drift lap ms)
 	// One key for the whole call: an answer arriving after midnight must not set tomorrow's best.
-	const key = bestKey(game);
+	const key = bestKey(game, day);
 	let prev: number | null = null;
 	try {
 		const v = localStorage.getItem(key);
@@ -289,7 +291,7 @@ export async function submitDaily(game: string, value: number, metric: Metric): 
 	}
 	const better = prev == null || (metric === 'time' ? value < prev : value > prev);
 	if (!better) return false;
-	const ok = await submitScore(game, value, metric);
+	const ok = await submitScore(game, value, metric, day);
 	if (ok) {
 		try {
 			localStorage.setItem(key, String(value));

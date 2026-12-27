@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { saveDailyRun, loadDailyRun, readDailyRun, checkpointDailyClock, submitDaily, resetDailyDays } from './leaderboard';
+import { saveDailyRun, loadDailyRun, readDailyRun, checkpointDailyClock, submitDaily, resetDailyDays, boardDay } from './leaderboard';
 import { globalStreak, gameStreak } from './streak';
 import { balance, resetWalletCache } from './wallet';
 
@@ -233,6 +233,28 @@ describe('a daily run across midnight', () => {
 		expect(loadDailyRun('sudoku')).toBeNull();
 		saveDailyRun('sudoku', { startedAt: Date.now(), done: false });
 		expect(stored('2026-03-29')).not.toBeNull();
+	});
+
+	it('its board is the one its score goes to, the timed boards of some games too', () => {
+		at('2026-03-10T22:58:00Z');
+		loadDailyRun('sudoku');
+		loadDailyRun('golf');
+		at('2026-03-10T23:03:00Z');
+		expect(boardDay('sudoku')).toBe('2026-03-10');
+		expect(boardDay('golf-t')).toBe('2026-03-10');
+		expect(boardDay('reines')).toBe('2026-03-11');
+	});
+
+	it('finished after midnight, it keeps the streak of the day it was opened', () => {
+		at('2026-03-09T12:00:00Z');
+		loadDailyRun('sudoku');
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: true });
+		at('2026-03-10T22:58:00Z');
+		loadDailyRun('sudoku');
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: false });
+		at('2026-03-10T23:03:00Z');
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: true });
+		expect(gameStreak('sudoku').count).toBe(2);
 	});
 
 	it('a run opened yesterday and still in progress resumes on reopening', () => {
