@@ -404,6 +404,8 @@
 .vu-legend b { color: var(--sc-ink); font-weight: 600; }
 .gd-card { display: grid; gap: 0.9rem; }
 .gd-row { display: grid; gap: 0.3rem; }
+/* « Agrandir » on its own line: over the chart, it hid the last days' bars. */
+.gd-row .ak-days { padding-top: 1.3rem; }
 .gd-row h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--text-sm); }
 .gd-row h3 small { color: var(--sc-muted); font-weight: normal; }
 .gd-note { margin: 0; color: var(--sc-muted); font-size: 0.75rem; }
