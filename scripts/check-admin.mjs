@@ -7,6 +7,7 @@
      node scripts/check-admin.mjs --no-build      the dist already there
      node scripts/check-admin.mjs --only robot --seed 7 --path /admin/pubs/
 
+   About 10 minutes with the build, which writes dist/: one run at a time in a folder.
    Needs: npm ci, Playwright's Chromium, Deno (the functions). A part that cannot run fails: it is never a pass.
    Parts (--only a,b):
      functions  supabase/tests/admin_functions.ts: who gets in on each action, what promo-admin may write
@@ -67,14 +68,12 @@ if (only.some((p) => p !== 'functions')) {
 	const server = await startServer(PORT);
 	const browser = await chromium.launch();
 	try {
-		if (has('secrets')) secretsInFiles();
-		if (has('access')) await access(browser, server.base);
-		if (has('states')) await states(browser, server.base);
-		if (has('pubs')) await pubs(browser, server.base);
-		if (has('screens') || has('secrets')) await screens(browser, server.base);
-		if (has('robot')) await robot(browser, server.base);
-	} catch (e) {
-		check(false, 'the script went to its end', e.stack ?? e.message);
+		const jobs = { secrets: secretsInFiles, access, states, pubs, screens, robot };
+		for (const [part, job] of Object.entries(jobs)) {
+			if (!has(part) && !(part === 'screens' && has('secrets'))) continue;
+			// A part that breaks is a failure, and the others still run.
+			await Promise.resolve().then(() => job(browser, server.base)).catch((e) => check(false, `${part}: ran to its end`, e.stack ?? e.message));
+		}
 	} finally {
 		await browser.close();
 		server.stop();
