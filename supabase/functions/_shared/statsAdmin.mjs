@@ -15,7 +15,7 @@ import { dbGameDays, umamiGameDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
 import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
-import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, retentionDays } from './retention.mjs';
+import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, TEST_HOST, retentionDays } from './retention.mjs';
 import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
 /** admin_stats_cache through a Supabase client. A failed read throws: taken for a missing row, it would let a month's
@@ -100,9 +100,12 @@ export function tapRates(shows, taps) {
 	return [...ads.values()].map((r) => ({ ...r, rate: r.show > 0 ? r.tap / r.show : null })).sort((a, b) => b.show - a.show || a.ad.localeCompare(b.ad));
 }
 
-/** The app's hostnames, the store build first: the ids without .dev or .beta. */
+const BETA_HOST = /^beta\.|\.beta$/i;
+const DEV_HOST = /^dev\.|\.dev$/i;
+
+/** The app's hostnames, the store build first. */
 export function readHosts(counts) {
-	return counts.map(({ key, count }) => ({ host: key, visitors: count, test: /\.(dev|beta)$/.test(key) }))
+	return counts.map(({ key, count }) => ({ host: key, visitors: count, test: TEST_HOST.test(key) }))
 		.sort((a, b) => Number(a.test) - Number(b.test) || b.visitors - a.visitors);
 }
 
@@ -236,7 +239,7 @@ export function storeVersions(counts) {
  *  build's ends in .dev or .beta: each store host is read with Umami's host filter (host in v2, hostname in v3) and
  *  summed. Launches, not players. */
 export async function readVersions(values, osVisitors, hosts, domain, errors, days = 28) {
-	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !/\.(dev|beta)$/i.test(h));
+	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !TEST_HOST.test(h));
 	const storeHosts = listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
 	if (!storeHosts.length) return null;
 	const read = async (filters = {}) => {
@@ -246,7 +249,7 @@ export async function readVersions(values, osVisitors, hosts, domain, errors, da
 	const [all, store] = await Promise.all([values('app_open', 'app_version'), read()]);
 	if (store === null || !total(all ?? store)) return null;
 	// An Umami that ignores the host filter answers each host with every build's launches: as many as without it, or more.
-	const tests = (hosts ?? []).some((h) => /\.(dev|beta)$/i.test(h.key) && h.count > 0);
+	const tests = (hosts ?? []).some((h) => TEST_HOST.test(h.key) && h.count > 0);
 	const allBuilds = all !== null && total(all) > 0 && (tests || storeHosts.length > 1) && total(store) >= total(all);
 	if (allBuilds) errors.push('app_version: Umami did not filter by host, test builds included');
 	const versions = { days, total: storeVersions(allBuilds ? all : store), platforms: null, allBuilds };
@@ -319,10 +322,10 @@ export function versionAtMost(a, b) {
 	return true;
 }
 
-/** store, dev or beta from the build's hostname (a test build's id ends in .dev or .beta); ? without one. */
+/** store, dev or beta from the build's hostname; ? without one. */
 export function buildOf(hostname, appVersion = '') {
-	if (/beta/i.test(appVersion) || /\.beta$/i.test(hostname ?? '')) return 'beta';
-	if (/\.dev$/i.test(hostname ?? '')) return 'dev';
+	if (/beta/i.test(appVersion) || BETA_HOST.test(hostname ?? '')) return 'beta';
+	if (DEV_HOST.test(hostname ?? '')) return 'dev';
 	return hostname ? 'store' : '?';
 }
 
@@ -1378,8 +1381,8 @@ export const COUNTED = new Set(['real', 'unchecked']);
  *  - real: test=no, or none on Google Play; unchecked: test=unknown, or none elsewhere (the App Store). */
 export function purchaseKind(props, hostname = '') {
 	const test = props.get('test') ?? '';
-	if (/beta/i.test(props.get('app_version') ?? '') || /\.beta$/i.test(hostname)) return 'beta';
-	if (test === 'dev' || props.get('store') === 'dev' || props.get('build') === 'dev' || /\.dev$/i.test(hostname)) return 'dev';
+	if (/beta/i.test(props.get('app_version') ?? '') || BETA_HOST.test(hostname)) return 'beta';
+	if (test === 'dev' || props.get('store') === 'dev' || props.get('build') === 'dev' || DEV_HOST.test(hostname)) return 'dev';
 	if (TESTER.has(test)) return 'tester';
 	if (test === 'promo') return 'promo';
 	if (test === 'no' || (!test && props.get('store') === 'play')) return 'real';
