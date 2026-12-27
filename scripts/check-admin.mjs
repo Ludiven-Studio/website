@@ -333,6 +333,12 @@ async function pubs(browser, base) {
 async function screens(browser, base) {
 	const views = { desk: { viewport: { width: 1366, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } };
 	const longNames = (a) => {
+		if (a === 'orders') {
+			// A product the admin has no name for yet, the last one sold.
+			const body = structuredClone(answerOf('orders'));
+			body.orders.unshift({ ...body.orders[0], product: `com.ludivenstudio.petanquegame.${'pack'.repeat(12)}` });
+			return { body };
+		}
 		if (a !== 'overview') return undefined;
 		const o = structuredClone(answerOf('overview'));
 		o.apps.push({ ...structuredClone(o.apps[1]), id: 'long', name: `Une application au nom vraiment très long qui ne tient sur aucune ligne ${'x'.repeat(60)}`, domain: 'com.example.long' });
@@ -341,7 +347,8 @@ async function screens(browser, base) {
 	const personal = /[\w.+-]+@(?!example\.com|ludiven-studio\.fr)[\w-]+\.[a-z]{2,}/i;
 	for (const path of paths) for (const [name, view] of Object.entries(views)) for (const theme of ['light', 'dark']) {
 		if (!has('screens') && (name !== 'desk' || theme !== 'light')) continue;
-		const { page, ctx, seen } = await open(browser, base, path, { view: { ...view, colorScheme: theme }, play: { answer: longNames } });
+		// At the made-up figures' own date: a month later, every « last 30 days » was empty and nothing in it was looked at.
+		const { page, ctx, seen } = await open(browser, base, path, { clock: true, view: { ...view, colorScheme: theme }, play: { answer: longNames } });
 		await settled(page, seen);
 		const where = `screens ${short(path)} ${name} ${theme}`;
 		if (has('screens')) {
@@ -351,6 +358,8 @@ async function screens(browser, base) {
 				return [innerWidth, document.scrollingElement.scrollWidth, wide.slice(0, 2).map((e) => `${e.tagName}.${e.className}`)];
 			});
 			check(all <= w + 1, `${where}: no sideways scroll`, `${all} for ${w} px ${who.join(' ')}`);
+			// The page may cut what runs past its edge rather than scroll: it is lost all the same.
+			check(who.length === 0, `${where}: nothing runs off the screen`, who.join(' '));
 			if (name === 'desk') await keyboard(page, where);
 		}
 		if (has('secrets') && name === 'desk' && theme === 'light') {

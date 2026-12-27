@@ -6,7 +6,7 @@
 // stats et dans revenus on n'a pas les mêmes infos »). income.ts counts these same lines. The commission is what the
 // stores' reports show (storeCuts), 15 % until they are read.
 import { APP_NAMES, appKey } from './appColors';
-import { COUNTED_KINDS, PRODUCTS, type AppStoreSales, type PlayOrders, type Purchase, type Purchases, type Rates, type StoreCut } from './statsAdmin';
+import { COUNTED_KINDS, productName, type AppStoreSales, type PlayOrders, type Purchase, type Purchases, type Rates, type StoreCut } from './statsAdmin';
 import { cataloguePrice } from './inAppWeek';
 import { VAT } from '../../supabase/functions/_shared/storeCut.mjs';
 
@@ -78,8 +78,6 @@ function chain(units: number, ttc: number, ht: number, net: number): Chain {
 	const t = round(ttc), h = round(ht), n = round(net);
 	return { units, ttc: t, vat: round(t - h), ht: h, commission: round(h - n), net: n };
 }
-
-export const productName = (item: string): string => (Object.hasOwn(PRODUCTS, item) ? PRODUCTS[item].name : item);
 
 /** How long a purchase an app saw may wait for its store's report before the report is taken as the truth. */
 export const PENDING_DAYS = 3;

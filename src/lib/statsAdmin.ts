@@ -111,6 +111,17 @@ export const PRODUCTS: Record<string, { name: string; price: string }> = {
 	premium: { name: 'Premium (Pétanque Scan)', price: '9,99 €' },
 };
 
+// Google's sales report gives the product's id in the store, its game's prefix included: the names that differ from
+// the short ids above. coins500 gives 1 000 coins: the packs were doubled, their ids could not change.
+const PLAY_IDS: Record<string, string> = { coins500: 'coins_s', coins1500: 'coins_m', coins4000: 'coins_l', noads: 'no_ads', premium_lifetime: 'premium' };
+
+/** A product's name, from its short id or its id in Google Play; an unknown one keeps its id, without the prefix. */
+export function productName(item: string): string {
+	const id = item.replace(/^com\.ludivenstudio\.[a-z]+\./, '');
+	const short = Object.hasOwn(PLAY_IDS, id) ? PLAY_IDS[id] : id;
+	return Object.hasOwn(PRODUCTS, short) ? PRODUCTS[short].name : id;
+}
+
 export const STORES: Record<string, string> = { play: 'Google Play', appstore: 'App Store' };
 
 export const KINDS: Record<PurchaseKind, string> = {

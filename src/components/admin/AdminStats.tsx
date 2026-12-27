@@ -2,7 +2,7 @@
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
 import { useEffect, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, purchases, signInDown, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, productName, purchases, signInDown, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor, shownAppName } from '../../lib/appColors';
 import { gameRows, type GameRow } from '../../lib/gameDays';
@@ -23,7 +23,6 @@ const PROVIDERS: Record<string, string> = { google: 'Google', apple: 'Apple' };
 const ORDER_STATUS: Record<string, [string, Tone]> = {
 	charged: ['payée', 'ok'], refund: ['remboursée', 'warn'], refunded: ['remboursée', 'warn'], 'partial refund': ['remboursée en partie', 'warn'], cancelled: ['annulée', 'bad'], canceled: ['annulée', 'bad'],
 };
-const productName = (item: string) => (Object.hasOwn(PRODUCTS, item) ? PRODUCTS[item].name : item);
 
 function priceIn(currency: string, n: number): string {
 	try {
