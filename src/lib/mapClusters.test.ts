@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { centreOf, clusterBoxes, clusterPoints, liftOver } from './mapClusters';
+import { centreOf, clusterBoxes, clusterPoints, liftOver, wrapPieces } from './mapClusters';
 
 describe('clusterPoints', () => {
 	it('keeps far points apart', () => {
@@ -50,5 +50,18 @@ describe('centreOf', () => {
 	it('averages the members only', () => {
 		const pts = [{ lat: 45, lng: 5 }, { lat: 99, lng: 99 }, { lat: 46, lng: 6 }];
 		expect(centreOf([0, 2], (i) => pts[i])).toEqual({ lat: 45.5, lng: 5.5 });
+	});
+});
+
+describe('wrapPieces', () => {
+	it('cuts words after their hyphens, as a line may break', () => {
+		expect(wrapPieces('Concours de Saint-Romain-de-Surieu')).toEqual([['Concours'], ['de'], ['Saint-', 'Romain-', 'de-', 'Surieu']]);
+		expect(wrapPieces('  a--b  -  c- -d ')).toEqual([['a-', '-', 'b'], ['-'], ['c-'], ['-', 'd']]);
+		expect(wrapPieces('')).toEqual([]);
+	});
+	it('as the lookbehind it replaces', () => {
+		for (const t of ['Grand Prix', 'Châtel-Guyon', '--', 'x-', 'Trophée L’Union – 32-16', 'été-hiver']) {
+			expect(wrapPieces(t)).toEqual(t.split(/\s+/).filter(Boolean).map((w) => w.split(new RegExp('(?<=-)'))));
+		}
 	});
 });

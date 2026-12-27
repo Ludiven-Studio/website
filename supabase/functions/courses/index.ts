@@ -11,6 +11,7 @@
 
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { ipKey } from '../_shared/ipKey.ts';
+import { counted, must } from '../_shared/must.ts';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -80,7 +81,7 @@ const listLink = (spaceId: string): string => `${APP_URL}/courses?l=${spaceId}`;
 async function spaceTitles(db: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
 	const m = new Map<string, string>();
 	if (!ids.length) return m;
-	const { data } = await db.from('courses_lists').select('space_id, title').is('archived_at', null).in('space_id', ids);
+	const data = await must(db.from('courses_lists').select('space_id, title').is('archived_at', null).in('space_id', ids));
 	for (const r of (data ?? []) as { space_id: string; title: string }[]) m.set(r.space_id, r.title ?? '');
 	return m;
 }
@@ -120,7 +121,7 @@ async function markSent(db: SupabaseClient, email: string, nowIso: string): Prom
  *  it — link_spaces — never claims an email went out. */
 async function mailLinkedSpaces(db: SupabaseClient, email: string, nowIso: string): Promise<boolean> {
 	if (await throttled(db, email)) return false;
-	const { data: links } = await db.from('courses_emails').select('space_id').eq('email', email);
+	const links = await must(db.from('courses_emails').select('space_id').eq('email', email));
 	const ids = ((links ?? []) as { space_id: string }[]).map((r) => r.space_id);
 	if (!ids.length) return false;
 	const titles = await spaceTitles(db, ids);
@@ -147,7 +148,7 @@ async function overIpQuota(db: SupabaseClient, req: Request, action: 'create_spa
 /** Ensure a space exists. Returns its id or null. */
 async function requireSpace(db: SupabaseClient, spaceId: unknown): Promise<string | null> {
 	if (!isUuid(spaceId)) return null;
-	const { data } = await db.from('courses_spaces').select('id').eq('id', spaceId).maybeSingle();
+	const data = await must(db.from('courses_spaces').select('id').eq('id', spaceId).maybeSingle());
 	return data ? (data.id as string) : null;
 }
 
@@ -155,14 +156,14 @@ async function requireSpace(db: SupabaseClient, spaceId: unknown): Promise<strin
  *  before categories existed, so no migration backfill is needed). */
 async function categoriesOf(db: SupabaseClient, spaceId: string): Promise<CategoryRow[]> {
 	const read = async (): Promise<CategoryRow[]> => {
-		const { data } = await db.from('courses_categories').select('id, name, sort').eq('space_id', spaceId).order('sort').order('created_at');
+		const data = await must(db.from('courses_categories').select('id, name, sort').eq('space_id', spaceId).order('sort').order('created_at'));
 		return (data ?? []) as CategoryRow[];
 	};
 	const existing = await read();
 	if (existing.length) return existing;
-	await db.from('courses_categories').insert(
+	await must(db.from('courses_categories').insert(
 		DEFAULT_CATEGORIES.map((name, i) => ({ space_id: spaceId, name, sort: i + 1 })),
-	);
+	));
 	return read();
 }
 
@@ -170,7 +171,7 @@ async function categoriesOf(db: SupabaseClient, spaceId: string): Promise<Catego
 async function categoryInSpace(db: SupabaseClient, spaceId: string, categoryId: unknown): Promise<string | null | false> {
 	if (categoryId === null || categoryId === undefined || categoryId === '') return null;
 	if (!isUuid(categoryId)) return false;
-	const { data } = await db.from('courses_categories').select('id').eq('id', categoryId).eq('space_id', spaceId).maybeSingle();
+	const data = await must(db.from('courses_categories').select('id').eq('id', categoryId).eq('space_id', spaceId).maybeSingle());
 	return data ? (data.id as string) : false;
 }
 
@@ -197,13 +198,13 @@ async function rememberCategory(db: SupabaseClient, spaceId: string, label: stri
 /** Load a list and confirm it belongs to the given space. */
 async function listInSpace(db: SupabaseClient, spaceId: string, listId: unknown): Promise<ListRow | null> {
 	if (!isUuid(listId)) return null;
-	const { data } = await db.from('courses_lists').select('*').eq('id', listId).eq('space_id', spaceId).maybeSingle<ListRow>();
+	const data = await must(db.from('courses_lists').select('*').eq('id', listId).eq('space_id', spaceId).maybeSingle<ListRow>());
 	return data ?? null;
 }
 
 /** The active (non-archived) list of a space, creating one if none exists. */
 async function activeList(db: SupabaseClient, spaceId: string): Promise<ListRow> {
-	const { data } = await db.from('courses_lists').select('*').eq('space_id', spaceId).is('archived_at', null).maybeSingle<ListRow>();
+	const data = await must(db.from('courses_lists').select('*').eq('space_id', spaceId).is('archived_at', null).maybeSingle<ListRow>());
 	if (data) return data;
 	const { data: created, error } = await db.from('courses_lists').insert({ space_id: spaceId, title: '' }).select('*').single<ListRow>();
 	if (error) throw error;
@@ -211,7 +212,7 @@ async function activeList(db: SupabaseClient, spaceId: string): Promise<ListRow>
 }
 
 const itemsOf = async (db: SupabaseClient, listId: string): Promise<ItemRow[]> => {
-	const { data } = await db.from('courses_items').select(ITEM_COLS).eq('list_id', listId).order('sort').order('created_at');
+	const data = await must(db.from('courses_items').select(ITEM_COLS).eq('list_id', listId).order('sort').order('created_at'));
 	return (data ?? []) as ItemRow[];
 };
 
@@ -220,10 +221,12 @@ async function snapshot(db: SupabaseClient, spaceId: string) {
 	const categories = await categoriesOf(db, spaceId);
 	const active = await activeList(db, spaceId);
 	const items = await itemsOf(db, active.id);
-	const { data: archived } = await db.from('courses_lists')
+	// The old lists alone may be missing: the list under way never waits on them.
+	const { data: archived, error } = await db.from('courses_lists')
 		.select('id, title, created_at, archived_at, courses_items(count)')
 		.eq('space_id', spaceId).not('archived_at', 'is', null)
 		.order('archived_at', { ascending: false }).limit(60);
+	if (error) console.error('history: ' + error.message);
 	const history = (archived ?? []).map((l: Record<string, unknown>) => ({
 		id: l.id, title: l.title, created_at: l.created_at, archived_at: l.archived_at,
 		count: Array.isArray(l.courses_items) && l.courses_items[0] ? (l.courses_items[0] as { count: number }).count : 0,
@@ -233,7 +236,7 @@ async function snapshot(db: SupabaseClient, spaceId: string) {
 
 /** Archive the current active list (if any) so a fresh one can take its place. */
 async function archiveActive(db: SupabaseClient, spaceId: string, nowIso: string): Promise<void> {
-	await db.from('courses_lists').update({ archived_at: nowIso }).eq('space_id', spaceId).is('archived_at', null);
+	await must(db.from('courses_lists').update({ archived_at: nowIso }).eq('space_id', spaceId).is('archived_at', null));
 }
 
 Deno.serve(async (req) => {
@@ -264,13 +267,13 @@ Deno.serve(async (req) => {
 			if (action === 'admin_delete_space') {
 				if (!isUuid(body.targetSpaceId)) return bad('bad space id');
 				// Lists, items, aisles and filing memory all cascade from the space.
-				await db.from('courses_spaces').delete().eq('id', body.targetSpaceId);
+				await must(db.from('courses_spaces').delete().eq('id', body.targetSpaceId));
 				return json({ ok: true });
 			}
 
-			const { data: spaces } = await db.from('courses_spaces').select('id, created_at').limit(500);
-			const { data: lists } = await db.from('courses_lists').select('id, space_id, title, archived_at, created_at').limit(2000);
-			const { data: items } = await db.from('courses_items').select('list_id, checked, created_at').limit(20000);
+			const spaces = await must(db.from('courses_spaces').select('id, created_at').limit(500));
+			const lists = await must(db.from('courses_lists').select('id, space_id, title, archived_at, created_at').limit(2000));
+			const items = await must(db.from('courses_items').select('list_id, checked, created_at').limit(20000));
 
 			const listsOfSpace = new Map<string, ListRow[]>();
 			for (const l of (lists ?? []) as ListRow[]) {
@@ -321,20 +324,20 @@ Deno.serve(async (req) => {
 			if (!email) return bad('email invalide');
 			const ids = Array.isArray(body.spaceIds) ? [...new Set(body.spaceIds.filter(isUuid))] as string[] : [];
 			if (!ids.length) return bad('no spaces');
-			const { data: existing } = await db.from('courses_spaces').select('id').in('id', ids);
+			const existing = await must(db.from('courses_spaces').select('id').in('id', ids));
 			const valid = ((existing ?? []) as { id: string }[]).map((r) => r.id);
 			if (!valid.length) return bad('unknown space', 404);
 			// A space is shared by a household, not a mailing list: cap the addresses on it.
-			const { data: linked } = await db.from('courses_emails').select('space_id, email').in('space_id', valid);
+			const linked = await must(db.from('courses_emails').select('space_id, email').in('space_id', valid));
 			const perSpace = new Map<string, number>();
 			for (const r of (linked ?? []) as { space_id: string; email: string }[])
 				if (r.email !== email) perSpace.set(r.space_id, (perSpace.get(r.space_id) ?? 0) + 1);
 			if ([...perSpace.values()].some((n) => n >= EMAILS_PER_SPACE)) return bad('trop d’adresses sur cette liste', 409);
 			if (await overIpQuota(db, req, 'email', EMAIL_IP_CAP)) return bad('trop d’envois aujourd’hui', 429);
-			await db.from('courses_emails').upsert(
+			await must(db.from('courses_emails').upsert(
 				valid.map((space_id) => ({ email, space_id })),
 				{ onConflict: 'email,space_id' },
-			);
+			));
 			// The caller owns these spaces, so telling it whether the mail went out
 			// leaks nothing — and saying "sent" when the throttle swallowed it would.
 			const sent = await mailLinkedSpaces(db, email, now);
@@ -371,7 +374,7 @@ Deno.serve(async (req) => {
 				const list = await activeList(db, spaceId);
 				const label = clean(body.label, 120);
 				if (!label) return bad('empty label');
-				const { count: n } = await db.from('courses_items').select('id', { count: 'exact', head: true }).eq('list_id', list.id);
+				const n = await counted(db.from('courses_items').select('id', { count: 'exact', head: true }).eq('list_id', list.id));
 				if ((n ?? 0) >= ITEMS_PER_LIST) return bad('liste pleine', 409);
 				await categoriesOf(db, spaceId); // seed aisles before any filing happens
 				// Explicit category wins; otherwise fall back to where this label went last time.
@@ -384,7 +387,7 @@ Deno.serve(async (req) => {
 				} else {
 					categoryId = await rememberedCategory(db, spaceId, label);
 				}
-				const { data: last } = await db.from('courses_items').select('sort').eq('list_id', list.id).order('sort', { ascending: false }).limit(1).maybeSingle();
+				const last = await must(db.from('courses_items').select('sort').eq('list_id', list.id).order('sort', { ascending: false }).limit(1).maybeSingle());
 				const sort = (last?.sort ?? 0) + 1;
 				const { data: item, error } = await db.from('courses_items')
 					.insert({ list_id: list.id, label, qty: clean(body.qty, 40) || null, sort, category_id: categoryId })
@@ -396,9 +399,9 @@ Deno.serve(async (req) => {
 			case 'update_item': {
 				if (!isUuid(body.itemId)) return bad('bad itemId');
 				// Verify the item's list belongs to this space before touching it.
-				const { data: owned } = await db.from('courses_items')
+				const owned = await must(db.from('courses_items')
 					.select('id, courses_lists!inner(space_id)').eq('id', body.itemId)
-					.eq('courses_lists.space_id', spaceId).maybeSingle();
+					.eq('courses_lists.space_id', spaceId).maybeSingle());
 				if (!owned) return bad('unknown item', 404);
 				const patch: Record<string, unknown> = {};
 				if (typeof body.checked === 'boolean') patch.checked = body.checked;
@@ -420,11 +423,11 @@ Deno.serve(async (req) => {
 
 			case 'delete_item': {
 				if (!isUuid(body.itemId)) return bad('bad itemId');
-				const { data: owned } = await db.from('courses_items')
+				const owned = await must(db.from('courses_items')
 					.select('id, courses_lists!inner(space_id)').eq('id', body.itemId)
-					.eq('courses_lists.space_id', spaceId).maybeSingle();
+					.eq('courses_lists.space_id', spaceId).maybeSingle());
 				if (!owned) return bad('unknown item', 404);
-				await db.from('courses_items').delete().eq('id', body.itemId);
+				await must(db.from('courses_items').delete().eq('id', body.itemId));
 				return json({ ok: true });
 			}
 
@@ -440,12 +443,12 @@ Deno.serve(async (req) => {
 				if (resolved === false) return bad('unknown category', 404);
 				const list = await activeList(db, spaceId);
 				// Every id must be an item of this space's active list — never trust the client.
-				const { data: owned } = await db.from('courses_items').select('id, label').eq('list_id', list.id).in('id', ids);
+				const owned = await must(db.from('courses_items').select('id, label').eq('list_id', list.id).in('id', ids));
 				const rows = (owned ?? []) as { id: string; label: string }[];
 				if (rows.length !== ids.length) return bad('unknown item', 404);
 				const byId = new Map(rows.map((r) => [r.id, r.label]));
 				await Promise.all(ids.map((id, i) =>
-					db.from('courses_items').update({ sort: i + 1, category_id: resolved }).eq('id', id),
+					must(db.from('courses_items').update({ sort: i + 1, category_id: resolved }).eq('id', id)),
 				));
 				// Dragging into an aisle is also a filing decision worth remembering.
 				await Promise.all(ids.map((id) => rememberCategory(db, spaceId, byId.get(id as string)!, resolved)));
@@ -469,7 +472,7 @@ Deno.serve(async (req) => {
 				if (resolved === false || resolved === null) return bad('unknown category', 404);
 				const name = clean(body.name, 40);
 				if (!name) return bad('empty name');
-				await db.from('courses_categories').update({ name }).eq('id', resolved);
+				await must(db.from('courses_categories').update({ name }).eq('id', resolved));
 				return json({ ok: true });
 			}
 
@@ -478,29 +481,29 @@ Deno.serve(async (req) => {
 			case 'delete_category': {
 				const resolved = await categoryInSpace(db, spaceId, body.categoryId);
 				if (resolved === false || resolved === null) return bad('unknown category', 404);
-				await db.from('courses_categories').delete().eq('id', resolved);
+				await must(db.from('courses_categories').delete().eq('id', resolved));
 				return json({ ok: true });
 			}
 
 			case 'reorder_categories': {
 				const ids = Array.isArray(body.orderedIds) ? body.orderedIds : null;
 				if (!ids || !ids.every(isUuid)) return bad('orderedIds must be uuids');
-				const { data: owned } = await db.from('courses_categories').select('id').eq('space_id', spaceId).in('id', ids);
+				const owned = await must(db.from('courses_categories').select('id').eq('space_id', spaceId).in('id', ids));
 				if ((owned ?? []).length !== ids.length) return bad('unknown category', 404);
-				await Promise.all(ids.map((id, i) => db.from('courses_categories').update({ sort: i + 1 }).eq('id', id)));
+				await Promise.all(ids.map((id, i) => must(db.from('courses_categories').update({ sort: i + 1 }).eq('id', id))));
 				return json({ ok: true });
 			}
 
 			case 'clear_checked': {
 				const list = await listInSpace(db, spaceId, body.listId) ?? await activeList(db, spaceId);
-				await db.from('courses_items').delete().eq('list_id', list.id).eq('checked', true);
+				await must(db.from('courses_items').delete().eq('list_id', list.id).eq('checked', true));
 				return json({ ok: true });
 			}
 
 			case 'rename_list': {
 				const list = await listInSpace(db, spaceId, body.listId);
 				if (!list) return bad('unknown list', 404);
-				await db.from('courses_lists').update({ title: clean(body.title, 80) }).eq('id', list.id);
+				await must(db.from('courses_lists').update({ title: clean(body.title, 80) }).eq('id', list.id));
 				return json({ ok: true });
 			}
 
@@ -515,16 +518,22 @@ Deno.serve(async (req) => {
 				const source = await listInSpace(db, spaceId, body.sourceListId);
 				if (!source) return bad('unknown list', 404);
 				const srcItems = await itemsOf(db, source.id);
-				await archiveActive(db, spaceId, now);
+				// Made among the old lists, then swapped with the one under way: a copy that fails leaves that one in place.
 				const { data: fresh, error } = await db.from('courses_lists')
-					.insert({ space_id: spaceId, title: clean(body.title, 80) || source.title })
+					.insert({ space_id: spaceId, title: clean(body.title, 80) || source.title, archived_at: now })
 					.select('*').single<ListRow>();
 				if (error) throw error;
 				if (srcItems.length) {
 					// Copy items unchecked, keep their order.
 					const rows = srcItems.map((it, i) => ({ list_id: fresh.id, label: it.label, qty: it.qty, checked: false, sort: i + 1, category_id: it.category_id }));
-					await db.from('courses_items').insert(rows);
+					const copied = await db.from('courses_items').insert(rows);
+					if (copied.error) {
+						await db.from('courses_lists').delete().eq('id', fresh.id);
+						throw copied.error;
+					}
 				}
+				await archiveActive(db, spaceId, now);
+				await must(db.from('courses_lists').update({ archived_at: null }).eq('id', fresh.id));
 				return json(await snapshot(db, spaceId));
 			}
 

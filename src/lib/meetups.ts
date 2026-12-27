@@ -97,8 +97,25 @@ export const getMeetup = (eventId: string, playerId: string, secret?: string): P
 
 /** `secret` comes back exactly once. The account owns the game; the secret is a
  *  local fallback. */
-export const createMeetup = (input: EventInput): Promise<{ id: string; secret: string }> =>
-	call('create_event', input as unknown as Record<string, unknown>);
+export const createMeetup = (input: EventInput, createKey?: string): Promise<{ id: string; secret: string }> =>
+	call('create_event', { ...input, createKey });
+
+let lastCreate: { of: string; key: string } | null = null;
+
+/** The key of a publish: the same one while the same game is sent again, so the server gives back the first game when its answer
+ *  was lost, instead of a second one (_shared/createOnce.ts). A game changed in between is another publish. */
+export function createKeyFor(input: EventInput): string {
+	const of = JSON.stringify(input);
+	if (lastCreate?.of !== of) {
+		const b = crypto.getRandomValues(new Uint8Array(16));
+		b[6] = (b[6] & 0x0f) | 0x40;
+		b[8] = (b[8] & 0x3f) | 0x80;
+		const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+		lastCreate = { of, key: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` };
+	}
+	return lastCreate.key;
+}
+export const forgetCreateKey = (): void => { lastCreate = null; };
 
 export const updateMeetup = (eventId: string, secret: string | undefined, patch: Partial<EventInput>): Promise<{ ok: true }> =>
 	call('update_event', { eventId, secret, ...patch });

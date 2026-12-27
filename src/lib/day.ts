@@ -39,3 +39,12 @@ export const challengeWeekday = (d: Date = new Date()): number => new Date(`${ch
 /** The YYYY-MM-DD before the given one. */
 export const dayBefore = (isoDay: string): string =>
 	new Date(Date.parse(`${isoDay}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+
+const hourOf = new Intl.DateTimeFormat('en-GB', { timeZone: CHALLENGE_TZ, hour: '2-digit', hourCycle: 'h23' });
+
+/** Whether a day's board still takes a run: today's, and yesterday's until 01:00, for one dealt before midnight. The server's
+ *  rule (_shared/challengeDate.ts): past it, a run would go on today's board and spend today's attempt. */
+export const boardOpen = (day: string, now: Date = new Date()): boolean => {
+	const today = challengeDay(now);
+	return day === today || (day === dayBefore(today) && Number(hourOf.format(now)) < 1);
+};

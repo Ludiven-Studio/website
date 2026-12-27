@@ -304,6 +304,18 @@ try {
 		await page.context().close();
 	}
 
+	/* ---- An iPhone 11: there the counters grow a line at Commencer, after the page was measured ---- */
+	{
+		const { page } = await open(browser, { viewport: { width: 414, height: 896 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+		await until(page, (s) => s.phase === 'ready');
+		await page.tap('.ec-start');
+		await until(page, (x) => x.phase === 'idle');
+		await page.waitForTimeout(1500);
+		const [bottom, h] = await page.evaluate(() => [Math.round(document.querySelector('.ec-boardwrap').getBoundingClientRect().bottom), innerHeight]);
+		check('Commencer brings the whole board into view on an iPhone 11 too', bottom <= h, `board bottom at ${bottom} of ${h} px`);
+		await page.context().close();
+	}
+
 	/* ---- Phone: a finger swipe, and the preview while the finger is down ---- */
 	for (const scheme of ['light', 'dark']) {
 		const { page, errors } = await open(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, colorScheme: scheme });

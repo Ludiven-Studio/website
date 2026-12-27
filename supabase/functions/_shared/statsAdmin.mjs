@@ -1191,7 +1191,7 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 	const { startDate, today, from30 } = revenueRange(now);
 	const tryGet = (key) => Promise.resolve().then(() => cache.get(key)).then((r) => r?.body ?? null);
 	const get = (key) => tryGet(key).catch(() => null);
-	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).catch(() => undefined);
+	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).then(() => true, () => false);
 	const span = await get(ADS_SPAN);
 	const gapFrom = !span || span.from > HISTORY_FROM ? HISTORY_FROM : span.to < startDate ? span.to : null;
 	const since = gapFrom && gapFrom < startDate ? gapFrom : undefined;
@@ -1236,9 +1236,10 @@ export async function revenueWithHistory(env, fetchFn, now, cache, read = levelP
 		if (!parsed.length && store.days[d]?.length) continue;
 		store.days[d] = list;
 	}
-	await Promise.all([...months].filter(([m]) => !failed.has(m)).map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
+	// Nor does the span move past a month that could not be written: the next read takes it again.
+	const written = await Promise.all([...months].filter(([m]) => !failed.has(m)).map(([m, body]) => put(`${ADS_MONTH}${m}`, body)));
 	const kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: isoDay(Date.parse(`${today}T00:00:00Z`) - DAY) };
-	if (!failed.size) await put(ADS_SPAN, kept);
+	if (!failed.size && written.every(Boolean)) await put(ADS_SPAN, kept);
 	const older = [];
 	// Up to the first of the 30 days, not the report's first day: on the 31st, the 1st was in neither list.
 	for (const m of monthsBetween(kept.from, from30)) {
@@ -1307,16 +1308,26 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 	const end = now.getTime();
 	const startAt = end - PURCHASES_DAYS * DAY;
 	const today = dayOf(end), first = dayOf(startAt);
-	const get = async (key) => (await Promise.resolve().then(() => cache.get(key)).catch(() => null))?.body ?? null;
-	const span = await get(BUYS_SPAN);
+	const tryGet = async (key) => (await cache.get(key))?.body ?? null;
+	const put = (key, body) => Promise.resolve().then(() => cache.put(key, body)).then(() => true, () => false);
+	const span = await tryGet(BUYS_SPAN).catch(() => null);
 	const gapFrom = !span || span.from > HISTORY_FROM ? HISTORY_FROM : span.to < first ? span.to : null;
 	const since = gapFrom && gapFrom < first ? Date.parse(`${gapFrom}T00:00:00Z`) : undefined;
 	const data = await read(env, fetchFn, now, { since });
 	const all = data.purchases ?? [];
 	const recent = all.filter((p) => Date.parse(p.at) >= startAt);
 	const months = new Map();
+	// As the revenue's: a month that could not be read is never written back, and a month not read or not written leaves the span.
+	const failed = new Set();
 	const month = async (m) => {
-		if (!months.has(m)) months.set(m, (await get(`${BUYS_MONTH}${m}`)) ?? { days: {} });
+		if (!months.has(m)) {
+			try {
+				months.set(m, (await tryGet(`${BUYS_MONTH}${m}`)) ?? { days: {} });
+			} catch {
+				failed.add(m);
+				months.set(m, { days: {} });
+			}
+		}
 		return months.get(m);
 	};
 	let kept = span;
@@ -1330,13 +1341,13 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 			if (d < HISTORY_FROM) continue;
 			(await month(d.slice(0, 7))).days[d] = byDay.get(d) ?? [];
 		}
-		await Promise.all([...months].map(([m, body]) => Promise.resolve().then(() => cache.put(`${BUYS_MONTH}${m}`, body)).catch(() => undefined)));
+		const written = await Promise.all([...months].filter(([m]) => !failed.has(m)).map(([m, body]) => put(`${BUYS_MONTH}${m}`, body)));
 		const yesterday = dayOf(Date.parse(`${today}T00:00:00Z`) - DAY);
 		kept = { from: span && span.from <= from ? span.from : from < HISTORY_FROM ? HISTORY_FROM : from, to: yesterday };
-		await Promise.resolve().then(() => cache.put(BUYS_SPAN, kept)).catch(() => undefined);
+		if (!failed.size && written.every(Boolean)) await put(BUYS_SPAN, kept);
 	}
 	// The kept days before the 30 days (and the first day's hours before them), newest first.
-	const older = [];
+	let older = [];
 	if (kept) {
 		for (const m of monthsBetween(kept.from, first)) {
 			for (const [d, list] of Object.entries((await month(m)).days)) {
@@ -1346,9 +1357,10 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 		}
 	}
 	older.sort((a, b) => b.at.localeCompare(a.at));
+	older = onePerTransaction(older);
 	const olderTx = new Set(older.filter((p) => p.tx).map((p) => `${p.app}|${p.tx}`));
 	const recentOnce = onePerTransaction(recent, olderTx);
-	return { ...data, from: new Date(startAt).toISOString(), purchases: recentOnce, counted: recentOnce.filter((p) => COUNTED.has(p.kind)).length, older, ...(kept ? { historyFrom: kept.from } : {}) };
+	return { ...data, from: new Date(startAt).toISOString(), purchases: recentOnce, counted: recentOnce.filter((p) => COUNTED.has(p.kind)).length, older, ...(kept && !failed.size ? { historyFrom: kept.from } : {}) };
 }
 export const PURCHASES_DAYS = 30;
 const PURCHASE_PAGE = 100;

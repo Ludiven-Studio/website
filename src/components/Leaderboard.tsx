@@ -5,7 +5,7 @@ import {
 	playerName,
 	setPlayerName,
 	leaderboardEnabled,
-	todayKey,
+	boardDay,
 	type Metric,
 	type ScoreRow,
 } from '../lib/leaderboard';
@@ -13,6 +13,7 @@ import { games } from '../data/games';
 import { fmtCentisExact } from '../lib/scoreFormat';
 import { isSecured } from '../data/securedGames';
 import { submitScore, getLeaderboard, getDailyRank } from '../lib/scores';
+import { boardOpen } from '../lib/day';
 import { gameStreak } from '../lib/streak';
 import { equippedBlason } from '../lib/wallet';
 import { trackEvent } from '../lib/analytics';
@@ -56,7 +57,7 @@ const TXT = {
 		title: 'Classement du jour', daily: 'Défi du jour', rank: ['🥇 1er', '🥈 2e', '🥉 3e'], nth: (n: number) => `${n}e`,
 		of: (n: number) => ` sur ${n}`, streak: (n: number) => `🔥 ${n} jours d'affilée`, beat: 'Peux-tu me battre ?',
 		shared: 'Partagé !', copied: 'Lien copié !', share: '📣 Partager mon score', all: '🗓 Tous les défis',
-		sendFail: "⚠️ Ton score n'a pas pu être envoyé.", retry: 'Réessayer', refused: "⚠️ Ton score n'a pas été retenu par le classement.",
+		sendFail: "⚠️ Ton score n'a pas pu être envoyé.", retry: 'Réessayer', refused: "⚠️ Ton score n'a pas été retenu par le classement.", closed: 'Ce défi n’est plus celui du jour : son classement est fermé.',
 		off: "Le classement n'est pas encore configuré.", loading: 'Chargement…',
 		down: 'Classement indisponible pour le moment. Vérifie ta connexion.',
 		empty: "Personne n'a encore joué aujourd'hui. À toi de lancer le classement !",
@@ -69,7 +70,7 @@ const TXT = {
 		title: 'Today’s leaderboard', daily: 'Daily challenge', rank: ['🥇 1st', '🥈 2nd', '🥉 3rd'], nth: (n: number) => `${n}th`,
 		of: (n: number) => ` of ${n}`, streak: (n: number) => `🔥 ${n} days in a row`, beat: 'Can you beat me?',
 		shared: 'Shared!', copied: 'Link copied!', share: '📣 Share my score', all: '🗓 All challenges',
-		sendFail: '⚠️ Your score could not be sent.', retry: 'Retry', refused: '⚠️ Your score was not accepted by the leaderboard.',
+		sendFail: '⚠️ Your score could not be sent.', retry: 'Retry', refused: '⚠️ Your score was not accepted by the leaderboard.', closed: 'This challenge is over: its leaderboard is closed.',
 		off: 'The leaderboard is not set up yet.', loading: 'Loading…',
 		down: 'Leaderboard unavailable for now. Check your connection.',
 		empty: 'Nobody has played today yet. Be the first on the board!',
@@ -82,7 +83,7 @@ const TXT = {
 		title: 'Clasificación del día', daily: 'Reto del día', rank: ['🥇 1.º', '🥈 2.º', '🥉 3.º'], nth: (n: number) => `${n}.º`,
 		of: (n: number) => ` de ${n}`, streak: (n: number) => `🔥 ${n} días seguidos`, beat: '¿Puedes ganarme?',
 		shared: '¡Compartido!', copied: '¡Enlace copiado!', share: '📣 Compartir mi puntuación', all: '🗓 Todos los retos',
-		sendFail: '⚠️ No se pudo enviar tu puntuación.', retry: 'Reintentar', refused: '⚠️ La clasificación no aceptó tu puntuación.',
+		sendFail: '⚠️ No se pudo enviar tu puntuación.', retry: 'Reintentar', refused: '⚠️ La clasificación no aceptó tu puntuación.', closed: 'Este reto ya terminó: su clasificación está cerrada.',
 		off: 'La clasificación aún no está configurada.', loading: 'Cargando…',
 		down: 'Clasificación no disponible por ahora. Comprueba tu conexión.',
 		empty: 'Nadie ha jugado todavía hoy. ¡Estrena tú la clasificación!',
@@ -130,7 +131,7 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 	// 'network' is worth a retry; 'rejected' means the server refused the value itself,
 	// so re-sending it would fail identically. Both must be visible: a silent drop is
 	// how a legit sub-3s Cordes run vanished with no message.
-	const [submitFailed, setSubmitFailed] = useState<'network' | 'rejected' | null>(null);
+	const [submitFailed, setSubmitFailed] = useState<'network' | 'rejected' | 'closed' | null>(null);
 	const [shareMsg, setShareMsg] = useState('');
 	const [dayValue, setDayValue] = useState<number | null>(null); // today's own result, this run or an earlier one
 	const collapsible = fold;
@@ -143,21 +144,26 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 	const gameId = games.some((g) => g.id === game) ? game : game.replace(/-t$/, '');
 	const load = useCallback(async () => {
 		setLoading(true);
+		// The board of the run on screen: yesterday's, for one that crossed midnight.
+		const day = boardDay(game);
 		// Submit whenever the value changes (e.g. a new best lap). Secured games go through
 		// the Edge Function (server-side best-retained/quota); legacy games use submitDaily
 		// (which only posts if it beats the day's best). `source` overrides reads entirely.
 		// Kept separate from the read so a failed POST never hides the board.
 		if ((!source || event) && submitValue != null && name && submitValue !== lastSubmittedRef.current) {
 			lastSubmittedRef.current = submitValue;
-			let failed: 'network' | 'rejected' | null = null;
+			let failed: 'network' | 'rejected' | 'closed' | null = null;
 			try {
-				if (secured || event) {
-					const r = await submitScore({ gameId: game, score: submitValue, isDailyChallenge: !event });
+				if (!event && !boardOpen(day)) {
+					// Sent now, it would go on today's board and spend today's attempt.
+					failed = 'closed';
+				} else if (secured || event) {
+					const r = await submitScore({ gameId: game, score: submitValue, isDailyChallenge: !event, ...(event ? {} : { challengeDate: day }) });
 					// 'leaderboard disabled' is a config state, not a lost score — line 210 says so already.
 					if (!r.ok && r.error !== 'leaderboard disabled')
 						failed = r.error === 'network error' ? 'network' : 'rejected';
 				} else {
-					await submitDaily(game, submitValue, metric);
+					await submitDaily(game, submitValue, metric, day);
 				}
 			} catch {
 				failed = 'network';
@@ -172,26 +178,26 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 			if (secured && !source && !event) {
 				// The secured daily holds one row per player, so the server pages it and counts the rank:
 				// a board of thousands costs three small requests, never the whole list.
-				const [top, count] = await Promise.all([getLeaderboard(game, metric, undefined, 6), getDailyRank(game, metric, mine)]);
+				const [top, count] = await Promise.all([getLeaderboard(game, metric, day, 6), getDailyRank(game, metric, mine, day)]);
 				const n = count?.total ?? top.length;
 				const at = name ? count?.rank ?? null : null;
 				const pool = ranked(top, 0);
 				if (at != null && at + 1 > pool.length && n > 6) {
 					// One above, one below. Ties can leave the player out of the window, or put them at
 					// its edge, so they are laid in by hand at the counted rank.
-					const others = (await getLeaderboard(game, metric, undefined, 4, at - 2)).filter((r) => r.name.toLowerCase() !== me);
+					const others = (await getLeaderboard(game, metric, day, 4, at - 2)).filter((r) => r.name.toLowerCase() !== me);
 					if (others[0]) pool.push({ ...others[0], rank: at - 1 });
 					pool.push({ name, value: mine!, created_at: '', rank: at });
 					if (others[1]) pool.push({ ...others[1], rank: at + 1 });
 				}
-				pagerRef.current = async (o, k) => ranked(await getLeaderboard(game, metric, undefined, k, o), o);
+				pagerRef.current = async (o, k) => ranked(await getLeaderboard(game, metric, day, k, o), o);
 				setTotal(n);
 				setMyRank(at);
 				setShown(compact(pool, n, at));
 			} else {
 				const rows = ranked(source ? await source()
-					: secured ? await getLeaderboard(game, metric, undefined, LOCAL_MAX)
-					: await fetchLeaderboard(game, metric, undefined, LOCAL_MAX), 0);
+					: secured ? await getLeaderboard(game, metric, day, LOCAL_MAX)
+					: await fetchLeaderboard(game, metric, day, LOCAL_MAX), 0);
 				const found = me ? rows.findIndex((r) => r.name.toLowerCase() === me) : -1;
 				const at = found >= 0 ? found + 1 : null;
 				pagerRef.current = async (o, k) => rows.slice(o, o + k);
@@ -217,7 +223,7 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 	// without this a player coming back to a daily already done loses the share and the way out.
 	useEffect(() => {
 		try {
-			const key = `ludiven-dayrec-${game}-${todayKey()}`;
+			const key = `ludiven-dayrec-${game}-${boardDay(game)}`;
 			const kept = JSON.parse(localStorage.getItem(key) || 'null') as { v: number } | null;
 			const prev = kept && Number.isFinite(kept.v) ? kept : null;
 			if (submitValue == null) {
@@ -277,7 +283,7 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 	const share = async (): Promise<void> => {
 		if (dayValue == null) return;
 		const title = games.find((g) => g.id === gameId)?.title ?? gameId;
-		const extra = new URLSearchParams({ vs: String(dayValue), d: todayKey() });
+		const extra = new URLSearchParams({ vs: String(dayValue), d: boardDay(game) });
 		if (name) extra.set('de', name);
 		const url = `${location.origin}/jeux/${gameId}?defi&${extra}`;
 		const line = metric === 'time' ? `⏱️ ${fmt(dayValue)}` : `🏆 ${fmt(dayValue)} pts`;
@@ -334,7 +340,7 @@ function LeaderboardInner({ game, metric, submitValue, format, source, actions =
 							<button className="lb-link" onClick={load}>{t.retry}</button>
 						</>
 					) : (
-						<>{t.refused}</>
+						<>{submitFailed === 'closed' ? t.closed : t.refused}</>
 					)}
 				</p>
 			)}

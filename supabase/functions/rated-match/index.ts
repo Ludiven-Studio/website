@@ -46,7 +46,7 @@
 //          20261216190000_rated_fairplay.sql, 20261217160000_rated_uncap.sql, 20261217170000_rated_disputes_cuts.sql,
 //          20261217180000_rated_void_yields.sql, 20261217200000_rated_board_again.sql, 20261217210000_rated_ahead.sql,
 //          20261218090000_rated_forget.sql, 20261218100000_rated_apply_players.sql, 20261218120000_account_erase.sql,
-//          20261218130000_rated_alone_first.sql, 20261218170000_rated_scores.sql,
+//          20261218130000_rated_alone_first.sql, 20261218170000_rated_scores.sql, 20261227020000_account_erase_open_first.sql,
 //          applied first
 // Tests:   supabase/tests/rated_*_test.sql, account_erase_test.sql and rated_apply_race.sh, on a throwaway Postgres;
 //          _shared/ratedJournal_test.ts
@@ -424,7 +424,9 @@ async function writeAgain(e: { player: string; mode: Mode; rating: number | null
 		{ mode: Mode; rating: number; nick: string; updated_at: string }[];
 	const row = rows.find((x) => x.mode === e.mode);
 	const rating = row?.rating ?? e.rating;
-	const done = () => db.from('rated_board_again').delete().eq('player', e.player).eq('mode', e.mode);
+	// Only the line read as due: one asked again since, at the player's next ruling, has its own time and stays.
+	const due = new Date(now).toISOString();
+	const done = () => db.from('rated_board_again').delete().eq('player', e.player).eq('mode', e.mode).lte('due_at', due);
 	// Forgotten after this line was asked (a ruling ending as the account was deleted): in no match any more.
 	if (rating === null || (!row && !await inMatches(e.player))) {
 		must(await done(), 'again none');
@@ -435,7 +437,7 @@ async function writeAgain(e: { player: string; mode: Mode; rating: number | null
 	const ok = await writeLine(BOARDS[e.mode], e.player, rating, nick) && (!newest || await writeLine(LAST_BOARD, e.player, rating, nick));
 	if (ok || e.tries + 1 >= 5) must(await done(), 'again done');
 	else must(await db.from('rated_board_again').update({ tries: e.tries + 1, due_at: new Date(now + 5 * 60_000).toISOString() })
-		.eq('player', e.player).eq('mode', e.mode), 'again retry');
+		.eq('player', e.player).eq('mode', e.mode).lte('due_at', due), 'again retry');
 }
 
 /** The matches due, oldest first: a word alone two minutes old (ruling() then says whether its wait is over), an agreed
@@ -564,7 +566,10 @@ async function start(player: string, b: Record<string, unknown>): Promise<Respon
 				note(b.session, player, 'start', { mode: b.mode, side: 'one', ...factsOf(b) }, Date.now());
 				return json({ ok: true });
 			}
-			continue; // the other phone's start came in between
+			// Only the other phone's start come in between tries again: any other failure is a 500, and the phone sends its start
+			// again, where a 409 drops the match (a database that takes no write, Codex, 27/12).
+			if (ins.error.code !== '23505') throw new Error('first start: ' + ins.error.message);
+			continue;
 		}
 		if (r.one_player === player || r.two_player === player) return json({ ok: true });
 		// Ruled already, or due before this start came (counted for nobody: it came too late), so no second side joins it.

@@ -26,8 +26,10 @@ import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.1
 import { ipKey, ipQuotaEnabled } from '../_shared/ipKey.ts';
 import { deleteAccount } from '../_shared/account.ts';
 import { appleOf } from '../_shared/apple.ts';
+import { authUid } from '../_shared/authUid.ts';
 import { createKeyOf, isTwinInsert, TOURNAMENT_CREATE_KEY_INDEX } from '../_shared/createOnce.ts';
 import { leaveEvent } from '../_shared/leave.ts';
+import { counted, must } from '../_shared/must.ts';
 import { secretRows } from '../_shared/secretOwner.ts';
 import { dropPosters, thumbOf } from '../_shared/posters.ts';
 import {
@@ -174,29 +176,20 @@ async function isModToken(eventId: string, token: unknown): Promise<boolean> {
 /** A banned player is refused everywhere. A banned IP only refuses a create from
  *  a player never seen before — the reinstall-and-come-back case. */
 async function isBanned(db: SupabaseClient, playerId: string, ip: string | null, creating: boolean): Promise<boolean> {
-	const { data: player } = await db.from('meetup_bans').select('subject').eq('subject', playerId).maybeSingle();
+	const player = await must(db.from('meetup_bans').select('subject').eq('subject', playerId).maybeSingle());
 	if (player) return true;
 	if (!creating || !ip) return false;
-	const { data: ipBan } = await db.from('meetup_bans').select('subject')
-		.eq('subject', ip).gt('expires_at', new Date().toISOString()).maybeSingle();
+	const ipBan = await must(db.from('meetup_bans').select('subject')
+		.eq('subject', ip).gt('expires_at', new Date().toISOString()).maybeSingle());
 	if (!ipBan) return false;
-	const { count: organized } = await db.from('meetup_events')
-		.select('id', { count: 'exact', head: true }).eq('organizer_id', playerId);
-	const { count: joined } = await db.from('meetup_signups')
-		.select('id', { count: 'exact', head: true }).eq('player_id', playerId);
+	const organized = await counted(db.from('meetup_events')
+		.select('id', { count: 'exact', head: true }).eq('organizer_id', playerId));
+	const joined = await counted(db.from('meetup_signups')
+		.select('id', { count: 'exact', head: true }).eq('player_id', playerId));
 	return (organized ?? 0) + (joined ?? 0) === 0;
 }
 
 const LOGIN = 'Connecte-toi pour continuer.';
-
-/** The signed-in account, or null. The anon key is a JWT too, with no user in it. */
-async function authUid(db: SupabaseClient, req: Request): Promise<string | null> {
-	const h = req.headers.get('Authorization') ?? '';
-	const jwt = h.startsWith('Bearer ') ? h.slice(7) : '';
-	if (!jwt) return null;
-	const { data } = await db.auth.getUser(jwt);
-	return data.user?.id ?? null;
-}
 
 /** True for a Supabase account, false for a device id from before accounts. */
 async function isAccount(db: SupabaseClient, id: string): Promise<boolean> {
@@ -213,7 +206,7 @@ async function ownsEvent(db: SupabaseClient, eventId: string, secret: unknown, u
 	if (uid) ors.push(`organizer_id.eq.${uid}`);
 	if (isUuid(secret)) ors.push(`secret.eq.${secret}`);
 	if (!ors.length) return false;
-	const { data } = await db.from('meetup_events').select('id, organizer_id').eq('id', eventId).or(ors.join(',')).maybeSingle();
+	const data = await must(db.from('meetup_events').select('id, organizer_id').eq('id', eventId).or(ors.join(',')).maybeSingle());
 	if (!data) return false;
 	return (await secretRows([data], uid, (id) => isAccount(db, id))).length > 0;
 }
@@ -221,7 +214,7 @@ async function ownsEvent(db: SupabaseClient, eventId: string, secret: unknown, u
 async function ban(db: SupabaseClient, playerId: string, ip: string | null, eventId: string): Promise<void> {
 	const rows: Record<string, unknown>[] = [{ subject: playerId, kind: 'player', event_id: eventId, expires_at: null }];
 	if (ip) rows.push({ subject: ip, kind: 'ip', event_id: eventId, expires_at: new Date(Date.now() + IP_BAN_MS).toISOString() });
-	await db.from('meetup_bans').upsert(rows, { onConflict: 'subject' });
+	await must(db.from('meetup_bans').upsert(rows, { onConflict: 'subject' }));
 }
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -482,10 +475,10 @@ function shapeTournament(row: Record<string, unknown>): Record<string, unknown> 
 }
 
 async function activeTournaments(db: SupabaseClient, uid: string, nowMs: number): Promise<number> {
-	const { count } = await db.from('meetup_tournaments')
+	const count = await counted(db.from('meetup_tournaments')
 		.select('id', { count: 'exact', head: true })
 		.eq('organizer_id', uid).eq('status', 'open')
-		.gte('last_starts_at', new Date(nowMs - T_SHOWN_AFTER_START_MS).toISOString());
+		.gte('last_starts_at', new Date(nowMs - T_SHOWN_AFTER_START_MS).toISOString()));
 	return count ?? 0;
 }
 
@@ -563,13 +556,13 @@ const POSTER_THUMB_MAX_BYTES = 200 * 1024;
 
 /** Posters of tournaments a week past, so storage does not grow forever. */
 async function prunePosters(db: SupabaseClient, nowMs: number): Promise<number> {
-	const { data: old } = await db.from('meetup_tournaments').select('id, poster_path')
-		.not('poster_path', 'is', null).lt('last_starts_at', new Date(nowMs - 7 * 86400_000).toISOString()).limit(200);
+	const old = await must(db.from('meetup_tournaments').select('id, poster_path')
+		.not('poster_path', 'is', null).lt('last_starts_at', new Date(nowMs - 7 * 86400_000).toISOString()).limit(200));
 	const rows = old ?? [];
 	if (!rows.length) return 0;
 	await dropPosters(db, rows.map((r) => r.poster_path as string));
-	await db.from('meetup_tournaments').update({ poster_status: 'none', poster_path: null, poster_has_thumb: false })
-		.in('id', rows.map((r) => r.id));
+	await must(db.from('meetup_tournaments').update({ poster_status: 'none', poster_path: null, poster_has_thumb: false })
+		.in('id', rows.map((r) => r.id)));
 	return rows.length;
 }
 
@@ -615,7 +608,7 @@ async function approveClaim(db: SupabaseClient, c: ClaimRow, nowIso: string): Pr
 		.update({ organizer_id: c.player_id, updated_at: nowIso })
 		.eq('organizer_id', c.from_organizer).ilike('club_name', likeExact(c.club_name)).select('id');
 	if (error) throw error;
-	await db.from('meetup_tournament_claims').update({ status: 'approved', decided_at: nowIso }).eq('id', c.id);
+	await must(db.from('meetup_tournament_claims').update({ status: 'approved', decided_at: nowIso }).eq('id', c.id));
 	return moved?.length ?? 0;
 }
 
@@ -664,9 +657,9 @@ async function overQuota(
  *  that has finished is over whether or not anyone cancelled it. */
 async function activeEvents(db: SupabaseClient, ids: string[], nowIso: string): Promise<number> {
 	if (!ids.length) return 0;
-	const { count } = await db.from('meetup_events')
+	const count = await counted(db.from('meetup_events')
 		.select('id', { count: 'exact', head: true })
-		.in('organizer_id', ids).eq('status', 'open').gte('ends_at', nowIso);
+		.in('organizer_id', ids).eq('status', 'open').gte('ends_at', nowIso));
 	return count ?? 0;
 }
 
@@ -789,6 +782,8 @@ Deno.serve(async (req) => {
 	// Lazy: `list` is the hot path and never needs to know who is asking.
 	let uidOnce: Promise<string | null> | undefined;
 	const whoAmI = (): Promise<string | null> => (uidOnce ??= authUid(db, req));
+	/** For a page anyone may read: the sign-in service down, it is read as a visitor reads it. */
+	const whoReads = (): Promise<string | null> => whoAmI().catch(() => null);
 
 	try {
 		switch (action) {
@@ -824,11 +819,11 @@ Deno.serve(async (req) => {
 				const { data, error } = await db.from('meetup_events').select(EMBED).eq('id', body.eventId).maybeSingle();
 				if (error) throw error;
 				if (!data) return bad('unknown event', 404);
-				const { data: signups } = await db.from('meetup_signups')
-					.select('id, player_id, player_name, seats, role').eq('event_id', body.eventId).order('created_at');
+				const signups = await must(db.from('meetup_signups')
+					.select('id, player_id, player_name, seats, role').eq('event_id', body.eventId).order('created_at'));
 				// Compare the secret in SQL so it never lands in a JS object that
 				// could be serialised by accident.
-				const uid = await whoAmI();
+				const uid = await whoReads();
 				const isOrganizer = await ownsEvent(db, body.eventId, body.secret, uid);
 				// player_id is the only proof of identity for join/leave: never hand it out.
 				// playerId: a signup made before accounts.
@@ -937,7 +932,7 @@ Deno.serve(async (req) => {
 				if (freePin) {
 					spotId = (await resolveSpot(db, lat, lng, playerId)).id;
 				} else {
-					const { data: known } = await db.from('meetup_spots').select('id').eq('id', body.spotId).maybeSingle();
+					const known = await must(db.from('meetup_spots').select('id').eq('id', body.spotId).maybeSingle());
 					if (!known) return bad('unknown spot', 404);
 					spotId = known.id as string;
 				}
@@ -967,9 +962,9 @@ Deno.serve(async (req) => {
 			case 'update_event': {
 				if (!isUuid(body.eventId)) return bad('bad request');
 				if (!await ownsEvent(db, body.eventId, body.secret, await whoAmI())) return bad('forbidden', 403);
-				const { data: own } = await db.from('meetup_events')
+				const own = await must(db.from('meetup_events')
 					.select('id, players_needed, organizer_seats')
-					.eq('id', body.eventId).maybeSingle();
+					.eq('id', body.eventId).maybeSingle());
 				if (!own) return bad('forbidden', 403);
 
 				const patch: Record<string, unknown> = { updated_at: nowIso };
@@ -984,7 +979,7 @@ Deno.serve(async (req) => {
 				if ('playersNeeded' in body) {
 					if (!isPlayersNeeded(body.playersNeeded)) return bad('Nombre de joueurs invalide.');
 					// Shrinking below what is already taken would make the counter lie.
-					const { data: signups } = await db.from('meetup_signups').select('seats').eq('event_id', body.eventId);
+					const signups = await must(db.from('meetup_signups').select('seats').eq('event_id', body.eventId));
 					const taken = (own.organizer_seats as number)
 						+ (signups ?? []).reduce((a, s) => a + ((s as { seats: number }).seats ?? 0), 0);
 					if ((body.playersNeeded as number) < taken) return bad(`Il y a déjà ${taken} joueurs inscrits.`);
@@ -1002,11 +997,11 @@ Deno.serve(async (req) => {
 			case 'delete_event': {
 				if (!isUuid(body.eventId)) return bad('bad request');
 				if (!await ownsEvent(db, body.eventId, body.secret, await whoAmI())) return bad('forbidden', 403);
-				const { data: own } = await db.from('meetup_events')
-					.select('id').eq('id', body.eventId).maybeSingle();
+				const own = await must(db.from('meetup_events')
+					.select('id').eq('id', body.eventId).maybeSingle());
 				if (!own) return bad('forbidden', 403);
-				const { count } = await db.from('meetup_signups')
-					.select('id', { count: 'exact', head: true }).eq('event_id', body.eventId);
+				const count = await counted(db.from('meetup_signups')
+					.select('id', { count: 'exact', head: true }).eq('event_id', body.eventId));
 				if ((count ?? 0) > 0) return bad('Des joueurs sont inscrits : annule la partie plutôt que de la supprimer.', 409);
 				const { error } = await db.from('meetup_events').delete().eq('id', body.eventId);
 				if (error) throw error;
@@ -1018,10 +1013,10 @@ Deno.serve(async (req) => {
 			case 'cancel_event': {
 				if (!isUuid(body.eventId)) return bad('bad request');
 				if (!await ownsEvent(db, body.eventId, body.secret, await whoAmI())) return bad('forbidden', 403);
-				const { data: own } = await db.from('meetup_events')
-					.select('id').eq('id', body.eventId).maybeSingle();
+				const own = await must(db.from('meetup_events')
+					.select('id').eq('id', body.eventId).maybeSingle());
 				if (!own) return bad('forbidden', 403);
-				await db.from('meetup_events').update({ status: 'cancelled', updated_at: nowIso }).eq('id', body.eventId);
+				await must(db.from('meetup_events').update({ status: 'cancelled', updated_at: nowIso }).eq('id', body.eventId));
 				return json({ ok: true });
 			}
 
@@ -1066,11 +1061,11 @@ Deno.serve(async (req) => {
 				if (!playerId) return bad(LOGIN, 401);
 				const reason = String(body.reason ?? '');
 				if (!REASONS.includes(reason)) return bad('Motif inconnu.');
-				const { data: ev } = await db.from('meetup_events').select(EMBED).eq('id', body.eventId).maybeSingle();
+				const ev = await must(db.from('meetup_events').select(EMBED).eq('id', body.eventId).maybeSingle());
 				if (!ev) return bad('unknown event', 404);
 				if (reason === 'no_show') {
-					const { data: mine } = await db.from('meetup_signups').select('id')
-						.eq('event_id', body.eventId).eq('player_id', playerId).maybeSingle();
+					const mine = await must(db.from('meetup_signups').select('id')
+						.eq('event_id', body.eventId).eq('player_id', playerId).maybeSingle());
 					if (!mine) return bad('Seuls les inscrits peuvent dire que personne n\u2019est venu.', 403);
 					if (Date.parse(String((ev as Record<string, unknown>).starts_at)) > nowMs) {
 						return bad('La partie n\u2019a pas encore commencé.', 409);
@@ -1078,8 +1073,8 @@ Deno.serve(async (req) => {
 				}
 				const ip = await ipKey(req);
 				if (ip) {
-					const { count } = await db.from('meetup_reports').select('id', { count: 'exact', head: true })
-						.eq('reporter_ip', ip).gte('created_at', new Date(nowMs - 86400_000).toISOString());
+					const count = await counted(db.from('meetup_reports').select('id', { count: 'exact', head: true })
+						.eq('reporter_ip', ip).gte('created_at', new Date(nowMs - 86400_000).toISOString()));
 					if ((count ?? 0) >= REPORT_IP_CAP) return bad('Trop de signalements aujourd\u2019hui. Réessaie demain.', 429);
 				}
 				const { error } = await db.from('meetup_reports').insert(
@@ -1088,8 +1083,8 @@ Deno.serve(async (req) => {
 				if (error && error.code !== '23505') throw error;
 				if (error) return json({ ok: true });
 
-				const { data: reports } = await db.from('meetup_reports')
-					.select('reporter_id, reporter_ip').eq('event_id', body.eventId).is('target_player', null);
+				const reports = await must(db.from('meetup_reports')
+					.select('reporter_id, reporter_ip').eq('event_id', body.eventId).is('target_player', null));
 				const all = reports ?? [];
 				const ips = new Set(all.map((r) => r.reporter_ip).filter(Boolean));
 				const shaped = shapeEvent(ev as Record<string, unknown>);
@@ -1097,7 +1092,7 @@ Deno.serve(async (req) => {
 				// No pepper means no IP at all: fall back to reporters alone.
 				const enoughIps = ipQuotaEnabled() ? ips.size >= HIDE_IPS : true;
 				if (!hidden && all.length >= HIDE_REPORTERS && enoughIps) {
-					await db.from('meetup_events').update({ hidden: true, updated_at: nowIso }).eq('id', body.eventId);
+					await must(db.from('meetup_events').update({ hidden: true, updated_at: nowIso }).eq('id', body.eventId));
 					hidden = true;
 				}
 				await mailReport(body.eventId, shaped, reason, all.length, hidden);
@@ -1109,15 +1104,15 @@ Deno.serve(async (req) => {
 			case 'report_signup': {
 				if (!isUuid(body.eventId) || !isUuid(body.signupId)) return bad('bad request');
 				if (!await ownsEvent(db, body.eventId, body.secret, await whoAmI())) return bad('forbidden', 403);
-				const { data: own } = await db.from('meetup_events').select(EMBED)
-					.eq('id', body.eventId).maybeSingle();
+				const own = await must(db.from('meetup_events').select(EMBED)
+					.eq('id', body.eventId).maybeSingle());
 				if (!own) return bad('forbidden', 403);
 				const ev = own as Record<string, unknown>;
 				if (Date.parse(String(ev.starts_at)) > nowMs) return bad('La partie n\u2019a pas encore commencé.', 409);
-				const { data: su } = await db.from('meetup_signups').select('player_id')
-					.eq('id', body.signupId).eq('event_id', body.eventId).maybeSingle();
+				const su = await must(db.from('meetup_signups').select('player_id')
+					.eq('id', body.signupId).eq('event_id', body.eventId).maybeSingle());
 				if (!su) return bad('unknown signup', 404);
-				const { data: org } = await db.from('meetup_events').select('organizer_id').eq('id', body.eventId).single();
+				const org = await must(db.from('meetup_events').select('organizer_id').eq('id', body.eventId).single());
 				const { error } = await db.from('meetup_reports').insert({
 					event_id: body.eventId, reporter_id: org!.organizer_id, reporter_ip: await ipKey(req),
 					reason: 'no_show', target_player: su.player_id,
@@ -1125,8 +1120,8 @@ Deno.serve(async (req) => {
 				if (error && error.code !== '23505') throw error;
 				if (error) return json({ ok: true });
 				// Distinct games, so one angry organizer cannot reach the bar alone.
-				const { data: strikes } = await db.from('meetup_reports').select('event_id')
-					.eq('target_player', su.player_id).eq('reason', 'no_show');
+				const strikes = await must(db.from('meetup_reports').select('event_id')
+					.eq('target_player', su.player_id).eq('reason', 'no_show'));
 				const games = new Set((strikes ?? []).map((r) => r.event_id)).size;
 				if (games >= NO_SHOW_ALERT) await mailReport(body.eventId, shapeEvent(ev), 'no_show', games, false);
 				return json({ ok: true });
@@ -1143,10 +1138,10 @@ Deno.serve(async (req) => {
 			// The page behind the report mail's link. The token is per game.
 			case 'mod_get': {
 				if (!isUuid(body.eventId) || !await isModToken(body.eventId, body.token)) return bad('forbidden', 403);
-				const { data: ev } = await db.from('meetup_events').select(EMBED).eq('id', body.eventId).maybeSingle();
+				const ev = await must(db.from('meetup_events').select(EMBED).eq('id', body.eventId).maybeSingle());
 				if (!ev) return bad('unknown event', 404);
-				const { data: rows } = await db.from('meetup_signups')
-					.select('id, player_id, player_name, seats').eq('event_id', body.eventId).order('created_at');
+				const rows = await must(db.from('meetup_signups')
+					.select('id, player_id, player_name, seats').eq('event_id', body.eventId).order('created_at'));
 				const ids = (rows ?? []).map((r) => r.player_id as string);
 				const { data: strikes } = ids.length
 					? await db.from('meetup_reports').select('target_player, event_id').in('target_player', ids).eq('reason', 'no_show')
@@ -1156,8 +1151,8 @@ Deno.serve(async (req) => {
 					id: r.id, player_name: r.player_name, seats: r.seats,
 					no_shows: new Set((strikes ?? []).filter((x) => x.target_player === r.player_id).map((x) => x.event_id)).size,
 				}));
-				const { data: reports } = await db.from('meetup_reports')
-					.select('reason, created_at').eq('event_id', body.eventId).is('target_player', null).order('created_at');
+				const reports = await must(db.from('meetup_reports')
+					.select('reason, created_at').eq('event_id', body.eventId).is('target_player', null).order('created_at'));
 				return json({ event: shapeEvent(ev as Record<string, unknown>), signups, reports: reports ?? [] });
 			}
 
@@ -1166,29 +1161,29 @@ Deno.serve(async (req) => {
 			// ban_signup: drop one signup (an offensive name) and ban that player.
 			case 'moderate': {
 				if (!isUuid(body.eventId) || !await isModToken(body.eventId, body.token)) return bad('forbidden', 403);
-				const { data: ev } = await db.from('meetup_events')
-					.select('id, organizer_id, organizer_ip').eq('id', body.eventId).maybeSingle();
+				const ev = await must(db.from('meetup_events')
+					.select('id, organizer_id, organizer_ip').eq('id', body.eventId).maybeSingle());
 				if (!ev) return bad('unknown event', 404);
 				const what = String(body.do ?? '');
 				if (what === 'restore') {
-					await db.from('meetup_reports').delete().eq('event_id', body.eventId);
-					await db.from('meetup_events').update({ hidden: false, updated_at: nowIso }).eq('id', body.eventId);
+					await must(db.from('meetup_reports').delete().eq('event_id', body.eventId));
+					await must(db.from('meetup_events').update({ hidden: false, updated_at: nowIso }).eq('id', body.eventId));
 				} else if (what === 'remove' || what === 'ban_organizer') {
 					// Cancelled, not deleted: signed-up players must still learn it is off.
-					await db.from('meetup_events').update({ hidden: true, status: 'cancelled', updated_at: nowIso })
-						.eq('id', body.eventId);
+					await must(db.from('meetup_events').update({ hidden: true, status: 'cancelled', updated_at: nowIso })
+						.eq('id', body.eventId));
 					if (what === 'ban_organizer') {
 						await ban(db, ev.organizer_id as string, ev.organizer_ip as string | null, body.eventId);
-						await db.from('meetup_events').update({ hidden: true, updated_at: nowIso })
-							.eq('organizer_id', ev.organizer_id).eq('status', 'open');
+						await must(db.from('meetup_events').update({ hidden: true, updated_at: nowIso })
+							.eq('organizer_id', ev.organizer_id).eq('status', 'open'));
 					}
 				} else if (what === 'ban_signup') {
 					if (!isUuid(body.signupId)) return bad('bad signupId');
-					const { data: su } = await db.from('meetup_signups').select('player_id, ip')
-						.eq('id', body.signupId).eq('event_id', body.eventId).maybeSingle();
+					const su = await must(db.from('meetup_signups').select('player_id, ip')
+						.eq('id', body.signupId).eq('event_id', body.eventId).maybeSingle());
 					if (!su) return bad('unknown signup', 404);
 					await ban(db, su.player_id as string, su.ip as string | null, body.eventId);
-					await db.from('meetup_signups').delete().eq('player_id', su.player_id);
+					await must(db.from('meetup_signups').delete().eq('player_id', su.player_id));
 				} else {
 					return bad('unknown do');
 				}
@@ -1204,13 +1199,13 @@ Deno.serve(async (req) => {
 					.select(`${T_EMBED}, organizer_id`).eq('id', body.tournamentId).maybeSingle();
 				if (error) throw error;
 				if (!data) return bad('unknown tournament', 404);
-				const uid = await whoAmI();
+				const uid = await whoReads();
 				const { organizer_id: owner, ...row } = data as Record<string, unknown>;
 				const isOrganizer = Boolean(uid) && uid === owner;
 				let following = false;
 				if (uid && !isOrganizer) {
-					const { count } = await db.from('meetup_tournament_follows').select('player_id', { count: 'exact', head: true })
-						.eq('tournament_id', body.tournamentId).eq('player_id', uid);
+					const count = await counted(db.from('meetup_tournament_follows').select('player_id', { count: 'exact', head: true })
+						.eq('tournament_id', body.tournamentId).eq('player_id', uid));
 					following = (count ?? 0) > 0;
 				}
 				const shaped = shapeTournament(row);
@@ -1220,9 +1215,9 @@ Deno.serve(async (req) => {
 				await purgePartnerSearches(db, nowIso);
 				let partnerSearches = 0;
 				if (partnerTournamentOpen(row)) {
-					const { count } = await db.from('meetup_partner_searches')
+					const count = await counted(db.from('meetup_partner_searches')
 						.select('id', { count: 'exact', head: true })
-						.eq('tournament_id', body.tournamentId).eq('hidden', false).gt('contest_starts_at', nowIso);
+						.eq('tournament_id', body.tournamentId).eq('hidden', false).gt('contest_starts_at', nowIso));
 					partnerSearches = count ?? 0;
 				}
 				return json({ tournament: shaped, isOrganizer, following, claimable, partnerSearches });
@@ -1240,15 +1235,15 @@ Deno.serve(async (req) => {
 					if (error) throw error;
 					return json({ ok: true, following: false });
 				}
-				const { data: t } = await db.from('meetup_tournaments').select('id, status, hidden, last_starts_at')
-					.eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments').select('id, status, hidden, last_starts_at')
+					.eq('id', body.tournamentId).maybeSingle());
 				if (!t || t.hidden || t.status !== 'open' || Date.parse(String(t.last_starts_at)) < nowMs - T_SHOWN_AFTER_START_MS) {
 					return bad('Ce concours n’est plus en ligne.', 409);
 				}
 				// Follows of tournaments over do not count: the agenda no longer shows them.
-				const { count } = await db.from('meetup_tournament_follows')
+				const count = await counted(db.from('meetup_tournament_follows')
 					.select('tournament_id, meetup_tournaments!inner(last_starts_at)', { count: 'exact', head: true })
-					.eq('player_id', uid).gte('meetup_tournaments.last_starts_at', new Date(nowMs - T_SHOWN_AFTER_START_MS).toISOString());
+					.eq('player_id', uid).gte('meetup_tournaments.last_starts_at', new Date(nowMs - T_SHOWN_AFTER_START_MS).toISOString()));
 				if ((count ?? 0) >= MAX_FOLLOWS) return bad(`Tu suis déjà ${MAX_FOLLOWS} concours.`, 409);
 				const { error } = await db.from('meetup_tournament_follows')
 					.upsert({ tournament_id: t.id, player_id: uid }, { onConflict: 'tournament_id,player_id', ignoreDuplicates: true });
@@ -1287,7 +1282,7 @@ Deno.serve(async (req) => {
 				if (freePin) {
 					spotId = (await resolveSpot(db, lat, lng, playerId)).id;
 				} else {
-					const { data: known } = await db.from('meetup_spots').select('id').eq('id', body.spotId).maybeSingle();
+					const known = await must(db.from('meetup_spots').select('id').eq('id', body.spotId).maybeSingle());
 					if (!known) return bad('unknown spot', 404);
 					spotId = known.id as string;
 				}
@@ -1307,8 +1302,8 @@ Deno.serve(async (req) => {
 				if (!isUuid(body.tournamentId)) return bad('bad request');
 				const uid = await whoAmI();
 				if (!uid) return bad(LOGIN, 401);
-				const { data: own } = await db.from('meetup_tournaments').select('contests, starts_at, format, category')
-					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle();
+				const own = await must(db.from('meetup_tournaments').select('contests, starts_at, format, category')
+					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle());
 				if (!own) return bad('forbidden', 403);
 				const kept = new Set<number>(((own.contests ?? []) as { starts_at?: string }[])
 					.map((c) => Date.parse(String(c.starts_at))));
@@ -1328,17 +1323,16 @@ Deno.serve(async (req) => {
 				if (!isUuid(body.tournamentId)) return bad('bad request');
 				const uid = await whoAmI();
 				if (!uid) return bad(LOGIN, 401);
-				const { data: own } = await db.from('meetup_tournaments').select('id, poster_path')
-					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle();
+				const own = await must(db.from('meetup_tournaments').select('id, poster_path')
+					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle());
 				if (!own) return bad('forbidden', 403);
 				if (action === 'cancel_tournament') {
-					await db.from('meetup_tournaments').update({ status: 'cancelled', updated_at: nowIso }).eq('id', own.id);
+					await must(db.from('meetup_tournaments').update({ status: 'cancelled', updated_at: nowIso }).eq('id', own.id));
 					// No contest left to find partners for: the searches and their numbers go.
-					await db.from('meetup_partner_searches').delete().eq('tournament_id', own.id);
+					await must(db.from('meetup_partner_searches').delete().eq('tournament_id', own.id));
 				} else {
+					await must(db.from('meetup_tournaments').delete().eq('id', own.id));
 					await dropPosters(db, [own.poster_path as string | null]);
-					const { error } = await db.from('meetup_tournaments').delete().eq('id', own.id);
-					if (error) throw error;
 				}
 				return json({ ok: true });
 			}
@@ -1358,8 +1352,8 @@ Deno.serve(async (req) => {
 				const type = imageType(bytes);
 				if (!type) return bad('Seules les images JPEG et PNG sont acceptées.');
 
-				const { data: own } = await db.from('meetup_tournaments').select(`${T_EMBED}, organizer_id`)
-					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle();
+				const own = await must(db.from('meetup_tournaments').select(`${T_EMBED}, organizer_id`)
+					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle());
 				if (!own) return bad('forbidden', 403);
 				if (await isBanned(db, uid, null, false)) return bad(BANNED, 403);
 
@@ -1381,9 +1375,10 @@ Deno.serve(async (req) => {
 						}
 					} catch { /* a bad thumbnail never costs the poster */ }
 				}
+				// The row before the old image goes: refused, the poster shown is still there.
+				await must(db.from('meetup_tournaments')
+					.update({ poster_status: 'pending', poster_path: path, poster_has_thumb: hasThumb, updated_at: nowIso }).eq('id', own.id));
 				await dropPosters(db, [own.poster_path as string | null]);
-				await db.from('meetup_tournaments')
-					.update({ poster_status: 'pending', poster_path: path, poster_has_thumb: hasThumb, updated_at: nowIso }).eq('id', own.id);
 				await mailTournament(shapeTournament(own as Record<string, unknown>),
 					'<b>Nouvelle affiche à valider.</b>', 'Pétanque Meet : affiche à valider');
 				// Each new poster pays for the old ones: no scheduler needed.
@@ -1395,12 +1390,12 @@ Deno.serve(async (req) => {
 				if (!isUuid(body.tournamentId)) return bad('bad request');
 				const uid = await whoAmI();
 				if (!uid) return bad(LOGIN, 401);
-				const { data: own } = await db.from('meetup_tournaments').select('id, poster_path')
-					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle();
+				const own = await must(db.from('meetup_tournaments').select('id, poster_path')
+					.eq('id', body.tournamentId).eq('organizer_id', uid).maybeSingle());
 				if (!own) return bad('forbidden', 403);
+				await must(db.from('meetup_tournaments')
+					.update({ poster_status: 'none', poster_path: null, poster_has_thumb: false, updated_at: nowIso }).eq('id', own.id));
 				await dropPosters(db, [own.poster_path as string | null]);
-				await db.from('meetup_tournaments')
-					.update({ poster_status: 'none', poster_path: null, poster_has_thumb: false, updated_at: nowIso }).eq('id', own.id);
 				return json({ ok: true });
 			}
 
@@ -1410,16 +1405,16 @@ Deno.serve(async (req) => {
 				if (!playerId) return bad(LOGIN, 401);
 				const reason = String(body.reason ?? '');
 				if (!T_REASONS.includes(reason)) return bad('Motif inconnu.');
-				const { data: t } = await db.from('meetup_tournaments').select(T_EMBED).eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments').select(T_EMBED).eq('id', body.tournamentId).maybeSingle());
 				if (!t) return bad('unknown tournament', 404);
 				const ip = await ipKey(req);
 				if (ip) {
 					// One daily cap across games and tournaments.
 					const since = new Date(nowMs - 86400_000).toISOString();
-					const { count: a } = await db.from('meetup_reports').select('id', { count: 'exact', head: true })
-						.eq('reporter_ip', ip).gte('created_at', since);
-					const { count: b } = await db.from('meetup_tournament_reports').select('id', { count: 'exact', head: true })
-						.eq('reporter_ip', ip).gte('created_at', since);
+					const a = await counted(db.from('meetup_reports').select('id', { count: 'exact', head: true })
+						.eq('reporter_ip', ip).gte('created_at', since));
+					const b = await counted(db.from('meetup_tournament_reports').select('id', { count: 'exact', head: true })
+						.eq('reporter_ip', ip).gte('created_at', since));
 					if ((a ?? 0) + (b ?? 0) >= REPORT_IP_CAP) return bad('Trop de signalements aujourd’hui. Réessaie demain.', 429);
 				}
 				// "Info erronée" says what is wrong; the moderator fixes it.
@@ -1429,8 +1424,8 @@ Deno.serve(async (req) => {
 				if (error && error.code !== '23505') throw error;
 				if (error) return json({ ok: true });
 
-				const { data: reports } = await db.from('meetup_tournament_reports')
-					.select('reporter_ip, reason').eq('tournament_id', body.tournamentId);
+				const reports = await must(db.from('meetup_tournament_reports')
+					.select('reporter_ip, reason').eq('tournament_id', body.tournamentId));
 				// A wrong time or phone is a fix to make, not a reason to hide the tournament.
 				const all = (reports ?? []).filter((r) => r.reason !== 'wrong_info');
 				const ips = new Set(all.map((r) => r.reporter_ip).filter(Boolean));
@@ -1438,7 +1433,7 @@ Deno.serve(async (req) => {
 				let hidden = Boolean(shaped.hidden);
 				const enoughIps = ipQuotaEnabled() ? ips.size >= T_HIDE_IPS : true;
 				if (!hidden && all.length >= T_HIDE_REPORTERS && enoughIps) {
-					await db.from('meetup_tournaments').update({ hidden: true, updated_at: nowIso }).eq('id', body.tournamentId);
+					await must(db.from('meetup_tournaments').update({ hidden: true, updated_at: nowIso }).eq('id', body.tournamentId));
 					hidden = true;
 				}
 				const label = T_REASON_LABEL[reason] ?? reason;
@@ -1458,15 +1453,15 @@ Deno.serve(async (req) => {
 				if (!uid) return bad(LOGIN, 401);
 				const message = cleanNote(body.message);
 				if (!message) return bad('Dis-nous qui tu es au club : ton nom, ton rôle, un numéro.');
-				const { data: t } = await db.from('meetup_tournaments').select(`${T_EMBED}, organizer_id`)
-					.eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments').select(`${T_EMBED}, organizer_id`)
+					.eq('id', body.tournamentId).maybeSingle());
 				if (!t) return bad('unknown tournament', 404);
 				const owner = String(t.organizer_id);
 				if (owner === uid) return bad('Ce concours est déjà sur ton compte.', 409);
 				if (!await isImportAccount(db, owner)) return bad('Ce concours a déjà un organisateur.', 409);
 				if (await isBanned(db, uid, null, false)) return bad(BANNED, 403);
-				const { count: pending } = await db.from('meetup_tournament_claims').select('id', { count: 'exact', head: true })
-					.eq('player_id', uid).eq('status', 'pending');
+				const pending = await counted(db.from('meetup_tournament_claims').select('id', { count: 'exact', head: true })
+					.eq('player_id', uid).eq('status', 'pending'));
 				if ((pending ?? 0) >= MAX_PENDING_CLAIMS) return bad(`Tu as déjà ${MAX_PENDING_CLAIMS} demandes en attente.`, 429);
 
 				const clubName = String(t.club_name ?? '');
@@ -1476,8 +1471,8 @@ Deno.serve(async (req) => {
 				}, { onConflict: 'tournament_id,player_id' }).select('id, player_id, club_name, from_organizer').single();
 				if (error) throw error;
 
-				const { count: known } = await db.from('meetup_tournament_claims').select('id', { count: 'exact', head: true })
-					.eq('player_id', uid).eq('status', 'approved').ilike('club_name', likeExact(clubName));
+				const known = await counted(db.from('meetup_tournament_claims').select('id', { count: 'exact', head: true })
+					.eq('player_id', uid).eq('status', 'approved').ilike('club_name', likeExact(clubName)));
 				if ((known ?? 0) > 0) {
 					const moved = await approveClaim(db, claim as ClaimRow, nowIso);
 					return json({ ok: true, status: 'approved', moved });
@@ -1495,8 +1490,8 @@ Deno.serve(async (req) => {
 			case 'moderate_claim': {
 				if (!isAdmin(body.adminKey) && !await isQueueToken(body.pass, nowMs)) return bad('forbidden', 403);
 				if (!isUuid(body.claimId)) return bad('bad request');
-				const { data: c } = await db.from('meetup_tournament_claims')
-					.select('id, player_id, club_name, from_organizer, status').eq('id', body.claimId).maybeSingle();
+				const c = await must(db.from('meetup_tournament_claims')
+					.select('id, player_id, club_name, from_organizer, status').eq('id', body.claimId).maybeSingle());
 				if (!c) return bad('unknown claim', 404);
 				if (c.status !== 'pending') return bad('Demande déjà traitée.', 409);
 				const what = String(body.do ?? '');
@@ -1506,7 +1501,7 @@ Deno.serve(async (req) => {
 					return json({ ok: true, moved });
 				}
 				if (what === 'reject') {
-					await db.from('meetup_tournament_claims').update({ status: 'rejected', decided_at: nowIso }).eq('id', c.id);
+					await must(db.from('meetup_tournament_claims').update({ status: 'rejected', decided_at: nowIso }).eq('id', c.id));
 					await mailClaimer(db, c as ClaimRow, false, 0);
 					return json({ ok: true });
 				}
@@ -1516,7 +1511,7 @@ Deno.serve(async (req) => {
 			// The page behind the poster and report mails. The token is per tournament.
 			case 'mod_get_tournament': {
 				if (!isUuid(body.tournamentId) || !await isTToken(body.tournamentId, body.token)) return bad('forbidden', 403);
-				const { data: t } = await db.from('meetup_tournaments').select(T_EMBED).eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments').select(T_EMBED).eq('id', body.tournamentId).maybeSingle());
 				if (!t) return bad('unknown tournament', 404);
 				const row = t as Record<string, unknown>;
 				let posterPreview: string | null = null;
@@ -1525,8 +1520,8 @@ Deno.serve(async (req) => {
 					const { data: signed } = await db.storage.from(bucket).createSignedUrl(String(row.poster_path), 3600);
 					posterPreview = signed?.signedUrl ?? null;
 				}
-				const { data: reports } = await db.from('meetup_tournament_reports')
-					.select('reason, note, created_at').eq('tournament_id', body.tournamentId).order('created_at');
+				const reports = await must(db.from('meetup_tournament_reports')
+					.select('reason, note, created_at').eq('tournament_id', body.tournamentId).order('created_at'));
 				return json({ tournament: shapeTournament(row), posterPreview, reports: reports ?? [] });
 			}
 
@@ -1535,8 +1530,8 @@ Deno.serve(async (req) => {
 			// every open game and tournament of theirs hidden.
 			case 'moderate_tournament': {
 				if (!isUuid(body.tournamentId) || !await isTToken(body.tournamentId, body.token)) return bad('forbidden', 403);
-				const { data: t } = await db.from('meetup_tournaments')
-					.select('id, organizer_id, organizer_ip, poster_path, poster_status, poster_has_thumb').eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments')
+					.select('id, organizer_id, organizer_ip, poster_path, poster_status, poster_has_thumb').eq('id', body.tournamentId).maybeSingle());
 				if (!t) return bad('unknown tournament', 404);
 				const what = String(body.do ?? '');
 				const path = t.poster_path as string | null;
@@ -1554,24 +1549,24 @@ Deno.serve(async (req) => {
 								.upload(thumbOf(path), small, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: true });
 						}
 					}
+					await must(db.from('meetup_tournaments').update({ poster_status: 'approved', updated_at: nowIso }).eq('id', t.id));
 					await db.storage.from('posters-pending').remove([path, thumbOf(path)]);
-					await db.from('meetup_tournaments').update({ poster_status: 'approved', updated_at: nowIso }).eq('id', t.id);
 				} else if (what === 'reject_poster') {
+					await must(db.from('meetup_tournaments')
+						.update({ poster_status: path ? 'rejected' : t.poster_status, poster_path: null, poster_has_thumb: false, updated_at: nowIso }).eq('id', t.id));
 					await dropPosters(db, [path]);
-					await db.from('meetup_tournaments')
-						.update({ poster_status: path ? 'rejected' : t.poster_status, poster_path: null, poster_has_thumb: false, updated_at: nowIso }).eq('id', t.id);
 				} else if (what === 'restore') {
-					await db.from('meetup_tournament_reports').delete().eq('tournament_id', t.id);
-					await db.from('meetup_tournaments').update({ hidden: false, updated_at: nowIso }).eq('id', t.id);
+					await must(db.from('meetup_tournament_reports').delete().eq('tournament_id', t.id));
+					await must(db.from('meetup_tournaments').update({ hidden: false, updated_at: nowIso }).eq('id', t.id));
 				} else if (what === 'remove' || what === 'ban_organizer') {
-					await db.from('meetup_tournaments').update({ hidden: true, status: 'cancelled', updated_at: nowIso }).eq('id', t.id);
-					await db.from('meetup_partner_searches').delete().eq('tournament_id', t.id);
+					await must(db.from('meetup_tournaments').update({ hidden: true, status: 'cancelled', updated_at: nowIso }).eq('id', t.id));
+					await must(db.from('meetup_partner_searches').delete().eq('tournament_id', t.id));
 					if (what === 'ban_organizer') {
 						await ban(db, t.organizer_id as string, t.organizer_ip as string | null, t.id as string);
-						await db.from('meetup_tournaments').update({ hidden: true, updated_at: nowIso })
-							.eq('organizer_id', t.organizer_id).eq('status', 'open');
-						await db.from('meetup_events').update({ hidden: true, updated_at: nowIso })
-							.eq('organizer_id', t.organizer_id).eq('status', 'open');
+						await must(db.from('meetup_tournaments').update({ hidden: true, updated_at: nowIso })
+							.eq('organizer_id', t.organizer_id).eq('status', 'open'));
+						await must(db.from('meetup_events').update({ hidden: true, updated_at: nowIso })
+							.eq('organizer_id', t.organizer_id).eq('status', 'open'));
 					}
 				} else {
 					return bad('unknown do');
@@ -1603,7 +1598,7 @@ Deno.serve(async (req) => {
 					return m;
 				};
 
-				const { data: tReps } = await db.from('meetup_tournament_reports').select('tournament_id').limit(5000);
+				const tReps = await must(db.from('meetup_tournament_reports').select('tournament_id').limit(5000));
 				const tCounts = countBy(tReps, 'tournament_id');
 				const { data: pending, error: pErr } = await db.from('meetup_tournaments').select(T_EMBED)
 					.eq('poster_status', 'pending').gte('last_starts_at', tCutoff).order('created_at').limit(100);
@@ -1625,7 +1620,7 @@ Deno.serve(async (req) => {
 						link: `${MOD_URL}?t=${id}&k=${await tToken(id)}` });
 				}
 
-				const { data: eReps } = await db.from('meetup_reports').select('event_id').limit(5000);
+				const eReps = await must(db.from('meetup_reports').select('event_id').limit(5000));
 				const eCounts = countBy(eReps, 'event_id');
 				const eIds = [...eCounts.keys()].slice(0, 100);
 				const { data: evs } = eIds.length
@@ -1637,14 +1632,14 @@ Deno.serve(async (req) => {
 					events.push({ ...shapeEvent(r), reports: eCounts.get(id) ?? 0, link: `${MOD_URL}?e=${id}&k=${await modToken(id)}` });
 				}
 				// Pending club claims, with what the moderator needs to call the club.
-				const { data: pend } = await db.from('meetup_tournament_claims')
+				const pend = await must(db.from('meetup_tournament_claims')
 					.select('id, tournament_id, player_id, club_name, from_organizer, message, created_at')
-					.eq('status', 'pending').order('created_at').limit(50);
+					.eq('status', 'pending').order('created_at').limit(50));
 				const claims = [];
 				for (const c of (pend ?? []) as Record<string, unknown>[]) {
-					const { data: t } = await db.from('meetup_tournaments').select(T_EMBED).eq('id', c.tournament_id).maybeSingle();
-					const { count } = await db.from('meetup_tournaments').select('id', { count: 'exact', head: true })
-						.eq('organizer_id', c.from_organizer).ilike('club_name', likeExact(String(c.club_name)));
+					const t = await must(db.from('meetup_tournaments').select(T_EMBED).eq('id', c.tournament_id).maybeSingle());
+					const count = await counted(db.from('meetup_tournaments').select('id', { count: 'exact', head: true })
+						.eq('organizer_id', c.from_organizer).ilike('club_name', likeExact(String(c.club_name))));
 					claims.push({
 						id: c.id, club_name: c.club_name, message: c.message, created_at: c.created_at,
 						email: await emailOf(db, String(c.player_id)), clubTournaments: count ?? 0,
@@ -1696,20 +1691,20 @@ Deno.serve(async (req) => {
 			case 'admin_purge_player': {
 				if (!isAdmin(body.adminKey)) return bad('forbidden', 403);
 				if (!isUuid(body.targetPlayerId)) return bad('bad targetPlayerId');
-				await db.from('meetup_signups').delete().eq('player_id', body.targetPlayerId);
+				await must(db.from('meetup_signups').delete().eq('player_id', body.targetPlayerId));
 				// Signups cascade from the event; spots go last, once nothing points at them.
-				await db.from('meetup_events').delete().eq('organizer_id', body.targetPlayerId);
-				const { data: tours } = await db.from('meetup_tournaments').select('poster_path').eq('organizer_id', body.targetPlayerId);
+				await must(db.from('meetup_events').delete().eq('organizer_id', body.targetPlayerId));
+				const tours = await must(db.from('meetup_tournaments').select('poster_path').eq('organizer_id', body.targetPlayerId));
 				await dropPosters(db, (tours ?? []).map((t) => t.poster_path as string | null));
-				await db.from('meetup_tournaments').delete().eq('organizer_id', body.targetPlayerId);
-				await db.from('meetup_tournament_reports').delete().eq('reporter_id', body.targetPlayerId);
-				await db.from('meetup_tournament_follows').delete().eq('player_id', body.targetPlayerId);
-				await db.from('meetup_partner_searches').delete().eq('player_id', body.targetPlayerId);
-				await db.from('meetup_partner_contacts').delete().eq('player_id', body.targetPlayerId);
-				await db.from('meetup_partner_contact_quota').delete().eq('player_id', body.targetPlayerId);
-				await db.from('meetup_partner_reports').delete().eq('reporter_id', body.targetPlayerId);
-				await db.from('meetup_spots').delete().eq('first_organizer', body.targetPlayerId).eq('source', 'user');
-				await db.from('meetup_quota').delete().eq('subject', body.targetPlayerId);
+				await must(db.from('meetup_tournaments').delete().eq('organizer_id', body.targetPlayerId));
+				await must(db.from('meetup_tournament_reports').delete().eq('reporter_id', body.targetPlayerId));
+				await must(db.from('meetup_tournament_follows').delete().eq('player_id', body.targetPlayerId));
+				await must(db.from('meetup_partner_searches').delete().eq('player_id', body.targetPlayerId));
+				await must(db.from('meetup_partner_contacts').delete().eq('player_id', body.targetPlayerId));
+				await must(db.from('meetup_partner_contact_quota').delete().eq('player_id', body.targetPlayerId));
+				await must(db.from('meetup_partner_reports').delete().eq('reporter_id', body.targetPlayerId));
+				await must(db.from('meetup_spots').delete().eq('first_organizer', body.targetPlayerId).eq('source', 'user'));
+				await must(db.from('meetup_quota').delete().eq('subject', body.targetPlayerId));
 				// Every create charged two counters, the player AND the IP. Clearing only the
 				// player leaves the guard's runs banning its own machine for the rest of the
 				// day, with an empty map as the only symptom. Same caller, same hash.
@@ -1726,14 +1721,14 @@ Deno.serve(async (req) => {
 			case 'list_partner_searches': {
 				if (!isUuid(body.tournamentId)) return bad('bad request');
 				await purgePartnerSearches(db, nowIso);
-				const { data: t } = await db.from('meetup_tournaments').select('status, hidden')
-					.eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments').select('status, hidden')
+					.eq('id', body.tournamentId).maybeSingle());
 				if (!partnerTournamentOpen(t)) return json({ searches: [] });
 				const { data, error } = await db.from('meetup_partner_searches').select(P_COLS)
 					.eq('tournament_id', body.tournamentId).eq('hidden', false).gt('contest_starts_at', nowIso)
 					.order('contest_starts_at').order('created_at').limit(100);
 				if (error) throw error;
-				const uid = await whoAmI();
+				const uid = await whoReads();
 				const rows = (data ?? []) as Record<string, unknown>[];
 				const counts = await partnerContactCounts(db, rows.filter((r) => uid && r.player_id === uid).map((r) => r.id as string));
 				return json({ searches: rows.map((r) => shapePartnerSearch(r, uid, counts.get(String(r.id)))) });
@@ -1747,20 +1742,20 @@ Deno.serve(async (req) => {
 				if (!uid) return bad(LOGIN, 401);
 				const name = cleanName(body.name);
 				if (!name) return bad('Prénom invalide (2 à 24 caractères, sans lien).');
-				const { data: t } = await db.from('meetup_tournaments').select('id, contests, status, hidden')
-					.eq('id', body.tournamentId).maybeSingle();
+				const t = await must(db.from('meetup_tournaments').select('id, contests, status, hidden')
+					.eq('id', body.tournamentId).maybeSingle());
 				if (!t || t.hidden || t.status !== 'open') return bad('Ce concours n’est plus en ligne.', 409);
 				const fields = partnerFields(body, t.contests, nowMs, isOffensive);
 				if (typeof fields === 'string') return bad(fields);
 				const ip = await ipKey(req);
 				if (await isBanned(db, uid, ip, true)) return bad(BANNED, 403);
 				await purgePartnerSearches(db, nowIso);
-				const { data: own } = await db.from('meetup_partner_searches').select('id, hidden')
-					.eq('tournament_id', t.id).eq('player_id', uid).maybeSingle();
+				const own = await must(db.from('meetup_partner_searches').select('id, hidden')
+					.eq('tournament_id', t.id).eq('player_id', uid).maybeSingle());
 				if (own?.hidden) return bad('Ton annonce sur ce concours a été masquée après des signalements.', 403);
 				if (!own) {
-					const { count } = await db.from('meetup_partner_searches').select('id', { count: 'exact', head: true })
-						.eq('player_id', uid);
+					const count = await counted(db.from('meetup_partner_searches').select('id', { count: 'exact', head: true })
+						.eq('player_id', uid));
 					if ((count ?? 0) >= P_MAX_OPEN) {
 						return bad(`Tu as déjà ${P_MAX_OPEN} annonces en ligne. Fermes-en une dans « Agenda ».`, 429);
 					}
@@ -1799,9 +1794,9 @@ Deno.serve(async (req) => {
 				const uid = await whoAmI();
 				if (!uid) return bad(LOGIN, 401);
 				await purgePartnerSearches(db, nowIso);
-				const { data: s } = await db.from('meetup_partner_searches')
+				const s = await must(db.from('meetup_partner_searches')
 					.select('id, player_id, phone, hidden, contest_starts_at, meetup_tournaments!inner(status, hidden)')
-					.eq('id', body.searchId).maybeSingle();
+					.eq('id', body.searchId).maybeSingle());
 				const gone = contactRefusal('gone')!;
 				if (!s || s.hidden || Date.parse(String(s.contest_starts_at)) <= nowMs
 					|| !partnerTournamentOpen(s.meetup_tournaments as { status?: unknown; hidden?: unknown })) {
@@ -1827,8 +1822,8 @@ Deno.serve(async (req) => {
 				if (!playerId) return bad(LOGIN, 401);
 				const reason = String(body.reason ?? '');
 				if (!P_REASONS.includes(reason)) return bad('Motif inconnu.');
-				const { data: s } = await db.from('meetup_partner_searches').select(`${P_COLS}, hidden`)
-					.eq('id', body.searchId).maybeSingle();
+				const s = await must(db.from('meetup_partner_searches').select(`${P_COLS}, hidden`)
+					.eq('id', body.searchId).maybeSingle());
 				if (!s) return bad('unknown search', 404);
 				const ip = await ipKey(req);
 				if (ip) {
@@ -1836,8 +1831,8 @@ Deno.serve(async (req) => {
 					const since = new Date(nowMs - 86400_000).toISOString();
 					let total = 0;
 					for (const table of ['meetup_reports', 'meetup_tournament_reports', 'meetup_partner_reports']) {
-						const { count } = await db.from(table).select('id', { count: 'exact', head: true })
-							.eq('reporter_ip', ip).gte('created_at', since);
+						const count = await counted(db.from(table).select('id', { count: 'exact', head: true })
+							.eq('reporter_ip', ip).gte('created_at', since));
 						total += count ?? 0;
 					}
 					if (total >= REPORT_IP_CAP) return bad('Trop de signalements aujourd’hui. Réessaie demain.', 429);
@@ -1846,17 +1841,17 @@ Deno.serve(async (req) => {
 					.insert({ search_id: s.id, reporter_id: playerId, reporter_ip: ip, reason });
 				if (error && error.code !== '23505') throw error;
 				if (error) return json({ ok: true });
-				const { data: reports } = await db.from('meetup_partner_reports').select('reporter_ip').eq('search_id', s.id);
+				const reports = await must(db.from('meetup_partner_reports').select('reporter_ip').eq('search_id', s.id));
 				const all = reports ?? [];
 				const ips = new Set(all.map((r) => r.reporter_ip).filter(Boolean));
 				let hidden = Boolean(s.hidden);
 				const enoughIps = ipQuotaEnabled() ? ips.size >= P_HIDE_IPS : true;
 				if (!hidden && all.length >= P_HIDE_REPORTERS && enoughIps) {
-					await db.from('meetup_partner_searches').update({ hidden: true }).eq('id', s.id);
+					await must(db.from('meetup_partner_searches').update({ hidden: true }).eq('id', s.id));
 					hidden = true;
 				}
 				const label = P_REASON_LABEL[reason] ?? reason;
-				const { data: tour } = await db.from('meetup_tournaments').select(T_EMBED).eq('id', s.tournament_id).maybeSingle();
+				const tour = await must(db.from('meetup_tournaments').select(T_EMBED).eq('id', s.tournament_id).maybeSingle());
 				if (tour) {
 					await mailTournament(shapeTournament(tour as Record<string, unknown>),
 						`<b>Annonce de partenaire : ${esc(label)}</b> — ${all.length} signalement(s)${hidden ? ', <b>annonce masquée</b>' : ''}.`

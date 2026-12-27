@@ -16,6 +16,8 @@ $$;
 \ir ../migrations/20261214200000_mm_tickets.sql
 -- Applied twice: a second db push of the same file must not fail.
 \ir ../migrations/20261214200000_mm_tickets.sql
+\ir ../migrations/20261227010000_mm_full_games.sql
+\ir ../migrations/20261227010000_mm_full_games.sql
 
 create function pg_temp.seek(p text, pts int default 7, rated boolean default false, account boolean default true,
 	blocked text[] default '{}', proto text default '19', fmt int default 1) returns jsonb
@@ -28,12 +30,16 @@ create function pg_temp.t(p text) returns public.mm_tickets
 language sql as $$ select * from public.mm_tickets where player = p; $$;
 create function pg_temp.open(p text) returns jsonb
 language sql as $$ select public.mm_poll(p, pg_temp.tk(p), 'session-' || p, false, null); $$;
+-- As every phone since 1.0.29: its own game named at each sign of life, for as long as it holds it.
 create function pg_temp.poll(p text) returns jsonb
-language sql as $$ select public.mm_poll(p, pg_temp.tk(p), null, false, null); $$;
+language sql as $$ select public.mm_poll(p, pg_temp.tk(p), (pg_temp.t(p)).session, false, null); $$;
 create function pg_temp.widen(p text) returns jsonb
-language sql as $$ select public.mm_poll(p, pg_temp.tk(p), null, true, null); $$;
+language sql as $$ select public.mm_poll(p, pg_temp.tk(p), (pg_temp.t(p)).session, true, null); $$;
 create function pg_temp.pick(p text, q text) returns jsonb
-language sql as $$ select public.mm_poll(p, pg_temp.tk(p), null, false, pg_temp.tk(q)); $$;
+language sql as $$ select public.mm_poll(p, pg_temp.tk(p), (pg_temp.t(p)).session, false, pg_temp.tk(q)); $$;
+-- `p`'s phone lost its own game: it names none.
+create function pg_temp.lost(p text) returns jsonb
+language sql as $$ select public.mm_poll(p, pg_temp.tk(p), null, false, null); $$;
 create function pg_temp.taken(p text) returns jsonb
 language sql as $$ select public.mm_taken(p, pg_temp.tk(p), (pg_temp.t(p)).host); $$;
 create function pg_temp.leave(p text) returns jsonb
@@ -279,10 +285,99 @@ begin
 	if (r->>'searching')::int is distinct from 4 or r->'rows'->0->>'player' is distinct from 'lb1' then raise exception 'one who blocked nobody sees them all: %', r; end if;
 	if (public.mm_look('new', '19', '{lb1,lb2,lb3,lme}')->>'searching')::int is distinct from 0 then raise exception 'blocks hide them'; end if;
 
+	-- The match starts: the guest's word that its search is over comes before the host's. The game is full, so nobody is
+	-- given it, nor sees it, until the host's phone says it still searches (Codex, 27/12).
+	delete from public.mm_tickets;
+	perform pg_temp.host('fua', 40);
+	perform pg_temp.seek('fub');
+	if (pg_temp.t('fub')).host is distinct from pg_temp.tk('fua') then raise exception 'they meet'; end if;
+	perform pg_temp.leave('fub');
+	r := pg_temp.seek('fuc');
+	if r->>'result' is distinct from 'wait' then raise exception 'a full game is not given to the next search: %', r; end if;
+	if (public.mm_look('new', '19', '{fuc}')->>'searching')::int is distinct from 0 then raise exception 'nor shown'; end if;
+	r := pg_temp.poll('fua');
+	if r->>'result' is distinct from 'wait' or (pg_temp.t('fua')).guest is not null then raise exception 'a sign of life sent just before the match starts tells nothing: %', r; end if;
+	delete from public.mm_tickets;
+
+	-- The guest only cancelled: the host's phone still searches, and its next sign of life offers its game again.
+	delete from public.mm_tickets;
+	perform pg_temp.host('fud', 40);
+	perform pg_temp.seek('fue');
+	perform pg_temp.leave('fue');
+	perform pg_temp.seek('fuf');
+	update public.mm_tickets set left_at = now() - interval '2 seconds' where player = 'fud';
+	r := pg_temp.poll('fud');
+	if r->>'result' is distinct from 'given' or (pg_temp.t('fuf')).host is distinct from pg_temp.tk('fud') then raise exception 'a host still there is offered again: %', r; end if;
+	delete from public.mm_tickets;
+
+	-- A phone whose game died names none at its next sign of life: that game is offered no more, the next one is.
+	delete from public.mm_tickets;
+	perform pg_temp.host('goa', 40);
+	perform pg_temp.lost('goa');
+	r := pg_temp.seek('gob');
+	if r->>'result' is distinct from 'wait' then raise exception 'a dead game is not given: %', r; end if;
+	perform public.mm_poll('goa', pg_temp.tk('goa'), 'session-goa-2', false, null);
+	if (pg_temp.t('goa')).session is distinct from 'session-goa-2' then raise exception 'its next game is taken'; end if;
+	delete from public.mm_tickets;
+
+	-- A game two players could not join is given no more, though its phone keeps naming it; its player joins the others'.
+	delete from public.mm_tickets;
+	perform pg_temp.host('hua', 60);
+	perform pg_temp.seek('hub'); perform pg_temp.taken('hub');
+	if (pg_temp.t('hua')).session is null then raise exception 'one failure may be the guest''s own'; end if;
+	perform pg_temp.leave('hub');
+	perform pg_temp.seek('huc');
+	if (pg_temp.t('huc')).host is distinct from pg_temp.tk('hua') then raise exception 'so a second player is given it'; end if;
+	update public.mm_tickets set given_at = now() - interval '16 seconds' where player = 'huc';
+	perform public.mm_expire();
+	perform pg_temp.leave('huc');
+	perform public.mm_poll('hua', pg_temp.tk('hua'), 'session-hua', false, null);
+	r := pg_temp.seek('hud');
+	if r->>'result' is distinct from 'wait' or (pg_temp.t('hua')).session is not null then raise exception 'never a third: %', r; end if;
+	r := pg_temp.open('hud');
+	if (pg_temp.t('hua')).host is distinct from pg_temp.tk('hud') then raise exception 'its player joins the next game opened: %', r; end if;
+	-- A minute later it is offered again: the two who failed may have had no network themselves, and two such players would
+	-- wait for each other for ever.
+	delete from public.mm_tickets;
+	perform pg_temp.host('hue', 60);
+	perform pg_temp.seek('huf'); perform pg_temp.taken('huf'); perform pg_temp.leave('huf');
+	perform pg_temp.seek('hug'); perform pg_temp.taken('hug'); perform pg_temp.leave('hug');
+	perform public.mm_poll('hue', pg_temp.tk('hue'), 'session-hue', false, null);
+	if (pg_temp.t('hue')).session is not null then raise exception 'two failures set the game aside'; end if;
+	update public.mm_tickets set spoiled_at = now() - interval '61 seconds' where player = 'hue';
+	perform public.mm_poll('hue', pg_temp.tk('hue'), 'session-hue', false, null);
+	r := pg_temp.seek('huh');
+	if r->>'result' is distinct from 'met' then raise exception 'a minute later it is given again: %', r; end if;
+	delete from public.mm_tickets;
+
+	-- Widening is for the one waiting longest too: a younger game that may not join the elder's is joined by it.
+	delete from public.mm_tickets;
+	perform pg_temp.host('iaa', 40, 13);
+	perform pg_temp.host('iab', 10, 7);
+	r := pg_temp.poll('iaa');
+	if r->>'result' is distinct from 'wait' then raise exception 'other points do not meet: %', r; end if;
+	r := pg_temp.widen('iaa');
+	if r->>'result' is distinct from 'met' or r->'host'->>'player' is distinct from 'iab' then raise exception 'widened, the elder joins the younger: %', r; end if;
+	delete from public.mm_tickets;
+	-- Whichever phone calls first; and never when the younger may join the elder.
+	perform pg_temp.host('iac', 40, 13);
+	perform pg_temp.host('iad', 10, 7);
+	update public.mm_tickets set widened = true where player = 'iac';
+	r := pg_temp.poll('iad');
+	if r->>'result' is distinct from 'given' or (pg_temp.t('iac')).host is distinct from pg_temp.tk('iad') then raise exception 'the younger calling first: %', r; end if;
+	delete from public.mm_tickets;
+	perform pg_temp.host('iae', 40, 13);
+	perform pg_temp.host('iaf', 30, 7);
+	update public.mm_tickets set widened = true;
+	r := pg_temp.poll('iae');
+	if r->>'result' is distinct from 'given' or (pg_temp.t('iaf')).host is distinct from pg_temp.tk('iae') then raise exception 'both widened, the younger joins the elder: %', r; end if;
+	delete from public.mm_tickets;
+
 	-- The day's counters: searches and meetings, no id.
 	if (select searches from public.mm_days) < 20 or (select meets from public.mm_days) < 10 then
 		raise exception 'the day counts searches and meetings: %', (select to_jsonb(d) from public.mm_days d);
 	end if;
+	if (select failed from public.mm_days) is distinct from 7 then raise exception 'and the games that could not be joined: %', (select to_jsonb(d) from public.mm_days d); end if;
 end;
 $$;
 

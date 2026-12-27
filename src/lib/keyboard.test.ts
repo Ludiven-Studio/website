@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { isTypingTarget } from './keyboard';
 
 /** Stand-in for a DOM node: the helper only reads tagName and isContentEditable. */
 const node = (tagName: string, editable = false) =>
 	({ tagName, isContentEditable: editable }) as unknown as EventTarget;
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('isTypingTarget', () => {
 	it('claims the fields a player types into', () => {
@@ -19,6 +21,19 @@ describe('isTypingTarget', () => {
 		expect(isTypingTarget(node('CANVAS'))).toBe(false);
 		expect(isTypingTarget(node('BUTTON'))).toBe(false);
 		expect(isTypingTarget(node('DIV'))).toBe(false);
+	});
+
+	it('keeps the keys from the game behind a shared popup, or the rules on a first visit', () => {
+		// GameTutorial leaves its overlay in the page, hidden once closed.
+		const page = (...open: string[]) => vi.stubGlobal('document', { querySelector: (q: string) => (q.split(', ').some((s) => open.includes(s)) ? {} : null) });
+		page();
+		expect(isTypingTarget(node('BODY'))).toBe(false);
+		page('.gm-back');
+		expect(isTypingTarget(node('BODY'))).toBe(true);
+		page('.tuto-overlay:not([hidden])');
+		expect(isTypingTarget(node('BODY'))).toBe(true);
+		page('.tuto-overlay');
+		expect(isTypingTarget(node('BODY'))).toBe(false);
 	});
 
 	it('survives a target that is not an element', () => {

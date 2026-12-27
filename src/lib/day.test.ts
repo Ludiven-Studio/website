@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { challengeDay, challengeDayNumber, challengeDayOrdinal, challengeWeekday, dayBefore } from './day';
+import { challengeDay, challengeDayNumber, challengeDayOrdinal, challengeWeekday, dayBefore, boardOpen } from './day';
 import { dateSeed } from '../games/prng';
 import { todayKey, dailyWeekdayLabel, dailyDifficultyIndex, dailyTierOrdinal } from './leaderboard';
 
@@ -54,5 +54,16 @@ describe('challenge day (Europe/Paris)', () => {
 		expect(dayBefore('2026-08-03')).toBe('2026-08-02');
 		expect(dayBefore('2026-01-01')).toBe('2025-12-31');
 		expect(dayBefore('2026-03-01')).toBe('2026-02-28');
+	});
+});
+
+describe('boardOpen', () => {
+	it('takes today, and yesterday until 01:00 in Paris, as the server does', () => {
+		const at = (iso: string) => new Date(iso);
+		expect(boardOpen('2026-12-27', at('2026-12-26T23:20:00Z'))).toBe(true);
+		expect(boardOpen('2026-12-26', at('2026-12-26T23:59:00Z'))).toBe(true); // 00:59
+		expect(boardOpen('2026-12-26', at('2026-12-27T00:00:00Z'))).toBe(false); // 01:00
+		expect(boardOpen('2026-12-25', at('2026-12-26T23:20:00Z'))).toBe(false);
+		expect(boardOpen('2027-03-28', at('2027-03-28T22:20:00Z'))).toBe(true); // the night after a day of 23 hours
 	});
 });
