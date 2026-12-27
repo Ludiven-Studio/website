@@ -221,10 +221,12 @@ async function snapshot(db: SupabaseClient, spaceId: string) {
 	const categories = await categoriesOf(db, spaceId);
 	const active = await activeList(db, spaceId);
 	const items = await itemsOf(db, active.id);
-	const archived = await must(db.from('courses_lists')
+	// The old lists alone may be missing: the list under way never waits on them.
+	const { data: archived, error } = await db.from('courses_lists')
 		.select('id, title, created_at, archived_at, courses_items(count)')
 		.eq('space_id', spaceId).not('archived_at', 'is', null)
-		.order('archived_at', { ascending: false }).limit(60));
+		.order('archived_at', { ascending: false }).limit(60);
+	if (error) console.error('history: ' + error.message);
 	const history = (archived ?? []).map((l: Record<string, unknown>) => ({
 		id: l.id, title: l.title, created_at: l.created_at, archived_at: l.archived_at,
 		count: Array.isArray(l.courses_items) && l.courses_items[0] ? (l.courses_items[0] as { count: number }).count : 0,
@@ -516,16 +518,22 @@ Deno.serve(async (req) => {
 				const source = await listInSpace(db, spaceId, body.sourceListId);
 				if (!source) return bad('unknown list', 404);
 				const srcItems = await itemsOf(db, source.id);
-				await archiveActive(db, spaceId, now);
+				// Made among the old lists, then swapped with the one under way: a copy that fails leaves that one in place.
 				const { data: fresh, error } = await db.from('courses_lists')
-					.insert({ space_id: spaceId, title: clean(body.title, 80) || source.title })
+					.insert({ space_id: spaceId, title: clean(body.title, 80) || source.title, archived_at: now })
 					.select('*').single<ListRow>();
 				if (error) throw error;
 				if (srcItems.length) {
 					// Copy items unchecked, keep their order.
 					const rows = srcItems.map((it, i) => ({ list_id: fresh.id, label: it.label, qty: it.qty, checked: false, sort: i + 1, category_id: it.category_id }));
-					await must(db.from('courses_items').insert(rows));
+					const copied = await db.from('courses_items').insert(rows);
+					if (copied.error) {
+						await db.from('courses_lists').delete().eq('id', fresh.id);
+						throw copied.error;
+					}
 				}
+				await archiveActive(db, spaceId, now);
+				await must(db.from('courses_lists').update({ archived_at: null }).eq('id', fresh.id));
 				return json(await snapshot(db, spaceId));
 			}
 
