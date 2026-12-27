@@ -73,7 +73,7 @@ export function RecentBuys({ sold, months, cuts, read }: { sold: Lines; months: 
 								<li key={`${l.at ?? l.date}-${l.app.key}-${l.product}-${i}`} className="rb-line">
 									<span className="rb-when">{when(l)}</span>
 									<span className="rb-app"><AppName name={l.app.name} of={l.app.key} /></span>
-									<span className="rb-what">{l.units > 1 ? `${l.product} × ${l.units}` : l.product}</span>
+									<span className="rb-what">{l.refund ? `${l.product} (remboursé)` : l.units > 1 ? `${l.product} × ${l.units}` : l.product}</span>
 									<span className={`rb-where as-muted${l.pending ? ' rb-wait' : ''}`}>{STORES[l.store]} · {where(l)}</span>
 									<span className="rb-paid">{eur(l.ttc)}</span>
 									<span className="rb-net"><strong>{eur(l.net)}</strong> <small className={exact(l) ? 'rb-exact' : 'rb-est'}>{exact(l) ? 'Apple' : 'estimé'}</small></span>

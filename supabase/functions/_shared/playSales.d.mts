@@ -13,7 +13,7 @@ export interface PlayOrder {
 	country: string;
 }
 export interface PlayTotal { currency: string; orders: number; charged: number }
-/** Charged orders of one month, app and currency: price before tax, charged what the buyers paid. */
+/** The orders of one month, app and currency, refunds taken off: price before tax, charged what the buyers paid. */
 export interface PlayMonth { month: string; app: string; package: string; currency: string; orders: number; price: number; charged: number }
 /** Google's earnings report of one closed month and app, in the merchant currency: net = charge + tax + fee (tax and
  *  fee negative). charges: the charge lines. */
@@ -29,6 +29,7 @@ export const ORDERS_CACHE_MINUTES: number;
 export const ORDERS_DAYS: number;
 export const MONTHS: number;
 export function lastMonths(now: Date, n?: number): string[];
+export function saleSign(status: string): 1 | 0 | -1;
 export function ordersByMonth(orders: PlayOrder[]): PlayMonth[];
 export function readEarnings(csvRows: string[][], monthKey: string): PlayEarning[];
 export function playShares(earnings: PlayEarning[]): number[];

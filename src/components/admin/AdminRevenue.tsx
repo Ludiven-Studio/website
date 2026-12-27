@@ -12,7 +12,8 @@ import {
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
 import { SOURCES, approx, income, periodLine, since, withToday, type IncomeApp, type Source } from '../../lib/income';
-import { inAppLines, storeCuts, type Cuts } from '../../lib/inAppChain';
+import { inAppLines, storeCuts, type Cuts, type Lines } from '../../lib/inAppChain';
+import { compareMonth } from '../../lib/revenueCompare';
 import { inAppMonths } from '../../lib/inAppMonths';
 import { RecentBuys } from './AdminRecentBuys';
 import { InAppSales } from './AdminInApp';
@@ -155,8 +156,9 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 				)}
 				<Help>
 					<p>
-						Net : ce qui revient au studio. Publicité : ce que LevelPlay nous verse, entre entreprises, sans TVA ; « payé » la
-						donne en dollars, avant conversion. App Store : les « Developer Proceeds » d'Apple, après sa part et la TVA. Google Play :
+						Net : ce qui revient au studio. Publicité : ce que les régies annoncent à LevelPlay, entre entreprises, sans TVA ;
+						Unity verse la part d'Unity Ads et d'ironSource, Google celle d'AdMob, et chacune peut la corriger en fin de mois.
+						« Payé » la donne en dollars, avant conversion. App Store : les « Developer Proceeds » d'Apple, après sa part et la TVA. Google Play :
 						une estimation, le prix hors taxes moins les {Math.round(cuts.play * 100)} % de Google. Payé : ce que les acheteurs ont
 						payé. Sans le relevé d'un store, ses achats sont ceux que les applis ont vus, pas ceux du relevé de Google ou
 						d'Apple (réels seulement, au prix du catalogue en France ; net = payé − TVA (20 %) − commission du store, au taux choisi plus bas,
@@ -241,6 +243,49 @@ export function InAppCard({ name, app, days, monthStart, shows }: { name: string
 			</div>
 			<DayStack days={days} series={[{ key: name, label: name, color: appColor(name), byDay: a?.days ?? new Map() }]} unit={eur} partial />
 		</article>
+	);
+}
+
+/** This month up to yesterday, one line per dashboard that shows the same thing. */
+function CompareTable({ ads, sold, fx }: { ads: Revenue | null; sold: Lines; fx: Loaded<Rates> }) {
+	const { from, to, rows } = compareMonth({ revenue: ads, sold, rates: fx.data, now: new Date() });
+	if (!rows.length) return null;
+	const usd = money('USD');
+	return (
+		<section className="pa-card ak-card ak-compare">
+			<header><h2>Comparer <small>{range(from, to)}, sans aujourd'hui</small></h2></header>
+			<div className="as-scroll">
+				<table className="ak-table ak-num">
+					<thead><tr><th scope="col">Sur cette page</th><th scope="col">Dollars</th><th scope="col">Euros</th><th scope="col" className="ak-wide ak-where">Fiabilité</th><th scope="col" className="ak-wide ak-where">Où le comparer</th></tr></thead>
+					<tbody>
+						{rows.map((r) => (
+							<tr key={r.key} className={r.total ? 'ak-total' : undefined}>
+								<th scope="row">{r.label}<small className="ak-under">{r.status} · {r.where}</small></th>
+								<td>{r.usd === null ? '–' : usd(r.usd)}</td>
+								<td>{r.eur === null ? '–' : eur(r.eur)}</td>
+								<td className="ak-wide ak-where">{r.status}</td>
+								<td className="ak-wide ak-where">{r.where}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<Help>
+				<p>
+					Chaque tableau de bord ne montre que sa part : Unity Ads, ironSource et AdMob s'additionnent pour faire « Toutes les
+					pubs ». C'est cette ligne-là qui doit égaler LevelPlay.
+				</p>
+				<p>
+					« Estimation » : la source peut encore corriger ce chiffre, par exemple quand Google retire les clics non valables en fin de
+					mois. « Relevé du store » : les ventes lues chez Google ou Apple. « Vu par les applis » : le relevé manque. Un chiffre n'est
+					définitif qu'une fois le mois clos : voir « Par mois » dans les achats intégrés.
+				</p>
+				<p>
+					De petits écarts sont normaux : LevelPlay compte en jours UTC, AdMob dans le fuseau de ton compte, l'App Store à l'heure du
+					Pacifique, et cette page convertit tout au taux BCE du jour.
+				</p>
+			</Help>
+		</section>
 	);
 }
 
@@ -388,6 +433,7 @@ export default function AdminRevenue() {
 				<RecentBuys sold={sold} months={inAppMonths({ orders: orders.data, apple: apple.data, rates: fx.data, cuts, now })} cuts={cuts} read={read} />
 			)}
 			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} seenFailed={seenFailed} fx={fx} cuts={cuts} />}
+			{!busy && <CompareTable ads={data} sold={sold} fx={fx} />}
 			{!busy && (orders.data || apple.data || seen) && (
 				<InAppSales sold={sold} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} />
 			)}

@@ -46,17 +46,28 @@ describe('in-app sales, from paid to net', () => {
 	it('with the reports: Google\'s VAT from the buyer\'s country and Apple\'s proceeds as net', () => {
 		const r = inAppLines({ orders: ORDERS, apple: APPLE, seen: SEEN, rates: RATES });
 		expect(r.from).toEqual({ play: 'report', appstore: 'report' });
-		expect(r.lines).toHaveLength(2);
-		const play = r.lines.find((l) => l.store === 'play')!;
+		expect(r.lines).toHaveLength(3);
+		const play = r.lines.find((l) => l.store === 'play' && !l.refund)!;
 		// 3 $ = 2.40 € paid, 2.5 $ = 2 € before tax, 15 %: 1.70 € net.
 		expect(play).toMatchObject({ ttc: 2.4, vat: 0.4, ht: 2, commission: 0.3, net: 1.7, vatFrom: 'country', country: 'US' });
 		const apple = r.lines.find((l) => l.store === 'appstore')!;
 		expect(apple).toMatchObject({ units: 2, ttc: 3.98, ht: 3.32, net: 2.83, commission: 0.49, commissionFrom: 'report' });
 	});
 
+	it('takes a refund off on its own day: with its sale the net is zero, of an older sale it is under zero', () => {
+		const one = (at: string, status: string, sign = 1) => ({ at: `${at}T09:00:00Z`, app: 'Pétanque Game', package: '', product: 'Sans publicité', status, currency: 'EUR', price: sign * 2.49, charged: sign * 2.99, country: 'FR' });
+		const of = (...orders: PlayOrders['orders']) => sumChain(inAppLines({ orders: { ...ORDERS, orders }, apple: null, seen: null, rates: RATES }).lines);
+		expect(of(one('2026-12-02', 'charged'), one('2026-12-05', 'refund'))).toEqual({ units: 0, ttc: 0, vat: 0, ht: 0, commission: 0, net: 0 });
+		// The sale was in November: December only sees the money going back, Google's 15 % with it.
+		expect(of(one('2026-12-05', 'refund'))).toEqual({ units: -1, ttc: -2.99, vat: -0.5, ht: -2.49, commission: -0.37, net: -2.12 });
+		// Whatever the report's sign, and its words for a part of the price.
+		expect(of(one('2026-12-05', 'refund', -1)).net).toBe(-2.12);
+		expect(of(one('2026-12-05', 'partial refund')).net).toBe(-2.12);
+	});
+
 	it('leaves out a currency with no rate, and says so', () => {
 		const r = inAppLines({ orders: ORDERS, apple: null, seen: null, rates: null });
-		expect(r.lines).toHaveLength(0);
+		expect(r.lines.map((l) => l.refund)).toEqual([true]);
 		expect(r.unconverted).toEqual(['USD']);
 	});
 

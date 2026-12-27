@@ -172,7 +172,10 @@ describe('the earnings report', () => {
 		expect(JSON.stringify(e)).not.toMatch(/GPA|69001|a54x/);
 		// 0.74 of 4.99 − 0.99 is 18 %: still 15 %. 2.50 of 9.99 is 25 %: between, so the median of the three decides.
 		expect(playShares(e).map((x) => Math.round(x * 100))).toEqual([19, 19, 25]);
-		expect(ordersByMonth(readOrders(parseCsv([HEAD, line('2026-11-15T10:00:00Z', 'Refund', 'x', 'EUR', '1', '1', 'FR')].join('\n'))))).toEqual([]);
+		// A refund of an older sale: the month it is given back goes down, whatever the report's sign.
+		for (const n of ['1', '-1'])
+			expect(ordersByMonth(readOrders(parseCsv([HEAD, line('2026-11-15T10:00:00Z', 'Refund', 'x', 'EUR', n, n, 'FR')].join('\n')))))
+				.toEqual([{ month: '2026-11', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'EUR', orders: -1, price: -1, charged: -1 }]);
 	});
 });
 
@@ -194,7 +197,7 @@ describe('the orders action', () => {
 		]);
 		expect(body.months).toEqual([
 			{ month: '2026-10', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'EUR', orders: 2, price: 4.99, charged: 5.98 },
-			{ month: '2026-11', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'EUR', orders: 2, price: 6.24, charged: 7.48 },
+			{ month: '2026-11', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'EUR', orders: 1, price: 4.16, charged: 4.99 },
 			{ month: '2026-11', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', currency: 'CHF', orders: 1, price: 2.8, charged: 3 },
 		]);
 		expect(body.earnings).toEqual([{ month: '2026-10', package: 'com.ludivenstudio.petanquegame', app: 'Pétanque Game', currency: 'EUR', charges: 2, charge: 5.98, tax: -0.99, fee: -0.74, net: 4.25 }]);
@@ -206,7 +209,8 @@ describe('the orders action', () => {
 			['2026-11-15', 'coins4000', 'charged', 4.99],
 			['2026-10-25', 'coins4000', 'charged', 4.99],
 		]);
-		expect(body.totals).toEqual([{ currency: 'EUR', orders: 3, charged: 12.47 }, { currency: 'CHF', orders: 1, charged: 3 }]);
+		// The coins1500 of the 15th and the refund of the 17th cancel out.
+		expect(body.totals).toEqual([{ currency: 'EUR', orders: 2, charged: 9.98 }, { currency: 'CHF', orders: 1, charged: 3 }]);
 		expect(body).toMatchObject({ from: '2026-10-21T12:00:00.000Z', errors: [], cached: false });
 		const text = JSON.stringify(body) + JSON.stringify(cache.rows.get(ORDERS_KEY));
 		expect(text).not.toMatch(/PRIVATE KEY|gtok|GPA|Lyon|69001|a54x/);
