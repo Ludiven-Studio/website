@@ -1196,6 +1196,15 @@ describe('the purchases action', () => {
 		expect(older.filter((p) => p.at.startsWith('2026-11'))).toHaveLength(30);
 	});
 
+	it('counts a purchase sent again once, both of its days kept since long (27-12-2026)', async () => {
+		const again = { at: '2026-12-10T12:30:00.000Z', app: 'Pétanque Game', item: 'coins1', store: 'appstore', later: false, kind: 'real', buyer: 1, tx: 't4' } as Purchases['purchases'][number];
+		const read = dailyBuys(80, [again]), cache = fakeCache();
+		await purchasesWithHistory(ENV, fetch, new Date('2026-12-15T10:00:00Z'), cache, read);
+		await purchasesWithHistory(ENV, fetch, new Date('2027-01-10T10:00:00Z'), cache, read);
+		const later = await purchasesWithHistory(ENV, fetch, new Date('2027-01-15T10:00:00Z'), cache, read);
+		expect(later.older?.filter((p) => p.tx === 't4').map((p) => p.at)).toEqual(['2026-11-05T12:00:00.000Z']);
+	});
+
 	it('keeps the purchases without a buyer when the events list fails, and asks it nothing without a purchase', async () => {
 		const { fetchFn } = fakeUmami(3, { fail: /w-pg\/events\?/ });
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;

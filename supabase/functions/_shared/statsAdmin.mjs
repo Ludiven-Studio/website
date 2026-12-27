@@ -1324,7 +1324,7 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 		if (!failed.size && written.every(Boolean)) await put(BUYS_SPAN, kept);
 	}
 	// The kept days before the 30 days (and the first day's hours before them), newest first.
-	const older = [];
+	let older = [];
 	if (kept) {
 		for (const m of monthsBetween(kept.from, first)) {
 			for (const [d, list] of Object.entries((await month(m)).days)) {
@@ -1334,6 +1334,7 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 		}
 	}
 	older.sort((a, b) => b.at.localeCompare(a.at));
+	older = onePerTransaction(older);
 	const olderTx = new Set(older.filter((p) => p.tx).map((p) => `${p.app}|${p.tx}`));
 	const recentOnce = onePerTransaction(recent, olderTx);
 	return { ...data, from: new Date(startAt).toISOString(), purchases: recentOnce, counted: recentOnce.filter((p) => COUNTED.has(p.kind)).length, older, ...(kept && !failed.size ? { historyFrom: kept.from } : {}) };
