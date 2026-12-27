@@ -29,6 +29,7 @@ import { appleOf } from '../_shared/apple.ts';
 import { authUid } from '../_shared/authUid.ts';
 import { createKeyOf, isTwinInsert, TOURNAMENT_CREATE_KEY_INDEX } from '../_shared/createOnce.ts';
 import { leaveEvent } from '../_shared/leave.ts';
+import { counted, must } from '../_shared/must.ts';
 import { secretRows } from '../_shared/secretOwner.ts';
 import { dropPosters, thumbOf } from '../_shared/posters.ts';
 import {
@@ -45,18 +46,6 @@ const CORS = {
 const json = (body: unknown, status = 200): Response =>
 	new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const bad = (reason: string, status = 400): Response => json({ error: reason }, status);
-
-/** A step the database refused stops the call: its player must read an error, never « done », nor a count of nobody. */
-async function must<T>(step: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
-	const { data, error } = await step;
-	if (error) throw error;
-	return data;
-}
-async function counted(step: PromiseLike<{ count: number | null; error: unknown }>): Promise<number> {
-	const { count, error } = await step;
-	if (error) throw error;
-	return count ?? 0;
-}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v);
