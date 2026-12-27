@@ -150,6 +150,8 @@ describe('checkCatalog: values an attacker or a typo could send', () => {
 	it('refuses 1e400, which JSON reads as Infinity, in weight, weights and a platform weight', () => {
 		const raw = (w: string) => JSON.parse(`{"schema":1,"updated":"2026-11-20T10:00:00Z","entries":[{"id":"meet","title":{"en":"M"},"image":"img/m.png","link":{"ios":"1"},${w}}]}`);
 		expect(problems(raw('"weight":1e400'))).toContain('meet: bad weight');
+		// Finite, but two of them add up to infinity: every share would be « NaN % ».
+		expect(problems(raw('"weight":1e308'))).toContain('meet: bad weight');
 		expect(problems(raw('"weights":{"com.a.b":1e400}'))).toContain('meet: weights: com.a.b is not a number of 0 or more, nor { android, ios }');
 		expect(problems(raw('"weights":{"com.a.b":{"ios":1e400}}'))).toContain('meet: weights: com.a.b.ios is not a number of 0 or more');
 	});

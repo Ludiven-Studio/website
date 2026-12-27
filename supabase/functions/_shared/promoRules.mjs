@@ -55,7 +55,9 @@ export function catalogUrl(path) {
 	return path.startsWith(PROMO_DIR) ? path.slice(PROMO_DIR.length) : path.slice('public'.length);
 }
 
-const isWeight = (w) => typeof w === 'number' && Number.isFinite(w) && w >= 0;
+/** The apps add the weights up: past this, one weight drowns the others, then the sum itself is no number. */
+export const WEIGHT_MAX = 1_000_000;
+const isWeight = (w) => typeof w === 'number' && Number.isFinite(w) && w >= 0 && w <= WEIGHT_MAX;
 
 function texts(value, what, errors, { required = false, shown = true } = {}) {
 	if (value === undefined && !required) return {};
