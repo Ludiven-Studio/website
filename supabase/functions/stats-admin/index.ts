@@ -9,6 +9,8 @@
 // day at most, each day kept in store_ranks. « Actualiser » skips a cache at least a minute old. The logic is in
 // _shared/statsAdmin.mjs, _shared/playSales.mjs and _shared/storeReviews.mjs.
 //
+// Optional: TOTALS_URL (https://stats.ludiven-studio.fr/fn/umami-totals) and TOTALS_KEY, the stats server's daily totals
+// (ops umami-totals): without them every question goes to Umami.
 // Secrets: UMAMI_URL (https://stats.ludiven-studio.fr), UMAMI_USER and UMAMI_PASSWORD (the view-only
 // « dashboard » user), PROMO_ADMIN_USER_ID (Raphaël's Supabase user id, the same as promo-admin),
 // LEVELPLAY_SECRET_KEY and LEVELPLAY_REFRESH_TOKEN (LevelPlay, My Account), PLAY_REPORTS_KEY (the JSON key, or

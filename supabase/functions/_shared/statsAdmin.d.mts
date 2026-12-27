@@ -5,7 +5,7 @@ import type { LeagueFigures } from './leagues.d.mts';
 import type { RetentionDays, RetentionStore } from './retention.d.mts';
 
 export interface Count { key: string; count: number }
-export interface Stats { visitors: number; visits: number; pageviews: number }
+export interface Stats { visitors: number; visits: number; pageviews: number; /** The last Paris day counted, when it is not now: the daily totals end yesterday. */ until?: string }
 export interface Host { host: string; visitors: number; test: boolean }
 export interface AdRate { ad: string; show: number; tap: number; rate: number | null }
 export type ConsentPlatform = 'android' | 'ios';
@@ -245,6 +245,9 @@ export function umami(base: string, fetchFn: typeof fetch): {
 export type Part = <T>(name: string, run: (errors: string[]) => Promise<T> | T, minutes?: number) => Promise<{ value: T; errors: string[] }>;
 export const plainPart: Part;
 export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date, part?: Part, opts?: { until?: number; late?: (work: Promise<unknown>) => void }): Promise<AppStats>;
+/** `u` asking the stats server's daily totals first (TOTALS_URL, TOTALS_KEY), Umami for the rest. */
+export function withTotals<T extends { get(path: string): Promise<unknown> }>(u: T, env: Record<string, string | undefined>, fetchFn: typeof fetch, log?: (line: string) => void): T;
+export const TOTALS_TIMEOUT_MS: number;
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
 export function cacheSlot(key: string): string;
 export const APP_KEY: string;

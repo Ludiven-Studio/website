@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache,
+	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache, withTotals,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -747,6 +747,45 @@ describe('the stats-admin function', () => {
 		const bare = statsHandler({ env: { ...ENV, UMAMI_PASSWORD: '' }, isAdmin, cache: fakeCache(), fetch: fetchFn });
 		expect((await bare(post({ action: 'overview' }))).status).toBe(503);
 		expect(calls).toEqual([]);
+	});
+});
+
+describe('the daily totals before Umami', () => {
+	const SITE = '11111111-1111-4111-8111-111111111111';
+	const env = { TOTALS_URL: 'https://t.example/fn/umami-totals/', TOTALS_KEY: 'k' };
+	const asked: string[] = [];
+	const umamiOnly = { get: async (path: string) => { asked.push(`umami ${path.split('?')[0].slice(47)}`); return 'umami'; } };
+	const totals = (answer: () => Response | Promise<Response>) => (async (url: string | URL | Request, init?: RequestInit) => {
+		asked.push(`totals ${new Headers(init?.headers).get('x-totals-key')} ${String(url).split('?')[0].replace(`https://t.example/fn/umami-totals/websites/${SITE}`, '')}`);
+		return answer();
+	}) as typeof fetch;
+	const values = `/websites/${SITE}/event-data/values?startAt=1&endAt=2`;
+
+	it('asks them for what they hold, and Umami for the rest', async () => {
+		asked.length = 0;
+		const u = withTotals(umamiOnly, env, totals(() => Response.json('totals')));
+		expect(await u.get(values)).toBe('totals');
+		expect(await u.get(`/websites/${SITE}/metrics?type=event&startAt=1`)).toBe('totals');
+		expect(await u.get(`/websites/${SITE}/metrics?type=os&startAt=1`)).toBe('umami');
+		expect(await u.get(`/websites/${SITE}/event-data?startAt=1`)).toBe('umami');
+		expect(await u.get('/websites?includeTeams=true')).toBe('umami');
+		expect(asked[0]).toBe('totals k /event-data/values');
+		expect(asked).toHaveLength(5);
+	});
+
+	it('falls back on Umami, and leaves them alone once down', async () => {
+		const no = withTotals(umamiOnly, env, totals(() => Response.json({}, { status: 422 })));
+		for (let i = 0; i < 5; i++) expect(await no.get(values)).toBe('umami');
+		asked.length = 0;
+		const lines: string[] = [];
+		const dead = withTotals(umamiOnly, env, totals(() => { throw new TypeError('no route'); }), (l) => lines.push(l));
+		for (let i = 0; i < 6; i++) expect(await dead.get(values)).toBe('umami');
+		expect(asked.filter((a) => a.startsWith('totals'))).toHaveLength(3);
+		expect(lines).toEqual(['stats-admin totals left alone: TypeError']);
+	});
+
+	it('changes nothing without their address and key', () => {
+		expect(withTotals(umamiOnly, { TOTALS_URL: 'https://t.example' }, fetch)).toBe(umamiOnly);
 	});
 });
 

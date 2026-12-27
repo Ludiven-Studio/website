@@ -70,7 +70,7 @@ export function num(v) {
 /** Visitors, visits and page views of a stats answer. */
 export function readStats(raw) {
 	const r = raw && typeof raw === 'object' ? raw : {};
-	return { visitors: num(r.visitors), visits: num(r.visits), pageviews: num(r.pageviews) };
+	return { visitors: num(r.visitors), visits: num(r.visits), pageviews: num(r.pageviews), ...(typeof r.until === 'string' ? { until: r.until } : {}) };
 }
 
 /** A metrics or event-data answer ([{ x, y }] or [{ value, total }]) as [{ key, count }], largest first.
@@ -130,6 +130,40 @@ export function umami(base, fetchFn) {
 		},
 		get: (path) => call('GET', path),
 		post: (path, body) => call('POST', path, body),
+	};
+}
+
+// The questions the stats server's daily totals can answer (ops umami-totals): the days that are over come from small
+// ready tables, today from Umami's own. The same paths and answers as Umami's API.
+const FROM_TOTALS = /^\/websites\/[0-9a-f-]{36}\/(?:event-data\/values|events\/series|stats|sessions\/stats|metrics)\?/i;
+export const TOTALS_TIMEOUT_MS = 25_000;
+/** `u` asking the totals first, and Umami for what they do not hold (422) or when they do not answer: after three
+ *  failures in a row they are left alone for this call. Without their address or key, `u` as it is. */
+export function withTotals(u, env, fetchFn, log) {
+	if (!env.TOTALS_URL || !env.TOTALS_KEY) return u;
+	const root = String(env.TOTALS_URL).replace(/\/+$/, '');
+	let failed = 0;
+	const down = (why) => {
+		if (++failed === 3) log?.(`stats-admin totals left alone: ${why}`);
+	};
+	return {
+		...u,
+		get: async (path) => {
+			if (failed < 3 && FROM_TOTALS.test(path) && (!path.includes('/metrics?') || /[?&]type=event(?:&|$)/.test(path))) {
+				try {
+					const res = await fetchFn(`${root}${path}`, { headers: { Accept: 'application/json', 'x-totals-key': env.TOTALS_KEY }, signal: AbortSignal.timeout(TOTALS_TIMEOUT_MS) });
+					if (res.ok) {
+						const body = await res.json();
+						failed = 0;
+						return body;
+					}
+					if (res.status !== 422) down(String(res.status));
+				} catch (e) {
+					down(String(e?.name ?? 'error'));
+				}
+			}
+			return u.get(path);
+		},
 	};
 }
 
@@ -522,7 +556,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 			// stats, which count every event (Umami 2.14 and later). The larger of the two wins.
 			const page = readStats(await u.get(`/websites/${id}/stats?${query(r)}`));
 			const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
-			return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
+			return all ? { ...page, visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits) } : page;
 		});
 		return Promise.all([
 			...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
@@ -662,8 +696,9 @@ export async function campaignStats(env, fetchFn, now) {
 
 /** A logged-in Umami client and every website its user sees. */
 export async function umamiSites(env, fetchFn) {
-	const u = umami(env.UMAMI_URL, fetchFn);
-	await u.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
+	const umamiOnly = umami(env.UMAMI_URL, fetchFn);
+	await umamiOnly.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
+	const u = withTotals(umamiOnly, env, fetchFn, (line) => console.log(line));
 	// The user's own websites, then each of its teams' websites: this Umami does not mix team websites into
 	// /websites, and the studio's sites belong to a team the dashboard user only views (2026-11-20).
 	const own = rows(await u.get(`/websites?${query({ includeTeams: 'true', pageSize: 200 })}`));

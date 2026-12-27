@@ -507,7 +507,7 @@ export function AppCard({ app, catalog, title = shownAppName(app.name) }: { app:
 				<UmamiLink id={app.id} name={shownAppName(app.name)} />
 			</header>
 			<section>
-				<h3>Visiteurs</h3>
+				<h3>Visiteurs {p.d28?.until && <small>7 et 28 jours : jusqu'à hier soir</small>}</h3>
 				<div className="ak-nums">
 					{([['1 jour', p.d1], ['7 jours', p.d7], ['28 jours', p.d28]] as const).map(([label, s]) => (
 						<div key={label}>
