@@ -44,7 +44,10 @@ async function github(method: string, path: string, body: Record<string, unknown
 	}
 	if (method === 'POST' && p === '/git/trees') {
 		const t = new Map(git.trees.get(String(body.base_tree))!), s = sha();
-		for (const e of body.tree as { path: string; sha: string | null }[]) e.sha === null ? t.delete(e.path) : t.set(e.path, e.sha);
+		for (const e of body.tree as { path: string; sha: string | null }[]) {
+			if (e.sha === null) t.delete(e.path);
+			else t.set(e.path, e.sha);
+		}
 		git.trees.set(s, t);
 		return Response.json({ sha: s });
 	}
@@ -69,7 +72,10 @@ const repo = JSON.parse(await Deno.readTextFile(new URL('../../public/promo/v1/c
 async function fresh() {
 	const files = [CATALOG, 'src/pages/index.astro', 'public/promo/v1/img/left-behind.png'];
 	const walk = async (dir: string) => {
-		for await (const f of Deno.readDir(new URL(`../../${dir}`, import.meta.url))) f.isDirectory ? await walk(`${dir}${f.name}/`) : files.includes(dir + f.name) || files.push(dir + f.name);
+		for await (const f of Deno.readDir(new URL(`../../${dir}`, import.meta.url))) {
+			if (f.isDirectory) await walk(`${dir}${f.name}/`);
+			else if (!files.includes(dir + f.name)) files.push(dir + f.name);
+		}
 	};
 	await walk('public/promo/v1/');
 	for (const e of repo.entries) for (const u of [e.image, ...Object.values(e.clips ?? {})] as string[]) if (u?.startsWith('/')) files.push(`public${u}`);
