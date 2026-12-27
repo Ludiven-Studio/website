@@ -136,7 +136,8 @@ export function umami(base, fetchFn) {
 // The questions the stats server's daily totals can answer (ops umami-totals): the days that are over come from small
 // ready tables, today from Umami's own. The same paths and answers as Umami's API.
 const FROM_TOTALS = /^\/websites\/[0-9a-f-]{36}\/(?:event-data\/values|events\/series|stats|sessions\/stats|metrics)\?/i;
-export const TOTALS_TIMEOUT_MS = 25_000;
+// An answer takes well under a second; a slower one is better asked of Umami, the function having 150 s in all.
+export const TOTALS_TIMEOUT_MS = 6_000;
 /** `u` asking the totals first, and Umami for what they do not hold (422) or when they do not answer: after three
  *  failures in a row they are left alone for this call. Without their address or key, `u` as it is. */
 export function withTotals(u, env, fetchFn, log) {
