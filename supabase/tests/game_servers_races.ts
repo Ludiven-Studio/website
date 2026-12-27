@@ -130,6 +130,15 @@ const joins = (tx: postgres.TransactionSql, id: unknown, guest: string) =>
 	const met = (await seek('hostE001')).body.game!;
 	is('a search asked again takes the other one waiting', [met.status, met.side], ['playing', 1]);
 	is('and leaves none of its own behind', (await row(mine.id)) ?? null, null);
+	// The game is taken, then the database refuses the clean-up: the player has a game, and must be told so.
+	const left = (await seek('hostG001')).body.game!;
+	await sql`insert into public.async_games (mode, points, proto, public, host, host_kit, seed) values ('daily1', 13, '19', true, 'hostG002', ${sql.json(kit('hostG002'))}, 1)`;
+	await sql.unsafe(`create function public.test_no_delete() returns trigger language plpgsql as $$ begin raise exception 'canceling statement due to statement timeout' using errcode = '57014'; end; $$;
+		create trigger test_no_delete before delete on public.async_games for each row when (old.host = 'hostG001') execute function public.test_no_delete();`);
+	const kept = await seek('hostG001');
+	is('met, its own search not cleaned up: the game is given all the same', [kept.status, kept.body.game?.status], [200, 'playing']);
+	await sql.unsafe('drop trigger test_no_delete on public.async_games; drop function public.test_no_delete();');
+	await sql`delete from public.async_games where id = ${left.id as string}`;
 	for (let n = 0; n < 9; n++) await create('hostF001');
 	const waiting = (await A('hostF001', { action: 'seek', ...GAME, points: 7, kit: kit('hostF001') })).body.game!;
 	const again = await A('hostF001', { action: 'seek', ...GAME, points: 7, kit: kit('hostF001') });

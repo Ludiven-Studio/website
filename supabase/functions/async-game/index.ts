@@ -184,7 +184,11 @@ async function seek(player: string, b: Record<string, unknown>) {
 		const taken = await take(g, player, kit, says2027(b), aimSaid(b));
 		if (!taken) continue;
 		// Met: its own waiting game goes, else a third player would open a second match nobody asked for.
-		if (mine) must(await db.from('async_games').delete().eq('id', mine.id as string).eq('status', 'open'), 'search met');
+		if (mine) {
+			const gone = await db.from('async_games').delete().eq('id', mine.id as string).eq('status', 'open');
+			// The game is on: a clean-up that failed must not tell the player otherwise.
+			if (gone.error) console.error('search met: ' + gone.error.message);
+		}
 		return taken;
 	}
 	return mine ?? await open(player, b, true);
