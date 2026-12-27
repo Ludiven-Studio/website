@@ -336,6 +336,18 @@ begin
 	if r->>'result' is distinct from 'wait' or (pg_temp.t('hua')).session is not null then raise exception 'never a third: %', r; end if;
 	r := pg_temp.open('hud');
 	if (pg_temp.t('hua')).host is distinct from pg_temp.tk('hud') then raise exception 'its player joins the next game opened: %', r; end if;
+	-- A minute later it is offered again: the two who failed may have had no network themselves, and two such players would
+	-- wait for each other for ever.
+	delete from public.mm_tickets;
+	perform pg_temp.host('hue', 60);
+	perform pg_temp.seek('huf'); perform pg_temp.taken('huf'); perform pg_temp.leave('huf');
+	perform pg_temp.seek('hug'); perform pg_temp.taken('hug'); perform pg_temp.leave('hug');
+	perform public.mm_poll('hue', pg_temp.tk('hue'), 'session-hue', false, null);
+	if (pg_temp.t('hue')).session is not null then raise exception 'two failures set the game aside'; end if;
+	update public.mm_tickets set spoiled_at = now() - interval '61 seconds' where player = 'hue';
+	perform public.mm_poll('hue', pg_temp.tk('hue'), 'session-hue', false, null);
+	r := pg_temp.seek('huh');
+	if r->>'result' is distinct from 'met' then raise exception 'a minute later it is given again: %', r; end if;
 	delete from public.mm_tickets;
 
 	-- Widening is for the one waiting longest too: a younger game that may not join the elder's is joined by it.
@@ -365,7 +377,7 @@ begin
 	if (select searches from public.mm_days) < 20 or (select meets from public.mm_days) < 10 then
 		raise exception 'the day counts searches and meetings: %', (select to_jsonb(d) from public.mm_days d);
 	end if;
-	if (select failed from public.mm_days) is distinct from 5 then raise exception 'and the games that could not be joined: %', (select to_jsonb(d) from public.mm_days d); end if;
+	if (select failed from public.mm_days) is distinct from 7 then raise exception 'and the games that could not be joined: %', (select to_jsonb(d) from public.mm_days d); end if;
 end;
 $$;
 

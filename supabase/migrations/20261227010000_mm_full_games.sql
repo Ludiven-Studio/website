@@ -2,7 +2,7 @@
 -- of the meetings ended in a « taken »). No phone changes: every version names its own game at each sign of life.
 --   1. The match starts and the guest's « leave » comes first: its game, full, went to the next search until the host's came.
 --   2. A phone whose own game died kept it on offer until it opened another.
---   3. A game two players could not join went on to a third.
+--   3. A game two players could not join went on to a third: set aside for a minute.
 --   4. « Élargir » did nothing for the player waiting longest: only the younger of two open games ever joined the other.
 -- Safe to run again.
 
@@ -10,9 +10,10 @@ alter table public.mm_tickets
 	-- When the guest it was given to ended its own search: in the match, most often. Not offered until its phone, polling
 	-- a second later or more, says it still searches.
 	add column if not exists left_at timestamptz,
-	-- The players who could not join the game on offer, and the game given up for it.
+	-- The players who could not join the game on offer; the game set aside for it, and when.
 	add column if not exists failed smallint not null default 0,
-	add column if not exists spoiled text;
+	add column if not exists spoiled text,
+	add column if not exists spoiled_at timestamptz;
 -- The meetings whose game could not be joined: said taken, or not joined in 15 s.
 alter table public.mm_days add column if not exists failed integer not null default 0;
 
@@ -24,8 +25,8 @@ as $$
 	select t.guest is null and t.host is null and t.given_at is null and t.left_at is null and t.seen_at >= now() - interval '10 seconds';
 $$;
 
--- One more player could not join host `p_host`'s game: at the second, that game is offered no more. Null once the host
--- left: only counted.
+-- One more player could not join host `p_host`'s game: at the second, that game is set aside for a minute. Null once
+-- the host left: only counted.
 create or replace function public.mm_failed(p_host uuid) returns void
 language sql
 set search_path = ''
@@ -33,7 +34,7 @@ as $$
 	insert into public.mm_days (day, failed) values ((now() at time zone 'utc')::date, 1)
 	on conflict (day) do update set failed = public.mm_days.failed + 1;
 	update public.mm_tickets set failed = failed + 1, spoiled = case when failed >= 1 then session else spoiled end,
-		session = case when failed >= 1 then null else session end
+		spoiled_at = case when failed >= 1 then now() else spoiled_at end, session = case when failed >= 1 then null else session end
 	where id = p_host and session is not null;
 $$;
 
@@ -157,7 +158,7 @@ begin
 	if s.session is distinct from p_session and s.host is null and s.guest is null and s.given_at is null then
 		if p_session is null then
 			update public.mm_tickets set session = null, failed = 0 where id = s.id;
-		elsif p_session is distinct from s.spoiled and not exists (select 1 from public.mm_tickets where session = p_session) then
+		elsif (p_session is distinct from s.spoiled or s.spoiled_at < now() - interval '60 seconds') and not exists (select 1 from public.mm_tickets where session = p_session) then
 			update public.mm_tickets set session = p_session, failed = 0 where id = s.id;
 		end if;
 	end if;
