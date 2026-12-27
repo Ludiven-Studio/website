@@ -18,6 +18,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2.117.0';
 import { deleteAccount } from '../_shared/account.ts';
 import { appleOf } from '../_shared/apple.ts';
+import { authUid } from '../_shared/authUid.ts';
 import { MOST_STAR_CHESTS, mergeStars } from '../_shared/stars.ts';
 
 const CORS = {
@@ -70,15 +71,6 @@ async function boundDragonsGems(db: SupabaseClient, data: Record<string, unknown
 	return out;
 }
 
-/** The signed-in account, or null. The anon key is a JWT too, with no user in it. */
-async function authUid(db: SupabaseClient, req: Request): Promise<string | null> {
-	const h = req.headers.get('Authorization') ?? '';
-	const jwt = h.startsWith('Bearer ') ? h.slice(7) : '';
-	if (!jwt) return null;
-	const { data } = await db.auth.getUser(jwt);
-	return data.user?.id ?? null;
-}
-
 async function read(db: SupabaseClient, uid: string, app: string): Promise<{ data: unknown; version: number }> {
 	const { data: row, error } = await db.from('app_saves').select('data, version')
 		.eq('user_id', uid).eq('app', app).maybeSingle();
@@ -94,9 +86,15 @@ Deno.serve(async (req) => {
 	try { body = await req.json(); } catch { return bad('invalid JSON body'); }
 
 	const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-	const uid = await authUid(db, req);
-	if (!uid) return bad('sign in first', 401);
 	const action = String(body.action ?? '');
+	let uid: string | null;
+	try {
+		uid = await authUid(db, req);
+	} catch (e) {
+		console.error('auth', e instanceof Error ? e.message : e);
+		return bad('server error', 500);
+	}
+	if (!uid) return bad('sign in first', 401);
 	const app = String(body.app ?? '');
 	if (action !== 'delete_account' && !APPS.has(app)) return bad('unknown app');
 
