@@ -170,7 +170,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<p>
 				<strong>Parrainage.</strong> Depuis la version 1.0.41, quand nous l'ouvrons, tu peux donner, avec un compte, un code de
 				parrainage à un ami, par exemple avec le bouton de partage de ton téléphone (nous ne savons pas à qui tu l'envoies). Notre serveur, en Allemagne, crée ce code la première fois que tu ouvres l'écran du
-				parrainage, et le garde avec ton identifiant de joueur Unity. Si un nouveau joueur tape ton code, il garde aussi
+				parrainage, et le garde avec ton identifiant de joueur Unity et le nombre d'amis qui l'ont tapé (un simple
+				compteur, sans leur identifiant, qui ne baisse pas si l'un d'eux supprime son compte). Si un nouveau joueur tape ton code, il garde aussi
 				vos deux identifiants, la date où le code a été tapé, le nombre d'adversaires différents que ton ami a
 				rencontrés en partie classée (de 0 à 3), une empreinte (un hachage) de chacun d'eux, jamais leur
 				identifiant, pour ne pas compter deux fois le même, et la date où il arrive à 3. Cela sert seulement à te verser ta
@@ -287,7 +288,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 							<td>Notre serveur (Hetzner, Allemagne)&nbsp;; les joueurs de ton groupe (pseudo, victoires, défaites, place) et ton adversaire (aussi ta note)</td>
 						</tr>
 						<tr>
-							<td>Parrainage&nbsp;: identifiant Unity du parrain et de l'ami, code, date de saisie, nombre d'adversaires rencontrés (de 0 à 3) et leur empreinte (un hachage), date où il arrive à 3</td>
+							<td>Parrainage&nbsp;: identifiant Unity du parrain et de l'ami, code, nombre d'amis qui l'ont tapé, date de saisie, nombre d'adversaires rencontrés (de 0 à 3) et leur empreinte (un hachage), date où il arrive à 3</td>
 							<td>Verser la récompense du parrain une seule fois, à un nouvel ami qui joue vraiment, et pour 10 amis au plus</td>
 							<td>Exécution du contrat</td>
 							<td>Notre serveur (Hetzner, Allemagne)&nbsp;; le parrain (le nombre seulement)</td>
