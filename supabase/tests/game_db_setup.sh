@@ -39,7 +39,8 @@ for m in 20261209200000_async_games 20261209200100_async_games_ground 2026121118
 	20261216170000_rated_harden 20261216180000_rated_disputes 20261216190000_rated_fairplay 20261217160000_rated_uncap \
 	20261217170000_rated_disputes_cuts 20261217180000_rated_void_yields 20261217200000_rated_board_again 20261217210000_rated_ahead \
 	20261218090000_rated_forget 20261218100000_rated_apply_players 20261218120000_account_erase 20261218130000_rated_alone_first \
-	20261218170000_rated_scores 20261221160000_async_aim 20261221170000_rated_conceded 20261226010000_game_server_role 20261226020000_game_servers_scale; do
+	20261218170000_rated_scores 20261221160000_async_aim 20261221170000_rated_conceded 20261226010000_game_server_role 20261226020000_game_servers_scale \
+	20261227010000_mm_full_games; do
 	said=$(q -f "$HERE/$m.sql" 2>&1 >/dev/null) || { echo "$m: $said"; exit 1; }
 done
 echo "$DB: ready"
