@@ -1158,6 +1158,44 @@ describe('the purchases action', () => {
 		expect(next.older?.every((p) => p.buyer === null)).toBe(true);
 	});
 
+	/** One purchase a day at noon from 1 November, read as Umami would. */
+	const dailyBuys = (days: number, more: Purchases['purchases'] = []) => {
+		const every = [...Array.from({ length: days }, (_, i) => ({ at: new Date(Date.parse('2026-11-01T12:00:00Z') + i * 86_400_000).toISOString(), app: 'Pétanque Game', item: 'coins1', store: 'appstore', later: false, kind: 'real', buyer: 1, tx: `t${i}` })), ...more]
+			.sort((a, b) => b.at.localeCompare(a.at)) as Purchases['purchases'];
+		return async (_e: unknown, _f: unknown, at: Date, { since }: { since?: number }) => {
+			const from = since ?? at.getTime() - 30 * 86_400_000;
+			const purchases = every.filter((p) => Date.parse(p.at) >= from && Date.parse(p.at) <= at.getTime());
+			return { generatedAt: at.toISOString(), from: new Date(from).toISOString(), purchases, counted: purchases.length, buyers: 1, errors: [] };
+		};
+	};
+	const total = (p: Awaited<ReturnType<typeof purchasesWithHistory>>) => p.purchases.length + (p.older?.length ?? 0);
+
+	it('never writes back a month of purchases the cache could not read, nor claims its days (27-12-2026)', async () => {
+		const read = dailyBuys(61), cache = fakeCache();
+		await purchasesWithHistory(ENV, fetch, new Date('2026-12-26T10:00:00Z'), cache, read);
+		const flaky = { ...cache, get: async (key: string) => (key === 'buys-2026-11' ? Promise.reject(new Error('db down')) : cache.get(key)) };
+		const hurt = await purchasesWithHistory(ENV, fetch, new Date('2026-12-27T10:00:00Z'), flaky, read);
+		expect(hurt.historyFrom).toBeUndefined();
+		const next = await purchasesWithHistory(ENV, fetch, new Date('2026-12-27T10:00:00Z'), cache, read);
+		expect(next.historyFrom).toBe('2026-11-01');
+		expect(total(next)).toBe(56);
+	});
+
+	it.each(['purchases', 'revenue'] as const)('reads the past of the %s again when a month could not be written (27-12-2026)', async (what) => {
+		const DAY = 86_400_000, day = (t: number) => new Date(t).toISOString().slice(0, 10);
+		const ads = Array.from({ length: 80 }, (_, i) => ({ date: day(Date.parse('2026-11-01T00:00:00Z') + i * DAY), appName: 'Nino Rush', networkName: 'unityAds', revenue: 1, impressions: 10 }));
+		const readAds = async (_e: unknown, _f: unknown, at: Date, { since }: { since?: string }) => ads.filter((r) => r.date >= (since ?? day(at.getTime() - 29 * DAY)) && r.date <= day(at.getTime()));
+		const cache = fakeCache();
+		const full = { ...cache, put: async (key: string, body: unknown) => (key.endsWith('-2026-11') ? Promise.reject(new Error('db down')) : cache.put(key, body)) };
+		const ask = async (at: string, c: typeof cache) => {
+			if (what === 'purchases') return (await purchasesWithHistory(ENV, fetch, new Date(at), c, dailyBuys(80))).older ?? [];
+			return ((await revenueWithHistory(ENV, fetch, new Date(at), c, readAds)).older ?? []).map((d) => ({ at: d.date }));
+		};
+		await ask('2027-01-02T10:00:00Z', full);
+		const older = await ask('2027-01-03T10:00:00Z', cache);
+		expect(older.filter((p) => p.at.startsWith('2026-11'))).toHaveLength(30);
+	});
+
 	it('keeps the purchases without a buyer when the events list fails, and asks it nothing without a purchase', async () => {
 		const { fetchFn } = fakeUmami(3, { fail: /w-pg\/events\?/ });
 		const body = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;
