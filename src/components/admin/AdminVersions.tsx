@@ -3,12 +3,13 @@
 // rating beside its live version (/admin/avis/).
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, board, installsProbe, overview, reviews, statsMessage, type Board, type BoardApp, type InstallsProbe, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, board, follow, installsProbe, overview, reviews, statsMessage, type Board, type BoardApp, type InstallsProbe, type Overview, type Reviews, type ReviewStore } from '../../lib/statsAdmin';
 import { projectKey } from '../../lib/adminProject';
 import { usageLine } from '../../lib/versionShares';
 import { ratingOf, starLabel } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Pill, Tile, appStyle, type Tone } from './AdminParts';
+import { useTurn } from './useTurn';
+import { AppName, Loading, Pill, Refresh, Spin, Tile, appStyle, type Tone } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import { liveVersion, readVersionJson, versionFile, versionGaps, type VersionJson } from '../../lib/versionBoard';
 
@@ -47,7 +48,7 @@ function tone(text: string): Tone {
 
 /** The version.json row: its values, the gaps with the stores in orange, an empty min in grey. */
 function VersionRow({ app, vj }: { app: BoardApp; vj: Vj }) {
-	if (vj === 'loading') return <span className="as-muted">…</span>;
+	if (vj === 'loading') return <Spin label="en lecture" />;
 	if (vj === 'error') return <Pill tone="warn">illisible</Pill>;
 	const g = versionGaps(vj, app.play_prod, app.ios);
 	const val = (k: keyof VersionJson, text: string) => (g.flagged.has(k) ? <Pill tone="warn">{text}</Pill> : text);
@@ -140,12 +141,15 @@ export default function AdminVersions() {
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
 
+	const turn = useTurn();
+
 	async function load() {
+		const alive = turn();
 		setBusy(true);
 		setMessage(null);
 		// The ratings come on their own: the board never waits for the stores.
 		reviews().then(setRated).catch(() => undefined);
-		overview().then(setStats).catch(() => undefined);
+		follow(overview, setStats, alive).catch(() => undefined);
 		installsProbe().then(setProbe).catch((e) => setProbe(e instanceof StatsError && e.status === 400 ? null : statsMessage(e)));
 		try {
 			const b = await board();
@@ -171,7 +175,7 @@ export default function AdminVersions() {
 		if (signedIn) void load();
 	}, [signedIn]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -191,10 +195,11 @@ export default function AdminVersions() {
 	return (
 		<div className="as-root">
 			<div className="pa-bar">
-				<span className="as-muted">{busy ? 'Lecture…' : data ? `Relevé ${ago(data.generatedAt, Date.now())}` : ''}</span>
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load()}>Actualiser</button>
+				<span className="as-muted">{data ? `Relevé ${ago(data.generatedAt, Date.now())}` : ''}</span>
+				<Refresh busy={busy} onClick={() => void load()} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
+			{busy && !data && <Loading card>Lecture du tableau des versions…</Loading>}
 			{data && !apps.length && <p className="pa-card as-muted">Le tableau est vide : board.py n'a encore rien écrit.</p>}
 			{apps.length > 0 && (
 				<div className="ak-tiles">

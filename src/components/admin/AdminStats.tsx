@@ -2,7 +2,7 @@
 // catalogue online next to its shows and taps, Google Play's orders (sales reports) and the purchases the apps saw.
 import { useEffect, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
+import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, purchases, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor, shownAppName } from '../../lib/appColors';
 import { gameRows, type GameRow } from '../../lib/gameDays';
@@ -10,8 +10,9 @@ import { consentTable, type ConsentRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
+import { useTurn } from './useTurn';
 import { RetentionTable } from './AdminRetention';
-import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
+import { Again, AppName, Bars, DayStack, Fresh, Help, Loading, Pill, Refresh, Spin, Tile, UmamiLink, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (x: number | null | undefined): string => (x == null ? '–' : `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`);
@@ -204,7 +205,9 @@ function lastDays(endIso: string, n = 30): string[] {
 }
 
 /** The figures that matter first, over every app. */
-function KeyFigures({ data, orders, bought }: { data: Overview | null; orders: PlayOrders | null; bought: Purchases | null }) {
+/** `wait`: the sources still being read, whose tiles turn instead of showing « – ». */
+function KeyFigures({ data, orders, bought, wait }: { data: Overview | null; orders: PlayOrders | null; bought: Purchases | null; wait: { data: boolean; orders: boolean; bought: boolean } }) {
+	const none = (waiting: boolean) => (waiting ? <Spin label="en lecture" /> : '–');
 	const eur = orders?.totals.find((t) => t.currency === 'EUR');
 	const others = orders?.totals.filter((t) => t.currency !== 'EUR') ?? [];
 	let d1 = 0, d28 = 0, shows = 0, taps = 0;
@@ -218,11 +221,11 @@ function KeyFigures({ data, orders, bought }: { data: Overview | null; orders: P
 	}
 	return (
 		<div className="ak-tiles">
-			<Tile label="Ventes Google Play · 30 j" value={orders ? euros(eur?.charged ?? 0) : '–'}
+			<Tile label="Ventes Google Play · 30 j" value={orders ? euros(eur?.charged ?? 0) : none(wait.orders)}
 				sub={orders && `${int.format(orders.totals.reduce((s, t) => s + t.orders, 0))} commandes${others.length ? ` · + ${others.map((t) => priceIn(t.currency, t.charged)).join(', ')}` : ''}`} />
-			<Tile label="Achats réels · 30 j" value={bought ? int.format(bought.counted ?? 0) : '–'} sub={bought && `${int.format(bought.buyers ?? 0)} acheteurs`} />
-			<Tile label="Visiteurs · 28 j" value={data ? int.format(d28) : '–'} sub={data && `${int.format(d1)} sur le dernier jour`} />
-			<Tile label="Pubs maison · 28 j" value={data ? pct(shows ? taps / shows : null) : '–'} sub={data && `de taps sur ${int.format(shows)} affichages`} />
+			<Tile label="Achats réels · 30 j" value={bought ? int.format(bought.counted ?? 0) : none(wait.bought)} sub={bought && `${int.format(bought.buyers ?? 0)} acheteurs`} />
+			<Tile label="Visiteurs · 28 j" value={data ? int.format(d28) : none(wait.data)} sub={data && `${int.format(d1)} sur le dernier jour`} />
+			<Tile label="Pubs maison · 28 j" value={data ? pct(shows ? taps / shows : null) : none(wait.data)} sub={data && `de taps sur ${int.format(shows)} affichages`} />
 		</div>
 	);
 }
@@ -500,6 +503,7 @@ export function AppCard({ app, catalog, title = shownAppName(app.name) }: { app:
 			<header>
 				<h2><i aria-hidden="true" />{title}</h2>
 				<Unread errors={app.errors} />
+				<UmamiLink id={app.id} name={shownAppName(app.name)} />
 			</header>
 			<section>
 				<h3>Visiteurs</h3>
@@ -580,17 +584,20 @@ export default function AdminStats() {
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
 
+	const turn = useTurn();
+
 	async function load(refresh = false) {
+		const alive = turn();
 		setBusy(true);
 		setMessage(null);
 		setBoughtMessage(null);
 		setOrdersError(null);
-		const recent = purchases(refresh).then(setBought).catch((e) => setBoughtMessage(purchasesMessage(e)));
+		const recent = follow(purchases, setBought, alive, refresh).catch((e) => setBoughtMessage(purchasesMessage(e)));
 		const sold = playOrders(refresh).then(setOrders).catch((e) => setOrdersError(ordersMessage(e)));
 		// For Pétanque Meet's games per day; the card goes without it when the db action fails.
 		const tables = dbFigures(refresh).then(setDb).catch(() => setDb(null));
 		try {
-			setData(await overview(refresh));
+			await follow(overview, setData, alive, refresh);
 		} catch (e) {
 			setMessage(statsMessage(e));
 		} finally {
@@ -603,9 +610,11 @@ export default function AdminStats() {
 		if (!signedIn) return;
 		void load();
 		fetch('/promo/v1/catalog.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setCatalog).catch(() => setCatalog(null));
+		// Once signed in: load only starts a reading, a new render's copy changes nothing.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [signedIn]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -616,13 +625,16 @@ export default function AdminStats() {
 		);
 
 	const gameDayRows = gameRows(data?.apps, db);
+	const again = !!(data?.reading || bought?.reading);
+	const wait = { data: busy && !data && !message, orders: busy && !orders && !ordersError, bought: busy && !bought && !boughtMessage };
 	return (
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{data ? <Fresh at={data.generatedAt} source="overview" label="Chiffres relevés" /> : busy ? 'Lecture d\'Umami…' : ''}
+					{data && <Fresh at={data.generatedAt} source="overview" label="Chiffres relevés" />}
 				</span>
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+				<Again on={again} />
+				<Refresh busy={busy || again} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
 			{data?.pending?.length ? (
@@ -630,12 +642,15 @@ export default function AdminStats() {
 					Encore en lecture : {data.pending.map((p) => p.name).join(', ')}. Les totaux ci-dessous ne les comptent pas encore&nbsp;: Actualiser dans une minute.
 				</p>
 			) : null}
-			<KeyFigures data={data} orders={orders} bought={bought} />
+			<KeyFigures data={data} orders={orders} bought={bought} wait={wait} />
+			{wait.data && <Loading card>Lecture d'Umami…</Loading>}
 			{data && <ByApp data={data} orders={orders} />}
 			{data && <RetentionTable apps={data.apps} />}
 			{gameDayRows.length > 0 && <GameDaysCard rows={gameDayRows} />}
 			{data && <ConsentCard data={data} />}
+			{wait.orders && <Loading card>Lecture des ventes Google Play…</Loading>}
 			{(orders || ordersError) && <PlayOrdersCard data={orders} message={ordersError} />}
+			{wait.bought && <Loading card>Lecture des achats…</Loading>}
 			{(bought || boughtMessage) && <RecentPurchases data={bought} message={boughtMessage} />}
 			<div className="ak-apps">
 				{data?.apps.map((a) => <AppCard key={a.id} app={a} catalog={catalog} />)}

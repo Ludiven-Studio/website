@@ -493,6 +493,8 @@ const versionsOf = (site, days) => {
 };
 const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'leagues' ? !process.env.SNAP_OLD_FUNCTION && LEAGUES[days] : action === 'retention' ? RETENTION[site] : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
+// SNAP_WAIT=<action,action> or all: those questions stay without an answer, for the shots of a page that waits.
+const WAITS = new Set((process.env.SNAP_WAIT ?? '').split(',').filter(Boolean));
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');
 	res.setHeader('Access-Control-Allow-Headers', 'authorization, apikey, content-type');
@@ -501,6 +503,7 @@ const mock = createServer((req, res) => {
 	req.on('data', (c) => (body += c));
 	req.on('end', () => {
 		const { action, site, days } = JSON.parse(body || '{}');
+		if (WAITS.has('all') || WAITS.has(action)) return; // never answered: the page as it waits
 		const answer = answerOf(action, site, days);
 		res.writeHead(answer ? 200 : 400, { 'Content-Type': 'application/json' });
 		res.end(JSON.stringify(answer ?? { error: 'unknown action' }));
@@ -548,7 +551,7 @@ try {
 			if (reload) await page.clock.install();
 			// The mocks are read at NOW: the page's clock a few minutes later gives the « Relevé à » lines a real age.
 			else await page.clock.setFixedTime(new Date(NOW + 4 * 60_000));
-			await page.goto(server.base + path, { waitUntil: 'networkidle' });
+			await page.goto(server.base + path, { waitUntil: WAITS.size ? 'load' : 'networkidle' });
 			if (reload) {
 				await page.waitForSelector('.ah-tile strong');
 				bumped = true;
@@ -557,6 +560,7 @@ try {
 				await page.waitForLoadState('networkidle');
 			}
 			// A full-page shot would paint the fixed tab bar in the middle of the page.
+			if (WAITS.size) await page.waitForSelector('.as-spin');
 			await page.addStyleTag({ content: 'astro-dev-toolbar, nav.tb { display: none !important; }' });
 			await page.waitForTimeout(800);
 			// SNAP_OPEN=1: the folded failure tables open, and the home tiles' « Détails ».

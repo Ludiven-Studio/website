@@ -5,7 +5,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, ranks, statsMessage, type Ranks } from '../../lib/statsAdmin';
 import { LIST_NAMES, STORE_LABEL, appRanks, countryName, type AppRanks, type RankLine } from '../../lib/ranks';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Fresh, Help, Tile } from './AdminParts';
+import { AppName, Fresh, Help, Loading, Refresh, Tile } from './AdminParts';
 import { RANK_WORDS } from '../../../supabase/functions/_shared/storeRanks.mjs';
 
 function ranksMessage(e: unknown): string {
@@ -169,7 +169,7 @@ export default function AdminRanks() {
 		if (signedIn) void load();
 	}, [signedIn]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -183,11 +183,12 @@ export default function AdminRanks() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{busy ? 'Lecture des stores (une minute environ)…' : data ? <Fresh at={data.generatedAt} source="ranks" /> : ''}
+					{busy && data ? 'Lecture des stores (une minute environ)…' : data ? <Fresh at={data.generatedAt} source="ranks" /> : ''}
 				</span>
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+				<Refresh busy={busy} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
+			{busy && !data && <Loading card>Lecture des stores (une minute environ)…</Loading>}
 			{data && <Page data={data} />}
 		</div>
 	);

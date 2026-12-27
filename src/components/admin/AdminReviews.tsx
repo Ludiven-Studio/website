@@ -6,7 +6,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, reviews, statsMessage, type ApplePage, type Review, type Reviews, type StoreRating } from '../../lib/statsAdmin';
 import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Fresh, Help, Pill, Tile } from './AdminParts';
+import { AppName, Fresh, Help, Loading, Pill, Refresh, Tile } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -204,7 +204,7 @@ export default function AdminReviews() {
 		if (signedIn) void load();
 	}, [signedIn]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -218,12 +218,13 @@ export default function AdminReviews() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{busy ? 'Lecture des stores…' : data ? <Fresh at={data.generatedAt} source="reviews" /> : ''}
+					{busy && data ? 'Lecture des stores…' : data ? <Fresh at={data.generatedAt} source="reviews" /> : ''}
 				</span>
 				{data?.play === 'closed' && <Pill tone="warn">Google Play : accès pas encore ouvert</Pill>}
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+				<Refresh busy={busy} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
+			{busy && !data && <Loading card>Lecture des stores…</Loading>}
 			{data && <Page data={data} />}
 		</div>
 	);

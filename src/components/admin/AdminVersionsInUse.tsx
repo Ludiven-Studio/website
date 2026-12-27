@@ -4,6 +4,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { StatsError, statsMessage, versionsInUse, type AppVersions, type Count } from '../../lib/statsAdmin';
 import { pctLabel, shares } from '../../lib/versionShares';
+import { Loading } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const NAMES: Record<string, string> = { android: 'Android', ios: 'iPhone' };
@@ -68,7 +69,7 @@ export default function VersionsInUse({ v, site, color }: { v: AppVersions; site
 					))}
 				</span>
 			)}
-			{loading && <p className="as-muted">Chargement…</p>}
+			{loading && <Loading />}
 			{problem && <p className="as-muted">Pas lu : {problem}</p>}
 			{shown ? (
 				<>

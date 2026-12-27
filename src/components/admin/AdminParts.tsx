@@ -2,6 +2,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { freshLine, type CachedSource } from '../../lib/freshness';
 import { appColor, shownAppName } from '../../lib/appColors';
+import { umamiPage } from '../../lib/adminProject';
 
 /** The style that gives an element its app's colour as --app. */
 export const appStyle = (...names: (string | null | undefined)[]) => ({ '--app': appColor(...names) }) as CSSProperties;
@@ -17,6 +18,31 @@ export function Help({ children, label = 'Comment lire' }: { children: ReactNode
 			<div>{children}</div>
 		</details>
 	);
+}
+
+/** A turning ring: something is being read. With a label it is said to a screen reader; without, the words are beside it. */
+export function Spin({ label }: { label?: string }) {
+	return <span className="as-spin" {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} />;
+}
+
+/** The ring and what is being read, where the figures will come; `card` for a whole section. */
+export function Loading({ children = 'Chargement…', card = false }: { children?: ReactNode; card?: boolean }) {
+	return <p className={`as-muted as-loading${card ? ' pa-card' : ''}`} role="status"><Spin />{children}</p>;
+}
+
+/** Beside « Relevé à … »: the figures shown are the last copy, the new ones are being read. */
+export function Again({ on }: { on?: boolean }) {
+	return on ? <span className="as-muted as-loading" role="status"><Spin />Relecture en cours, les chiffres changeront tout seuls</span> : null;
+}
+
+/** « Actualiser », its ring turning while the figures are read again. */
+export function Refresh({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+	return <button type="button" className="pa-btn as-refresh" disabled={busy} onClick={onClick}>{busy && <Spin />}Actualiser</button>;
+}
+
+/** An app's own page in Umami, in a new tab. */
+export function UmamiLink({ id, name }: { id: string; name: string }) {
+	return <a className="as-out" href={umamiPage(id)} target="_blank" rel="noopener" aria-label={`${name} dans Umami (nouvel onglet)`}>Umami <span aria-hidden="true">↗</span></a>;
 }
 
 /** A row of choices, one pressed. */

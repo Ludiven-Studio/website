@@ -12,6 +12,16 @@
 .as-scroll { overflow-x: auto; }
 .as-errors { overflow-wrap: anywhere; }
 .as-not-real { color: var(--sc-muted); }
+/* What is being read: a ring that turns, or that breathes for who asked for less motion. */
+.as-spin { flex: none; display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.18em; border: 0.16em solid color-mix(in srgb, var(--sc-link) 25%, transparent); border-top-color: var(--sc-link); border-radius: 50%; animation: as-spin 0.8s linear infinite; }
+@keyframes as-spin { to { transform: rotate(360deg); } }
+@keyframes as-breathe { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .as-spin { animation: as-breathe 1.8s ease-in-out infinite; } }
+.as-loading { display: flex; align-items: center; gap: 0.6rem; margin: 0; }
+.as-loading.pa-card { justify-content: center; padding-block: 1.75rem; }
+.as-loading.pa-card .as-spin { font-size: 1.4em; }
+.as-refresh { display: inline-flex; align-items: center; gap: 0.45rem; }
+.as-out { font-size: var(--text-sm); color: var(--sc-link); white-space: nowrap; }
 .as-check { display: flex; gap: 0.4rem; align-items: center; font-size: var(--text-sm); }
 .as-signin { display: grid; gap: 0.75rem; justify-items: start; }
 

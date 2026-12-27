@@ -1,4 +1,5 @@
 // /admin/projet/: one page per studio project, gathering what the other admin pages show for every app at once.
+import { UMAMI_HOST } from '../data/site';
 import { APP_NAMES, appKey, type AppKey } from './appColors';
 import type { IncomeApp } from './income';
 import type {
@@ -38,6 +39,8 @@ export function projectFrom(search: string): Project | null {
 }
 
 export const projectHref = (key: string): string => `/admin/projet/?app=${encodeURIComponent(key)}`;
+/** A website's own page in the studio's Umami. */
+export const umamiPage = (id: string): string => `${UMAMI_HOST}/websites/${encodeURIComponent(id)}`;
 
 export interface Sources {
 	board?: Board | null; live?: Live | null; overview?: Overview | null; revenue?: Revenue | null; purchases?: Purchases | null;

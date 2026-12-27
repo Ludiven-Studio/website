@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { StatsError, leagues, statsMessage, type LeagueFigures, type LeagueFormat } from '../../lib/statsAdmin';
 import { FORMATS, leagueRows, rangeText, shareText, stepText, type LeagueRow } from '../../lib/leagues';
-import { Help, Toggle } from './AdminParts';
+import { Help, Loading, Toggle } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const PERIODS = [[0, 'Tout'], [28, '28 j'], [7, '7 j']] as const;
@@ -65,7 +65,7 @@ export default function Leagues({ site, color, stamp }: { site: string; color: s
 			</div>
 			{old ? <p className="as-muted">Attend le redéploiement de stats-admin (action « leagues »).</p>
 				: problem ? <p className="as-muted">{d ? 'Pas relu' : 'Pas lu'} : {problem}</p>
-				: !d && <p className="as-muted">Lecture…</p>}
+				: !d && <Loading>Lecture…</Loading>}
 			{d && d.errors.length > 0 && <p className="ak-note">Lu en partie : {d.errors[0]}</p>}
 			{rows && pro && (
 				<>

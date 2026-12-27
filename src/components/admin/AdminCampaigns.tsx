@@ -3,9 +3,10 @@
 // correlation) — through stats-admin.
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, campaigns, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, campaigns, follow, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
 import { useAdminSession } from './useAdminSession';
-import { Help, Tile } from './AdminParts';
+import { useTurn } from './useTurn';
+import { Again, Help, Loading, Refresh, Tile } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import AdminLanding from './AdminLanding';
 
@@ -154,11 +155,14 @@ export default function AdminCampaigns() {
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
 
+	const turn = useTurn();
+
 	async function load(refresh = false) {
+		const alive = turn();
 		setBusy(true);
 		setMessage(null);
 		try {
-			setData(await campaigns(refresh));
+			await follow(campaigns, setData, alive, refresh);
 		} catch (e) {
 			setMessage(campaignsMessage(e));
 		} finally {
@@ -168,9 +172,11 @@ export default function AdminCampaigns() {
 
 	useEffect(() => {
 		if (signedIn) void load();
+		// Once signed in: load only starts a reading, a new render's copy changes nothing.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [signedIn]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -184,9 +190,10 @@ export default function AdminCampaigns() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{busy ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.cached ? ' (gardés 10 min)' : ''}` : ''}
+					{busy && data ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.cached ? ' (gardés 10 min)' : ''}` : ''}
 				</span>
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+				<Again on={data?.reading} />
+				<Refresh busy={busy || !!data?.reading} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
 			<Help>
@@ -203,6 +210,7 @@ export default function AdminCampaigns() {
 				La ligne grise donne la moyenne par jour des 7 jours d'avant la campagne, pour comparer. Une réinstallation compte
 				comme une première ouverture, comme un téléphone qui passe d'une version d'avant la 1.0.14.
 			</Help>
+			{busy && !data && <Loading card>Lecture d'Umami…</Loading>}
 			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
 			{data?.landings?.map((l) => <AdminLanding key={l.app} l={l} />)}
 			{data && data.campaigns.length === 0 && <p className="pa-card as-muted">Aucune campagne.</p>}

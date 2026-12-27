@@ -8,7 +8,7 @@ import {
 	type Cell, type Duel, type Rate, type VersionChange,
 } from '../../lib/retention';
 import { appKey } from '../../lib/appColors';
-import { AppName, DayStack, Help, Pill, Tile, Toggle } from './AdminParts';
+import { AppName, DayStack, Help, Loading, Pill, Spin, Tile, Toggle } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const one = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -342,9 +342,9 @@ export function RetentionSection({ site, sends, stamp }: { site: string; sends: 
 			)}
 		</div>
 	);
-	const line = (text: ReactNode) => <section className="pa-card ak-card rt-card">{head(null)}<p className="as-muted">{text}</p></section>;
+	const line = (text: string | null) => <section className="pa-card ak-card rt-card">{head(null)}{text === null ? <Loading>Lecture…</Loading> : <p className="as-muted">{text}</p>}</section>;
 	if (!sends) return line("L'appli n'envoie pas encore la mesure : elle commence avec sa prochaine version qui la porte.");
-	if (!d) return line(old ? 'Attend le redéploiement de stats-admin (action « retention »).' : problem ? `Pas lu : ${problem}` : 'Lecture…');
+	if (!d) return line(old ? 'Attend le redéploiement de stats-admin (action « retention »).' : problem ? `Pas lu : ${problem}` : null);
 	return (
 		<div className="rt-section">
 			{head(start ? `mesurée depuis le ${fullDate(start)}` : null, true)}
@@ -371,7 +371,7 @@ function TableRow({ app }: { app: AppStats }) {
 	const sends = sendsRetention(app);
 	const { data: d, problem, old } = useRetention(sends ? app.id : null);
 	const start = d && measuredFrom(d, null);
-	const text = !sends ? 'attend sa version avec la mesure' : old ? 'attend le redéploiement de stats-admin' : problem && !d ? 'pas lu' : !d ? 'lecture…' : !start ? 'la mesure se met en place' : null;
+	const text = !sends ? 'attend sa version avec la mesure' : old ? 'attend le redéploiement de stats-admin' : problem && !d ? 'pas lu' : !d ? <Spin label="en lecture" /> : !start ? 'la mesure se met en place' : null;
 	const list = d ? cohorts(d) : [];
 	return (
 		<tr>

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import {
-	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, live, overview, playOrders, projectStats, purchases, rates, revenue, reviews, statsMessage,
+	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, follow, live, overview, playOrders, projectStats, purchases, rates, revenue, reviews, statsMessage,
 	type AppStoreSales, type Board, type DbFigures, type Live, type Overview, type PlayOrders, type ProjectStats, type Purchases, type Rates, type Revenue, type Reviews,
 } from '../../lib/statsAdmin';
 import { PROJECTS, projectData, projectFrom, projectHref, projectLine, type Project, type ProjectData } from '../../lib/adminProject';
@@ -16,7 +16,8 @@ import { appColor } from '../../lib/appColors';
 import { STORE_NAMES } from '../../lib/reviews';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
-import { Bars, Help, Pill, Tile } from './AdminParts';
+import { useTurn } from './useTurn';
+import { Again, Bars, Help, Loading, Pill, Refresh, Spin, Tile, UmamiLink } from './AdminParts';
 import { sendsRetention } from '../../lib/retention';
 import { siteSections } from '../../lib/siteSections';
 import { AppCard as StatsCard, GameDaysCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
@@ -78,7 +79,7 @@ function ProjectNav({ current }: { current: Project | null }) {
 	);
 }
 
-function DbCard({ d, problem }: { d: ProjectData; problem: string | null }) {
+function DbCard({ d, problem, waiting }: { d: ProjectData; problem: string | null; waiting: boolean }) {
 	return (
 		<section className="pa-card ak-card">
 			<header><h2>Base de données <small>comptes seulement, gardés 5 min</small></h2></header>
@@ -91,7 +92,7 @@ function DbCard({ d, problem }: { d: ProjectData; problem: string | null }) {
 							sub={f.value === null ? 'non lu' : f.sub} />
 					))}
 				</div>
-			) : !problem && <p className="as-muted">Ce projet n'a pas de table à lui dans la base du site.</p>}
+			) : waiting ? <Loading>Lecture…</Loading> : !problem && <p className="as-muted">Ce projet n'a pas de table à lui dans la base du site.</p>}
 		</section>
 	);
 }
@@ -154,7 +155,8 @@ function SectionsCard({ paths }: { paths: { key: string; count: number }[] | nul
 	);
 }
 
-function ProjectPage({ project, data, catalog, problems }: { project: Project; data: Loaded; catalog: Catalog | null; problems: Record<string, string | null> }) {
+/** `waits`: whether a source is still being read, so its figures turn instead of saying there are none. */
+function ProjectPage({ project, data, catalog, problems, waits }: { project: Project; data: Loaded; catalog: Catalog | null; problems: Record<string, string | null>; waits: (key: keyof Loaded) => boolean }) {
 	const r = income({ revenue: data.revenue, orders: data.orders, apple: data.apple, seen: data.purchases, rates: data.rates, now: new Date() });
 	// The ads card stops at yesterday as on /admin/revenus/, LevelPlay's today added to the month as an estimate.
 	const d = projectData(project.key, { ...data, revenue: data.revenue && settledRevenue(data.revenue), income: r.apps });
@@ -169,20 +171,24 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 	const color = appColor(project.name, project.key);
 	const extra = data.extra && data.extra.id === d.stats?.id ? data.extra : null;
 	const games = projectGameCard(gameRows(data.overview?.apps, data.db), project.key, project.name, color, extra?.soloGames);
+	const extraWaits = !!d.stats && !extra && !problems.extra;
+	const reading = [...(waits('overview') ? ['statistiques'] : []), ...Object.entries(SOURCE_NAMES).filter(([k]) => (k === 'extra' ? extraWaits : waits(k as keyof Loaded))).map(([, label]) => label)];
+	const none = (...keys: (keyof Loaded)[]) => (keys.some(waits) ? <Spin label="en lecture" /> : '–');
 	const unread = Object.entries(SOURCE_NAMES).filter(([k]) => problems[k]).map(([k, label]) => `${label} (${problems[k]})`);
 	return (
 		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
-			<h2 className="ap-title"><i aria-hidden="true" />{project.name}</h2>
+			<h2 className="ap-title"><i aria-hidden="true" />{project.name}{d.stats && <UmamiLink id={d.stats.id} name={project.name} />}</h2>
 			{unread.length > 0 && <p className="ak-note">Non lu : {unread.join(' · ')}. « Actualiser » relit tout.</p>}
 			<div className="ak-tiles">
-				<Tile label="En ce moment" value={d.live?.live == null ? '–' : int.format(d.live.live)}
-					sub={d.live ? (d.live.source === 'presence' ? `téléphones en jeu (${d.live.minutes} min)` : `visiteurs (${d.live.minutes} min)`) : problems.live ?? 'pas suivi'} />
-				<Tile label="Visiteurs · 7 jours" value={d.stats?.periods.d7 ? int.format(d.stats.periods.d7.visitors) : '–'} sub={d.stats ? 'Umami' : 'pas de site Umami'} />
-				<Tile label="Revenus · 30 jours" value={money ? eur.format(money.total) : '–'}
-					sub={money ? [money.ads && `pub ${eur.format(money.ads)}`, money.play && `Play ${eur.format(money.play)}`, money.appstore && `App Store ${eur.format(money.appstore)}`].filter(Boolean).join(' · ') || 'net, en euros' : 'rien sur 30 jours'} />
-				<Tile label="Note" value={average.length ? average.map((s) => `★ ${s.average?.toFixed(1).replace('.', ',')}`).join(' · ') : '–'}
-					sub={average.length ? average.map((s) => `${STORE_NAMES[s.store]} ${int.format(s.count)}`).join(' · ') : 'pas encore de note'} />
+				<Tile label="En ce moment" value={d.live?.live == null ? none('live') : int.format(d.live.live)}
+					sub={d.live ? (d.live.source === 'presence' ? `téléphones en jeu (${d.live.minutes} min)` : `visiteurs (${d.live.minutes} min)`) : waits('live') ? undefined : problems.live ?? 'pas suivi'} />
+				<Tile label="Visiteurs · 7 jours" value={d.stats?.periods.d7 ? int.format(d.stats.periods.d7.visitors) : none('overview')} sub={d.stats ? 'Umami' : waits('overview') ? undefined : 'pas de site Umami'} />
+				<Tile label="Revenus · 30 jours" value={money ? eur.format(money.total) : none('revenue', 'orders', 'apple', 'rates')}
+					sub={money ? [money.ads && `pub ${eur.format(money.ads)}`, money.play && `Play ${eur.format(money.play)}`, money.appstore && `App Store ${eur.format(money.appstore)}`].filter(Boolean).join(' · ') || 'net, en euros' : ['revenue', 'orders', 'apple', 'rates'].some((k) => waits(k as keyof Loaded)) ? undefined : 'rien sur 30 jours'} />
+				<Tile label="Note" value={average.length ? average.map((s) => `★ ${s.average?.toFixed(1).replace('.', ',')}`).join(' · ') : none('reviews')}
+					sub={average.length ? average.map((s) => `${STORE_NAMES[s.store]} ${int.format(s.count)}`).join(' · ') : waits('reviews') ? undefined : 'pas encore de note'} />
 			</div>
+			{reading.length > 0 && <Loading card>Encore en lecture : {reading.join(', ')}…</Loading>}
 			{d.board ? (
 				<div className="ap-pair">
 					<BoardCard app={d.board} now={now} rated={data.reviews} title="Versions" />
@@ -195,7 +201,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 					)}
 				</div>
 			) : data.board && !isSite && <p className="pa-card as-muted">Pas encore sur le tableau des versions.</p>}
-			{isSite ? d.stats && <SectionsCard paths={d.stats.paths ?? null} /> : <DbCard d={d} problem={problems.db} />}
+			{isSite ? d.stats && <SectionsCard paths={d.stats.paths ?? null} /> : <DbCard d={d} problem={problems.db} waiting={waits('db')} />}
 			{extra && <VisitsCard p={extra} color={color} />}
 			{d.stats && !isSite && <RetentionSection key={d.stats.id} site={d.stats.id} sends={sendsRetention(d.stats)} stamp={data.overview?.generatedAt} />}
 			{games.length > 0 && <GameDaysCard rows={games} />}
@@ -227,7 +233,7 @@ function ProjectPage({ project, data, catalog, problems }: { project: Project; d
 	);
 }
 
-function ProjectList({ data }: { data: Loaded }) {
+function ProjectList({ data, busy }: { data: Loaded; busy: boolean }) {
 	return (
 		<ul className="ah-tiles">
 			{PROJECTS.map((p) => {
@@ -235,10 +241,13 @@ function ProjectList({ data }: { data: Loaded }) {
 				const line = projectLine(d);
 				return (
 					<li key={p.key}>
-						<a className="ak-tile ah-tile" href={projectHref(p.key)} style={{ '--app': appColor(p.name, p.key) } as CSSProperties}>
-							<span className="ap-name"><i aria-hidden="true" />{p.name}</span>
-							{line ? <small>{line}</small> : <em>Versions, statistiques, revenus, avis et base de données.</em>}
-						</a>
+						<div className="ak-tile ah-tile" style={{ '--app': appColor(p.name, p.key) } as CSSProperties}>
+							<a className="ah-main" href={projectHref(p.key)}>
+								<span className="ap-name"><i aria-hidden="true" />{p.name}</span>
+								{line ? <small>{line}</small> : busy ? <Spin label="en lecture" /> : <em>Versions, statistiques, revenus, avis et base de données.</em>}
+							</a>
+							{d.stats && <span className="ah-more"><UmamiLink id={d.stats.id} name={p.name} /></span>}
+						</div>
 					</li>
 				);
 			})}
@@ -262,7 +271,10 @@ export default function AdminProject() {
 		document.title = `${project ? project.name : 'Projets'} — admin | Ludiven Studio`;
 	}, [project]);
 
+	const turn = useTurn();
+
 	async function load(refresh = false) {
+		const alive = turn();
 		setBusy(true);
 		setMessage(null);
 		refreshExtra.current = refresh;
@@ -275,9 +287,9 @@ export default function AdminProject() {
 		await Promise.all([
 			board().then(put('board')).catch(why('board', statsMessage)),
 			live(refresh).then(put('live')).catch(why('live', statsMessage)),
-			overview(refresh).then(put('overview')).catch((e: unknown) => setMessage(statsMessage(e))),
+			follow(overview, put('overview'), alive, refresh).catch((e: unknown) => setMessage(statsMessage(e))),
 			revenue(refresh).then(put('revenue')).catch(why('revenue', statsMessage)),
-			purchases(refresh).then(put('purchases')).catch(why('purchases', statsMessage)),
+			follow(purchases, put('purchases'), alive, refresh).catch(why('purchases', statsMessage)),
 			playOrders(refresh).then(put('orders')).catch(why('orders', statsMessage)),
 			appStore(refresh).then(put('apple')).catch(why('apple', statsMessage)),
 			rates().then(put('rates')).catch(why('rates', statsMessage)),
@@ -302,6 +314,8 @@ export default function AdminProject() {
 			live().then((l) => setData((old) => ({ ...old, live: l }))).catch(() => undefined);
 		}, 15_000);
 		return () => window.clearInterval(id);
+		// Once signed in: load only starts a reading, a new render's copy changes nothing.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [signedIn]);
 
 	// The project's extras need its Umami website id, which the overview gives.
@@ -316,7 +330,7 @@ export default function AdminProject() {
 		}).catch((e: unknown) => setProblems((old) => ({ ...old, extra: extraMessage(e) })));
 	}, [siteId, data.overview]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -326,15 +340,17 @@ export default function AdminProject() {
 			</div>
 		);
 
+	const again = !!(data.overview?.reading || data.purchases?.reading);
 	return (
 		<div className="as-root">
 			<ProjectNav current={project} />
 			<div className="pa-bar">
-				<span className="as-muted">{busy ? 'Lecture…' : data.overview ? `Chiffres du ${when(data.overview.generatedAt)}` : ''}</span>
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+				<span className="as-muted">{data.overview ? `Chiffres du ${when(data.overview.generatedAt)}` : ''}</span>
+				<Again on={again} />
+				<Refresh busy={busy || again} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
-			{project ? <ProjectPage project={project} data={data} catalog={catalog} problems={problems} /> : <ProjectList data={data} />}
+			{project ? <ProjectPage project={project} data={data} catalog={catalog} problems={problems} waits={(k) => busy && data[k] === null && !problems[k]} /> : <ProjectList data={data} busy={busy} />}
 		</div>
 	);
 }

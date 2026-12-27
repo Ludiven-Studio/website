@@ -8,7 +8,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { APP_NAMES, appColor, appKey, shownAppName, type AppKey } from '../../lib/appColors';
 import { dailyByNetwork, networkColor, networkLabel, networkSplit, settledRevenue } from '../../lib/adNetworks';
 import {
-	STATS_LOCAL, StatsError, appStore, overview, playOrders, purchases, rates, revenue, statsMessage,
+	STATS_LOCAL, StatsError, appStore, follow, overview, playOrders, purchases, rates, revenue, statsMessage,
 	type AppStoreSales, type Overview, type PlayOrders, type Purchases, type Rates, type Revenue, type RevenueApp, type RevenueDay, type RevenueNetwork,
 } from '../../lib/statsAdmin';
 import { SOURCES, approx, income, periodLine, since, withToday, type IncomeApp, type Source } from '../../lib/income';
@@ -18,7 +18,8 @@ import { inAppMonths } from '../../lib/inAppMonths';
 import { RecentBuys } from './AdminRecentBuys';
 import { InAppSales } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Bars, DayStack, Fresh, Help, Pill, Tile, appStyle, type DaySeries } from './AdminParts';
+import { useTurn } from './useTurn';
+import { Again, AppName, Bars, DayStack, Fresh, Help, Loading, Pill, Refresh, Tile, appStyle, type DaySeries } from './AdminParts';
 
 const PLATFORMS: Record<string, string> = { android: 'Android', ios: 'iOS' };
 const int = new Intl.NumberFormat('fr-FR');
@@ -380,7 +381,10 @@ export default function AdminRevenue() {
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
 
+	const turn = useTurn();
+
 	async function load(refresh = false) {
+		const alive = turn();
 		setBusy(true);
 		setMessage(null);
 		const settle = <T,>(p: Promise<T>, set: (l: Loaded<T>) => void, notSet: string) =>
@@ -390,17 +394,19 @@ export default function AdminRevenue() {
 			settle(playOrders(refresh), setOrders, 'clé Google Play non posée'),
 			settle(appStore(refresh), setApple, 'clé App Store non posée'),
 			settle(rates(), setFx, 'pas lu'),
-			purchases(refresh).then((p) => { setSeen(p); setSeenFailed(false); }).catch(() => { setSeen(null); setSeenFailed(true); }),
-			overview(refresh).then(setStats).catch(() => setStats(null)),
+			follow(purchases, (p) => { setSeen(p); setSeenFailed(false); }, alive, refresh).catch(() => { setSeen(null); setSeenFailed(true); }),
+			follow(overview, setStats, alive, refresh).catch(() => setStats(null)),
 		]);
 		setBusy(false);
 	}
 
 	useEffect(() => {
 		if (signedIn) void load();
+		// Once signed in: load only starts a reading, a new render's copy changes nothing.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [signedIn]);
 
-	if (!ready) return <p className="as-muted">Chargement…</p>;
+	if (!ready) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card as-signin">
@@ -422,13 +428,15 @@ export default function AdminRevenue() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{data ? <Fresh at={data.generatedAt} source="revenue" label="Pubs relevées" /> : busy ? 'Lecture de LevelPlay…' : ''}
+					{data && <Fresh at={data.generatedAt} source="revenue" label="Pubs relevées" />}
 					{orders.data && <Fresh at={orders.data.generatedAt} source="orders" label="Google Play relevé" />}
 					{apple.data && <Fresh at={apple.data.generatedAt} source="appstore" label="App Store relevé" />}
 				</span>
-				<button type="button" className="pa-btn" disabled={busy} onClick={() => void load(true)}>Actualiser</button>
+				<Again on={seen?.reading} />
+				<Refresh busy={busy} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
+			{busy && <Loading card>Lecture de LevelPlay, de Google Play, de l'App Store et d'Umami…</Loading>}
 			{!busy && (orders.data || apple.data || seen) && (
 				<RecentBuys sold={sold} months={inAppMonths({ orders: orders.data, apple: apple.data, rates: fx.data, cuts, now })} cuts={cuts} read={read} />
 			)}

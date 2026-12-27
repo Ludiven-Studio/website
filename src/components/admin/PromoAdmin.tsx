@@ -10,7 +10,7 @@ import {
 } from '../../lib/promoAdmin';
 import PromoWeights, { SHOWING_OTHERS } from './PromoWeights';
 import PromoMix from './PromoMix';
-import { Help, Pill, appStyle } from './AdminParts';
+import { Help, Loading, Pill, Spin, appStyle } from './AdminParts';
 import { pendingChanges, pendingLabel } from '../../lib/promoPending';
 import { BANNER_TEXT_MAX, CATALOG_URL, LANGUAGES, PROMO_DIR, catalogUrl, checkCatalog, sitePath } from '../../../supabase/functions/_shared/promoRules.mjs';
 
@@ -211,7 +211,7 @@ export default function PromoAdmin() {
 		if (got) setPeek({ version: v, catalog: got.catalog });
 	}
 
-	if (!authReady) return <p className="pa-note">Chargement…</p>;
+	if (!authReady) return <Loading />;
 	if (!signedIn)
 		return (
 			<div className="pa-card pa-signin">
@@ -232,7 +232,7 @@ export default function PromoAdmin() {
 					{loaded && ` · en ligne : ${loaded.head.slice(0, 7)}, catalogue du ${when(loaded.catalog.updated)}`}
 				</span>
 				<span className="pa-actions">
-					{busy && <span className="pa-note">{busy}</span>}
+					{busy && <span className="pa-note" role="status"><Spin /> {busy}</span>}
 					<button type="button" className="pa-btn" disabled={!!busy} onClick={() => void reload()}>Recharger</button>
 					<button type="button" className="pa-btn" disabled={!dirty || !!busy} onClick={() => { setDraft(clone(loaded!.catalog)); setUploads(new Map()); setMessage(null); }}>Annuler mes changements</button>
 					<button type="button" className="pa-btn pa-primary" disabled={!dirty || problems.length > 0 || !!busy || !!peek} onClick={() => void doPublish()}>Publier</button>
