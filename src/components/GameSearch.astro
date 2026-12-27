@@ -195,9 +195,8 @@ const { placeholder = 'Rechercher un jeu…', total } = Astro.props;
 				return;
 			}
 			status.hidden = false;
-			status.innerHTML = hits
-				? `<strong>${hits}</strong> jeu${hits > 1 ? 'x' : ''} sur ${total}`
-				: `Aucun jeu ne correspond à « ${input.value.trim()} »`;
+			if (hits) status.innerHTML = `<strong>${hits}</strong> jeu${hits > 1 ? 'x' : ''} sur ${total}`;
+			else status.textContent = `Aucun jeu ne correspond à « ${input.value.trim()} »`;
 		};
 
 		input.addEventListener('input', apply);

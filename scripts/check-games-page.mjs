@@ -107,6 +107,8 @@ try {
 	const hits = await page.$$eval('.game-fold:not([data-fold-extra]) li:not(.gs-hidden)', (ls) => ls.length);
 	const said = await page.$eval('#game-search-status', (s) => s.textContent);
 	line(shownExtras === 0 && said.startsWith(`${hits} jeu`), `searching « ${fresh[0]} » hides the shortcuts and says ${said}`);
+	await page.fill('#game-search', '<b>zzz</b>');
+	line((await page.$eval('#game-search-status', (s) => s.textContent)).includes('<b>zzz</b>'), 'a search for nothing repeats what was typed, as text');
 	await page.fill('#game-search', '');
 	await page.waitForTimeout(100);
 
