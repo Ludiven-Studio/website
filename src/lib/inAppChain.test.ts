@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { awaitsReport, byApp, inAppLines, sumChain, weekOf, weeks } from './inAppChain';
 import { income, periodLine } from './income';
 import { where } from '../components/admin/AdminRecentBuys';
-import type { AppStoreSales, PlayOrders, Purchase, Purchases, Rates } from './statsAdmin';
+import { productName, type AppStoreSales, type PlayOrders, type Purchase, type Purchases, type Rates } from './statsAdmin';
 
 const RATES: Rates = { generatedAt: '', date: '2026-12-05', perEur: { EUR: 1, USD: 1.25 } };
 const buy = (at: string, app: string, item: string, store: string, kind: Purchase['kind'] = 'real'): Purchase =>
@@ -88,6 +88,27 @@ describe('in-app sales, from paid to net', () => {
 		expect(weekOf('2026-12-07')).toBe('2026-12-07');
 		expect(weekOf('2026-12-06')).toBe('2026-11-30');
 		expect(weeks(['2026-12-06', '2026-12-01', '2026-12-07'])).toEqual(['2026-11-30', '2026-12-07']);
+	});
+});
+
+describe('a product’s name (27-12-2026: « com.ludivenstudio.petanquegame.coins4000 » ran off the phone)', () => {
+	it('is the same from Google’s report as from the apps', () => {
+		const pg = 'com.ludivenstudio.petanquegame.', dg = 'com.ludivenstudio.dragonsgems.', nino = 'com.ludivenstudio.ninorush.';
+		expect(['coins500', 'coins1500', 'coins4000', 'noads'].map((id) => productName(pg + id))).toEqual(['1 000 pièces', '3 000 pièces', '8 000 pièces', 'Sans publicité']);
+		expect(['coins_s', 'coins_m', 'coins_l', 'no_ads'].map(productName)).toEqual(['1 000 pièces', '3 000 pièces', '8 000 pièces', 'Sans publicité']);
+		expect(['hearts', 'coins1', 'coins2', 'coins3'].map((id) => productName(dg + id))).toEqual(['Cœurs illimités', '2 000 pièces', '6 000 pièces', '15 000 pièces']);
+		expect([nino + 'full', nino + 'wardrobe', 'premium_lifetime'].map(productName)).toEqual(["L'aventure complète", 'Le grand dressing', 'Premium (Pétanque Scan)']);
+	});
+
+	it('is the id without its prefix for a product not named yet, never an object’s own word', () => {
+		expect(productName('com.ludivenstudio.petanquegame.coins9000')).toBe('coins9000');
+		expect(['toString', 'constructor', ''].map(productName)).toEqual(['toString', 'constructor', '']);
+	});
+
+	it('names Google’s orders in the lines of /admin/revenus/', () => {
+		const order = { at: '2026-12-27T08:11:00Z', app: 'Pétanque Game', package: 'com.ludivenstudio.petanquegame', product: 'com.ludivenstudio.petanquegame.coins4000', status: 'charged', currency: 'EUR', price: 4.11, charged: 4.44, country: 'CH' };
+		const r = inAppLines({ orders: { generatedAt: '', from: '', errors: [], totals: [], orders: [order] }, apple: null, seen: null, rates: RATES });
+		expect(r.lines.map((l) => l.product)).toEqual(['8 000 pièces']);
 	});
 });
 

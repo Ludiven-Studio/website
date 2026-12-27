@@ -133,10 +133,13 @@ const ORDER_PLAN = [
 const APP_OF = { coins1: 'Pétanque Game', coins2: 'Pétanque Game', coins3: 'Pétanque Game', no_ads: 'Pétanque Game', hearts: "Dragon's Gems", coins_m: "Dragon's Gems", premium: 'Pétanque Scan', full: 'Nino Rush' };
 const CURRENCY = { CH: 'CHF', CA: 'CAD' };
 const PACKAGE = { 'Pétanque Game': 'com.ludivenstudio.petanquegame', "Dragon's Gems": 'com.ludivenstudio.dragonsgems', 'Pétanque Scan': 'com.raphbenpro.petanquear', 'Nino Rush': 'com.ludivenstudio.ninorush' };
+// The ids Google's report gives: the store's own, not the apps' short ones.
+const PLAY_ID = { no_ads: 'noads', coins_m: 'coins1500', premium: 'premium_lifetime' };
+const playId = (item) => `${item === 'premium' ? '' : `${PACKAGE[APP_OF[item]]}.`}${PLAY_ID[item] ?? item}`;
 // Google's item price is before tax, the charged amount with the buyer's country's VAT.
 const VAT = { FR: 0.2, BE: 0.21, CH: 0.081, CA: 0.05 };
 const orders = ORDER_PLAN.map(([product, price, country], i) => ({
-	at: ago(6 + i * 41), app: APP_OF[product], package: PACKAGE[APP_OF[product]], product, country,
+	at: ago(6 + i * 41), app: APP_OF[product], package: PACKAGE[APP_OF[product]], product: playId(product), country,
 	status: i === 4 ? 'refund' : i === 9 ? 'cancelled' : 'charged',
 	currency: CURRENCY[country] ?? 'EUR', price: Math.round((price / (1 + VAT[country])) * 100) / 100, charged: price,
 }));
