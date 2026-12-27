@@ -173,6 +173,8 @@ export default function AdminVersions() {
 
 	useEffect(() => {
 		if (signedIn) void load();
+		// Once signed in: load only starts a reading, a new render's copy changes nothing.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [signedIn]);
 
 	if (!ready) return <Loading />;
