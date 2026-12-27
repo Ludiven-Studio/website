@@ -1585,6 +1585,31 @@ describe('games per day', () => {
 		expect(apps.find((a) => a.name !== 'Pétanque Game')?.gameDays).toBeNull();
 	});
 
+	it("counts Pétanque Scan's scans per day from its store builds only, in one reading (Umami 2 and 3)", async () => {
+		for (const version of [2, 3] as const) {
+			const site = { id: 'w-scan', name: 'Pétanque Scan', domain: 'com.raphbenpro.petanquear' };
+			const { fetchFn } = fakeUmami(version, { extraFirst: site });
+			const asked: URLSearchParams[] = [];
+			const withScans = (async (url: string, init?: RequestInit) => {
+				const { pathname, searchParams: q } = new URL(String(url));
+				const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+				if (pathname.endsWith('/websites/w-scan/metrics') && q.get('type') === 'event') return ok([{ x: 'scan_completed', y: 9 }]);
+				if (pathname.endsWith('/websites/w-scan/metrics') && q.get('type') === (version === 2 ? 'host' : 'hostname'))
+					return ok([{ x: 'com.raphbenpro.petanquear', y: 8 }, { x: 'dev.com.raphbenpro.petanquear', y: 1 }]);
+				if (pathname.endsWith('/websites/w-scan/events/series')) {
+					asked.push(q);
+					return ok([{ x: 'scan_completed', t: '2026-11-20 00:00:00', y: 7 }]);
+				}
+				return fetchFn(url, init);
+			}) as typeof fetch;
+			const res = await statsHandler({ env: ENV, isAdmin: async () => true, cache: { get: async () => null, put: async () => undefined }, fetch: withScans, now: () => NOW })(
+				new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'overview' }) }));
+			const g = ((await res.json()) as Overview).apps.find((a) => a.id === 'w-scan')?.gameDays;
+			expect([g?.unit, g?.days.length, g?.days.reduce((s, d) => s + (d.games ?? 0), 0)]).toEqual(['scan', GAME_DAYS, 7]);
+			expect(asked.map((q) => [q.get('event'), q.get('unit'), q.get('timezone'), q.get('host'), q.get('hostname')])).toEqual([['scan_completed', 'day', 'Europe/Paris', site.domain, site.domain]]);
+		}
+	});
+
 	it('lays the card out: Umami apps then tables, totals, unread days and how each counts', async () => {
 		const { gameRows } = await import('./gameDays');
 		const days = (games: (number | null)[]) => games.map((g, i) => ({ day: `2026-11-0${i + 1}`, games: g }));

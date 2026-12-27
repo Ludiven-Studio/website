@@ -121,6 +121,7 @@ const OVERVIEW = {
 		}),
 		app('scan', 'Pétanque Scan', 'com.ludivenstudio.petanquescan', [12, 66, 175], {
 			items: { premium: 3 }, results: { ok: 3, cancel: 2 },
+			gameDays: { source: 'umami', unit: 'scan', days: gameDays((i) => 20 + ((i * 11) % 17)) },
 			consent: consent([], { yes: 41, no: 22 }),
 		}),
 	],

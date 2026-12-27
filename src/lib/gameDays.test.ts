@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gameRows, projectGameCard, projectGameRows } from './gameDays';
+import { umamiScanDays } from '../../supabase/functions/_shared/gameDays.mjs';
+import { gameDaysTitle, gameRows, projectGameCard, projectGameRows } from './gameDays';
 import type { AppStats, DbFigures, GameDays } from './statsAdmin';
 
 const umami: GameDays = { source: 'umami', modes: [{ mode: 'duel', startsPerGame: 2 }], days: [{ day: '2026-12-05', games: 3 }, { day: '2026-12-06', games: null }] };
@@ -23,6 +24,40 @@ describe('projectGameRows', () => {
 
 	it('gives nothing to an app with no games between players', () => {
 		expect(projectGameRows(rows, 'dragon-gems')).toEqual([]);
+	});
+});
+
+describe('Pétanque Scan, that scans and plays no game', () => {
+	const NOW = new Date('2026-12-06T10:00:00Z');
+	const scans: GameDays = { source: 'umami', unit: 'scan', days: [{ day: '2026-12-05', games: 12 }, { day: '2026-12-06', games: 5 }] };
+	const scan = [...apps, { id: 'u3', name: 'Pétanque Scan', domain: 'com.raphbenpro.petanquear', gameDays: scans }] as unknown as AppStats[];
+
+	it('adds the store hosts per day, a day without a scan being 0', async () => {
+		const errors: string[] = [];
+		const g = await umamiScanDays(async () => [new Map([['2026-12-05', 9], ['2026-12-06', 5]]), new Map([['2026-12-05', 3]])], NOW, errors);
+		expect([g?.unit, g?.days.length, errors]).toEqual(['scan', 28, []]);
+		expect(g?.days.slice(-3).map((d) => d.games)).toEqual([0, 12, 5]);
+	});
+
+	it('shows nothing without a scan, and names a failed reading', async () => {
+		const errors: string[] = [];
+		expect(await umamiScanDays(async () => [new Map()], NOW, errors)).toBeNull();
+		expect(await umamiScanDays(async () => Promise.reject(new Error('timeout')), NOW, errors)).toBeNull();
+		expect(errors).toEqual(['scan_completed par jour: timeout']);
+	});
+
+	it('has its own row, in scans, beside the games', () => {
+		const rows = gameRows(scan, figures);
+		expect(rows.map((r) => [r.key, r.total, r.unit])).toEqual([['petanque-game', 3, 'partie'], ['petanque-scan', 17, 'scan'], ['petanque-meet-db', 4, 'partie']]);
+		expect(rows[1].note).toMatch(/^Pétanque Scan : un scan compte dès la première distance mesurée/);
+		expect(gameDaysTitle(rows)).toBe('Parties et scans par jour');
+		expect(gameDaysTitle(gameRows(apps, figures))).toBe('Parties par jour');
+	});
+
+	it("is called « Scans » on the project's page", () => {
+		const card = projectGameCard(gameRows(scan, figures), 'petanque-scan', 'Pétanque Scan', 'red', null);
+		expect(card.map((r) => [r.label, r.total])).toEqual([['Scans', 17]]);
+		expect(gameDaysTitle(card)).toBe('Scans par jour');
 	});
 });
 

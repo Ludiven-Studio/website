@@ -11,10 +11,10 @@ import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
-import { dbGameDays, umamiGameDays } from './gameDays.mjs';
+import { SCAN_EVENT, dbGameDays, umamiGameDays, umamiScanDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
-import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
+import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats, seriesByDay } from './projectStats.mjs';
 import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, TEST_HOST, retentionDays } from './retention.mjs';
 import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
@@ -642,7 +642,10 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 	const dayValues = (event, property, startAt, endAt, filters) => endAt < end - 1
 		? part(`day ${event}.${property} ${startAt}`, () => umami(event, property, startAt, endAt, filters), PAST_DAY_MINUTES).then((r) => r.value)
 		: umami(event, property, startAt, endAt, filters);
-	const [[consent, versions], paths, coins, gameDays, levels, purchaseOutcomes, signInOutcomes] = await Promise.all([
+	// Scans per day: one light reading a store host, the test builds left out.
+	const scansPerDay = (startAt, endAt) => Promise.all(storeHostsOf(hostname, site.domain).map(async (h) =>
+		seriesByDay(await u.get(`/websites/${id}/events/series?${query({ startAt, endAt, unit: 'day', timezone: TIMEZONE, event: SCAN_EVENT, host: h, hostname: h })}`), SCAN_EVENT)));
+	const [[consent, versions], paths, coins, gameDays, scanDays, levels, purchaseOutcomes, signInOutcomes] = await Promise.all([
 		piece('versions', (errs) => Promise.all([readConsent(valuesIn(errs), os, errs, hostname, `${site.name ?? ''} ${site.domain ?? ''}`), readVersions(valuesIn(errs), os, hostname, site.domain, errs)])),
 		// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
 		String(site.id) === SITE_WEBSITE_ID
@@ -654,6 +657,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		piece('coins', (errs) => readCoins(valuesIn(errs), events)),
 		// Duels per day, for an app that sent any match_start: one read a day.
 		sent('match_start') ? piece('duels', (errs) => umamiGameDays(dayValues, now, errs)) : null,
+		sent(SCAN_EVENT) ? piece('scans', (errs) => umamiScanDays(scansPerDay, now, errs)) : null,
 		// Starts, wins and losses per level, for an app that sent any level_start.
 		sent('level_start') ? piece('levels', (errs) => levelFunnel(umami, now, errs)) : null,
 		// Read day by day, each past day kept: Pétanque Game's 28 days of sign-ins never fitted in one call (15-12-2026).
@@ -673,7 +677,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		coins,
 		online: onlineMatches(onlineVersions, matchModes, errors),
-		gameDays,
+		gameDays: gameDays ?? scanDays,
 		levels,
 		versions,
 		paths,

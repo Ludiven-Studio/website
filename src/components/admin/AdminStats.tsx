@@ -5,7 +5,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { COUNTED_KINDS, KINDS, PRODUCTS, STATS_LOCAL, STORES, StatsError, dbFigures, follow, overview, playOrders, productName, purchases, signInDown, statsMessage, type AppStats, type Coins, type Count, type DbFigures, type OnlineMatches, type Outcomes, type Overview, type PlayOrders, type Purchases } from '../../lib/statsAdmin';
 import { bandRows, offered } from '../../lib/coins';
 import { appColor, shownAppName } from '../../lib/appColors';
-import { gameRows, type GameRow } from '../../lib/gameDays';
+import { gameDaysTitle, gameRows, type GameRow } from '../../lib/gameDays';
 import { consentTable, type ConsentRow, type LaunchRow } from '../../lib/adConsent';
 import { baseAppId, shares } from '../../lib/promoShares';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
@@ -248,16 +248,16 @@ function ByApp({ data, orders }: { data: Overview; orders: PlayOrders | null }) 
 	);
 }
 
-/** Games between players per day, one chart per app, each on its own scale. */
+/** Games between players, or scans, per day, one chart per app, each on its own scale. */
 export function GameDaysCard({ rows }: { rows: GameRow[] }) {
-	const n = (x: number) => `${int.format(Math.round(x))} partie${Math.round(x) > 1 ? 's' : ''}`;
+	const n = (r: GameRow) => (x: number) => `${int.format(Math.round(x))} ${r.unit}${Math.round(x) > 1 ? 's' : ''}`;
 	return (
 		<section className="pa-card ak-card gd-card">
-			<header><h2>Parties par jour <small>28 j, aujourd'hui jusqu'à maintenant</small></h2></header>
+			<header><h2>{gameDaysTitle(rows)} <small>28 j, aujourd'hui jusqu'à maintenant</small></h2></header>
 			{rows.map((r) => (
 				<div key={r.key} className="gd-row">
-					<h3>{r.label ?? <AppName name={r.name} />} <small>{n(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
-					<DayStack days={r.days} series={[{ key: r.key, label: r.name, color: r.color, byDay: r.byDay }]} unit={n} partial />
+					<h3>{r.label ?? <AppName name={r.name} />} <small>{n(r)(r.total)} en 28 j{r.unread ? ` · ${r.unread} j non lus` : ''}</small></h3>
+					<DayStack days={r.days} series={[{ key: r.key, label: r.name, color: r.color, byDay: r.byDay }]} unit={n(r)} partial />
 				</div>
 			))}
 			{rows.map((r) => <p key={r.key} className="gd-note">{r.note}</p>)}

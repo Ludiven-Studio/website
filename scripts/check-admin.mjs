@@ -217,6 +217,21 @@ async function states(browser, base) {
 		check(asked() === first + 1, `states ${short(path)}: and stops asking`);
 		await ctx.close();
 	}
+	// Pétanque Scan plays no game: its scans have their row, in scans, and « Agrandir » covers no bar.
+	for (const [path, title] of [['/admin/stats/', 'Parties et scans par jour'], ['/admin/projet/?app=petanque-scan', 'Scans par jour']]) {
+		if (!paths.includes(path) && !paths.includes('/admin/stats/')) continue;
+		const { page, ctx, seen } = await open(browser, base, path, { clock: true });
+		await settled(page, seen);
+		const card = page.locator('.gd-card', { has: page.locator('h2', { hasText: title }) }).first();
+		const text = await card.innerText().catch(() => '');
+		check(/\d scans en 28 j/.test(text) && /Pétanque Scan : un scan compte/.test(text), `states ${short(path)}: shows Pétanque Scan's scans per day`, flat(text).slice(0, 200));
+		const over = await card.locator('.ak-days').evaluateAll((figs) => figs.filter((f) => {
+			const b = f.querySelector('.ak-grow').getBoundingClientRect();
+			return [...f.querySelectorAll('svg rect:not([fill="transparent"])')].some((r) => { const x = r.getBoundingClientRect(); return x.right > b.left && x.left < b.right && x.top < b.bottom - 1; });
+		}).length).catch(() => -1);
+		check(over === 0, `states ${short(path)}: « Agrandir » covers no bar`, `${over} chart(s)`);
+		await ctx.close();
+	}
 	// The home reads the ads again after 5 minutes, and nothing slower with them.
 	if (paths.includes('/admin/')) {
 		const ads = structuredClone(answerOf('revenue'));
