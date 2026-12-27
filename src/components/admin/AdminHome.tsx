@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, live, overview, playOrders, purchases, dbFigures, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Ranks, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, overview, playOrders, purchases, dbFigures, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
@@ -266,7 +266,7 @@ export default function AdminHome() {
 				{!ready ? <Loading /> : signedIn ? (
 					<>
 						<span className="pa-note">{STATS_LOCAL ? 'Essai local' : session ? `Connecté : ${accountLabel(session)}` : ''}</span>
-						{!STATS_LOCAL && <button type="button" className="pa-btn" onClick={() => void signOut()}>Se déconnecter</button>}
+						{!STATS_LOCAL && <button type="button" className="pa-btn" onClick={() => { forgetFigures(); void signOut(); }}>Se déconnecter</button>}
 					</>
 				) : (
 					<>

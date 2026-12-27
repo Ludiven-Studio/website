@@ -72,6 +72,9 @@ export async function purchases(refresh = false): Promise<Purchases> {
 		} catch { /* full or private */ }
 		return p;
 	} catch (e) {
+		// Another account on this computer, or no session: not the studio's figures (they stayed on screen until 27-12-2026).
+		if (e instanceof StatsError && e.status === 403) forgetFigures();
+		if (e instanceof StatsError && (e.status === 401 || e.status === 403)) throw e;
 		// A failed read keeps the last good list, said stale, rather than counting the apps' purchases as nothing.
 		let kept: Purchases | null = null;
 		try {
@@ -82,6 +85,13 @@ export async function purchases(refresh = false): Promise<Purchases> {
 	}
 }
 const PURCHASES_KEPT = 'stats-admin-purchases';
+
+/** Drops the figures kept in this browser: at sign-out, or once another account asks. */
+export function forgetFigures(): void {
+	try {
+		localStorage.removeItem(PURCHASES_KEPT);
+	} catch { /* private mode: nothing was kept */ }
+}
 
 /** The apps' paid products by the short id their iap_result events carry, with the catalogue price in France
  *  (the apps' Shop catalogues and docs/store.md), not what the buyer paid in their own currency. */
