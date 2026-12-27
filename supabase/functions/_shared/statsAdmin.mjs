@@ -7,6 +7,7 @@
 // in `errors`, instead of failing the page.
 
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './playSales.mjs';
+import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
@@ -1632,6 +1633,15 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 				return json(readBoard(await board.list(), now()));
 			} catch {
 				return json({ error: 'board not readable' }, 502);
+			}
+		}
+		if (body?.action === 'quotas') {
+			// Written by the night (ops limits/), only read here: its age is the page's to say.
+			try {
+				const q = readQuotas((await cache.get(QUOTAS_KEY))?.body);
+				return q ? json(q) : json({ error: 'no reading yet' }, 404);
+			} catch {
+				return json({ error: 'quotas not readable' }, 502);
 			}
 		}
 		if (body?.action === 'appstore' || body?.action === 'rates') {

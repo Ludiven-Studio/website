@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, overview, playOrders, purchases, dbFigures, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Ranks, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, overview, playOrders, purchases, dbFigures, quotas, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Quotas, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
@@ -22,6 +22,7 @@ import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
 import { AppName, Fresh, Help, Loading, Spin } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
+import { quotaTile } from '../../lib/quotas';
 import { projectHref, projectKey, topProjects, type TopBy, type TopRow as Ranked } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -68,6 +69,7 @@ export default function AdminHome() {
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [ranked, setRanked] = useState<Ranks | null>(null);
+	const [limits, setLimits] = useState<Quotas | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
 	// Every money source at once, so a figure never switches source as the answers come in.
 	const [money, setMoney] = useState<Money | null>(null);
@@ -129,6 +131,7 @@ export default function AdminHome() {
 				setAdAt(r.generatedAt);
 				if (tile) note('taps', tile.taps);
 			}, alive).catch(() => undefined).finally(done('campaigns'));
+			quotas().then(setLimits).catch(() => undefined).finally(done('quotas'));
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);
 				setWaits(n);
@@ -190,6 +193,7 @@ export default function AdminHome() {
 	const tests = testLines(builds);
 	const stars = rated ? reviewTile(rated, new Date()) : null;
 	const charts = ranked ? ranksTile(ranked) : null;
+	const quota = limits ? quotaTile(limits, new Date()) : null;
 	const badge = (key: string, unit?: string): Pick<Tile, 'delta' | 'up'> => {
 		const d = moved.delta[key];
 		return d ? { delta: deltaLabel(d, unit), up: d > 0 } : {};
@@ -248,6 +252,10 @@ export default function AdminHome() {
 			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées à l'ouverture de l'admin, toutes les 8 h au plus.", wait: wait('ranks'),
 			figure: charts?.figure, lines: charts?.lines ?? [],
 			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" brief />,
+		},
+		{
+			href: '/admin/quotas/', title: 'Quotas', text: 'Les limites qui pourraient arrêter un jeu ou un service, relevées chaque nuit.', wait: wait('quotas'),
+			figure: quota ? <span className={quota.watch ? 'ak-warn-text' : undefined}>{quota.watch}</span> : undefined, lines: quota?.lines ?? [],
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.', wait: wait('ads'),

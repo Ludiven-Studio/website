@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { readQuotas, type QuotaCounter } from '../../supabase/functions/_shared/quotas.mjs';
+import { quotaFull, quotaMark, quotaName, quotaRead, quotaSummary, quotaTone, quotaValue } from './quotas';
+
+const NOW = new Date('2026-12-27T09:00:00Z');
+const c = (more: Partial<QuotaCounter> = {}): QuotaCounter => ({ key: 'server.disk_used_gb', group: 'server', source: 'auto', label: 'Server disk used', stops: '', value: 27.8, limit: 32, unit: 'GB', date: '2026-12-27', perDay: 0.4, usedPct: 86.9, fullBy: '2027-01-06', ...more });
+
+describe('the row the night writes', () => {
+	it('gives the page its fields only, and nothing from a row that is no reading', () => {
+		const q = readQuotas({ taken_at: '2026-12-27T03:40:00+01:00', host: 'secret', counters: [{ key: 'a.b', group: 'server', source: 'auto', label: 'A', stops: 's', value: 1, limit: 2, unit: 'GB', date: '2026-12-27', per_day: 0.1, used_pct: 50, full_by: 'passed', how: 'ssh root@x' }, { nope: 1 }, null] });
+		expect(q).toEqual({ takenAt: '2026-12-27T02:40:00.000Z', counters: [{ key: 'a.b', group: 'server', source: 'auto', label: 'A', stops: 's', value: 1, limit: 2, unit: 'GB', date: '2026-12-27', perDay: 0.1, usedPct: 50, fullBy: 'passed' }] });
+		for (const bad of [null, 'x', {}, { counters: 'x' }]) expect(readQuotas(bad)).toBeNull();
+		expect(readQuotas({ counters: [{ key: 'k', value: '5', limit: Infinity, full_by: 'soon' }] })?.counters[0]).toMatchObject({ value: null, limit: null, fullBy: null });
+	});
+});
+
+describe('what each line says', () => {
+	it('turns orange at 70 %, red at 85 % or once full, and judges nothing it does not know', () => {
+		expect([69.9, 70, 84.9, 85].map((usedPct) => quotaTone(c({ usedPct })))).toEqual(['ok', 'warn', 'warn', 'bad']);
+		expect(quotaTone(c({ usedPct: 40, fullBy: 'passed' }))).toBe('bad');
+		expect(quotaTone(c({ usedPct: null, limit: null, fullBy: null }))).toBe('plain');
+		expect(quotaTone(c({ value: null, usedPct: null }))).toBe('plain');
+	});
+
+	it('writes values, dates and readings in French', () => {
+		expect(quotaValue(c())).toBe('27,8 sur 32 Go');
+		expect(quotaValue(c({ key: 'unity.cloudsave_writes', value: 620_000, limit: 1_000_000, unit: '' })).replace(/\s/g, ' ')).toBe('620 000 sur 1 000 000');
+		expect(quotaValue(c({ key: 'copy.umami_age_h', value: 2, limit: 30, unit: 'h' }))).toBe('faite il y a 2 h');
+		expect(quotaValue(c({ value: null }))).toBe('jamais lu');
+		expect(quotaValue(c({ key: 'db.mm_gb', value: 0.008, limit: null }))).toBe('8 Mo');
+		expect([quotaMark(c({ value: null })).icon, quotaMark(c({ limit: null, usedPct: null, fullBy: null })).icon, quotaMark(c()).icon]).toEqual(['?', '·', '✕']);
+		expect(quotaFull(c(), NOW)).toBe('plein vers le 6 janv.');
+		expect(quotaFull(c({ fullBy: 'passed' }), NOW)).toBe('déjà plein');
+		expect(quotaFull(c({ fullBy: '2029-01-01' }), NOW)).toBe('pas avant un an');
+		expect(quotaFull(c({ fullBy: null, limit: null, perDay: 0.45 }), NOW)).toBe('+ 0,5 Go par jour');
+		expect(quotaFull(c({ fullBy: null }), NOW)).toBe('');
+		expect(quotaRead(c(), NOW)).toEqual({ text: "lu aujourd'hui", late: false });
+		expect(quotaRead(c({ date: '2026-12-25' }), NOW)).toEqual({ text: 'lu le 25 déc.', late: true });
+		expect(quotaRead(c({ source: 'capture', date: '2026-12-21' }), NOW)).toEqual({ text: 'ta capture : le 21 déc.', late: false });
+		expect(quotaRead(c({ source: 'capture', date: null }), NOW)).toEqual({ text: 'attend une capture', late: true });
+		expect(quotaName(c())).toBe('Disque du serveur');
+		expect(quotaName(c({ key: 'new.one', label: 'New one' }))).toBe('New one');
+	});
+
+	it('sums the page up: what to watch, what fills first, the screenshot that is due', () => {
+		const unity = (date: string | null) => c({ key: 'unity.relay_ccu', group: 'unity', source: 'capture', date, usedPct: 74, fullBy: '2027-01-24' });
+		const s = quotaSummary({ takenAt: null, counters: [c({ usedPct: 20, fullBy: null, key: 'supabase.db_mb' }), unity('2026-12-20'), c()] }, NOW);
+		expect(s.watch.map((x) => x.key)).toEqual(['server.disk_used_gb', 'unity.relay_ccu']);
+		expect(s.next?.key).toBe('server.disk_used_gb');
+		expect(s).toMatchObject({ limits: 3, lastCapture: '2026-12-20', captureDue: true });
+		expect(quotaSummary({ takenAt: null, counters: [unity('2026-12-22')] }, NOW).captureDue).toBe(false);
+		expect(quotaSummary({ takenAt: null, counters: [unity(null)] }, NOW).captureDue).toBe(true);
+	});
+});

@@ -890,6 +890,28 @@ const REV_ROWS = [
 	{ revenue: 5 },
 ];
 
+describe('the quotas action', () => {
+	const ask = async (get: (k: string) => unknown) => {
+		const res = await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin: async () => true, cache: { get: get as never, put: () => undefined }, fetch: (() => { throw new Error('no source asked'); }) as unknown as typeof fetch })(
+			new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'quotas' }) }));
+		return [res.status, await res.json()];
+	};
+
+	it('gives the night’s reading as it is written, without asking anyone', async () => {
+		const row = { taken_at: '2026-12-27T02:40:00Z', counters: [{ key: 'supabase.db_mb', group: 'supabase', source: 'auto', label: 'Database', value: 61, limit: 500, unit: 'MB', date: '2026-12-27', used_pct: 12.2, full_by: null, how: 'root@host' }] };
+		const [status, body] = await ask((k) => (k === 'quotas' ? { body: row, fetchedAt: '2026-12-27T02:41:00Z' } : null));
+		expect(status).toBe(200);
+		expect(body).toMatchObject({ takenAt: '2026-12-27T02:40:00.000Z', counters: [{ key: 'supabase.db_mb', usedPct: 12.2 }] });
+		expect(JSON.stringify(body)).not.toContain('root@');
+	});
+
+	it('says no reading yet, or not readable, rather than an empty page', async () => {
+		expect(await ask(() => null)).toEqual([404, { error: 'no reading yet' }]);
+		expect(await ask(() => ({ body: { nope: 1 }, fetchedAt: 'x' }))).toEqual([404, { error: 'no reading yet' }]);
+		expect(await ask(() => { throw new Error('db down'); })).toEqual([502, { error: 'quotas not readable' }]);
+	});
+});
+
 describe('the revenue action', () => {
 	it('asks LevelPlay from the earlier of the month start and 29 days ago, to today (UTC)', () => {
 		expect(revenueRange(NOW)).toEqual({ today: '2026-11-20', monthStart: '2026-11-01', from30: '2026-10-22', startDate: '2026-10-22' });

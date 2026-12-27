@@ -6,6 +6,7 @@ import type { Board, DbFigures, Live, Overview, PurchaseKind, Purchases, Revenue
 import type { InstallsProbe, PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
 import type { AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 import type { Reviews } from '../../supabase/functions/_shared/storeReviews.mjs';
+import type { Quotas } from '../../supabase/functions/_shared/quotas.mjs';
 import type { Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
@@ -19,6 +20,7 @@ export type { CampaignDay, CampaignStats, Campaigns, LandingDay, LandingStats, S
 export type { InstallsProbe, PlayEarning, PlayMonth, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
 export type { AppStoreMonth, AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
 export type { StoreCut } from '../../supabase/functions/_shared/storeCut.mjs';
+export type { QuotaCounter, Quotas } from '../../supabase/functions/_shared/quotas.mjs';
 export type { RankChart, RankRow, RankSearch, Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 export type { ApplePage, CountryRating, Review, ReviewApp, ReviewStore, Reviews, StoreRating } from '../../supabase/functions/_shared/storeReviews.mjs';
 export type { AppStats, AppVersions, Board, BoardApp, Coins, DbApp, DbFigure, DbFigures, Consent, ConsentPlatform, ConsentSplit, Count, Failure, FunnelLevel, FunnelWorld, GameDay, GameDays, LevelFunnel, ReachLand, Live, LiveApp, OnlineMatches, Outcome, OutcomeSplit, Outcomes, Overview, Purchase, PurchaseKind, Purchases, Revenue, RevenueApp, RevenueDay, RevenueFormat, RevenueNetwork, VersionFigures } from '../../supabase/functions/_shared/statsAdmin.mjs';
@@ -133,6 +135,11 @@ export function installsProbe(): Promise<InstallsProbe> {
 	return call<InstallsProbe>({ action: 'installs-probe' });
 }
 
+/** The studio's limits, from the night's reading (404 before the first one). */
+export function quotas(): Promise<Quotas> {
+	return call<Quotas>({ action: 'quotas' });
+}
+
 export function board(): Promise<Board> {
 	return call<Board>({ action: 'board' });
 }
@@ -227,6 +234,7 @@ export function unanswered(message: string): string {
 	if (/ecb/i.test(message)) return "La BCE n'a pas donné ses taux de change.";
 	if (/stores/i.test(message)) return "Les stores n'ont pas répondu.";
 	if (/auth/i.test(message)) return "La connexion n'a pas pu être vérifiée : réessaie dans un moment.";
+	if (/quotas/i.test(message)) return "Le relevé des quotas n'est pas lisible.";
 	if (/board/i.test(message)) return "Le tableau des versions n'est pas lisible.";
 	return "Un service n'a pas répondu : réessaie dans un moment.";
 }

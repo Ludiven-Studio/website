@@ -446,7 +446,19 @@ const LEAGUES = await (async () => {
 	return Object.fromEntries(await Promise.all(LEAGUE_PERIODS.map(async (days) => [days, await leagueFigures(api, { id: 'pg' }, LG_NOW, days)])));
 })();
 
-export const ANSWERS = { ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
+// /admin/quotas/: the night's reading (made-up figures), Unity's from a screenshot, one limit never read.
+const quota = (key, group, label, value, limit, unit, more = {}) => ({ key, group, source: group === 'unity' ? 'capture' : 'auto', label, stops: '', value, limit, unit,
+	date: group === 'unity' ? '2026-11-15' : '2026-11-23', perDay: null, usedPct: value !== null && limit ? (value / limit) * 100 : null, fullBy: null, ...more });
+const QUOTAS = { takenAt: ago(7.3), counters: [
+	quota('server.disk_used_gb', 'server', 'Server disk used', 28.1, 32, 'GB', { perDay: 0.4, fullBy: '2026-12-03' }), quota('server.mem_used_mb', 'server', 'Server memory used', 1516, 3800, 'MB'), quota('server.load15', 'server', 'Server load', 0.7, 2, ''),
+	quota('copy.umami_age_h', 'server', 'Age of the Umami copy', 2, 30, 'h'), quota('copy.supabase_age_h', 'server', 'Age of the Supabase copy', 6, 30, 'h'),
+	quota('db.umami_gb', 'databases', 'Umami database', 14.8, null, 'GB', { perDay: 0.45 }), quota('db.mm_gb', 'databases', 'Matchmaker database', 0.008, null, 'GB'), quota('umami.website_event_rows', 'databases', 'Umami website_event rows', 5_543_140, null, '', { perDay: 348_000 }),
+	quota('supabase.db_mb', 'supabase', 'Supabase database', 61, 500, 'MB', { perDay: 0.9, fullBy: '2028-03-01' }), quota('supabase.storage_mb', 'supabase', 'Supabase files', null, 1000, 'MB', { date: null }), quota('supabase.edge_calls_day', 'supabase', 'Function calls', 45_000, 500_000, ''), quota('supabase.egress_gb_day_est', 'supabase', 'Egress (estimate)', 2.3, 5, 'GB'),
+	quota('unity.cloudsave_writes', 'unity', 'Cloud Save writes', 620_000, 1_000_000, ''), quota('unity.relay_ccu', 'unity', 'Relay players', 37, 50, '', { perDay: 0.4, fullBy: '2026-12-26' }), quota('unity.relay_traffic_gb', 'unity', 'Relay traffic', null, 100, 'GB', { date: null }),
+	quota('resend.emails_month', 'other', 'Resend emails', 180, 3000, ''), quota('new.counter_with_a_long_name', 'elsewhere', 'A counter the page does not know yet, with a rather long name', 12, 100, 'GB'),
+] };
+
+export const ANSWERS = { quotas: QUOTAS, ranks: RANKS, db: DB, live: LIVE, overview: OVERVIEW, orders: ORDERS, purchases: PURCHASES, revenue: REVENUE, board: BOARD, appstore: APPSTORE, rates: RATES, reviews: REVIEWS, campaigns: CAMPAIGNS, 'installs-probe': { list: 403, read: null, files: 0, versionFiles: [], checkedAt: ago(0) }, ...PROMO };
 // SNAP_APPS=1: no store report answers, so the purchases come from what the apps saw, as live in November 2026.
 if (process.env.SNAP_APPS) for (const k of ['orders', 'appstore']) delete ANSWERS[k];
 // Google Play from its report, the App Store from what the apps saw: the mix the live page shows without an Apple key.

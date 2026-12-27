@@ -30,7 +30,7 @@ const only = opt('only', '') ? opt('only', '').split(',') : PARTS;
 const LONG = args.includes('--long');
 const SEED = Number(opt('seed', 1227));
 const PORT = Number(opt('port', 4744));
-const PAGES = ['/admin/', '/admin/stats/', '/admin/revenus/', '/admin/projet/', '/admin/projet/?app=petanque-game', '/admin/projet/?app=site', '/admin/versions/', '/admin/avis/', '/admin/classements/', '/admin/campagnes/', '/admin/pubs/'];
+const PAGES = ['/admin/', '/admin/stats/', '/admin/revenus/', '/admin/projet/', '/admin/projet/?app=petanque-game', '/admin/projet/?app=site', '/admin/versions/', '/admin/avis/', '/admin/classements/', '/admin/campagnes/', '/admin/quotas/', '/admin/pubs/'];
 // Git Bash turns /admin/x/ into C:/Program Files/Git/admin/x/.
 const paths = opt('path', '') ? [opt('path', '').replace(/^[A-Z]:.*?\/Git(?=\/)/, '')] : PAGES;
 const SESSION = 'ludiven-meetup-auth';
