@@ -274,6 +274,7 @@ function ConsentCard({ data }: { data: Overview }) {
 	const platform = (r: ConsentRow) => (r.platform ? PLATFORM[r.platform] : 'Android + iPhone');
 	const none = (r: ConsentRow) => {
 		if (!r.none) return '–';
+		if (r.none.kind === 'fixing') return <span className="as-muted" title="L'appli l'envoie avant la réponse du joueur : à corriger dans l'appli">en correction</span>;
 		return r.none.kind === 'exact'
 			? <span title={`${int.format(r.none.launches)} lancements sur 28 j`}>{pct(r.none.rate)}<small className="as-muted ak-wide"> des lancements</small></span>
 			: <span title={`Sur ${int.format(r.none.visitors)} visiteurs en 28 j`}>≈ {pct(r.none.rate)}<small className="as-muted ak-wide"> estimé</small></span>;
@@ -311,7 +312,8 @@ function ConsentCard({ data }: { data: Overview }) {
 			<Help>
 				Accepter et Refuser : les réponses à la fenêtre de consentement des pubs sur 28 jours (événement ad_consent), en part des réponses.
 				Un joueur à qui l'appli redemande (après 6 mois, ou depuis les options) compte une fois de plus.
-				Sans réponse « des lancements » : la part des lancements où le joueur n'avait pas encore répondu (Pétanque Game, Pétanque Meet, qui le disent à chaque lancement).
+				Sans réponse « des lancements » : la part des lancements où le joueur n'avait pas encore répondu. Seule Pétanque Game le dit juste aujourd'hui. « En correction » : l'appli l'envoie
+				avant la réponse, et ne voit pas un oui donné dans le formulaire de Google ; le chiffre reviendra avec sa prochaine version.
 				Sans réponse « estimé » (≈) : les visiteurs de la période sans réponse dans la période, approximatif (un joueur qui a répondu avant les 28 jours y compte).
 				Android et iPhone d'après le système qu'Umami lit dans chaque appel ; une ligne « Android + iPhone » quand il n'a pas pu les séparer.
 			</Help>

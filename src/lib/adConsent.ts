@@ -1,11 +1,19 @@
 // The « Consentement pubs » card of /admin/stats/: each app's answers to its ad consent window over 28 days, per
 // platform when Umami could split them, from stats-admin's consent figures.
+import { appKey } from './appColors';
 import type { AppStats, ConsentPlatform, Count } from './statsAdmin';
+
+/** The apps whose app_open says the answer once it is known, Google's form included. The others send it at the launch,
+ *  before the player answers, and never see a yes given in Google's form: all Europe reads « unasked » (found on
+ *  2026-12-27, being fixed in the template). */
+const SAYS_RIGHT = new Set<string>(['petanque-game']);
 
 /** Share of the launches still without an answer (app_open { ads: unasked }), or an estimate from visitors. */
 export type NoAnswer =
 	| { kind: 'exact'; rate: number; launches: number }
-	| { kind: 'estimate'; rate: number; visitors: number };
+	| { kind: 'estimate'; rate: number; visitors: number }
+	/** The app says it wrongly: nothing to show until its fix is out. */
+	| { kind: 'fixing' };
 
 export interface ConsentRow {
 	key: string;
@@ -37,7 +45,8 @@ function row(app: AppStats, platform: ConsentPlatform | null, answers: Count[] |
 	const answered = yes + no;
 	const launches = sum(opens);
 	let none: NoAnswer | null = null;
-	if (launches > 0) none = { kind: 'exact', rate: count(opens, 'unasked') / launches, launches };
+	if (launches > 0 && !SAYS_RIGHT.has(appKey(app.name, app.domain) ?? '')) none = { kind: 'fixing' };
+	else if (launches > 0) none = { kind: 'exact', rate: count(opens, 'unasked') / launches, launches };
 	else if (visitors > 0) none = { kind: 'estimate', rate: Math.max(0, visitors - answered) / visitors, visitors };
 	return {
 		key: `${app.id}-${platform ?? 'all'}`, app: app.name, domain: app.domain, platform, yes, no,
