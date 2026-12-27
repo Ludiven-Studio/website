@@ -782,7 +782,9 @@ export const OVERVIEW_BUDGET_MS = 100_000;
 // Each part of an app (its base figures, versions, duels, outcomes…) is cached on its own too: Pétanque Game alone took
 // more than 150 s (15-12-2026), so its read restarted from nothing at each call and never ended.
 export const PART_KEY = 'overview-part:';
-export const PAST_DAY_MINUTES = 24 * 60;
+// A day that is over no longer changes: read once for the 28 days it shows (a day and its events asked again every
+// morning were most of the overview's questions, 27-12-2026). One read with an error is not kept so long.
+export const PAST_DAY_MINUTES = 30 * 24 * 60;
 // A part outlives the app's 10 minutes: the home reloads every 10, and a part gone by then made Pétanque Game start over
 // at each load (15-12-2026). Figures over 28 days hardly move in an hour.
 export const PART_MINUTES = 60;
@@ -825,7 +827,7 @@ export async function overview(env, fetchFn, now, opts = {}) {
 	const partOf = (s) => async (name, run, minutes) => {
 		const key = `${PART_KEY}${s.id}:${name}`;
 		const hit = await cached(key, minutes ?? PART_MINUTES + partSpread(s.id), minutes !== undefined);
-		if (hit && Array.isArray(hit.errors)) return hit;
+		if (hit && Array.isArray(hit.errors) && (minutes !== PAST_DAY_MINUTES || !hit.errors.length)) return hit;
 		const t0 = Date.now();
 		const r = await plainPart(name, run);
 		// Times only, never a figure: which part is slow.

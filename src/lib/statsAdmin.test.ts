@@ -331,6 +331,41 @@ describe('the stats-admin function', () => {
 		expect(await ask()).toMatchObject({ cached: false });
 	});
 
+	it('reads a day that is over once for the month, and again when it could not be read (27-12-2026)', async () => {
+		let t = NOW.getTime();
+		const rows = new Map<string, { body: unknown; fetchedAt: string }>();
+		const cache = { get: async (k: string) => rows.get(k) ?? null, put: async (k: string, body: unknown) => void rows.set(k, { body: structuredClone(body), fetchedAt: new Date(t).toISOString() }) };
+		const { fetchFn } = fakeUmami(3);
+		let broken = true;
+		const days: string[] = [];
+		const umami = (async (url: string | URL | Request, init?: RequestInit) => {
+			const u = new URL(String(url));
+			if (/\/event-data$/.test(u.pathname) && u.searchParams.get('event') === 'iap_result') {
+				const past = Number(u.searchParams.get('endAt')) < t - 1;
+				if (past) days.push(`${u.pathname} ${u.searchParams.get('startAt')}`);
+				if (past && broken) return new Response('{}', { status: 500 });
+			}
+			return fetchFn(url, init);
+		}) as typeof fetch;
+		const ask = () => statsHandler({ env: ENV, isAdmin, cache, fetch: umami, now: () => new Date(t) })(post({ action: 'overview' }));
+		await ask();
+		expect(days.length).toBeGreaterThan(20);
+		// The days that failed are asked again at the next reading, then kept.
+		broken = false;
+		t += 80 * 60_000;
+		days.length = 0;
+		await ask();
+		expect(days.length).toBeGreaterThan(20);
+		t += 80 * 60_000;
+		days.length = 0;
+		await ask();
+		expect(days).toEqual([]);
+		// The next day: the one that just ended only, per app.
+		t += 24 * 3_600_000;
+		await ask();
+		expect(new Set(days.map((d) => d.split(' ')[1])).size).toBe(1);
+	});
+
 	it('an app too slow for any one call gets further at each call, then shows (Pétanque Game, 15-12-2026)', async () => {
 		const { fetchFn } = fakeUmami(3);
 		// The worker stops at 150 s: here after 30 of Pétanque Game's Umami answers, and every read still running dies
