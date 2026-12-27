@@ -223,6 +223,7 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 		const url = new URLSearchParams(window.location.search);
 		const wanted = url.get('e');
 		const wantedTournament = url.get('t');
+		const at = askedRef.current;
 		void (async () => {
 			// Waits for the ?code= exchange, so every call below already carries the account.
 			const s = await currentSession();
@@ -236,8 +237,11 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 				setLoading(false);
 			}
 			await loadMine();
-			if (wanted) await openEvent(wanted, url.get('k'));
-			else if (wantedTournament) await openTournament(wantedTournament);
+			// The link opens its game unless the player opened something first.
+			if (at === askedRef.current) {
+				if (wanted) await openEvent(wanted, url.get('k'));
+				else if (wantedTournament) await openTournament(wantedTournament);
+			}
 			if (s && takeResume() === 'create') setResumeCreate(true);
 		})();
 	}, [load, loadMine, openEvent, openTournament, failed]);
@@ -253,13 +257,12 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 	}, [loading]);
 
 	/** After any write: the list and the open card must agree, or the seat counter
-	 *  on the map contradicts the one in the panel. */
-	const refresh = useCallback(async (eventId: string) => {
-		const at = askedRef.current;
+	 *  on the map contradicts the one in the panel. `at`: askedRef before the write. False when the player closed the
+	 *  card or opened another meanwhile: left there, with nothing to say on it. */
+	const refresh = useCallback(async (eventId: string, at: number): Promise<boolean> => {
 		await reload();
 		await loadMine();
-		// Closed, or on another game, meanwhile: left there.
-		if (at === askedRef.current) await openEvent(eventId);
+		return at === askedRef.current && await openEvent(eventId);
 	}, [reload, loadMine, openEvent]);
 
 	useEffect(() => {
@@ -324,23 +327,23 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 		if (!session) { setLoginOpen('act'); return; }
 		const problem = validateSignup(who, seats, role);
 		if (problem) { setError(problem); return; }
+		const at = askedRef.current;
 		void run(async () => {
 			await joinMeetup(detail.event.id, pid, who, seats, role);
 			saveName(who);
 			setName(who);
 			trackEvent('meetup_join', { format: detail.event.format });
-			await refresh(detail.event.id);
-			setFlash(tr('Inscription enregistrée.', 'You are signed up.'));
+			if (await refresh(detail.event.id, at)) setFlash(tr('Inscription enregistrée.', 'You are signed up.'));
 		});
 	}, [detail, pid, refresh, run, session, tr]);
 
 	const onLeave = useCallback(() => {
 		if (!detail) return;
+		const at = askedRef.current;
 		void run(async () => {
 			await leaveMeetup(detail.event.id, pid);
 			trackEvent('meetup_leave');
-			await refresh(detail.event.id);
-			setFlash(tr('Tu es désinscrit.', 'You have left the game.'));
+			if (await refresh(detail.event.id, at)) setFlash(tr('Tu es désinscrit.', 'You have left the game.'));
 		});
 	}, [detail, pid, refresh, run, tr]);
 
@@ -348,6 +351,7 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 		if (!detail) return;
 		const secret = secretOf(detail.event.id);
 		if (!secret && !session) { setError(noOwner); return; }
+		const at = askedRef.current;
 		void run(async () => {
 			// Only what update_event accepts. The organizer name and seats are not in the
 			// patch, so sending them would be a silent no-op the form would take for a save.
@@ -356,9 +360,8 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 				playersNeeded: v.playersNeeded, roleNeeded: v.roleNeeded,
 			});
 			trackEvent('meetup_edit', { format: v.format });
-			setEditing(false);
-			await refresh(detail.event.id);
-			setFlash(tr('Modifications enregistrées.', 'Changes saved.'));
+			if (at === askedRef.current) setEditing(false);
+			if (await refresh(detail.event.id, at)) setFlash(tr('Modifications enregistrées.', 'Changes saved.'));
 		});
 	}, [detail, refresh, run, session, noOwner, tr]);
 
@@ -370,10 +373,11 @@ export default function RencontresApp({ lang = 'fr' }: { lang?: Lang }) {
 			'Annuler cette partie ? Les inscrits ne seront pas prévenus.',
 			'Cancel this game? The players who signed up will not be told.',
 		))) return;
+		const at = askedRef.current;
 		void run(async () => {
 			await cancelMeetup(detail.event.id, secret);
 			trackEvent('meetup_cancel');
-			await refresh(detail.event.id);
+			await refresh(detail.event.id, at);
 		});
 	}, [detail, refresh, run, session, noOwner, tr]);
 

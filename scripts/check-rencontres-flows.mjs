@@ -46,7 +46,7 @@ const makeBackend = () => {
 		refuseNextCreate: false,
 		loseNextCreate: false,  // done, its answer lost on the way
 		refuseNextList: false,
-		slow: {},               // event id -> ms its card takes to come
+		slow: {},               // event id or action -> ms its answer takes to come
 		keys: {},
 		spots: [
 			{ id: S1, lat: HOME.lat, lng: HOME.lng, label: 'Boulodrome du Parc', commune: 'Saint-Jean-de-Bournay', confirmed: true },
@@ -190,6 +190,7 @@ await ctx.route('**/functions/v1/meetups', async (route) => {
 	const body = JSON.parse(route.request().postData() || '{}');
 	const r = backend.handle(body);
 	if (body.action === 'get_event' && backend.state.slow[body.eventId]) await sleep(backend.state.slow[body.eventId]);
+	if (backend.state.slow[body.action]) await sleep(backend.state.slow[body.action]);
 	if (body.action === 'create_event' && backend.state.loseNextCreate) {
 		backend.state.loseNextCreate = false;
 		return route.abort();
@@ -482,6 +483,34 @@ try {
 	await page.locator('.re-join button[type="submit"]').click();
 	await sleep(1500);
 	check(await page.locator('.re-panel .re-ok--loud').count() === 1 && await page.locator('.re-error').count() === 0, 'une inscription faite ne se lit pas comme un echec quand la liste ne revient pas');
+
+	// ---- 13. A signup answered late opens nothing over the game chosen meanwhile ----
+	const triplette = page.locator('.re-card', { hasText: 'Triplette' }).first();
+	await page.locator('.re-actions .re-btn', { hasText: 'désinscrire' }).click();
+	await page.waitForSelector('.re-join', { timeout: 10000 });
+	backend.state.slow = { join: 1500 };
+	await page.locator('.re-join button[type="submit"]').click();
+	await page.locator('.re-panel .re-close').click();
+	await triplette.click();
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	await sleep(3000);
+	check((await page.locator('.re-panel h2').innerText()).includes('Triplette'), 'une inscription confirmee tard ne rouvre pas sa partie par-dessus une autre');
+	check(await page.locator('.re-panel .re-ok--loud').count() === 0, 'et ne se dit pas sur la fiche de cette autre');
+
+	// ---- 14. Nor does a shared link, once something else is open ----
+	backend.state.slow = { my_events: 2500 };
+	await page.goto(`${BASE}/petanque-meet/?e=${E_OTHER}`, { waitUntil: 'domcontentloaded' });
+	await page.waitForSelector('.re-item', { timeout: 15000 });
+	await page.getByLabel('Quand').getByRole('button', { name: 'Tout' }).click();
+	await triplette.click();
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	await sleep(3500);
+	check((await page.locator('.re-panel h2').innerText()).includes('Triplette'), 'le lien partage ne remplace pas la partie ouverte pendant le chargement');
+	backend.state.slow = {};
+	await page.goto(`${BASE}/petanque-meet/?e=${E_OTHER}`, { waitUntil: 'networkidle' });
+	await page.waitForSelector('.re-panel', { timeout: 10000 });
+	check((await page.locator('.re-panel h2').innerText()).includes('Doublette'), 'sinon il ouvre bien la sienne');
+
 } catch (e) {
 	// With the stack: a thrown step has no check line, so without it the failure
 	// names an action that appears five times in this file.
