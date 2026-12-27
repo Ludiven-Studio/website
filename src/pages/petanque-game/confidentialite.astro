@@ -109,7 +109,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				joueur&nbsp;: tes pièces, les objets achetés et ceux que tu portes (boules, bouchons, cercles, décors,
 				tenues), ton bonus du jour et ta série, tes défis et tes succès, tes victoires et tes défaites, tes
 				ligues, ta coupe en cours et tes trophées, tes notes en ligne (une par mode&nbsp;: 7 points, 13 points, parties en différé en 1 jour ou en 3 jours) et les parties en différé déjà comptées, tes réglages de jeu, ton pseudo, le joueur
-				que tu as choisi, tes records des deux défis de tir (rapide et classique), les joueurs que tu as bloqués (leur identifiant de joueur Unity et leur pseudo), pendant une partie classée en cours, un numéro tiré au hasard pour ce téléphone et l'heure de début (pour qu'un autre de tes téléphones n'en commence pas une seconde ni ne la compte perdue), les parties classées dont les pièces de dédommagement t'ont été versées (les 50 dernières), depuis la version 1.0.41 les tournois que tu as payés ou qui t'ont été remboursés, l'entrée gratuite qu'une vidéo te laisse, les gains de tournoi et de parrainage déjà versés, ton code de parrainage, si tu as déjà tapé celui d'un ami et, si oui, l'heure de fin et le numéro tiré au hasard des parties pas encore envoyées (10 au plus), l'option «&nbsp;Sans publicité&nbsp;» si tu l'as achetée, et les numéros des achats
+				que tu as choisi, tes records des deux défis de tir (rapide et classique), les joueurs que tu as bloqués (leur identifiant de joueur Unity et leur pseudo), pendant une partie classée en cours, un numéro tiré au hasard pour ce téléphone et l'heure de début (pour qu'un autre de tes téléphones n'en commence pas une seconde ni ne la compte perdue), les parties classées dont les pièces de dédommagement t'ont été versées (les 50 dernières), depuis la version 1.0.41 les tournois où tu as réglé ta participation ou qui te l'ont rendue, les participations gagnées avec une vidéo, les pièces encore dues, les tournois gagnés, les gains de tournoi et de parrainage déjà versés, ton code de parrainage, si tu as déjà tapé celui d'un ami et, si oui, l'heure de fin et le numéro tiré au hasard des parties pas encore envoyées (10 au plus), l'option «&nbsp;Sans publicité&nbsp;» si tu l'as achetée, et les numéros des achats
 				déjà crédités (pour ne jamais créditer deux fois le même paiement).
 			</p>
 			<p>
@@ -157,15 +157,15 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<p>
 				<strong>Tournois du jour.</strong> Depuis la version 1.0.41, quand nous les ouvrons, tu peux t'inscrire
 				avec un compte à un tournoi en ligne à heure fixe. Notre serveur, en Allemagne, garde ton
-				inscription&nbsp;: ton identifiant de joueur Unity, ton pseudo, ta note, l'heure où tu t'es inscrit et
-				celle où tu as payé ta participation, en pièces ou avec une vidéo, la dernière fois où ton téléphone a répondu avant le début (pour savoir si
+				inscription&nbsp;: ton identifiant de joueur Unity, ton pseudo, ta note, l'heure où tu t'es inscrit (ton téléphone envoie aussi la version du jeu, que nous ne gardons pas) et
+				celle où tu as réglé ta participation, en pièces ou avec une vidéo, la dernière fois où ton téléphone a répondu avant le début (pour savoir si
 				tu es là), ton groupe, tes victoires, tes parties exemptées, ta place et les pièces gagnées. Pour chaque
 				partie du tournoi, il garde les deux joueurs, celui qui l'ouvre, l'identifiant de la partie chez Unity,
 				l'heure où chacun est arrivé, le vainqueur, et si la partie a été jouée ou gagnée parce que l'autre
 				n'était pas là. Ton téléphone y accède avec ton jeton de connexion Unity (vérifié, pas gardé). Avant le
 				début, les autres joueurs voient seulement le nombre d'inscrits. Ensuite, les joueurs de ton groupe voient
 				ton pseudo, tes victoires et tes défaites, et ta place&nbsp;; ton adversaire voit aussi ta note. Une partie de
-				tournoi est aussi une partie classée&nbsp;: elle suit les mêmes règles (voir Classement). Tout cela est effacé 30 jours
+				tournoi est aussi une partie classée&nbsp;: elle suit les mêmes règles (voir Classement), et ton téléphone y joint le numéro de la partie du tournoi. Tout cela est effacé 30 jours
 				après le tournoi. Ton trophée reste dans ta progression, chez Unity.
 			</p>
 			<p>
@@ -391,7 +391,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				Le jeu est gratuit et financé par la publicité, servie par <strong>Unity LevelPlay</strong> avec les
 				régies <strong>ironSource Ads</strong>, <strong>Unity Ads</strong> (Unity Technologies et sa filiale
 				ironSource) et, depuis la version 1.0.20, <strong>Google AdMob</strong> (Google)&nbsp;: des vidéos facultatives que tu choisis de regarder (pour doubler tes pièces d'une
-				partie ou ton bonus du jour, ou pour des pièces gratuites), et une publicité entre deux parties libres
+				partie ou ton bonus du jour, pour des pièces gratuites, pour une autre série du défi de tir ou, depuis la version 1.0.41, pour participer à un tournoi), et une publicité entre deux parties libres
 				contre l'ordinateur, une fois toutes les deux parties au plus, une avant la finale d'une coupe, quand tu viens d'en gagner la demi-finale&nbsp;; de la version 1.0.26 à la version 1.0.40, une en quittant Multi après une partie en ligne&nbsp;; depuis la version 1.0.41, une à l'entrée d'une nouvelle coupe, une nouvelle coupe sur deux au plus. Sur iPhone, jusqu'à la version 1.0.28, Google AdMob ne sert pas de publicité dans l'Espace économique européen, au
 				Royaume-Uni et en Suisse&nbsp;; depuis la version 1.0.32, il peut aussi y en servir, après ton accord dans le formulaire de Google.
 			</p>
@@ -465,7 +465,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — ta réponse à l'invitation à jouer en ligne&nbsp;;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — une demande d'ami, une action sur un ami (retirer, bloquer, signaler), une invitation envoyée, reçue, acceptée ou refusée, un partage de ton code (où, code prêt ou non)&nbsp;; jamais le pseudo ni le code&nbsp;;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — un groupe d'amis, une partie en équipe en ligne (nombre de joueurs), une invitation à une partie en différé (résultat)&nbsp;;</li>
-				<li><code>tournament</code>, <code>referral</code> — depuis la version 1.0.41, une étape d'un tournoi (inscription, participation en pièces, avec une vidéo ou gratuite, tour, fin ou annulation, avec le tour et la place en tranches) ou du parrainage (écran ouvert, code partagé, code tapé et son résultat)&nbsp;; ni identifiant, ni pseudo, ni code&nbsp;;</li>
+				<li><code>tournament</code>, <code>referral</code> — depuis la version 1.0.41, une étape d'un tournoi (inscription, participation réglée en pièces, avec une vidéo, avec une participation gardée ou gratuite, tour, fin ou annulation, avec le tour et la place en tranches) ou du parrainage (écran ouvert, code partagé, code tapé et son résultat)&nbsp;; ni identifiant, ni pseudo, ni code&nbsp;;</li>
 				<li><code>link_back</code> — depuis la version 1.0.41, une partie en ligne qui reprend après une coupure&nbsp;: la durée de la coupure, en tranches, et si la liaison est l'ancienne ou une nouvelle&nbsp;;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — un blocage ou un signalement, un déblocage&nbsp;;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — le jeu en ligne sans compte, l'offre de compte après tes parties en invité (en tranches), une recherche sans partie ouverte&nbsp;;</li>
@@ -546,7 +546,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>ta réponse sur la publicité (à notre fenêtre, le jour où tu l'as donnée et la version du texte&nbsp;; au formulaire de Google, au format IAB TCF ou GPP&nbsp;; sur iPhone, la version du texte de la note déjà vue) et, si tu as accepté, les données des modules publicitaires (voir §6)&nbsp;;</li>
 				<li>tes paiements en argent réel des dernières 24 heures (heure, montant, devise), pour la question posée à un adulte avant un nouvel achat&nbsp;; ils ne quittent pas ton téléphone&nbsp;;</li>
 				<li>une partie contre l'ordinateur coupée (un appel, le jeu fermé), pour la reprendre où elle en était&nbsp;;</li>
-				<li>depuis la version 1.0.41, le tournoi en cours, pour y revenir si le jeu se ferme&nbsp;;</li>
+				<li>depuis la version 1.0.41, le tournoi en cours et la participation à régler, pour y revenir si le jeu se ferme, et les rappels des tournois où tu es inscrit&nbsp;;</li>
 				<li>l'heure du jeu, pour qu'un changement de l'heure du téléphone ne donne pas le bonus du jour ni les défis en avance&nbsp;; le jeu la règle sur l'heure que donnent les réponses de notre serveur de statistiques, sans rien envoyer de plus&nbsp;;</li>
 				<li>un numéro tiré au hasard sur ce téléphone, qui n'en part que dans ta progression, pendant une partie classée (voir §3)&nbsp;;</li>
 				<li>la liste de nos propres publicités et leurs images, gardées pour la fois suivante (voir §6)&nbsp;;</li>
