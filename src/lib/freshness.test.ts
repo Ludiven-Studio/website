@@ -55,8 +55,8 @@ describe('freshness', () => {
 
 	it('says when a reading is due again', () => {
 		const now = new Date('2026-12-10T16:00:00Z');
-		expect(isDue('2026-12-10T08:01:00Z', 'ranks', now)).toBe(false);
-		expect(isDue('2026-12-10T08:00:00Z', 'ranks', now)).toBe(true);
+		expect(isDue('2026-12-10T14:01:00Z', 'ranks', now)).toBe(false);
+		expect(isDue('2026-12-10T14:00:00Z', 'ranks', now)).toBe(true);
 		expect(isDue('2026-12-09T08:55:00Z', 'ranks', now)).toBe(true);
 		expect(isDue(undefined, 'ranks', now)).toBe(true);
 	});

@@ -175,7 +175,7 @@ export function reviews(refresh = false): Promise<Reviews> {
 	return call<Reviews>({ action: 'reviews', refresh });
 }
 
-/** The apps in the App Store's charts and both stores' searches, read three times a day at most, with their history. */
+/** The apps in the App Store's charts and both stores' searches, read every two hours at most, with their history. */
 export function ranks(refresh = false): Promise<Ranks> {
 	return call<Ranks>({ action: 'ranks', refresh });
 }

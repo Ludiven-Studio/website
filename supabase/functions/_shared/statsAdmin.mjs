@@ -1711,7 +1711,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			return json({ ...data, cached: false });
 		}
 		if (body?.action === 'ranks') {
-			// The stores are read three times a day at most, and « Actualiser » reads again only after two hours: Play's
+			// The stores are read every two hours at most, and « Actualiser » reads again only after half an hour: Play's
 			// search page is read the way a browser does, never in bursts.
 			const at = now();
 			const hit = await Promise.resolve().then(() => cache.get(RANKS_KEY)).catch(() => null);

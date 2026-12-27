@@ -125,7 +125,7 @@ export default function AdminHome() {
 				setRated(r);
 				note('reviews', r.reviews.length);
 			}).catch(() => undefined).finally(done('reviews'));
-			// The home starts the ranks' reading itself once the last one is past its 8 h: no schedule reads them.
+			// The home starts the ranks' reading itself once the last one is past its 2 h: no schedule reads them.
 			const readRanks = () => ranks().then(setRanked).catch(() => undefined);
 			dbFigures().then((d) => setDbSize(d.size ?? null)).catch(() => undefined);
 			ranksPeek().then((r) => {
@@ -262,7 +262,7 @@ export default function AdminHome() {
 			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" brief />,
 		},
 		{
-			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées à l'ouverture de l'admin, toutes les 8 h au plus.", wait: wait('ranks'),
+			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées toutes les 2 h tant que l'admin est ouvert.", wait: wait('ranks'),
 			figure: charts?.figure, lines: charts?.lines ?? [],
 			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" brief />,
 		},

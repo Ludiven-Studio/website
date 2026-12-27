@@ -5,8 +5,8 @@
 // and cached 4 minutes in admin_stats_cache (the admin home asks every 5); and the Google Play orders of /admin/stats/, read from the Play Console's
 // sales reports in Cloud Storage and cached an hour; and the stores' ratings and reviews of /admin/avis/ (the
 // public iTunes lookup, and the Play Console's exports in the same bucket), cached an hour; and the apps' ranks in
-// the App Store's charts and both stores' searches of /admin/classements/ (_shared/storeRanks.mjs), read three times a
-// day at most, each day kept in store_ranks. « Actualiser » skips a cache at least a minute old. The logic is in
+// the App Store's charts and both stores' searches of /admin/classements/ (_shared/storeRanks.mjs), read every two
+// hours at most, each day's last reading kept in store_ranks. « Actualiser » skips a cache at least a minute old. The logic is in
 // _shared/statsAdmin.mjs, _shared/playSales.mjs and _shared/storeReviews.mjs.
 //
 // Optional: TOTALS_URL (https://stats.ludiven-studio.fr/fn/umami-totals) and TOTALS_KEY, the stats server's daily totals

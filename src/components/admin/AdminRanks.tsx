@@ -138,8 +138,8 @@ function Page({ data }: { data: Ranks }) {
 					des mots-clés App Store de chaque appli ; pour en changer, le demander.
 				</p>
 				<p>
-					Relevé trois fois par jour au plus ; « Actualiser » relit les stores si le dernier relevé a plus de deux
-					heures. La courbe garde chaque jour le dernier relevé, sur 90 jours : en haut le rang 1, un trou est un
+					Relevé toutes les deux heures tant que l'accueil de l'admin est ouvert ; « Actualiser » relit les stores si
+					le dernier relevé a plus d'une demi-heure. La courbe garde chaque jour le dernier relevé, sur 90 jours : en haut le rang 1, un trou est un
 					jour hors de la liste ; le point plein est aujourd'hui.
 				</p>
 			</Help>
