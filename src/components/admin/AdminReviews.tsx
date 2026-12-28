@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, reviews, signInDown, statsMessage, type ApplePage, type Review, type Reviews, type StoreRating } from '../../lib/statsAdmin';
-import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage } from '../../lib/reviews';
+import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage, unanswered } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { AppName, Fresh, Help, Loading, Pill, Refresh, Tile } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
@@ -79,7 +79,7 @@ function Page({ data }: { data: Reviews }) {
 	const play = data.apps.flatMap((a) => a.stores).filter((s) => s.store === 'play');
 	const sum = (list: StoreRating[]) => ({ count: list.reduce((n, s) => n + s.count, 0), apps: list.filter((s) => s.live).length });
 	const problem = playProblem(data.play);
-	const listed = data.reviews.filter((r) => (!app || r.app === app) && (!store || r.store === store) && (!stars || r.stars === stars) && (!open || (!r.reply && !!r.text)));
+	const listed = data.reviews.filter((r) => (!app || r.app === app) && (!store || r.store === store) && (!stars || r.stars === stars) && (!open || unanswered(r)));
 	const month = data.reviews.filter((r) => r.store === 'play' && Date.parse(r.at) >= Date.parse(data.generatedAt) - 30 * 86_400_000);
 	const posts = data.apps.filter((a) => a.posts);
 	const monthAvg = month.length ? month.reduce((n, r) => n + r.stars, 0) / month.length : null;
