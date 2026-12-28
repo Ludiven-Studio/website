@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Dragon Gems Swipe mobile app</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) and its leaderboards, shared with the game on the website
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a> (in French). Last updated: 24 December 2026 (version 1.5.5: a short mark for each pack of coins bought in the account's save; since 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
+			<a href="/confidentialite/">own policy</a> (in French). Last updated: 28 December 2026 (version 1.6.1: lighter usage statistics, the coins spent and a number drawn at random in the account's save; since 1.5.5: a short mark in that save for each pack of coins bought; since 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -109,7 +109,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				challenge, your unlimited hearts if you bought them, the treasures of Bijou's and Perle's caves, and your
 				bonuses (earned, fragments, used and played, for each kind). For each pack of coins bought, a short mark
 				worked out from the purchase's number keeps it from being counted twice: the number itself is not
-				copied. Your hearts and your settings stay on the phone. Your email address is shown only to you, in Settings.
+				copied. Coins spent are counted there by what they paid for (the caves, each kind of bonus, the rest), so that none comes back. The last copy sent by each phone also leaves a number drawn at random there, new every time, which says nothing about the phone: it keeps a copy whose answer was lost from being counted twice. Your hearts and your settings stay on the phone. Your email address is shown only to you, in Settings.
 			</p>
 		</section>
 
@@ -156,7 +156,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Supabase</td>
 						</tr>
 						<tr>
-							<td>Save (if you sign in): stars, treasure, games played, best endless scores (without and with bonuses) and summit challenge score, star chests opened, daily gift (day and streak), day of the last daily challenge, unlimited hearts bought, treasures of Bijou's and Perle's caves, bonuses (earned, fragments, used and played), a short mark for each pack of coins bought</td>
+							<td>Save (if you sign in): stars, treasure, games played, best endless scores (without and with bonuses) and summit challenge score, star chests opened, daily gift (day and streak), day of the last daily challenge, unlimited hearts bought, treasures of Bijou's and Perle's caves, bonuses (earned, fragments, used and played), a short mark for each pack of coins bought, coins spent by what they paid for, a random number for each phone's last copy</td>
 							<td>Find your progress on all your devices</td>
 							<td>Performance of a contract</td>
 							<td>Supabase</td>
@@ -289,29 +289,30 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				name of each screen you open and the name of certain actions, with a few details:
 			</p>
 			<ul>
-				<li><code>app_open</code> — the app starts (first launch or not, your choice about ads: yes, no or not asked yet, and the furthest level won and its area);</li>
+				<li><code>app_open</code> — the app starts (first launch or not; your choice about ads: yes, no or not given yet, in our window or in Google's, or why Google's could not show, with no network for example; on an iPhone, your answer to Apple's tracking question; and the furthest level won and its area);</li>
 				<li><code>install_source</code> — on Android, once per install, the link that brought the install (its source, campaign and content, read from Google Play), with no identifier; nothing for a game installed outside Google Play;</li>
 				<li><code>active</code> — once on each day you use the game, how many days it has been on this phone (0 to 30, then "31+", or "old" for an install from before version 1.5.0), with no identifier;</li>
 				<li><code>level_start</code> / <code>level_end</code> — a level starts or ends (game mode, level number, won or lost, moves played, stars);</li>
 				<li><code>visit_end</code> — at the end of a visit, how many levels were played to their end during it (nothing when none), with no identifier; sent again later when it could not leave;</li>
 				<li><code>run_end</code> — a daily challenge, endless mode or summit challenge game ends (mode, result, score, moves played);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — a tutorial starts or ends (which one, skipped or not, step reached);</li>
-				<li><code>bonus_use</code>, <code>bonus_buy</code>, <code>fragments_buy</code> — a bonus is used or bought with coins (which one, mode, level), bonus fragments are bought with coins (which ones, how many);</li>
-				<li><code>gift_tap</code>, <code>fire_tap</code> — you tap a gift or a combined gem on the board (mode, level);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code> — a bonus is used (sent one time in ten) or bought with coins (which one, mode, level);</li>
 				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — a video is offered (for a heart, to continue a level, to double the gift or for shop coins), starts, then is watched, skipped or unavailable (an ad network's video or one of our other games);</li>
-				<li><code>house_ad_shown</code>, <code>house_ad_opened</code> (and <code>house_ad_show</code>, <code>house_ad_tap</code>) — a video of our other games or apps is shown or opened (which one, where);</li>
-				<li><code>continue_buy</code>, <code>breath_buy</code>, <code>coins_spend</code>, <code>coins_short</code> — coins are spent (on what, how many, mode, level) or are short (in which range, and whether a video is offered);</li>
-				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_buy</code>, <code>iap_result</code>, <code>iap_restore</code> — the shop opens (from which screen), a purchase with money is requested, succeeds, is cancelled, pending or fails (product, Google Play or App Store, short error code, and whether it was a test purchase), a restore of purchases (result, number of purchases restored);</li>
-				<li><code>daily_gift</code> (and <code>daily_claim</code>) — the daily gift is received (day of the streak);</li>
-				<li><code>reminders</code> (and <code>reminders_answer</code>), <code>ad_consent</code> — your answer about reminders and about ads (yes or no), with, for ads, when you gave it (first launch, settings or when asking for a reward) and, on an iPhone, your answer to Apple's tracking question;</li>
-				<li><code>update_prompt</code>, <code>update_tapped</code> (and <code>update_shown</code>, <code>update_tap</code>) — the update prompt is shown or tapped (optional or required);</li>
+				<li><code>house_ad_show</code>, <code>house_ad_tap</code> — a video of our other games or apps is shown or opened (which one, where);</li>
+				<li><code>coins_spend</code>, <code>coins_short</code> — coins are spent (on what, how many, mode, level) or are short (in which range, and whether a video is offered);</li>
+				<li><code>shop_open</code>, <code>iap_tap</code>, <code>iap_result</code>, <code>iap_restore</code> — the shop opens (from which screen), a purchase with money is requested, succeeds, is cancelled, pending or fails (product, Google Play or App Store, short error code, and whether it was a test purchase), a restore of purchases (result, number of purchases restored);</li>
+				<li><code>daily_claim</code> — the daily gift is received (day of the streak);</li>
+				<li><code>reminders_answer</code>, <code>ad_consent</code> — your answer about reminders and about ads (yes or no), with, for ads, the window you gave it in (ours or Google's), when you gave it (first launch, settings or when asking for a reward) and, on an iPhone, your answer to Apple's tracking question;</li>
+				<li><code>update_shown</code>, <code>update_tap</code> — the update prompt is shown or tapped (optional or required);</li>
 				<li><code>review_ask</code> — the game shows the store's rating request;</li>
 				<li><code>theme</code> — you change the theme or dark mode (which one);</li>
 				<li><code>sign_in_offer</code>, <code>sign_in</code>, <code>sign_out</code>, <code>account_delete</code> — the game offers you to sign in (at which moment), a sign-in (Google or Apple; succeeded, cancelled, failed or put off), a sign-out, an account deletion (succeeded or not).</li>
 			</ul>
 			<p>
-				Each send also carries the platform, the kind of build (test or public), the app and system versions,
-				the phone model, the phone's language and the screen size. <strong>No</strong> player identifier, name,
+				Each send also says which app sends it (test or public), the phone's system and its version, whether it is a tablet, its
+				language and the screen size. The phone model is sent only once a day, with <code>active</code>. The app version goes with
+				<code>active</code>, <code>app_open</code>, <code>level_end</code>, <code>sign_in</code> and <code>iap_result</code>. Up to
+				version 1.5.7, the model and the version went with each send, and the app also sent these names: <code>gift_tap</code>, <code>fire_tap</code>, <code>fragments_buy</code>, <code>house_ad_shown</code>, <code>house_ad_opened</code>, <code>continue_buy</code>, <code>breath_buy</code>, <code>iap_buy</code>, <code>daily_gift</code>, <code>reminders</code>, <code>update_prompt</code>, <code>update_tapped</code>. <strong>No</strong> player identifier, name,
 				account, email address, advertising identifier or order number is included: these statistics are linked neither to
 				your account nor to your identity.
 			</p>
@@ -345,7 +346,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				All of this stays on the device and is erased when you uninstall the app, except the copy of your progress in your phone's backup (below).
 			</p>
 			<p>
-				<strong>Phone backup.</strong> Since version 1.4.0, on Android, a copy of your progress (stars, coins, treasure, hearts, bests, daily gift, chests, unlimited hearts, what you have already seen of the story and the tutorials, and the numbers of your latest purchases) goes into the Android backup of your own Google account, if it is turned on. Android gives it back after a reinstall or on a new phone. It holds neither your name, nor your account, nor the leaderboards' technical id, nor your choice about ads. This backup is yours: Google keeps it in your account, we don't receive it, and you manage it in Android's settings. On iPhone and iPad, when you are not signed in to an account, the same copy goes into the game's iCloud storage, under your Apple ID: it gives your progress back after a reinstall or on another iPhone or iPad with the same Apple ID, as long as nothing has been played there yet. Devices do not pool their progress while they play: a new install takes in the copies the others already sent, and playing on several devices takes an account. This copy holds only your progress, stored under a name drawn at random for each install, with when it was written and the names of the installs whose game it took in: no id of you, your account or your device. Signed in, your account's online save is what counts: iCloud is then neither read nor written. Apple keeps it, we don't receive it; you erase it by turning iCloud off for the game, or in Settings › your name › iCloud › Manage Storage › Dragon's Gems. Deleting the app does not erase it. As for any app, the device backup (iCloud or a computer) also holds the game's data.
+				<strong>Phone backup.</strong> Since version 1.4.0, on Android, a copy of your progress (stars, coins (earned and spent), treasure, hearts, bests, daily gift, chests, unlimited hearts, what you have already seen of the story and the tutorials, and the numbers of your latest purchases) goes into the Android backup of your own Google account, if it is turned on. Android gives it back after a reinstall or on a new phone. It holds neither your name, nor your account, nor the leaderboards' technical id, nor your choice about ads. This backup is yours: Google keeps it in your account, we don't receive it, and you manage it in Android's settings. On iPhone and iPad, when you are not signed in to an account, the same copy goes into the game's iCloud storage, under your Apple ID: it gives your progress back after a reinstall or on another iPhone or iPad with the same Apple ID, as long as nothing has been played there yet. Devices do not pool their progress while they play: a new install takes in the copies the others already sent, and playing on several devices takes an account. This copy holds only your progress, stored under a name drawn at random for each install, with when it was written and the names of the installs whose game it took in: no id of you, your account or your device. Signed in, your account's online save is what counts: iCloud is then neither read nor written. Apple keeps it, we don't receive it; you erase it by turning iCloud off for the game, or in Settings › your name › iCloud › Manage Storage › Dragon's Gems. Deleting the app does not erase it. As for any app, the device backup (iCloud or a computer) also holds the game's data.
 			</p>
 			<p>
 				If you accept them, the <strong>reminders</strong> (the gift of the day, Bijou's full hearts) are
