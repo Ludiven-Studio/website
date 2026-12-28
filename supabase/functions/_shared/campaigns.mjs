@@ -263,6 +263,55 @@ export async function readCampaigns(values, now, campaigns = CAMPAIGNS, appReade
 	return { generatedAt: new Date(now).toISOString(), campaigns: out, landings: pages, errors };
 }
 
+/** The networks whose tagged links are the studio's posts (utm_source), and the first day the site counted them. */
+export const POST_NETWORKS = ['linkedin', 'facebook', 'instagram', 'tiktok', 'youtube'];
+export const POSTS_SINCE = '2026-12-04';
+const NETWORK_ALIASES = { fb: 'facebook', ig: 'instagram' };
+const POST_SPANS = ['all', 'week', 'today'];
+
+/** One row per post (network and utm_campaign), the most clicked first: its visits (campaign_visit.ad) and store taps
+ *  (store_click.tap) in each span, null for a span Umami refused. The paid CAMPAIGNS are left out. */
+export function postRows(spans, campaigns = CAMPAIGNS) {
+	const posts = new Map();
+	const cellOf = (parts, span) => {
+		const [source = '', campaign = ''] = parts;
+		const network = NETWORK_ALIASES[source.toLowerCase()] ?? source.toLowerCase();
+		if (!POST_NETWORKS.includes(network) || campaigns.some((c) => c.source === source && c.campaign === campaign)) return null;
+		const id = `${network}|${campaign}`;
+		if (!posts.has(id)) posts.set(id, { network, campaign, ...Object.fromEntries(POST_SPANS.map((s) => [s, spans[s] && { visits: 0, play: 0, appstore: 0 }])) });
+		return posts.get(id)[span];
+	};
+	for (const span of POST_SPANS) {
+		for (const { key, count } of spans[span]?.visits ?? []) {
+			const cell = cellOf(key.split('|'), span);
+			if (cell) cell.visits += count;
+		}
+		for (const { key, count } of spans[span]?.taps ?? []) {
+			const [store, ...rest] = key.split('|');
+			const cell = store === 'play' || store === 'appstore' ? cellOf(rest, span) : null;
+			if (cell) cell[store] += count;
+		}
+	}
+	const size = (r) => (r.all ?? r.week ?? r.today)?.visits ?? 0;
+	return [...posts.values()].sort((a, b) => size(b) - size(a) || a.campaign.localeCompare(b.campaign));
+}
+
+/** The posts' clicks since POSTS_SINCE, over 7 Paris days and today: two counts each. */
+export async function readPosts(values, now, campaigns = CAMPAIGNS) {
+	const errors = [];
+	const today = parisDay(now);
+	const weekStart = [parisDay(parisMidnight(today) + DAY / 2 - 6 * DAY), POSTS_SINCE].sort()[1];
+	const spans = Object.fromEntries(await Promise.all(Object.entries({ all: POSTS_SINCE, week: weekStart, today }).map(async ([span, from]) => {
+		const read = (event, property) => values(event, property, parisMidnight(from), now - 1).catch((e) => {
+			errors.push(`posts, ${event} ${span}: ${String(e?.message ?? e).slice(0, 160)}`);
+			return null;
+		});
+		const [visits, taps] = await Promise.all([read('campaign_visit', 'ad'), read('store_click', 'tap')]);
+		return [span, visits && taps ? { visits, taps } : null];
+	})));
+	return { since: POSTS_SINCE, rows: postRows(spans, campaigns), errors };
+}
+
 /** The campaigns read through an Umami client (statsAdmin.mjs's umami() and readCounts). */
 export function umamiValues(u, readCounts, websiteId = SITE_WEBSITE_ID) {
 	const id = encodeURIComponent(websiteId);

@@ -3,6 +3,7 @@
 // links to put in posts so they count apart.
 import { useState } from 'react';
 import type { LandingDay, LandingStats, SourceCell } from '../../lib/statsAdmin';
+import { TAGGED_LINKS, TAG_NAMES } from '../../lib/campaignPosts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const dayLabel = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -21,17 +22,6 @@ const SOURCE_NAMES: Record<string, string> = {
 	rest: 'Autres, pas encore détaillés',
 };
 const ORDER = ['ad', 'facebook', 'instagram', 'social', 'search', 'site', 'other', 'direct', 'rest'];
-
-/** The links to share, each counted as its own source and never as the paid ad (its source and campaign are not a
- *  campaign of campaigns.mjs). */
-export const TAGGED_LINKS = [
-	{ label: 'Groupes Facebook de pétanque', utm: 'utm_source=facebook&utm_medium=groupes&utm_campaign=pg-groupes-petanque' },
-	{ label: 'Groupes Facebook de jeux indé', utm: 'utm_source=facebook&utm_medium=groupes&utm_campaign=pg-groupes-indie' },
-	{ label: 'Page Facebook Ludiven', utm: 'utm_source=facebook&utm_medium=page&utm_campaign=pg-page' },
-	{ label: 'Instagram', utm: 'utm_source=instagram&utm_medium=social&utm_campaign=pg-instagram' },
-	{ label: 'TikTok', utm: 'utm_source=tiktok&utm_medium=social&utm_campaign=pg-tiktok' },
-];
-const TAG_NAMES = Object.fromEntries(TAGGED_LINKS.map((l) => [new URLSearchParams(l.utm).get('utm_campaign'), l.label]));
 
 export function sourceName(key: string): string {
 	if (key.startsWith('tag:')) {

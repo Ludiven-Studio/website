@@ -15,7 +15,7 @@ import type { RetentionDays } from '../../supabase/functions/_shared/retention.m
 export type { LeagueFigures, LeagueFormat, LeagueLadder } from '../../supabase/functions/_shared/leagues.mjs';
 export type { RetentionDays, RetentionPlatform } from '../../supabase/functions/_shared/retention.mjs';
 export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
-export type { CampaignDay, CampaignStats, Campaigns, LandingDay, LandingStats, SourceCell } from '../../supabase/functions/_shared/campaigns.mjs';
+export type { CampaignDay, CampaignStats, Campaigns, LandingDay, LandingStats, PostRow, Posts, SourceCell } from '../../supabase/functions/_shared/campaigns.mjs';
 
 export type { InstallsProbe, PlayEarning, PlayMonth, PlayOrder, PlayOrders, PlayTotal } from '../../supabase/functions/_shared/playSales.mjs';
 export type { AppStoreMonth, AppStoreSale, AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';

@@ -10,7 +10,7 @@ import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './p
 import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
-import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
+import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, readPosts, umamiValues } from './campaigns.mjs';
 import { SCAN_EVENT, dbGameDays, umamiGameDays, umamiScanDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
@@ -745,7 +745,9 @@ export async function campaignStats(env, fetchFn, now) {
 	const pageViews = async (startAt, endAt) =>
 		(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'path', limit: 500 })}`).then(readCounts).catch(() => null))
 		?? readCounts(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'url', limit: 500 })}`));
-	return readCampaigns(umamiValues(u, readCounts), now.getTime(), undefined, appReader, pageViews);
+	const values = umamiValues(u, readCounts);
+	const [read, { errors, ...posts }] = await Promise.all([readCampaigns(values, now.getTime(), undefined, appReader, pageViews), readPosts(values, now.getTime())]);
+	return { ...read, posts, errors: [...read.errors, ...errors] };
 }
 
 /** A logged-in Umami client and every website its user sees. */

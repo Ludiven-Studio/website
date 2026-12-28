@@ -9,6 +9,7 @@ import { useTurn } from './useTurn';
 import { Again, Help, Loading, Refresh, Tile } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import AdminLanding from './AdminLanding';
+import AdminPosts from './AdminPosts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const euro = (n: number, currency = 'EUR') => new Intl.NumberFormat('fr-FR', { style: 'currency', currency, minimumFractionDigits: n < 10 && !Number.isInteger(n) ? 2 : 0, maximumFractionDigits: n < 10 ? 2 : 0 }).format(n);
@@ -211,6 +212,7 @@ export default function AdminCampaigns() {
 				comme une première ouverture, comme un téléphone qui passe d'une version d'avant la 1.0.14.
 			</Help>
 			{busy && !data && <Loading card>Lecture d'Umami…</Loading>}
+			{data?.posts && <AdminPosts posts={data.posts} />}
 			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
 			{data?.landings?.map((l) => <AdminLanding key={l.app} l={l} />)}
 			{data && data.campaigns.length === 0 && <p className="pa-card as-muted">Aucune campagne.</p>}

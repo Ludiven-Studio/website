@@ -30,6 +30,9 @@ Dans le gestionnaire de publicités, ces paramètres vont dans « Paramètres d'
 
 ## Où lire les résultats
 
+- Clics des posts (LinkedIn, Facebook, Instagram, TikTok, YouTube) et appuis sur un store ensuite, post par post :
+  `/admin/campagnes/`, partie « Posts sur les réseaux ». Une publicité payée achetée sur un réseau doit être inscrite
+  dans `CAMPAIGNS` (`supabase/functions/_shared/campaigns.mjs`), sinon elle y compte comme un post.
 - Visites par campagne et clics : Umami, site ludiven-studio.fr, onglet UTM, puis l'événement `store_click`.
 - Installations Android par campagne : Play Console › l'appli › Statistiques › Acquisition des utilisateurs, par
   « Campagnes UTM » (Google ne compte que les liens portant `referrer`).

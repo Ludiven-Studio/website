@@ -286,13 +286,22 @@ const DB = { generatedAt: new Date(NOW).toISOString(), errors: [], gameDays: [{ 
 	] },
 	{ app: 'petanque-game', figures: [fig('prizes7', 'Lots du concours de tir', 'gagnants, 7 derniers jours', 70), fig('coins7', 'Pièces distribuées', 'concours de tir, 7 derniers jours', 10500)] },
 ] };
-// /admin/campagnes/: the Meta campaign's first days (made-up counts), one day not read.
+// /admin/campagnes/: the posts' clicks (made-up counts), today not read.
+const postCell = (visits, play, appstore) => ({ visits, play, appstore });
+const POSTS = { since: '2026-12-04', rows: [
+	{ network: 'linkedin', campaign: 'pg-2026-12-chiffres', all: postCell(64, 7, 5), week: postCell(64, 7, 5), today: null },
+	{ network: 'facebook', campaign: 'pg-2026-12-1040', all: postCell(41, 9, 3), week: postCell(38, 9, 2), today: null },
+	{ network: 'facebook', campaign: 'pg-groupes-petanque', all: postCell(39, 14, 2), week: postCell(4, 1, 0), today: null },
+	{ network: 'linkedin', campaign: 'pg-2026-12-chiffres-en', all: postCell(12, 1, 1), week: postCell(12, 1, 1), today: null },
+	{ network: 'instagram', campaign: '1028', all: postCell(1, 0, 0), week: postCell(0, 0, 0), today: null },
+] };
+// The Meta campaign's first days (made-up counts), one day not read.
 const CAMPAIGN_DAYS = [[31, 12, 4, 1], [44, 19, 6, 2], [38, 15, 3, 3], [52, 21, 7, 2]].map(([android, ios, play, appstore], i) => ({
 	day: `2026-12-0${4 + i}`, visits: { android, ios, other: i === 1 ? 1 : 0 }, taps: { play, appstore }, tapsByAd: { android: play, ios: appstore },
 	spend: 5, read: i !== 2, players: i === 3 ? null : { android: [9, 12, 8][i], ios: [4, 6, 5][i] },
 }));
 const CAMPAIGNS = {
-	generatedAt: '2026-12-07T18:00:00Z',
+	generatedAt: '2026-12-07T18:00:00Z', posts: POSTS,
 	campaigns: [{
 		id: 'meta-1024', name: 'Meta · Pétanque Game', app: 'petanque-game', source: 'meta', campaign: '1024', ads: ['android', 'ios'],
 		start: '2026-12-04', end: '2026-12-18', dailySpend: 5, currency: 'EUR', budget: 75, playersBefore: { android: 5.4, ios: 2.1 }, days: CAMPAIGN_DAYS,

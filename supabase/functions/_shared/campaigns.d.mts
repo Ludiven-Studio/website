@@ -40,7 +40,13 @@ export interface SourceCell { visits: number; taps: number; os: Record<string, {
  *  « rest » (the page's views and taps minus the ad's). read is false when Umami refused a count. */
 export interface LandingDay { day: string; detailed: boolean; views: number | null; sources: Record<string, SourceCell>; read: boolean }
 export interface LandingStats extends Landing { days: LandingDay[] }
-export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; errors: string[]; cached?: boolean; reading?: boolean }
+/** A post's clicks (visits from its link) and the store taps after them. */
+export interface PostCell { visits: number; play: number; appstore: number }
+/** One post of a network by its utm_campaign; a span is null when Umami refused it. */
+export interface PostRow { network: string; campaign: string; all: PostCell | null; week: PostCell | null; today: PostCell | null }
+export interface Posts { since: string; rows: PostRow[] }
+/** posts: missing in a copy kept from before the function read them. */
+export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; posts?: Posts; errors: string[]; cached?: boolean; reading?: boolean }
 
 export const CAMPAIGNS_KEY: string;
 export const CAMPAIGNS_CACHE_MINUTES: number;
@@ -79,4 +85,9 @@ export function readCampaigns(
 	pageViews?: ((startAt: number, endAt: number) => Promise<Count[]>) | null,
 	landings?: Landing[],
 ): Promise<Campaigns>;
+export const POST_NETWORKS: string[];
+export const POSTS_SINCE: string;
+type PostSpans = Record<'all' | 'week' | 'today', { visits: Count[]; taps: Count[] } | null>;
+export function postRows(spans: PostSpans, campaigns?: Campaign[]): PostRow[];
+export function readPosts(values: Values, now: number, campaigns?: Campaign[]): Promise<Posts & { errors: string[] }>;
 export function umamiValues(u: { get: (path: string) => Promise<unknown> }, readCounts: (raw: unknown) => Count[], websiteId?: string): Values;
