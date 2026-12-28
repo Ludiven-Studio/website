@@ -161,22 +161,26 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				ist eine lokale Benachrichtigung (siehe §9).
 			</p>
 			<p>
-				<strong>Turniere des Tages.</strong> Seit Version 1.0.41 kannst du dich, wenn wir sie öffnen, mit einem
-				Konto für ein Online-Turnier zu einer festen Uhrzeit anmelden. Unser Server in Deutschland speichert deine
-				Anmeldung: deine Unity-Spieler-ID, deinen Spitznamen, deine Wertung, die Uhrzeit deiner Anmeldung (dein
-				Handy sendet auch die Version des Spiels, die wir nicht speichern) und die Uhrzeit, zu der du deine
-				Teilnahme bezahlt hast, mit Münzen oder mit einem Video, das letzte Mal, dass dein Handy vor dem Start
-				geantwortet hat (um zu wissen, ob du da bist), deine Gruppe, deine Siege, deine Freilose, deinen Platz und
-				die gewonnenen Münzen, mit dem Datum, an dem dein Handy sie abgeholt hat, und einer Nummer, die es dafür
-				zufällig zieht (damit sie nie zweimal ausgezahlt werden). Für jede Partie des Turniers speichert er die
-				beiden Spieler, wer sie eröffnet, die ID der Partie bei Unity, die Uhrzeit, zu der jeder angekommen ist,
-				den Sieger und ob die Partie gespielt oder gewonnen wurde, weil der andere nicht da war. Dein Handy greift
-				mit deinem Unity-Anmeldetoken darauf zu (geprüft, nicht gespeichert). Vor dem Start sehen die anderen
-				Spieler nur die Zahl der Anmeldungen. Danach sehen die Spieler deiner Gruppe deinen Spitznamen, deine Siege
-				und Niederlagen und deinen Platz; dein Gegner sieht auch deine Wertung. Eine Turnierpartie ist auch eine
-				gewertete Partie: Für sie gelten dieselben Regeln (siehe Rangliste), und dein Handy fügt die Nummer der
-				Turnierpartie hinzu. All das wird 30 Tage nach dem Turnier gelöscht. Dein Pokal bleibt in deinem
-				Spielstand, bei Unity.
+				<strong>Turniere des Tages.</strong> Seit Version 1.0.41 kannst du dich, wenn wir sie öffnen, mit einem Konto
+				für ein Online-Turnier zu einer festen Uhrzeit anmelden. Unser Server in Deutschland speichert deine Anmeldung:
+				deine Unity-Spieler-ID, deinen Spitznamen, deine Wertung, die Uhrzeit deiner Anmeldung (dein Handy sendet auch
+				die Version des Spiels, die wir nicht speichern) und die Uhrzeit, zu der du deine Teilnahme bezahlt hast, mit
+				Münzen oder mit einem Video, das letzte Mal, dass dein Handy vor dem Start geantwortet hat (um zu wissen, ob du
+				da bist), deine Gruppe, deine Punkte in der Gruppentabelle, deine erzielten und kassierten Punkte, deine Siege,
+				deine Freilose, deinen Platz und die gewonnenen Münzen, mit dem Datum, an dem dein Handy sie abgeholt hat, und
+				einer Nummer, die es dafür zufällig zieht (damit sie nie zweimal ausgezahlt werden). Für jede Partie des
+				Turniers speichert er die beiden Spieler, wer sie eröffnet, die ID der Partie bei Unity, die Uhrzeit, zu der
+				jeder angekommen ist, die Art der Partie (Gruppe, Halbfinale, Finale, Platz 3 oder ein anderer Platz), den
+				Sieger, den Endstand und ob die Partie gespielt oder gewonnen wurde, weil der andere nicht da war. Dein Handy
+				greift mit deinem Unity-Anmeldetoken darauf zu (geprüft, nicht gespeichert). Vor dem Start sehen die anderen
+				Spieler nur die Zahl der Anmeldungen. Danach sehen die Spieler deiner Gruppe deinen Spitznamen, deine Punkte,
+				deine Differenz (erzielte minus kassierte Punkte), deinen Platz und den Endstand der Halbfinale, des Finales und
+				der Partien um die Plätze; bei den Gruppenpartien zeigt das Spiel jedem nur seine eigenen Ergebnisse (die Handys
+				der anderen erhalten auch die Summe deiner Siege und deiner erzielten und kassierten Punkte, ohne sie
+				anzuzeigen); dein Gegner sieht auch deine Wertung. Eine Turnierpartie ist auch eine gewertete Partie: Für sie
+				gelten dieselben Regeln (siehe Rangliste), und dein Handy fügt die Nummer der Turnierpartie hinzu. Der Endstand
+				einer gespielten Partie kommt von unserem Server für gewertete Partien. All das wird 30 Tage nach dem Turnier
+				gelöscht. Dein Pokal bleibt in deinem Spielstand, bei Unity.
 			</p>
 			<p>
 				<strong>Freund einladen (Einladungscode).</strong> Seit Version 1.0.41 kannst du, wenn wir es öffnen, mit
@@ -304,10 +308,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Unsere Funktion (Server bei Hetzner, Deutschland) und unsere Datenbank bei Supabase (Irland); Unity (Leaderboards); die Spieler des Spiels (Spitzname und Wertung in der Rangliste)</td>
 						</tr>
 						<tr>
-							<td>Turniere des Tages: Unity-ID und Unity-Anmeldetoken, Spitzname, Wertung, Uhrzeiten der Anmeldung, der Teilnahme und der Anwesenheit, Teilnahme mit Münzen oder mit einem Video bezahlt, Gruppe, Partien (Spieler, Sieger, Abwesenheit), Platz, gewonnene Münzen, Datum, an dem dein Handy sie abgeholt hat, und dafür zufällig gezogene Nummer</td>
-							<td>Die Partien auslosen, die Tabelle deiner Gruppe führen und die Preise nur ein einziges Mal auszahlen</td>
+							<td>Turniere des Tages: Unity-ID und Unity-Anmeldetoken, Spitzname, Wertung, Uhrzeiten der Anmeldung, der Teilnahme und der Anwesenheit, Teilnahme mit Münzen oder mit einem Video bezahlt, Gruppe, Punkte, erzielte und kassierte Punkte, Siege, Partien (Spieler, Art der Partie, Sieger, Endstand, Abwesenheit), Platz, gewonnene Münzen, Datum, an dem dein Handy sie abgeholt hat, und dafür zufällig gezogene Nummer</td>
+							<td>Die Partien auslosen, die Tabelle deiner Gruppe und der Finalspiele führen und die Preise nur ein einziges Mal auszahlen</td>
 							<td>Vertragserfüllung</td>
-							<td>Unser Server (Hetzner, Deutschland); die Spieler deiner Gruppe (Spitzname, Siege, Niederlagen, Platz) und dein Gegner (auch deine Wertung)</td>
+							<td>Unser Server (Hetzner, Deutschland); die Spieler deiner Gruppe (Spitzname, Punkte, erzielte und kassierte Punkte, Siege, Platz, Endstand der Halbfinale, des Finales und der Partien um die Plätze) und dein Gegner (auch deine Wertung)</td>
 						</tr>
 						<tr>
 							<td>Einladen von Freunden: Unity-ID des einladenden Spielers und des Freundes, Code, Zahl der Freunde, die ihn eingegeben haben, und der erhaltenen Belohnungen, Datum der Eingabe, Datum, an dem der Freund das Spiel zum ersten Mal geöffnet hat (geprüft, nicht gespeichert), Endzeit und zufällig gezogene Nummer seiner gezählten Partien (am Ende gelöscht), Zahl der Partien und der Tage, Datum, an dem er das erreicht; Datum, an dem das Handy des einladenden Spielers die Belohnung abgeholt hat, und dafür zufällig gezogene Nummer</td>
@@ -482,7 +486,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — deine Antwort auf die Einladung, online zu spielen;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — eine Freundschaftsanfrage, eine Aktion bei einem Freund (entfernen, blockieren, melden), eine Einladung gesendet, erhalten, angenommen oder abgelehnt, das Teilen deines Codes (wo, Code bereit oder nicht); nie der Spitzname oder der Code;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — eine Freundesgruppe, eine Online-Teampartie (Anzahl Spieler), eine Einladung zu einer Partie über mehrere Tage (Ergebnis);</li>
-				<li><code>tournament</code>, <code>referral</code> — seit Version 1.0.41 ein Schritt eines Turniers (Anmeldung, Teilnahme mit Münzen, mit einem Video, mit einer aufbewahrten Teilnahme oder kostenlos, Runde, Ende oder Absage, mit der Runde und dem Platz in Stufen) oder des Einladens von Freunden (Bildschirm geöffnet, Code geteilt, Code eingegeben und das Ergebnis); weder ID noch Spitzname noch Code;</li>
+				<li><code>tournament</code>, <code>referral</code> — seit Version 1.0.41 ein Schritt eines Turniers (Anmeldung, Teilnahme mit Münzen, mit einem Video, mit einer aufbewahrten Teilnahme oder kostenlos, Runde, Ende oder Absage, mit der Runde, der Art der Partie, etwa Halbfinale oder Finale, und dem Platz in Stufen) oder des Einladens von Freunden (Bildschirm geöffnet, Code geteilt, Code eingegeben und das Ergebnis); weder Punkte noch Spielstand noch ID noch Spitzname noch Code;</li>
 				<li><code>link_back</code> — seit Version 1.0.41 eine Online-Partie, die nach einer Unterbrechung weitergeht: die Dauer der Unterbrechung, in Stufen, und ob die Verbindung die alte oder eine neue ist;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — eine Blockierung oder eine Meldung, eine Aufhebung der Blockierung;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — das Online-Spiel ohne Konto, das Kontoangebot nach deinen Partien als Gast (in Stufen), eine Suche ohne offene Partie;</li>
@@ -676,7 +680,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Datei der Preise der Schuss-Challenge</strong>: jeder Platz 30 Tage.</li>
 				<li><strong>Online-Partien</strong>: Eine öffentliche Partie verschwindet aus der Liste, sobald sie beginnt oder du sie schließt; die Würfe und die vorgefertigten Nachrichten werden nach der Partie nicht aufbewahrt.</li>
 				<li><strong>Partien über mehrere Tage</strong>: eine Partie, die auf einen Gegner wartet, 7 Tage; eine beendete Partie 30 Tage nach dem letzten Wurf; beim Löschen deines Kontos siehe §11.</li>
-				<li><strong>Turniere des Tages</strong>: Anmeldungen, Partien, Plätze und Preise 30 Tage nach dem Turnier; beim Löschen deines Kontos siehe §11.</li>
+				<li><strong>Turniere des Tages</strong>: Anmeldungen, Partien mit ihrem Endstand, Punkte, Plätze und Preise 30 Tage nach dem Turnier; beim Löschen deines Kontos siehe §11.</li>
 				<li><strong>Einladen von Freunden</strong>: die Verknüpfung zwischen dem einladenden Spieler und dem Freund 12 Monate nach der Eingabe des Codes; deine Belohnung 12 Monate, nachdem du sie verdient hast; ein Code, den niemand benutzt hat, 12 Monate; früher, wenn einer von beiden sein Konto löscht (siehe §11).</li>
 				<li><strong>Sicherungen der Datenbank für Turniere und Einladungen</strong>: verschlüsselt, auf unserem Server, 72 Stunden; was aus der Datenbank gelöscht wird, bleibt dort also bis zu 72 Stunden länger.</li>
 				<li><strong>Freunde</strong>: bis du den Freund entfernst oder dein Konto löschst (siehe §11); Unity bewahrt die IP-Adresse 30 Tage in seinen Protokollen auf.</li>

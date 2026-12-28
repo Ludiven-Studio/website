@@ -161,22 +161,26 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				promemoria prima della fine del tuo turno è una notifica locale (vedi §9).
 			</p>
 			<p>
-				<strong>Tornei del giorno.</strong> Dalla versione 1.0.41, quando li apriamo, puoi iscriverti, con un
-				account, a un torneo online a orario fisso. Il nostro server, in Germania, conserva la tua iscrizione: il
-				tuo identificativo di giocatore Unity, il tuo nickname, il tuo punteggio, l'ora in cui ti sei iscritto (il
-				tuo telefono invia anche la versione del gioco, che non conserviamo) e quella in cui hai pagato la tua
-				partecipazione, con monete o con un video, l'ultima volta che il tuo telefono ha risposto prima dell'inizio
-				(per sapere se ci sei), il tuo girone, le tue vittorie, i tuoi turni di riposo, il tuo posto e le monete
-				vinte, con la data in cui il tuo telefono le ha ritirate e un numero che estrae a caso per questo (per non
-				versarle mai due volte). Per ogni partita del torneo, conserva i due giocatori, quello che la apre,
-				l'identificativo della partita presso Unity, l'ora in cui ciascuno è arrivato, il vincitore, e se la partita
-				è stata giocata o vinta perché l'altro non c'era. Il tuo telefono vi accede con il tuo token di accesso
-				Unity (verificato, non conservato). Prima dell'inizio, gli altri giocatori vedono solo il numero di
-				iscritti. Dopo, i giocatori del tuo girone vedono il tuo nickname, le tue vittorie e le tue sconfitte, e il
-				tuo posto; il tuo avversario vede anche il tuo punteggio. Una partita di torneo è anche una partita
-				classificata: segue le stesse regole (vedi Classifica), e il tuo telefono vi aggiunge il numero della
-				partita del torneo. Tutto questo viene cancellato 30 giorni dopo il torneo. Il tuo trofeo resta nei tuoi
-				progressi, presso Unity.
+				<strong>Tornei del giorno.</strong> Dalla versione 1.0.41, quando li apriamo, puoi iscriverti, con un account, a
+				un torneo online a orario fisso. Il nostro server, in Germania, conserva la tua iscrizione: il tuo
+				identificativo di giocatore Unity, il tuo nickname, il tuo punteggio, l'ora in cui ti sei iscritto (il tuo
+				telefono invia anche la versione del gioco, che non conserviamo) e quella in cui hai pagato la tua
+				partecipazione, con monete o con un video, l'ultima volta che il tuo telefono ha risposto prima dell'inizio (per
+				sapere se ci sei), il tuo girone, i tuoi punti nella classifica del girone, i punti che hai segnato e subito, le
+				tue vittorie, i tuoi turni di riposo, il tuo posto e le monete vinte, con la data in cui il tuo telefono le ha
+				ritirate e un numero che estrae a caso per questo (per non versarle mai due volte). Per ogni partita del torneo,
+				conserva i due giocatori, quello che la apre, l'identificativo della partita presso Unity, l'ora in cui ciascuno
+				è arrivato, il tipo di partita (girone, semifinale, finale, terzo posto o altro posto), il vincitore, il
+				risultato finale, e se la partita è stata giocata o vinta perché l'altro non c'era. Il tuo telefono vi accede
+				con il tuo token di accesso Unity (verificato, non conservato). Prima dell'inizio, gli altri giocatori vedono
+				solo il numero di iscritti. Dopo, i giocatori del tuo girone vedono il tuo nickname, i tuoi punti, la tua
+				differenza (punti segnati meno punti subiti), il tuo posto e il risultato delle semifinali, della finale e delle
+				partite per i posti; per le partite del girone, il gioco mostra a ciascuno solo i propri risultati (il telefono
+				degli altri riceve anche i tuoi totali di vittorie e di punti segnati e subiti, senza mostrarli); il tuo
+				avversario vede anche il tuo punteggio. Una partita di torneo è anche una partita classificata: segue le stesse
+				regole (vedi Classifica), e il tuo telefono vi aggiunge il numero della partita del torneo. Il risultato di una
+				partita giocata viene dal nostro server delle partite classificate. Tutto questo viene cancellato 30 giorni dopo
+				il torneo. Il tuo trofeo resta nei tuoi progressi, presso Unity.
 			</p>
 			<p>
 				<strong>Invita un amico (codice d'invito).</strong> Dalla versione 1.0.41, quando lo apriamo, puoi dare a
@@ -302,10 +306,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>La nostra funzione (server Hetzner, Germania) e il nostro database presso Supabase (Irlanda); Unity (Leaderboards); i giocatori del gioco (nickname e punteggio in classifica)</td>
 						</tr>
 						<tr>
-							<td>Tornei del giorno: identificativo e token di accesso Unity, nickname, punteggio, ore di iscrizione, di partecipazione e di presenza, partecipazione pagata con monete o con un video, girone, partite (giocatori, vincitore, assenza), posto, monete vinte, data in cui il tuo telefono le ha ritirate e numero estratto a caso per questo</td>
-							<td>Sorteggiare le partite, tenere la classifica del tuo girone e versare i premi una sola volta</td>
+							<td>Tornei del giorno: identificativo e token di accesso Unity, nickname, punteggio, ore di iscrizione, di partecipazione e di presenza, partecipazione pagata con monete o con un video, girone, punti, punti segnati e subiti, vittorie, partite (giocatori, tipo di partita, vincitore, risultato finale, assenza), posto, monete vinte, data in cui il tuo telefono le ha ritirate e numero estratto a caso per questo</td>
+							<td>Sorteggiare le partite, tenere la classifica del tuo girone e delle finali e versare i premi una sola volta</td>
 							<td>Esecuzione del contratto</td>
-							<td>Il nostro server (Hetzner, Germania); i giocatori del tuo girone (nickname, vittorie, sconfitte, posto) e il tuo avversario (anche il tuo punteggio)</td>
+							<td>Il nostro server (Hetzner, Germania); i giocatori del tuo girone (nickname, punti, punti segnati e subiti, vittorie, posto, risultato delle semifinali, della finale e delle partite per i posti) e il tuo avversario (anche il tuo punteggio)</td>
 						</tr>
 						<tr>
 							<td>Invito di amici: identificativo Unity di chi invita e dell'amico, codice, numero di amici che l'hanno scritto e di ricompense ricevute, data di inserimento, data della prima apertura del gioco da parte dell'amico (verificata, non conservata), ora di fine e numero estratto a caso delle sue partite contate (cancellati alla fine), numero di partite e di giorni, data in cui ci arriva; data in cui il telefono di chi invita ha ritirato la ricompensa e numero estratto a caso per questo</td>
@@ -480,7 +484,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — la tua risposta all'invito a giocare online;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — una richiesta di amicizia, un'azione su un amico (rimuovere, bloccare, segnalare), un invito inviato, ricevuto, accettato o rifiutato, una condivisione del tuo codice (dove, codice pronto o no); mai il nickname né il codice;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — un gruppo di amici, una partita a squadre online (numero di giocatori), un invito a una partita per corrispondenza (esito);</li>
-				<li><code>tournament</code>, <code>referral</code> — dalla versione 1.0.41, una tappa di un torneo (iscrizione, partecipazione pagata con monete, con un video, con una partecipazione conservata o gratuita, turno, fine o annullamento, con il turno e il posto per fasce) o dell'invito di amici (schermata aperta, codice condiviso, codice scritto e il suo esito); né identificativo, né nickname, né codice;</li>
+				<li><code>tournament</code>, <code>referral</code> — dalla versione 1.0.41, una tappa di un torneo (iscrizione, partecipazione pagata con monete, con un video, con una partecipazione conservata o gratuita, turno, fine o annullamento, con il turno, il tipo di partita, come una semifinale o la finale, e il posto per fasce) o dell'invito di amici (schermata aperta, codice condiviso, codice scritto e il suo esito); né punti, né risultato, né identificativo, né nickname, né codice;</li>
 				<li><code>link_back</code> — dalla versione 1.0.41, una partita online che riprende dopo un'interruzione: la durata dell'interruzione, per fasce, e se il collegamento è quello di prima o uno nuovo;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — un blocco o una segnalazione, uno sblocco;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — il gioco online senza account, la proposta di un account dopo le tue partite come ospite (per fasce), una ricerca senza partite aperte;</li>
@@ -675,7 +679,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>File dei premi della sfida di bocciata</strong>: ogni posto, 30 giorni.</li>
 				<li><strong>Partite online</strong>: una partita pubblica esce dall'elenco appena inizia o appena la chiudi; i lanci e i messaggi predefiniti non vengono conservati dopo la partita.</li>
 				<li><strong>Partite per corrispondenza</strong>: una partita che aspetta un avversario, 7 giorni; una partita finita, 30 giorni dopo l'ultima mossa; all'eliminazione del tuo account, vedi §11.</li>
-				<li><strong>Tornei del giorno</strong>: le iscrizioni, le partite, i posti e i premi, 30 giorni dopo il torneo; all'eliminazione del tuo account, vedi §11.</li>
+				<li><strong>Tornei del giorno</strong>: le iscrizioni, le partite e il loro risultato, i punti, i posti e i premi, 30 giorni dopo il torneo; all'eliminazione del tuo account, vedi §11.</li>
 				<li><strong>Invito di amici</strong>: il legame tra chi invita e l'amico, 12 mesi dopo l'inserimento del codice; la tua ricompensa, 12 mesi dopo che l'hai guadagnata; un codice che nessuno ha usato, 12 mesi; prima se uno dei due elimina il suo account (vedi §11).</li>
 				<li><strong>Backup del database dei tornei e degli inviti</strong>: cifrati, sul nostro server, 72 ore; ciò che viene cancellato dal database vi resta quindi fino a 72 ore in più.</li>
 				<li><strong>Amici</strong>: finché non rimuovi l'amico o elimini il tuo account (vedi §11); Unity conserva l'indirizzo IP per 30 giorni nei suoi log.</li>

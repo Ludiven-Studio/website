@@ -160,20 +160,25 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				(ver §9).
 			</p>
 			<p>
-				<strong>Torneos del día.</strong> Desde la versión 1.0.41, cuando los abrimos, puedes inscribirte, con
-				una cuenta, en un torneo en línea a una hora fija. Nuestro servidor, en Alemania, guarda tu inscripción:
-				tu identificador de jugador de Unity, tu apodo, tu puntuación, la hora a la que te inscribiste (tu teléfono
-				envía también la versión del juego, que no guardamos) y la hora a la que pagaste tu participación, con
-				monedas o con un vídeo, la última vez que tu teléfono respondió antes del inicio (para saber si estás), tu
-				grupo, tus victorias, las rondas en que quedaste exento, tu puesto y las monedas ganadas, con la fecha en
-				que tu teléfono las cobró y un número que saca al azar para ello (para no pagarlas nunca dos veces). De cada
-				partida del torneo, guarda los dos jugadores, el que la abre, el identificador de la partida en Unity, la
-				hora a la que llegó cada uno, el ganador, y si la partida se jugó o se ganó porque el otro no estaba. Tu
-				teléfono accede a él con tu token de sesión de Unity (verificado, no guardado). Antes del inicio, los demás
-				jugadores solo ven el número de inscritos. Después, los jugadores de tu grupo ven tu apodo, tus victorias y
-				tus derrotas, y tu puesto; tu rival ve también tu puntuación. Una partida de torneo es también una partida
+				<strong>Torneos del día.</strong> Desde la versión 1.0.41, cuando los abrimos, puedes inscribirte, con una
+				cuenta, en un torneo en línea a una hora fija. Nuestro servidor, en Alemania, guarda tu inscripción: tu
+				identificador de jugador de Unity, tu apodo, tu puntuación, la hora a la que te inscribiste (tu teléfono envía
+				también la versión del juego, que no guardamos) y la hora a la que pagaste tu participación, con monedas o con
+				un vídeo, la última vez que tu teléfono respondió antes del inicio (para saber si estás), tu grupo, tus puntos
+				en la tabla del grupo, los puntos que marcaste y encajaste, tus victorias, las rondas en que quedaste exento, tu
+				puesto y las monedas ganadas, con la fecha en que tu teléfono las cobró y un número que saca al azar para ello
+				(para no pagarlas nunca dos veces). De cada partida del torneo, guarda los dos jugadores, el que la abre, el
+				identificador de la partida en Unity, la hora a la que llegó cada uno, el tipo de partida (grupo, semifinal,
+				final, tercer puesto u otro puesto), el ganador, el marcador final, y si la partida se jugó o se ganó porque el
+				otro no estaba. Tu teléfono accede a él con tu token de sesión de Unity (verificado, no guardado). Antes del
+				inicio, los demás jugadores solo ven el número de inscritos. Después, los jugadores de tu grupo ven tu apodo,
+				tus puntos, tu diferencia (puntos marcados menos puntos encajados), tu puesto y el marcador de las semifinales,
+				de la final y de las partidas por los puestos; en las partidas de grupo, el juego solo muestra a cada uno sus
+				propios marcadores (el teléfono de los demás recibe también tus totales de victorias y de puntos marcados y
+				encajados, sin mostrarlos); tu rival ve también tu puntuación. Una partida de torneo es también una partida
 				clasificada: sigue las mismas reglas (ver Clasificación), y tu teléfono le añade el número de la partida del
-				torneo. Todo esto se borra 30 días después del torneo. Tu trofeo se queda en tu progreso, en Unity.
+				torneo. El marcador de una partida jugada viene de nuestro servidor de partidas clasificadas. Todo esto se borra
+				30 días después del torneo. Tu trofeo se queda en tu progreso, en Unity.
 			</p>
 			<p>
 				<strong>Invitar a un amigo (código de invitación).</strong> Desde la versión 1.0.41, cuando lo abrimos,
@@ -298,10 +303,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Nuestra función (servidor Hetzner, Alemania) y nuestra base de datos en Supabase (Irlanda); Unity (Leaderboards); los jugadores del juego (apodo y puntuación en la clasificación)</td>
 						</tr>
 						<tr>
-							<td>Torneos del día: identificador y token de sesión de Unity, apodo, puntuación, horas de inscripción, de participación y de presencia, participación pagada con monedas o con un vídeo, grupo, partidas (jugadores, ganador, ausencia), puesto, monedas ganadas, fecha en que tu teléfono las cobró y número sacado al azar para ello</td>
-							<td>Sortear las partidas, llevar la tabla de tu grupo y pagar los premios una sola vez</td>
+							<td>Torneos del día: identificador y token de sesión de Unity, apodo, puntuación, horas de inscripción, de participación y de presencia, participación pagada con monedas o con un vídeo, grupo, puntos, puntos marcados y encajados, victorias, partidas (jugadores, tipo de partida, ganador, marcador final, ausencia), puesto, monedas ganadas, fecha en que tu teléfono las cobró y número sacado al azar para ello</td>
+							<td>Sortear las partidas, llevar la tabla de tu grupo y de las finales y pagar los premios una sola vez</td>
 							<td>Ejecución del contrato</td>
-							<td>Nuestro servidor (Hetzner, Alemania); los jugadores de tu grupo (apodo, victorias, derrotas, puesto) y tu rival (también tu puntuación)</td>
+							<td>Nuestro servidor (Hetzner, Alemania); los jugadores de tu grupo (apodo, puntos, puntos marcados y encajados, victorias, puesto, marcador de las semifinales, de la final y de las partidas por los puestos) y tu rival (también tu puntuación)</td>
 						</tr>
 						<tr>
 							<td>Invitación de amigos: identificador de Unity de quien invita y del amigo, código, número de amigos que lo han escrito y de recompensas recibidas, fecha en que se escribió, fecha en que el amigo abrió el juego por primera vez (comprobada, no guardada), hora de fin y número sacado al azar de sus partidas contadas (borrados al final), número de partidas y de días, fecha en que llega; fecha en que el teléfono de quien invita cobró la recompensa y número sacado al azar para ello</td>
@@ -474,7 +479,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — tu respuesta a la invitación a jugar en línea;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — una solicitud de amistad, una acción sobre un amigo (quitar, bloquear, denunciar), una invitación enviada, recibida, aceptada o rechazada, un envío de tu código (dónde, código listo o no); nunca el apodo ni el código;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — un grupo de amigos, una partida por equipos en línea (número de jugadores), una invitación a una partida por turnos (resultado);</li>
-				<li><code>tournament</code>, <code>referral</code> — desde la versión 1.0.41, un paso de un torneo (inscripción, participación pagada con monedas, con un vídeo, con una participación guardada o gratuita, ronda, final o cancelación, con la ronda y el puesto por tramos) o de la invitación de amigos (pantalla abierta, código compartido, código escrito y su resultado); ni identificador, ni apodo, ni código;</li>
+				<li><code>tournament</code>, <code>referral</code> — desde la versión 1.0.41, un paso de un torneo (inscripción, participación pagada con monedas, con un vídeo, con una participación guardada o gratuita, ronda, fin o cancelación, con la ronda, el tipo de partida, como una semifinal o la final, y el puesto por tramos) o de la invitación de amigos (pantalla abierta, código compartido, código escrito y su resultado); ni puntos, ni marcador, ni identificador, ni apodo, ni código;</li>
 				<li><code>link_back</code> — desde la versión 1.0.41, una partida en línea que se reanuda tras un corte: la duración del corte, por tramos, y si la conexión es la antigua o una nueva;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — un bloqueo o una denuncia, un desbloqueo;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — el juego en línea sin cuenta, la oferta de cuenta tras tus partidas como invitado (por tramos), una búsqueda sin partida abierta;</li>
@@ -664,7 +669,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Archivo de los premios del desafío de tiro</strong>: cada puesto, 30 días.</li>
 				<li><strong>Partidas en línea</strong>: una partida pública sale de la lista en cuanto empieza o la cierras; los lanzamientos y los mensajes predefinidos no se guardan después de la partida.</li>
 				<li><strong>Partidas por turnos</strong>: una partida que espera un rival, 7 días; una partida terminada, 30 días después del último lanzamiento; al eliminar tu cuenta, ver §11.</li>
-				<li><strong>Torneos del día</strong>: las inscripciones, las partidas, los puestos y los premios, 30 días después del torneo; al eliminar tu cuenta, ver §11.</li>
+				<li><strong>Torneos del día</strong>: las inscripciones, las partidas y su marcador, los puntos, los puestos y los premios, 30 días después del torneo; al eliminar tu cuenta, ver §11.</li>
 				<li><strong>Invitación de amigos</strong>: el vínculo entre quien invita y el amigo, 12 meses después de escribir el código; tu recompensa, 12 meses después de ganarla; un código que nadie ha usado, 12 meses; antes si uno de los dos elimina su cuenta (ver §11).</li>
 				<li><strong>Copias de seguridad de la base de los torneos y la invitación de amigos</strong>: cifradas, en nuestro servidor, 72 horas; lo que se borra de la base permanece en ellas, por tanto, hasta 72 horas más.</li>
 				<li><strong>Amigos</strong>: hasta que quites al amigo o elimines tu cuenta (ver §11); Unity guarda la dirección IP 30 días en sus registros.</li>

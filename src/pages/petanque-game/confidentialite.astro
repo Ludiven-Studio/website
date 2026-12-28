@@ -155,18 +155,25 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				(voir §9).
 			</p>
 			<p>
-				<strong>Tournois du jour.</strong> Depuis la version 1.0.41, quand nous les ouvrons, tu peux t'inscrire
-				avec un compte à un tournoi en ligne à heure fixe. Notre serveur, en Allemagne, garde ton
-				inscription&nbsp;: ton identifiant de joueur Unity, ton pseudo, ta note, l'heure où tu t'es inscrit (ton téléphone envoie aussi la version du jeu, que nous ne gardons pas) et
-				celle où tu as réglé ta participation, en pièces ou avec une vidéo, la dernière fois où ton téléphone a répondu avant le début (pour savoir si
-				tu es là), ton groupe, tes victoires, tes parties exemptées, ta place et les pièces gagnées, avec la date où ton téléphone les a prises et un numéro qu'il tire au hasard pour cela (pour ne jamais les verser deux fois). Pour chaque
-				partie du tournoi, il garde les deux joueurs, celui qui l'ouvre, l'identifiant de la partie chez Unity,
-				l'heure où chacun est arrivé, le vainqueur, et si la partie a été jouée ou gagnée parce que l'autre
-				n'était pas là. Ton téléphone y accède avec ton jeton de connexion Unity (vérifié, pas gardé). Avant le
-				début, les autres joueurs voient seulement le nombre d'inscrits. Ensuite, les joueurs de ton groupe voient
-				ton pseudo, tes victoires et tes défaites, et ta place&nbsp;; ton adversaire voit aussi ta note. Une partie de
-				tournoi est aussi une partie classée&nbsp;: elle suit les mêmes règles (voir Classement), et ton téléphone y joint le numéro de la partie du tournoi. Tout cela est effacé 30 jours
-				après le tournoi. Ton trophée reste dans ta progression, chez Unity.
+				<strong>Tournois du jour.</strong> Depuis la version 1.0.41, quand nous les ouvrons, tu peux t'inscrire avec un
+				compte à un tournoi en ligne à heure fixe. Notre serveur, en Allemagne, garde ton inscription&nbsp;: ton
+				identifiant de joueur Unity, ton pseudo, ta note, l'heure où tu t'es inscrit (ton téléphone envoie aussi la
+				version du jeu, que nous ne gardons pas) et celle où tu as réglé ta participation, en pièces ou avec une vidéo,
+				la dernière fois où ton téléphone a répondu avant le début (pour savoir si tu es là), ta poule, tes points au
+				classement de la poule, les points que tu as marqués et encaissés, tes victoires, tes parties exemptées, ta
+				place et les pièces gagnées, avec la date où ton téléphone les a prises et un numéro qu'il tire au hasard pour
+				cela (pour ne jamais les verser deux fois). Pour chaque partie du tournoi, il garde les deux joueurs, celui qui
+				l'ouvre, l'identifiant de la partie chez Unity, l'heure où chacun est arrivé, le genre de partie (poule,
+				demi-finale, finale, 3e place ou autre place), le vainqueur, le score final, et si la partie a été jouée ou
+				gagnée parce que l'autre n'était pas là. Ton téléphone y accède avec ton jeton de connexion Unity (vérifié, pas
+				gardé). Avant le début, les autres joueurs voient seulement le nombre d'inscrits. Ensuite, les joueurs de ta
+				poule voient ton pseudo, tes points, ta différence (points marqués moins points encaissés), ta place, et le
+				score des demi-finales, de la finale et des parties de places&nbsp;; pour les parties de poule, le jeu ne montre
+				à chacun que ses propres scores (le téléphone des autres reçoit aussi tes totaux de victoires et de points
+				marqués et encaissés, sans les afficher)&nbsp;; ton adversaire voit aussi ta note. Une partie de tournoi est
+				aussi une partie classée&nbsp;: elle suit les mêmes règles (voir Classement), et ton téléphone y joint le numéro
+				de la partie du tournoi. Le score d'une partie jouée vient de notre serveur des parties classées. Tout cela est
+				effacé 30 jours après le tournoi. Ton trophée reste dans ta progression, chez Unity.
 			</p>
 			<p>
 				<strong>Parrainage.</strong> Depuis la version 1.0.41, quand nous l'ouvrons, tu peux donner, avec un compte, un code de
@@ -287,10 +294,10 @@ import LangSwitch from '../../components/LangSwitch.astro';
 							<td>Notre fonction (serveur Hetzner, Allemagne) et notre base chez Supabase (Irlande)&nbsp;; Unity (Leaderboards)&nbsp;; les joueurs du jeu (pseudo et note au classement)</td>
 						</tr>
 						<tr>
-							<td>Tournois du jour&nbsp;: identifiant et jeton de connexion Unity, pseudo, note, heures d'inscription, de participation et de présence, participation en pièces ou avec une vidéo, groupe, parties (joueurs, vainqueur, absence), place, pièces gagnées, date où ton téléphone les a prises et numéro tiré au hasard pour cela</td>
-							<td>Tirer les parties, tenir le tableau de ton groupe et verser les gains une seule fois</td>
+							<td>Tournois du jour&nbsp;: identifiant et jeton de connexion Unity, pseudo, note, heures d'inscription, de participation et de présence, participation en pièces ou avec une vidéo, poule, points, points marqués et encaissés, victoires, parties (joueurs, genre de partie, vainqueur, score final, absence), place, pièces gagnées, date où ton téléphone les a prises et numéro tiré au hasard pour cela</td>
+							<td>Tirer les parties, tenir le tableau de ta poule et des finales et verser les gains une seule fois</td>
 							<td>Exécution du contrat</td>
-							<td>Notre serveur (Hetzner, Allemagne)&nbsp;; les joueurs de ton groupe (pseudo, victoires, défaites, place) et ton adversaire (aussi ta note)</td>
+							<td>Notre serveur (Hetzner, Allemagne)&nbsp;; les joueurs de ta poule (pseudo, points, points marqués et encaissés, victoires, place, score des demi-finales, de la finale et des parties de places) et ton adversaire (aussi ta note)</td>
 						</tr>
 						<tr>
 							<td>Parrainage&nbsp;: identifiant Unity du parrain et de l'ami, code, nombre d'amis qui l'ont tapé et de récompenses reçues, date de saisie, date de première ouverture du jeu par l'ami (vérifiée, pas gardée), heure de fin et numéro tiré au hasard de ses parties comptées (effacés à la fin), nombre de parties et de jours, date où il y arrive&nbsp;; date où le téléphone du parrain a pris la récompense et numéro tiré au hasard pour cela</td>
@@ -465,7 +472,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — ta réponse à l'invitation à jouer en ligne&nbsp;;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — une demande d'ami, une action sur un ami (retirer, bloquer, signaler), une invitation envoyée, reçue, acceptée ou refusée, un partage de ton code (où, code prêt ou non)&nbsp;; jamais le pseudo ni le code&nbsp;;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — un groupe d'amis, une partie en équipe en ligne (nombre de joueurs), une invitation à une partie en différé (résultat)&nbsp;;</li>
-				<li><code>tournament</code>, <code>referral</code> — depuis la version 1.0.41, une étape d'un tournoi (inscription, participation réglée en pièces, avec une vidéo, avec une participation gardée ou gratuite, tour, fin ou annulation, avec le tour et la place en tranches) ou du parrainage (écran ouvert, code partagé, code tapé et son résultat)&nbsp;; ni identifiant, ni pseudo, ni code&nbsp;;</li>
+				<li><code>tournament</code>, <code>referral</code> — depuis la version 1.0.41, une étape d'un tournoi (inscription, participation réglée en pièces, avec une vidéo, avec une participation gardée ou gratuite, tour, fin ou annulation, avec le tour, le genre de partie, comme une demi-finale ou la finale, et la place en tranches) ou du parrainage (écran ouvert, code partagé, code tapé et son résultat)&nbsp;; ni points, ni score, ni identifiant, ni pseudo, ni code&nbsp;;</li>
 				<li><code>link_back</code> — depuis la version 1.0.41, une partie en ligne qui reprend après une coupure&nbsp;: la durée de la coupure, en tranches, et si la liaison est l'ancienne ou une nouvelle&nbsp;;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — un blocage ou un signalement, un déblocage&nbsp;;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — le jeu en ligne sans compte, l'offre de compte après tes parties en invité (en tranches), une recherche sans partie ouverte&nbsp;;</li>
@@ -568,7 +575,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li>la copie de ta progression sur le téléphone est effacée&nbsp;;</li>
 				<li>ta liste d'amis, tes demandes (envoyées et reçues) et tes blocages chez Unity Friends sont effacés&nbsp;;</li>
 				<li>tes parties en différé&nbsp;: celles en cours sont perdues, celles qui attendaient un adversaire sont effacées, et dans les autres ton identifiant et ton pseudo sont effacés (elles disparaissent ensuite 30 jours après leur dernier coup&nbsp;; les sauvegardes chiffrées de notre base gardent ces données 30 jours de plus)&nbsp;;</li>
-				<li>tournois et parrainage (depuis la version 1.0.41), sur notre serveur, peu après ta demande&nbsp;: tes inscriptions aux tournois à venir, tes gains, ton code de parrainage et tes liens de parrainage, comme parrain ou comme ami, sont effacés (les copies de sauvegarde chiffrées les gardent jusqu'à 72 heures de plus)&nbsp;; dans un tournoi commencé ou fini, ta ligne reste pour les autres joueurs du groupe jusqu'à son effacement, 30 jours après le tournoi, sans ton pseudo, avec une empreinte (un hachage) à la place de ton identifiant&nbsp;;</li>
+				<li>tournois et parrainage (depuis la version 1.0.41), sur notre serveur, peu après ta demande&nbsp;: tes inscriptions aux tournois à venir, tes gains, ton code de parrainage et tes liens de parrainage, comme parrain ou comme ami, sont effacés (les copies de sauvegarde chiffrées les gardent jusqu'à 72 heures de plus)&nbsp;; dans un tournoi commencé ou fini, ta ligne reste pour les autres joueurs de la poule jusqu'à son effacement, 30 jours après le tournoi, sans ton pseudo, avec une empreinte (un hachage) à la place de ton identifiant&nbsp;;</li>
 				<li>si tu t'étais connecté avec Apple, une fenêtre d'Apple te redemande ton identifiant&nbsp;; le code qu'elle donne part, avec l'identifiant de l'application, vers notre fonction serveur, qui le remet à Apple pour retirer au jeu son accès «&nbsp;Se connecter avec Apple&nbsp;». Rien n'est gardé. Si tu fermes cette fenêtre, le compte est supprimé quand même&nbsp;: retire alors l'accès toi-même (voir plus bas).</li>
 			</ul>
 			<p>
@@ -658,7 +665,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><strong>Fichier des prix du défi de tir</strong>&nbsp;: chaque place, 30 jours.</li>
 				<li><strong>Parties en ligne</strong>&nbsp;: une partie publique quitte la liste dès qu'elle commence ou que tu la fermes&nbsp;; les lancers et les messages tout prêts ne sont pas gardés après la partie.</li>
 				<li><strong>Parties en différé</strong>&nbsp;: une partie qui attend un adversaire, 7 jours&nbsp;; une partie finie, 30 jours après le dernier coup&nbsp;; à la suppression de ton compte, voir §11.</li>
-				<li><strong>Tournois du jour</strong>&nbsp;: les inscriptions, les parties, les places et les gains, 30 jours après le tournoi&nbsp;; à la suppression de ton compte, voir §11.</li>
+				<li><strong>Tournois du jour</strong>&nbsp;: les inscriptions, les parties et leur score, les points, les places et les gains, 30 jours après le tournoi&nbsp;; à la suppression de ton compte, voir §11.</li>
 				<li><strong>Parrainage</strong>&nbsp;: le lien entre le parrain et l'ami, 12 mois après la saisie du code&nbsp;; ta récompense, 12 mois après que tu l'as gagnée&nbsp;; un code qui n'a servi à personne, 12 mois&nbsp;; plus tôt si l'un des deux supprime son compte (voir §11).</li>
 				<li><strong>Sauvegardes de la base des tournois et du parrainage</strong>&nbsp;: chiffrées, sur notre serveur, 72 heures&nbsp;; ce qui est effacé de la base y reste donc jusqu'à 72 heures de plus.</li>
 				<li><strong>Amis</strong>&nbsp;: jusqu'à ce que tu retires l'ami ou supprimes ton compte (voir §11)&nbsp;; Unity garde l'adresse IP 30 jours dans ses journaux.</li>

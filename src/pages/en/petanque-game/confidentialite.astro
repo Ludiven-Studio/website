@@ -156,20 +156,24 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				reminder before your turn ends is a local notification (see §9).
 			</p>
 			<p>
-				<strong>Daily tournaments.</strong> Since version 1.0.41, when we open them, you can sign up, with an
-				account, for an online tournament at a set time. Our server, in Germany, keeps your sign-up: your Unity
-				player ID, your name, your rating, the time you signed up (your phone also sends the game's version,
-				which we do not keep) and the time you settled your entry, with coins or with a video, the last time your
-				phone answered before the start (to know whether you are there), your group, your wins, your byes, your
-				place and the coins you won, with the date your phone took them and a number it draws at random for that
-				(so they are never paid twice). For each game of the tournament, it keeps the two players, the one who
-				opens it, the game's ID at Unity, the time each of them arrived, the winner, and whether the game was
+				<strong>Daily tournaments.</strong> Since version 1.0.41, when we open them, you can sign up, with an account,
+				for an online tournament at a set time. Our server, in Germany, keeps your sign-up: your Unity player ID, your
+				name, your rating, the time you signed up (your phone also sends the game's version, which we do not keep) and
+				the time you settled your entry, with coins or with a video, the last time your phone answered before the start
+				(to know whether you are there), your group, your points in the group's table, the points you scored and
+				conceded, your wins, your byes, your place and the coins you won, with the date your phone took them and a
+				number it draws at random for that (so they are never paid twice). For each game of the tournament, it keeps the
+				two players, the one who opens it, the game's ID at Unity, the time each of them arrived, the kind of game
+				(group, semi-final, final, 3rd place or another place), the winner, the final score, and whether the game was
 				played or won because the other player was not there. Your phone reaches it with your Unity sign-in token
 				(checked, not kept). Before the start, the other players see only how many have signed up. After that, the
-				players in your group see your name, your wins and losses, and your place; your opponent also sees your
-				rating. A tournament game is also a rated game: it follows the same rules (see Ranking), and your phone
-				adds the number of the tournament game to it. All of this is deleted 30 days after the tournament. Your
-				trophy stays in your progress, at Unity.
+				players in your group see your name, your points, your difference (points scored minus points conceded), your
+				place, and the scores of the semi-finals, the final and the games for places; for the group games, the app shows
+				each player only their own scores (the other players' phones also receive your totals of wins and of points
+				scored and conceded, without showing them); your opponent also sees your rating. A tournament game is also a
+				rated game: it follows the same rules (see Ranking), and your phone adds the number of the tournament game to
+				it. The score of a game that was played comes from our rated games server. All of this is deleted 30 days after
+				the tournament. Your trophy stays in your progress, at Unity.
 			</p>
 			<p>
 				<strong>Inviting a friend (referral).</strong> Since version 1.0.41, when we open it, you can, with an
@@ -289,10 +293,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Our function (Hetzner server, Germany) and our database at Supabase (Ireland); Unity (Leaderboards); the players of the game (nickname and rating on the ranking)</td>
 						</tr>
 						<tr>
-							<td>Daily tournaments: Unity ID and sign-in token, name, rating, times of sign-up, entry and presence, entry settled with coins or with a video, group, games (players, winner, absence), place, coins won, date your phone took them and number drawn at random for that</td>
-							<td>Drawing the games, keeping your group's table and paying the prizes only once</td>
+							<td>Daily tournaments: Unity ID and sign-in token, name, rating, times of sign-up, entry and presence, entry settled with coins or with a video, group, points, points scored and conceded, wins, games (players, kind of game, winner, final score, absence), place, coins won, date your phone took them and number drawn at random for that</td>
+							<td>Drawing the games, keeping the table of your group and of the finals, and paying the prizes only once</td>
 							<td>Performance of the contract</td>
-							<td>Our server (Hetzner, Germany); the players in your group (name, wins, losses, place) and your opponent (your rating too)</td>
+							<td>Our server (Hetzner, Germany); the players in your group (name, points, points scored and conceded, wins, place, scores of the semi-finals, the final and the games for places) and your opponent (your rating too)</td>
 						</tr>
 						<tr>
 							<td>Referral: Unity ID of the player who invites and of the friend, code, number of friends who typed it and of rewards received, date it was typed, date the friend first opened the game (checked, not kept), end time and number drawn at random of their games counted (deleted at the end), number of games and days, date they got there; date the inviting player's phone took the reward and number drawn at random for that</td>
@@ -463,7 +467,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>online_invite</code> — your answer to the invitation to play online;</li>
 				<li><code>friend_request</code>, <code>friend_action</code>, <code>friend_invite</code>, <code>invite_share</code> — a friend request, an action on a friend (remove, block, report), an invitation sent, received, accepted or declined, a share of your code (where, code ready or not); never the name or the code;</li>
 				<li><code>party_create</code>, <code>party_invite</code>, <code>party_join</code>, <code>party_leave</code>, <code>team_start</code>, <code>async_invite</code> — a friends' party, an online team game (number of players), an invitation to a game over days (result);</li>
-				<li><code>tournament</code>, <code>referral</code> — since version 1.0.41, a step of a tournament (sign-up, entry settled with coins, with a video, with an entry you had kept or free, round, end or cancellation, with the round and the place in bands) or of the referral (screen opened, code shared, code typed and its result); no ID, name or code;</li>
+				<li><code>tournament</code>, <code>referral</code> — since version 1.0.41, a step of a tournament (sign-up, entry settled with coins, with a video, with an entry you had kept or free, round, end or cancellation, with the round, the kind of game, such as a semi-final or the final, and the place in bands) or of the referral (screen opened, code shared, code typed and its result); no points, score, ID, name or code;</li>
 				<li><code>link_back</code> — since version 1.0.41, an online game that resumes after a cut: how long the cut lasted, in bands, and whether the connection is the old one or a new one;</li>
 				<li><code>player_block</code>, <code>player_unblock</code> — a block or a report, an unblock;</li>
 				<li><code>online_guest</code>, <code>online_save_offer</code>, <code>online_none</code> — online play without an account, the account offer after your games as a guest (in bands), a search with no open game;</li>
@@ -649,7 +653,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>File of the shooting challenge prizes</strong>: each place, 30 days.</li>
 				<li><strong>Online games</strong>: a public game leaves the list as soon as it starts or you close it; throws and ready-made messages are not kept after the game.</li>
 				<li><strong>Games over days</strong>: a game waiting for an opponent, 7 days; a finished game, 30 days after its last throw; when you delete your account, see §11.</li>
-				<li><strong>Daily tournaments</strong>: sign-ups, games, places and prizes, 30 days after the tournament; when you delete your account, see §11.</li>
+				<li><strong>Daily tournaments</strong>: sign-ups, games and their scores, points, places and prizes, 30 days after the tournament; when you delete your account, see §11.</li>
 				<li><strong>Referral</strong>: the link between the player who invites and the friend, 12 months after the code was typed; your reward, 12 months after you earned it; a code that nobody has used, 12 months; sooner if either of them deletes their account (see §11).</li>
 				<li><strong>Backups of the tournament and referral database</strong>: encrypted, on our server, 72 hours; what is deleted from the database therefore stays there for up to 72 more hours.</li>
 				<li><strong>Friends</strong>: until you remove the friend or delete your account (see §11); Unity keeps the IP address in its logs for 30 days.</li>
