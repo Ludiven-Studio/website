@@ -89,6 +89,15 @@ describe('what each line says', () => {
 		expect(quotaPct(c({ usedPct: 86.9 }))).toBe(86.9);
 	});
 
+	it("names GitHub's large files in French, and what they stop", () => {
+		const plain = (s: string) => s.replace(/\s/g, ' ');
+		const held = c({ key: 'github.lfs_storage_gb', group: 'other', label: 'GitHub LFS storage held (organisation)', value: 9.755, limit: 10, usedPct: 97.55, fullBy: null });
+		const hours = c({ key: 'github.lfs_gb_hours', group: 'other', label: 'GitHub LFS GB-hours this month', value: 6118.6, limit: 7440, unit: 'GB-h', usedPct: 82, fullBy: null });
+		expect([quotaName(held), quotaValue(held), quotaTone(held)]).toEqual(['Gros fichiers sur GitHub', '9,8 sur 10 Go', 'bad']);
+		expect([quotaName(hours), plain(quotaValue(hours)), quotaTone(hours)]).toEqual(['Gros fichiers sur GitHub, cumul du mois', '6 119 sur 7 440 Go-heures', 'warn']);
+		for (const x of [held, hours]) expect(quotaWarning(x)).toMatch(/projets Unity/);
+	});
+
 	it('says no growth rather than « + 0 »', () => {
 		const grows = (perDay: number) => quotaFull(c({ key: 'db.mm_gb', limit: null, usedPct: null, fullBy: null, perDay }), NOW);
 		expect([0.000075, 0.012, 0.45].map(grows)).toEqual(['', '+ 12 Mo par jour', '+ 0,5 Go par jour']);

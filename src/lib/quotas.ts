@@ -31,6 +31,8 @@ export const QUOTA_LABELS: Record<string, string> = {
 	'unity.relay_ccu': 'Joueurs en direct (Relay)',
 	'unity.relay_traffic_gb': 'Trafic des parties en direct',
 	'resend.emails_month': 'E-mails envoyés',
+	'github.lfs_storage_gb': 'Gros fichiers sur GitHub',
+	'github.lfs_gb_hours': 'Gros fichiers sur GitHub, cumul du mois',
 };
 const STOPS: Record<string, string> = {
 	'server.disk_used_gb': "statistiques, recherche d'adversaire et parties classées",
@@ -43,13 +45,15 @@ const STOPS: Record<string, string> = {
 	'supabase.edge_calls_day': 'tout ce qui passe par Supabase',
 	'supabase.egress_gb_day_est': 'tout ce qui passe par Supabase',
 	'resend.emails_month': 'liens de modération de Pétanque Meet, listes de courses',
+	'github.lfs_storage_gb': 'les envois et récupérations des projets Unity, si ça dure tout le mois',
+	'github.lfs_gb_hours': "les envois et récupérations des projets Unity, jusqu'au 1er du mois",
 };
 export const QUOTA_GROUPS: readonly (readonly [string, string])[] = [['supabase', 'Supabase'], ['unity', 'Unity'], ['server', 'Serveur Hetzner'], ['databases', 'Bases de données, chez Hetzner'], ['other', 'Autres']];
 
 const int = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const one = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const dollars = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
-const UNITS: Record<string, string> = { GB: 'Go', GiB: 'Gio', MB: 'Mo', h: 'h' };
+const UNITS: Record<string, string> = { GB: 'Go', GiB: 'Gio', MB: 'Mo', h: 'h', 'GB-h': 'Go-heures' };
 const shortDay = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const longDay = new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const paris = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
