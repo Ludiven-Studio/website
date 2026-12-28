@@ -40,11 +40,14 @@ export function ratingOf(r: Reviews | null, store: ReviewStore, ...names: (strin
 /** The reviews of the last `days` days. */
 export const recentReviews = (r: Reviews, now: Date, days = 7): Review[] => r.reviews.filter((x) => Date.parse(x.at) >= now.getTime() - days * DAY);
 
+/** A written review left without our reply; a rating without text cannot be answered. */
+export const unanswered = (r: Review): boolean => !!r.text && !r.reply;
+
 /** The home tile: the studio's figure, then the week's reviews and Google's state. */
 export function reviewTile(r: Reviews, now: Date): { figure?: string; lines: string[] } {
 	const all = studioAverage(r);
 	const week = recentReviews(r, now);
-	const low = week.filter((x) => x.stars <= 2 && !x.reply).length;
+	const low = week.filter((x) => x.stars <= 2 && unanswered(x)).length;
 	const problem = playProblem(r.play);
 	return {
 		figure: all.average === null ? undefined : `★ ${one.format(all.average)}`,

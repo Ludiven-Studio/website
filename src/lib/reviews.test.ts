@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { playProblem, ratingOf, reviewTile, starLabel, studioAverage } from './reviews';
+import { playProblem, ratingOf, reviewTile, starLabel, studioAverage, unanswered } from './reviews';
 import type { Review, Reviews } from './statsAdmin';
 
 const NOW = new Date('2026-11-27T12:00:00Z');
@@ -35,6 +35,14 @@ describe('the stores ratings on the admin pages', () => {
 		const closed = reviewTile({ ...DATA, play: 'closed', reviews: [] }, NOW);
 		expect(closed.lines[1]).toBe('Google Play : accès pas encore ouvert');
 		expect(playProblem('ok')).toBeNull();
+	});
+
+	it('leaves a low rating without text out of the reviews to answer (28-12-2026: a 2-star one said « sans réponse »)', () => {
+		const silent = { ...review('nino-rush', '2026-11-26T09:00:00Z', 2), text: '' };
+		expect(unanswered(silent)).toBe(false);
+		expect(unanswered(review('nino-rush', '2026-11-26T09:00:00Z', 2))).toBe(true);
+		expect(unanswered(review('nino-rush', '2026-11-26T09:00:00Z', 2, 'Merci'))).toBe(false);
+		expect(reviewTile({ ...DATA, reviews: [silent] }, NOW).lines[1]).toBe('1 avis sur 7 jours');
 	});
 });
 
