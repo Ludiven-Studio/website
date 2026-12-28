@@ -3,18 +3,20 @@
 // same count as /admin/revenus/), what waits on the studio board, the stores' ratings, and the house ads from the
 // catalogue online. Two or three short lines under each figure, the rest folded under « Détails » (Raphaël,
 // 18-12-2026: « les infos importantes condensées et un bouton détails si on veut plus d'infos »).
-// « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible tab, keep their figures while they do, and badge what moved.
+// « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible
+// tab (the ad revenue every 5), keep their figures while they do, and badge what moved.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, overview, playOrders, purchases, dbFigures, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Ranks, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, overview, playOrders, purchases, dbFigures, quotas, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Quotas, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
-import { homeIncome, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
-import { LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
+import { homeIncome, latestAds, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
+import { ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
+import { readTesterCode } from '../../lib/testerCode';
 import type { Live, Overview } from '../../lib/statsAdmin';
 import pgVersion from '../../../public/jeux/petanque/version.json';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
@@ -22,6 +24,7 @@ import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
 import { AppName, Fresh, Help, Loading, Spin } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
+import { quotaTile } from '../../lib/quotas';
 import { projectHref, projectKey, topProjects, type TopBy, type TopRow as Ranked } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -47,7 +50,7 @@ export function whyMissing(e: unknown): string {
 	return "n'ont pas répondu";
 }
 
-export default function AdminHome() {
+export default function AdminHome({ testers }: { testers?: string }) {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [ov, setOv] = useState<Overview | null>(null);
 	// undefined until the db action answers: no line rather than a false « pas lue ».
@@ -58,6 +61,7 @@ export default function AdminHome() {
 	const [moved, setMoved] = useState<Track>(NO_TRACK);
 	const lastAt = useRef(0);
 	const liveAt = useRef(0);
+	const adsAt = useRef(0);
 	const [now, setNow] = useState<Live | null>(null);
 	const [liveError, setLiveError] = useState<string | null>(null);
 	const lastMoney = useRef<Money | null>(null);
@@ -68,6 +72,7 @@ export default function AdminHome() {
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [ranked, setRanked] = useState<Ranks | null>(null);
+	const [limits, setLimits] = useState<Quotas | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
 	// Every money source at once, so a figure never switches source as the answers come in.
 	const [money, setMoney] = useState<Money | null>(null);
@@ -83,6 +88,19 @@ export default function AdminHome() {
 		// A failed reload keeps the figures already shown: only an answer replaces them.
 		let on = true;
 		const alive = () => on;
+		const show = (next: Money) => {
+			lastMoney.current = next;
+			setMoney(next);
+			const counted = homeIncome(next);
+			const total = revenueTile(counted).total;
+			// Keyed by the month: a new month's first reading starts afresh instead of showing a big minus.
+			if (total !== undefined) note(`revenue:${counted.monthStart}`, total);
+		};
+		// Between two reloads, the ads alone: the purchases' reading is a long one for the statistics server.
+		const readAds = () => revenue().then((ad) => {
+			const m = lastMoney.current;
+			if (on && m) show({ ...m, money: latestAds(ad, m.money), now: new Date() });
+		}).catch(() => undefined);
 		// The purchases may be the last copy, being read again: the money is asked again a little later, its other sources kept.
 		const readMoney = (times = 20): Promise<void> => Promise.allSettled([revenue(), playOrders(), appStore(), purchases(), rates()]).then(([ad, o, a, p, r]) => {
 			if (!on) return;
@@ -90,17 +108,11 @@ export default function AdminHome() {
 			const ok = <T,>(x: PromiseSettledResult<T>): T | null => (x.status === 'fulfilled' ? x.value : null);
 			const m = lastMoney.current;
 			if (m && ![ad, o, a, p, r].some((x) => x.status === 'fulfilled')) return;
-			const next: Money = {
-				money: ok(ad) ?? m?.money ?? null, orders: ok(o) ?? m?.orders ?? null, apple: ok(a) ?? m?.apple ?? null,
+			show({
+				money: latestAds(ok(ad), m?.money ?? null), orders: ok(o) ?? m?.orders ?? null, apple: ok(a) ?? m?.apple ?? null,
 				seen: ok(p) ?? m?.seen ?? null, rates: ok(r) ?? m?.rates ?? null, now: new Date(),
 				why: p.status === 'rejected' && !m?.seen ? whyMissing(p.reason) : '',
-			};
-			lastMoney.current = next;
-			setMoney(next);
-			const counted = homeIncome(next);
-			const total = revenueTile(counted).total;
-			// Keyed by the month: a new month's first reading starts afresh instead of showing a big minus.
-			if (total !== undefined) note(`revenue:${counted.monthStart}`, total);
+			});
 		});
 		const load = () => {
 			follow(overview, (o) => {
@@ -114,7 +126,7 @@ export default function AdminHome() {
 				setRated(r);
 				note('reviews', r.reviews.length);
 			}).catch(() => undefined).finally(done('reviews'));
-			// The home starts the ranks' reading itself once the last one is past its 8 h: no schedule reads them.
+			// The home starts the ranks' reading itself once the last one is past its 2 h: no schedule reads them.
 			const readRanks = () => ranks().then(setRanked).catch(() => undefined);
 			dbFigures().then((d) => setDbSize(d.size ?? null)).catch(() => undefined);
 			ranksPeek().then((r) => {
@@ -129,6 +141,7 @@ export default function AdminHome() {
 				setAdAt(r.generatedAt);
 				if (tile) note('taps', tile.taps);
 			}, alive).catch(() => undefined).finally(done('campaigns'));
+			quotas().then(setLimits).catch(() => undefined).finally(done('quotas'));
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);
 				setWaits(n);
@@ -170,9 +183,13 @@ export default function AdminHome() {
 				liveAt.current = Date.now();
 				loadLive();
 			}
-			if (!dueReload(document.visibilityState, lastAt.current, Date.now())) return;
-			lastAt.current = Date.now();
-			load();
+			if (dueReload(document.visibilityState, lastAt.current, Date.now())) {
+				lastAt.current = adsAt.current = Date.now();
+				load();
+			} else if (dueReload(document.visibilityState, adsAt.current, Date.now(), ADS_RELOAD_MS)) {
+				adsAt.current = Date.now();
+				void readAds();
+			}
 		};
 		tick();
 		const id = window.setInterval(tick, TICK_MS);
@@ -190,6 +207,7 @@ export default function AdminHome() {
 	const tests = testLines(builds);
 	const stars = rated ? reviewTile(rated, new Date()) : null;
 	const charts = ranked ? ranksTile(ranked) : null;
+	const quota = limits ? quotaTile(limits, new Date()) : null;
 	const badge = (key: string, unit?: string): Pick<Tile, 'delta' | 'up'> => {
 		const d = moved.delta[key];
 		return d ? { delta: deltaLabel(d, unit), up: d > 0 } : {};
@@ -245,9 +263,14 @@ export default function AdminHome() {
 			fresh: rated && <Fresh at={rated.generatedAt} source="reviews" brief />,
 		},
 		{
-			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées à l'ouverture de l'admin, toutes les 8 h au plus.", wait: wait('ranks'),
+			href: '/admin/classements/', title: 'Classements', text: "Les applis dans les tops de l'App Store et dans les recherches des deux stores, relevées toutes les 2 h tant que l'admin est ouvert.", wait: wait('ranks'),
 			figure: charts?.figure, lines: charts?.lines ?? [],
 			fresh: ranked && <Fresh at={ranked.generatedAt} source="ranks" brief />,
+		},
+		{
+			href: '/admin/quotas/', title: 'Quotas', text: 'Les limites qui pourraient arrêter un jeu ou un service, relevées chaque nuit.', wait: wait('quotas'),
+			figure: quota ? <span className={quota.watch ? 'ak-warn-text' : undefined}>{quota.watch}</span> : undefined, lines: quota?.lines ?? [], more: quota?.more,
+			fresh: quota && <small className="as-fresh">{quota.read}</small>,
 		},
 		{
 			href: '/admin/pubs/', title: 'Pubs maison', text: 'Le catalogue des applis et leurs poids.', wait: wait('ads'),
@@ -256,7 +279,10 @@ export default function AdminHome() {
 		},
 		{
 			href: '/tests/', title: 'Versions de test', text: 'Les APK de test des applis et les prototypes, au même endroit.', wait: wait('tests'), lines: tests.length ? ['Les plus récentes :', ...tests] : [],
-			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${shownAppName(a.name)}`, href: a.playInternal! })),
+			links: [
+				...readTesterCode(testers).flatMap((a) => (a.beta ? [{ label: `Bêta · ${a.name}`, href: a.beta }] : [])),
+				...PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${shownAppName(a.name)}`, href: a.playInternal! })),
+			],
 		},
 	];
 

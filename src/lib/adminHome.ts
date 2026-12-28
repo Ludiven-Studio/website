@@ -144,10 +144,14 @@ export const LIVE_RELOAD_MS = 60_000;
 
 /** The home reloads its cards this often, and only in a visible tab. */
 export const RELOAD_MS = 10 * 60_000;
+/** The ad revenue alone, between two reloads of the cards. */
+export const ADS_RELOAD_MS = 5 * 60_000;
+// The home looks every minute: a look a few milliseconds early must not wait for the next one.
+const EARLY_MS = 5_000;
 
 /** Whether the cards are due a reload: the tab is visible and the last reading is `every` old. */
 export function dueReload(visibility: DocumentVisibilityState, lastAt: number, now: number, every = RELOAD_MS): boolean {
-	return visibility === 'visible' && now - lastAt >= every;
+	return visibility === 'visible' && now - lastAt >= every - EARLY_MS;
 }
 
 /** Each figure's last value, and its change against the reading before when it moved. */

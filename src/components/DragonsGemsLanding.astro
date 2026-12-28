@@ -7,7 +7,6 @@ import MoreApps from './MoreApps.astro';
 import ContactCTA from './ContactCTA.astro';
 import DragonsGemsBadges from './DragonsGemsBadges.astro';
 import ShareButton from './ShareButton.astro';
-import TesterLinks from './TesterLinks.astro';
 import { HOME_GAMES } from '../data/homeGames';
 import {
 	APP_NAME,
@@ -66,7 +65,6 @@ const jsonLd = [
 				<a class="sc-link" href={WEB_GAME}>{t.playWeb} <Icon icon="arrow-right" size="1em" /></a>
 				<ShareButton id="dragons-gems" title={APP_NAME} lang={lang} />
 			</div>
-			<TesterLinks app="dragons-gems" lang={lang} icon=".as-icon" />
 		</AppStage>
 	</div>
 

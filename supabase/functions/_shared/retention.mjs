@@ -19,7 +19,8 @@ export const SETTLE_MS = 3_600_000;
 
 const DAY = 86_400_000;
 const DAY_VALUE = /^(?:\d|[12]\d|30|31\+|old)$/;
-const TEST_HOST = /\.(dev|beta)$/i;
+/** A test build's hostname: its id ends in .dev or .beta, or, for Pétanque Scan and Meet, starts with dev. or beta. */
+export const TEST_HOST = /^(dev|beta)\.|\.(dev|beta)$/i;
 // Umami's names for the apps' phones, read whatever its list says: a platform left out would be kept as an empty day.
 const OS_NAMES = { android: 'Android OS', ios: 'iOS' };
 const sum = (o) => Object.values(o).reduce((s, n) => s + n, 0);

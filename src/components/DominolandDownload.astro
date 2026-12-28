@@ -1,13 +1,11 @@
 ---
 // The Dominoland download page, in five languages: both store badges faded under « bientôt » until the game is out.
-// Testers reach the dev build by tapping the icon (TesterLinks).
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from './Icon.astro';
 import AppStage from './AppStage.astro';
 import MoreApps from './MoreApps.astro';
 import ShareButton from './ShareButton.astro';
 import StoreBadges from './StoreBadges.astro';
-import TesterLinks from './TesterLinks.astro';
 import { APP_NAME, DOWNLOAD_PATHS, ICON, LANDING_PATHS, SHARE_IMAGE, STAGE, STORES, copy, screens, typo, type Lang } from '../data/dominoland';
 
 interface Props {
@@ -29,7 +27,6 @@ const play = STORES.play ? `${STORES.play}&hl=${lang}` : undefined;
 				<a class="sc-link" href={LANDING_PATHS[lang]}>{t.dl.back} <Icon icon="arrow-right" size="1em" /></a>
 				<ShareButton id="dominoland" title={APP_NAME} lang={lang} />
 			</div>
-			<TesterLinks app="dominoland" lang={lang} icon=".as-icon" />
 		</AppStage>
 	</div>
 

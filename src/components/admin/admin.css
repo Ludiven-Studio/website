@@ -51,6 +51,32 @@
 .ah-delta--up { color: var(--sc-ink); background: color-mix(in srgb, var(--sc-accent) 18%, transparent); }
 .ak-legend.ah-apps { justify-content: flex-start; font-size: var(--text-sm); color: var(--sc-muted); }
 
+/* /admin/quotas/: a line a limit; the state is an icon and a word, never the colour alone. */
+.qu-ok { --qc: #0b7d0b; } .qu-warn { --qc: #b4540f; } .qu-bad { --qc: #c22f2f; } .qu-plain { --qc: var(--sc-muted); }
+:root.theme-dark .qu-ok { --qc: #2fbf2f; } :root.theme-dark .qu-warn { --qc: #f08a3c; } :root.theme-dark .qu-bad { --qc: #e66767; }
+.qu-card ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.qu-row { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr) 13rem 11rem 9.5rem; gap: 1rem; align-items: center; padding: 0.7rem 0; border-top: 1px solid var(--sc-line); font-size: var(--text-sm); }
+.qu-row:first-child { border-top: none; }
+.qu-name { display: flex; gap: 0.6rem; align-items: flex-start; }
+.qu-name strong { color: var(--sc-ink); font-size: var(--text-base); }
+.qu-name small, .qu-read, .qu-full { color: var(--sc-muted); }
+.qu-stops { display: block; }
+.qu-icon { flex: none; width: 1.35rem; height: 1.35rem; margin-top: 0.1rem; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 0.75rem; color: #fff; background: var(--qc); }
+:root.theme-dark .qu-icon { color: #120d24; }
+.qu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.qu-bar { display: flex; align-items: center; gap: 0.7rem; }
+.qu-bar b { min-width: 3rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--sc-ink); }
+.qu-track { flex: 1; height: 0.6rem; border-radius: 999px; background: var(--sc-surface-2); overflow: hidden; }
+.qu-track span { display: block; height: 100%; border-radius: 999px; background: var(--qc); }
+.qu-value { color: var(--sc-ink); }
+:is(.qu-warn, .qu-bad) .qu-full, .qu-late { color: var(--sc-ink); font-weight: 700; }
+@media (max-width: 60em) {
+	.qu-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; }
+	.qu-name, .qu-bar, .qu-read { grid-column: 1 / -1; }
+	.qu-bar:empty, .qu-full:empty { display: none; }
+	.qu-full { text-align: right; }
+}
+
 /* Colours: one per app (same everywhere, checked for colour-blind separation in this order), then states only. */
 :root {
 	--app-petanque-game: #2a78d6; --app-dragon-gems: #d1468f; --app-petanque-meet: #0e93b0; --app-nino-rush: #b8860b; --app-petanque-scan: #6250d6; --app-other: #8a84a3;
@@ -266,6 +292,7 @@
 .ak-consent-cell strong { text-align: right; }
 .ak-consent td:nth-child(2) { text-align: left; }
 .ak-consent-plat { display: none; }
+.ak-consent-since { display: block; color: var(--sc-muted); font-size: 0.75rem; font-weight: 400; }
 @media (max-width: 30rem) {
 	.ak-consent-cell { grid-template-columns: auto; }
 	.ak-consent :is(th, td) { padding-inline: 0.35rem; }
@@ -325,6 +352,7 @@
 .av-posts li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; }
 .av-star { margin-left: 0.5rem; font-size: 0.8rem; color: var(--sc-ink-2); text-decoration: none; white-space: nowrap; }
 .av-star:hover { text-decoration: underline; }
+.av-test { margin-left: 0.6rem; font-size: 0.8rem; }
 
 /* /admin/projet/: the project chips, the page title in the app's colour, the database tiles. */
 .ap-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -377,6 +405,8 @@
 .vu-legend b { color: var(--sc-ink); font-weight: 600; }
 .gd-card { display: grid; gap: 0.9rem; }
 .gd-row { display: grid; gap: 0.3rem; }
+/* « Agrandir » on its own line: over the chart, it hid the last days' bars. */
+.gd-row .ak-days { padding-top: 1.3rem; }
 .gd-row h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: var(--text-sm); }
 .gd-row h3 small { color: var(--sc-muted); font-weight: normal; }
 .gd-note { margin: 0; color: var(--sc-muted); font-size: 0.75rem; }

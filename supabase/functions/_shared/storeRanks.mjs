@@ -10,10 +10,10 @@
 // against fake stores and Deno serves it.
 
 export const RANKS_KEY = 'ranks';
-/** Three readings a day at most: the stores' charts move once a day or so, and Play's page is read by hand-made means. */
-export const RANKS_CACHE_MINUTES = 8 * 60;
+/** Every two hours while the admin is open (Raphaël, 2026-12-27): a reading is about 175 requests in a minute. */
+export const RANKS_CACHE_MINUTES = 2 * 60;
 /** « Actualiser » reads again only after this long. */
-export const RANKS_REFRESH_MIN_MINUTES = 2 * 60;
+export const RANKS_REFRESH_MIN_MINUTES = 30;
 export const RANKS_HISTORY_DAYS = 90;
 
 const CHARTS = 'https://itunes.apple.com';

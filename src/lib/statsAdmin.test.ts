@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache,
+	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache, withTotals,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -329,6 +329,41 @@ describe('the stats-admin function', () => {
 		// Older than two days, a copy says too little: the page waits for the reading.
 		t += 49 * 3_600_000;
 		expect(await ask()).toMatchObject({ cached: false });
+	});
+
+	it('reads a day that is over once for the month, and again when it could not be read (27-12-2026)', async () => {
+		let t = NOW.getTime();
+		const rows = new Map<string, { body: unknown; fetchedAt: string }>();
+		const cache = { get: async (k: string) => rows.get(k) ?? null, put: async (k: string, body: unknown) => void rows.set(k, { body: structuredClone(body), fetchedAt: new Date(t).toISOString() }) };
+		const { fetchFn } = fakeUmami(3);
+		let broken = true;
+		const days: string[] = [];
+		const umami = (async (url: string | URL | Request, init?: RequestInit) => {
+			const u = new URL(String(url));
+			if (/\/event-data$/.test(u.pathname) && u.searchParams.get('event') === 'iap_result') {
+				const past = Number(u.searchParams.get('endAt')) < t - 1;
+				if (past) days.push(`${u.pathname} ${u.searchParams.get('startAt')}`);
+				if (past && broken) return new Response('{}', { status: 500 });
+			}
+			return fetchFn(url, init);
+		}) as typeof fetch;
+		const ask = () => statsHandler({ env: ENV, isAdmin, cache, fetch: umami, now: () => new Date(t) })(post({ action: 'overview' }));
+		await ask();
+		expect(days.length).toBeGreaterThan(20);
+		// The days that failed are asked again at the next reading, then kept.
+		broken = false;
+		t += 80 * 60_000;
+		days.length = 0;
+		await ask();
+		expect(days.length).toBeGreaterThan(20);
+		t += 80 * 60_000;
+		days.length = 0;
+		await ask();
+		expect(days).toEqual([]);
+		// The next day: the one that just ended only, per app.
+		t += 24 * 3_600_000;
+		await ask();
+		expect(new Set(days.map((d) => d.split(' ')[1])).size).toBe(1);
 	});
 
 	it('an app too slow for any one call gets further at each call, then shows (Pétanque Game, 15-12-2026)', async () => {
@@ -715,6 +750,45 @@ describe('the stats-admin function', () => {
 	});
 });
 
+describe('the daily totals before Umami', () => {
+	const SITE = '11111111-1111-4111-8111-111111111111';
+	const env = { TOTALS_URL: 'https://t.example/fn/umami-totals/', TOTALS_KEY: 'k' };
+	const asked: string[] = [];
+	const umamiOnly = { get: async (path: string) => { asked.push(`umami ${path.split('?')[0].slice(47)}`); return 'umami'; } };
+	const totals = (answer: () => Response | Promise<Response>) => (async (url: string | URL | Request, init?: RequestInit) => {
+		asked.push(`totals ${new Headers(init?.headers).get('x-totals-key')} ${String(url).split('?')[0].replace(`https://t.example/fn/umami-totals/websites/${SITE}`, '')}`);
+		return answer();
+	}) as typeof fetch;
+	const values = `/websites/${SITE}/event-data/values?startAt=1&endAt=2`;
+
+	it('asks them for what they hold, and Umami for the rest', async () => {
+		asked.length = 0;
+		const u = withTotals(umamiOnly, env, totals(() => Response.json('totals')));
+		expect(await u.get(values)).toBe('totals');
+		expect(await u.get(`/websites/${SITE}/metrics?type=event&startAt=1`)).toBe('totals');
+		expect(await u.get(`/websites/${SITE}/metrics?type=os&startAt=1`)).toBe('umami');
+		expect(await u.get(`/websites/${SITE}/event-data?startAt=1`)).toBe('umami');
+		expect(await u.get('/websites?includeTeams=true')).toBe('umami');
+		expect(asked[0]).toBe('totals k /event-data/values');
+		expect(asked).toHaveLength(5);
+	});
+
+	it('falls back on Umami, and leaves them alone once down', async () => {
+		const no = withTotals(umamiOnly, env, totals(() => Response.json({}, { status: 422 })));
+		for (let i = 0; i < 5; i++) expect(await no.get(values)).toBe('umami');
+		asked.length = 0;
+		const lines: string[] = [];
+		const dead = withTotals(umamiOnly, env, totals(() => { throw new TypeError('no route'); }), (l) => lines.push(l));
+		for (let i = 0; i < 6; i++) expect(await dead.get(values)).toBe('umami');
+		expect(asked.filter((a) => a.startsWith('totals'))).toHaveLength(3);
+		expect(lines).toEqual(['stats-admin totals left alone: TypeError']);
+	});
+
+	it('changes nothing without their address and key', () => {
+		expect(withTotals(umamiOnly, { TOTALS_URL: 'https://t.example' }, fetch)).toBe(umamiOnly);
+	});
+});
+
 describe('the token look before auth', () => {
 	const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 	const jwt = (claims: unknown) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}.c2ln`;
@@ -816,6 +890,28 @@ const REV_ROWS = [
 	{ revenue: 5 },
 ];
 
+describe('the quotas action', () => {
+	const ask = async (get: (k: string) => unknown) => {
+		const res = await statsHandler({ env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin: async () => true, cache: { get: get as never, put: () => undefined }, fetch: (() => { throw new Error('no source asked'); }) as unknown as typeof fetch })(
+			new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'quotas' }) }));
+		return [res.status, await res.json()];
+	};
+
+	it('gives the night’s reading as it is written, without asking anyone', async () => {
+		const row = { taken_at: '2026-12-27T02:40:00Z', counters: [{ key: 'supabase.db_mb', group: 'supabase', source: 'auto', label: 'Database', value: 61, limit: 500, unit: 'MB', date: '2026-12-27', used_pct: 12.2, full_by: null, how: 'root@host' }] };
+		const [status, body] = await ask((k) => (k === 'quotas' ? { body: row, fetchedAt: '2026-12-27T02:41:00Z' } : null));
+		expect(status).toBe(200);
+		expect(body).toMatchObject({ takenAt: '2026-12-27T02:40:00.000Z', counters: [{ key: 'supabase.db_mb', usedPct: 12.2 }] });
+		expect(JSON.stringify(body)).not.toContain('root@');
+	});
+
+	it('says no reading yet, or not readable, rather than an empty page', async () => {
+		expect(await ask(() => null)).toEqual([404, { error: 'no reading yet' }]);
+		expect(await ask(() => ({ body: { nope: 1 }, fetchedAt: 'x' }))).toEqual([404, { error: 'no reading yet' }]);
+		expect(await ask(() => { throw new Error('db down'); })).toEqual([502, { error: 'quotas not readable' }]);
+	});
+});
+
 describe('the revenue action', () => {
 	it('asks LevelPlay from the earlier of the month start and 29 days ago, to today (UTC)', () => {
 		expect(revenueRange(NOW)).toEqual({ today: '2026-11-20', monthStart: '2026-11-01', from30: '2026-10-22', startDate: '2026-10-22' });
@@ -905,7 +1001,7 @@ describe('the revenue action', () => {
 		expect(revenueSummary(rows, NOW).apps.map((a) => [a.name, a.month])).toEqual([['Studio: Jeu B', 2], ['Studio: Jeu A', 1]]);
 	});
 
-	it('gets a token, reads every page, then serves the cache for 10 minutes', async () => {
+	it('gets a token, reads every page, then serves the cache for 4 minutes', async () => {
 		const { fetchFn, calls } = fakeLevelPlay(REV_ROWS, { pageSize: 2 });
 		const cache = fakeCache();
 		let now = NOW;
@@ -929,9 +1025,9 @@ describe('the revenue action', () => {
 		await handle(post({ action: 'revenue', refresh: true }));
 		expect(calls).toHaveLength(8);
 		// The fake cache stamps every copy NOW.
-		now = new Date(NOW.getTime() + 9 * 60_000);
+		now = new Date(NOW.getTime() + 3 * 60_000);
 		expect(((await (await handle(post({ action: 'revenue' }))).json()) as Revenue).cached).toBe(true);
-		now = new Date(NOW.getTime() + 10 * 60_000);
+		now = new Date(NOW.getTime() + 4 * 60_000);
 		expect(((await (await handle(post({ action: 'revenue' }))).json()) as Revenue).cached).toBe(false);
 	});
 
@@ -1487,6 +1583,31 @@ describe('games per day', () => {
 		// The fake answers 14 online starts whatever the range: 7 games a day.
 		expect([pg?.source, pg?.days.length, pg?.days[0].games]).toEqual(['umami', GAME_DAYS, 7]);
 		expect(apps.find((a) => a.name !== 'Pétanque Game')?.gameDays).toBeNull();
+	});
+
+	it("counts Pétanque Scan's scans per day from its store builds only, in one reading (Umami 2 and 3)", async () => {
+		for (const version of [2, 3] as const) {
+			const site = { id: 'w-scan', name: 'Pétanque Scan', domain: 'com.raphbenpro.petanquear' };
+			const { fetchFn } = fakeUmami(version, { extraFirst: site });
+			const asked: URLSearchParams[] = [];
+			const withScans = (async (url: string, init?: RequestInit) => {
+				const { pathname, searchParams: q } = new URL(String(url));
+				const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+				if (pathname.endsWith('/websites/w-scan/metrics') && q.get('type') === 'event') return ok([{ x: 'scan_completed', y: 9 }]);
+				if (pathname.endsWith('/websites/w-scan/metrics') && q.get('type') === (version === 2 ? 'host' : 'hostname'))
+					return ok([{ x: 'com.raphbenpro.petanquear', y: 8 }, { x: 'dev.com.raphbenpro.petanquear', y: 1 }]);
+				if (pathname.endsWith('/websites/w-scan/events/series')) {
+					asked.push(q);
+					return ok([{ x: 'scan_completed', t: '2026-11-20 00:00:00', y: 7 }]);
+				}
+				return fetchFn(url, init);
+			}) as typeof fetch;
+			const res = await statsHandler({ env: ENV, isAdmin: async () => true, cache: { get: async () => null, put: async () => undefined }, fetch: withScans, now: () => NOW })(
+				new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify({ action: 'overview' }) }));
+			const g = ((await res.json()) as Overview).apps.find((a) => a.id === 'w-scan')?.gameDays;
+			expect([g?.unit, g?.days.length, g?.days.reduce((s, d) => s + (d.games ?? 0), 0)]).toEqual(['scan', GAME_DAYS, 7]);
+			expect(asked.map((q) => [q.get('event'), q.get('unit'), q.get('timezone'), q.get('host'), q.get('hostname')])).toEqual([['scan_completed', 'day', 'Europe/Paris', site.domain, site.domain]]);
+		}
 	});
 
 	it('lays the card out: Umami apps then tables, totals, unread days and how each counts', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brief, homeIncome, revenueTile, weekLine, weekShort, type HomeMoney } from './homeRevenue';
+import { brief, homeIncome, latestAds, revenueTile, weekLine, weekShort, type HomeMoney } from './homeRevenue';
 import { approx, income, periodLine, since, withToday } from './income';
 import { NET_SHARE } from './inAppWeek';
 import type { PlayOrders, Purchase, Purchases, Rates, Revenue } from './statsAdmin';
@@ -34,6 +34,16 @@ const NOVEMBER: HomeMoney = { money: MONEY, orders: null, apple: null, seen: SEE
 const nbsp = (s: string | undefined) => s?.replace(/\s/g, ' ');
 
 describe('one count for the admin home and /admin/revenus/', () => {
+	it('keeps the latest reading of the ads, whichever answer comes last', () => {
+		const at = (generatedAt: string) => ({ ...MONEY, generatedAt }) as Revenue;
+		const old = at('2026-11-24T10:00:00Z'), fresh = at('2026-11-24T10:05:00Z');
+		expect(latestAds(fresh, old)).toBe(fresh);
+		expect(latestAds(old, fresh)).toBe(fresh);
+		expect(latestAds(null, old)).toBe(old);
+		expect(latestAds(old, null)).toBe(old);
+		expect(latestAds(null, null)).toBeNull();
+	});
+
 	it('gives the same November on both: ads 1,88 € net (2,06 $), purchases 12,37 € net (17,47 € paid)', () => {
 		const home = revenueTile(homeIncome(NOVEMBER));
 		// The page calls the same function on the same answers.

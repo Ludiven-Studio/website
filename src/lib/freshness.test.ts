@@ -21,7 +21,7 @@ describe('freshness', () => {
 		// 21:05 UTC is 22:05 in Paris in December.
 		const now = new Date('2026-12-08T21:17:00Z');
 		expect(freshLine('2026-12-08T21:05:00Z', 'orders', now)).toBe('Relevé à 22:05 (il y a 12 min) · prochain vers 23:05');
-		expect(freshLine('2026-12-08T21:12:30Z', 'revenue', now, 'Pubs relevées')).toBe('Pubs relevées à 22:12 (il y a 4 min) · prochain vers 22:22');
+		expect(freshLine('2026-12-08T21:14:30Z', 'revenue', now, 'Pubs relevées')).toBe('Pubs relevées à 22:14 (il y a 2 min) · prochain vers 22:18');
 	});
 
 	it('drops the next reading once it is due, and dates a reading of another day', () => {
@@ -55,8 +55,8 @@ describe('freshness', () => {
 
 	it('says when a reading is due again', () => {
 		const now = new Date('2026-12-10T16:00:00Z');
-		expect(isDue('2026-12-10T08:01:00Z', 'ranks', now)).toBe(false);
-		expect(isDue('2026-12-10T08:00:00Z', 'ranks', now)).toBe(true);
+		expect(isDue('2026-12-10T14:01:00Z', 'ranks', now)).toBe(false);
+		expect(isDue('2026-12-10T14:00:00Z', 'ranks', now)).toBe(true);
 		expect(isDue('2026-12-09T08:55:00Z', 'ranks', now)).toBe(true);
 		expect(isDue(undefined, 'ranks', now)).toBe(true);
 	});

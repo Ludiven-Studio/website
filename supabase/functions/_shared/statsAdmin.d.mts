@@ -5,15 +5,24 @@ import type { LeagueFigures } from './leagues.d.mts';
 import type { RetentionDays, RetentionStore } from './retention.d.mts';
 
 export interface Count { key: string; count: number }
-export interface Stats { visitors: number; visits: number; pageviews: number }
+export interface Stats { visitors: number; visits: number; pageviews: number; /** The last Paris day counted, when it is not now: the daily totals end yesterday. */ until?: string }
 export interface Host { host: string; visitors: number; test: boolean }
 export interface AdRate { ad: string; show: number; tap: number; rate: number | null }
 export type ConsentPlatform = 'android' | 'ios';
 /** One platform's consent figures; visitors are Umami's 28-day visitors on that OS. */
-export interface ConsentSplit { platform: ConsentPlatform; visitors: number; answers: Count[]; opens: Count[] }
-/** answers: ad_consent's result (yes, no); opens: app_open's ads (yes, no, unasked); null when the call failed.
+export interface ConsentSplit { platform: ConsentPlatform; visitors: number; answers: Count[]; opens: Count[]; launches?: Count[] }
+/** answers: ad_consent's result (yes, no, google_yes, google_no); opens: app_open's ads, every version; null when the call failed.
  *  platforms: null when the app sends neither event, or Umami could not split them by OS. */
-export interface Consent { answers: Count[] | null; opens: Count[] | null; platforms: ConsentSplit[] | null }
+export interface Consent {
+	answers: Count[] | null;
+	opens: Count[] | null;
+	platforms: ConsentSplit[] | null;
+	/** The first version whose app_open says its ads words right, and the store launches from it on; absent before one. */
+	since?: string;
+	launches?: Count[];
+}
+/** The first version of each app that sends AdsStat's words; `app` matches its name or its id. */
+export const ADS_WORDS_FROM: { app: RegExp; since: string }[];
 /** mixed: a fail from a version that had no cancel value, so a failure or a closed sheet. */
 export type Outcome = 'ok' | 'fail' | 'mixed' | 'cancel' | 'later' | 'other';
 /** again: the failures followed by « Réessayer »; mixed and again are missing from a cache written before them. */
@@ -177,7 +186,7 @@ export interface FunnelWorld { mode: string; starts: number; partial: boolean; e
 export interface ReachLand { mode: string; opens: number; partial: boolean; levels: { level: number; count: number }[] }
 /** Null: not read; empty: the app does not send it yet. */
 export interface LevelFunnel { days: number; worlds: FunnelWorld[]; reach?: ReachLand[] | null; visits?: { levels: number; count: number }[] | null }
-export interface GameDays { source: 'umami' | 'db'; app?: string; modes?: { mode: string; startsPerGame: number }[]; days: GameDay[] }
+export interface GameDays { source: 'umami' | 'db'; /** 'scan': scans, not games (Pétanque Scan). */ unit?: 'scan'; app?: string; modes?: { mode: string; startsPerGame: number }[]; days: GameDay[] }
 /** total and each platform's versions: newest first. allBuilds: Umami ignored the host filter, test builds counted. */
 export interface AppVersions { days: number; total: Count[]; platforms: { platform: ConsentPlatform; versions: Count[] }[] | null; allBuilds: boolean }
 export function storeVersions(counts: Count[] | null): Count[];
@@ -233,9 +242,11 @@ export function readOutcomesByDay(
 	errors: string[],
 ): Promise<Outcomes | null>;
 export function readConsent(
-	values: (event: string, property: string, filters?: { os?: string }) => Promise<Count[] | null>,
+	values: (event: string, property: string, filters?: Record<string, string>) => Promise<Count[] | null>,
 	osVisitors: Count[] | null,
 	errors: string[],
+	hosts?: Count[] | null,
+	app?: string,
 ): Promise<Consent | null>;
 export function umami(base: string, fetchFn: typeof fetch): {
 	login(username: string, password: string): Promise<void>;
@@ -245,6 +256,9 @@ export function umami(base: string, fetchFn: typeof fetch): {
 export type Part = <T>(name: string, run: (errors: string[]) => Promise<T> | T, minutes?: number) => Promise<{ value: T; errors: string[] }>;
 export const plainPart: Part;
 export function appStats(u: ReturnType<typeof umami>, site: { id: string; name?: string; domain?: string }, now: Date, part?: Part, opts?: { until?: number; late?: (work: Promise<unknown>) => void }): Promise<AppStats>;
+/** `u` asking the stats server's daily totals first (TOTALS_URL, TOTALS_KEY), Umami for the rest. */
+export function withTotals<T extends { get(path: string): Promise<unknown> }>(u: T, env: Record<string, string | undefined>, fetchFn: typeof fetch, log?: (line: string) => void): T;
+export const TOTALS_TIMEOUT_MS: number;
 export function umamiSites(env: StatsEnv, fetchFn: typeof fetch): Promise<{ u: ReturnType<typeof umami>; sites: { id: string; name?: string; domain?: string }[] }>;
 export function cacheSlot(key: string): string;
 export const APP_KEY: string;

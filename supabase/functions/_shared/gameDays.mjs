@@ -55,6 +55,18 @@ export async function umamiGameDays(values, now, errors) {
 	return { source: 'umami', modes: [...modes].sort().map((mode) => ({ mode, startsPerGame: DUEL_MODES[mode] })), days: rows };
 }
 
+/** Sent once a scan has measured something (Pétanque Scan, 3D or photo): the app plays no game, its scans are shown. */
+export const SCAN_EVENT = 'scan_completed';
+
+/** An app's scans per day. perDay(startAt, endAt) → a Map day → count per store host. Null without a scan or when the
+ *  reading failed (an error line says it). */
+export async function umamiScanDays(perDay, now, errors) {
+	const days = lastParisDays(now);
+	const maps = await Promise.resolve().then(() => perDay(days[0].start, now.getTime())).catch((e) => fail(errors, `${SCAN_EVENT} par jour`, e));
+	if (!maps?.some((m) => m.size)) return null;
+	return { source: 'umami', unit: 'scan', days: days.map((d) => ({ day: d.day, games: maps.reduce((s, m) => s + (m.get(d.day) ?? 0), 0) })) };
+}
+
 /** Each app's recorded games per day through reader.count(table, where): one exact count a day, no row read. */
 export async function dbGameDays(reader, now, errors, specs = DB_GAME_DAYS) {
 	const days = lastParisDays(now);

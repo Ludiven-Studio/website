@@ -7,14 +7,15 @@
 // in `errors`, instead of failing the page.
 
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './playSales.mjs';
+import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
-import { dbGameDays, umamiGameDays } from './gameDays.mjs';
+import { SCAN_EVENT, dbGameDays, umamiGameDays, umamiScanDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
-import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats } from './projectStats.mjs';
-import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, retentionDays } from './retention.mjs';
+import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats, seriesByDay } from './projectStats.mjs';
+import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, TEST_HOST, retentionDays } from './retention.mjs';
 import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
 /** admin_stats_cache through a Supabase client. A failed read throws: taken for a missing row, it would let a month's
@@ -70,7 +71,7 @@ export function num(v) {
 /** Visitors, visits and page views of a stats answer. */
 export function readStats(raw) {
 	const r = raw && typeof raw === 'object' ? raw : {};
-	return { visitors: num(r.visitors), visits: num(r.visits), pageviews: num(r.pageviews) };
+	return { visitors: num(r.visitors), visits: num(r.visits), pageviews: num(r.pageviews), ...(typeof r.until === 'string' ? { until: r.until } : {}) };
 }
 
 /** A metrics or event-data answer ([{ x, y }] or [{ value, total }]) as [{ key, count }], largest first.
@@ -99,9 +100,12 @@ export function tapRates(shows, taps) {
 	return [...ads.values()].map((r) => ({ ...r, rate: r.show > 0 ? r.tap / r.show : null })).sort((a, b) => b.show - a.show || a.ad.localeCompare(b.ad));
 }
 
-/** The app's hostnames, the store build first: the ids without .dev or .beta. */
+const BETA_HOST = /^beta\.|\.beta$/i;
+const DEV_HOST = /^dev\.|\.dev$/i;
+
+/** The app's hostnames, the store build first. */
 export function readHosts(counts) {
-	return counts.map(({ key, count }) => ({ host: key, visitors: count, test: /\.(dev|beta)$/.test(key) }))
+	return counts.map(({ key, count }) => ({ host: key, visitors: count, test: TEST_HOST.test(key) }))
 		.sort((a, b) => Number(a.test) - Number(b.test) || b.visitors - a.visitors);
 }
 
@@ -133,6 +137,41 @@ export function umami(base, fetchFn) {
 	};
 }
 
+// The questions the stats server's daily totals can answer (ops umami-totals): the days that are over come from small
+// ready tables, today from Umami's own. The same paths and answers as Umami's API.
+const FROM_TOTALS = /^\/websites\/[0-9a-f-]{36}\/(?:event-data\/values|events\/series|stats|sessions\/stats|metrics)\?/i;
+// An answer takes well under a second; a slower one is better asked of Umami, the function having 150 s in all.
+export const TOTALS_TIMEOUT_MS = 6_000;
+/** `u` asking the totals first, and Umami for what they do not hold (422) or when they do not answer: after three
+ *  failures in a row they are left alone for this call. Without their address or key, `u` as it is. */
+export function withTotals(u, env, fetchFn, log) {
+	if (!env.TOTALS_URL || !env.TOTALS_KEY) return u;
+	const root = String(env.TOTALS_URL).replace(/\/+$/, '');
+	let failed = 0;
+	const down = (why) => {
+		if (++failed === 3) log?.(`stats-admin totals left alone: ${why}`);
+	};
+	return {
+		...u,
+		get: async (path) => {
+			if (failed < 3 && FROM_TOTALS.test(path) && (!path.includes('/metrics?') || /[?&]type=event(?:&|$)/.test(path))) {
+				try {
+					const res = await fetchFn(`${root}${path}`, { headers: { Accept: 'application/json', 'x-totals-key': env.TOTALS_KEY }, signal: AbortSignal.timeout(TOTALS_TIMEOUT_MS) });
+					if (res.ok) {
+						const body = await res.json();
+						failed = 0;
+						return body;
+					}
+					if (res.status !== 422) down(String(res.status));
+				} catch (e) {
+					down(String(e?.name ?? 'error'));
+				}
+			}
+			return u.get(path);
+		},
+	};
+}
+
 const query = (o) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
 
 /** The platform of an Umami OS name (read from the apps' User-Agent), or null for any other. */
@@ -144,13 +183,55 @@ export function osPlatform(os) {
 
 const total = (counts) => (counts ?? []).reduce((s, c) => s + c.count, 0);
 
+/** The first store version of each app whose app_open says « ads » once the consent window is known, in AdsStat's words
+ *  (LudivenTools, 2026-12-27). Before it, « unasked » also covers players who had answered: never add the two up. */
+export const ADS_WORDS_FROM = [
+	{ app: /p[eé]tanque ?game/i, since: '1.0.42' },
+	{ app: /p[eé]tanque ?meet/i, since: '1.1.10' },
+	{ app: /p[eé]tanque ?(ar\b|scan)/i, since: '1.2.26' },
+];
+
+const sumCounts = (lists) => {
+	const sums = new Map();
+	for (const list of lists) for (const c of list ?? []) sums.set(c.key, (sums.get(c.key) ?? 0) + c.count);
+	return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+};
+
+/** app_open's ads words of the store builds from `since` on, one read per version: { all, by(filters) }; null when no
+ *  such version was launched, or a read failed. */
+async function readAdsWords(values, hosts, since, errors) {
+	const read = async (property, filters) => {
+		const lists = await Promise.all(hosts.map((h) => values('app_open', property, { host: h, hostname: h, ...filters })));
+		return lists.includes(null) ? null : sumCounts(lists);
+	};
+	const versions = (await read('app_version', {}))?.filter((c) => c.count > 0 && !/beta/i.test(c.key) && baseVersion(c.key) && versionAtMost(since, baseVersion(c.key)));
+	if (!versions?.length) return null;
+	const by = async (filters) => {
+		const lists = await Promise.all(versions.map((v) => read('ads', { ...filters, epf0: `1.eq.app_version.${v.key}` })));
+		return lists.includes(null) ? null : lists;
+	};
+	const lists = await by({});
+	if (!lists) return null;
+	const over = versions.find((v, i) => total(lists[i]) > v.count);
+	if (over) {
+		errors.push(`app_open.ads (${over.key}) : filtre par version ignoré par Umami`);
+		return null;
+	}
+	return { all: sumCounts(lists), by: async (filters) => { const l = await by(filters); return l && sumCounts(l); } };
+}
+
 /** The ad consent figures of one app over 28 days: the answers to its window (ad_consent { result }), the state at
- *  each launch for the apps that send it (app_open { ads: yes | no | unasked }), then the same per platform, read
- *  with Umami's OS filter. `values(event, property, filters)` reads one property; `osVisitors` is [{ key, count }]. */
-export async function readConsent(values, osVisitors, errors) {
-	const [answers, opens] = await Promise.all([values('ad_consent', 'result'), values('app_open', 'ads')]);
+ *  each launch for the apps that send it (app_open { ads }), then the same per platform, read with Umami's OS filter.
+ *  `values(event, property, filters)` reads one property; `osVisitors` is [{ key, count }]. `since` and `launches`:
+ *  the launches of ADS_WORDS_FROM's versions alone, also counted in `opens`; `app`: its name, then its domain. */
+export async function readConsent(values, osVisitors, errors, hosts = null, app = '') {
+	const since = ADS_WORDS_FROM.find((a) => a.app.test(app))?.since;
+	const [answers, opens, words] = await Promise.all([
+		values('ad_consent', 'result'), values('app_open', 'ads'),
+		since ? readAdsWords(values, storeHostsOf(hosts, app.split(' ').pop()), since, errors) : null,
+	]);
 	if (answers === null && opens === null) return null;
-	const consent = { answers, opens, platforms: null };
+	const consent = { answers, opens, platforms: null, ...(words && { since, launches: words.all }) };
 	if (!total(answers) && !total(opens)) return consent;
 	if (!osVisitors) return consent;
 	const byPlatform = new Map();
@@ -162,26 +243,30 @@ export async function readConsent(values, osVisitors, errors) {
 		row.visitors += count;
 		byPlatform.set(platform, row);
 	}
-	const sum = (lists) => {
-		const sums = new Map();
-		for (const list of lists) for (const c of list ?? []) sums.set(c.key, (sums.get(c.key) ?? 0) + c.count);
-		return [...sums].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
-	};
 	const platforms = await Promise.all([...byPlatform.values()].map(async (p) => {
 		const read = (event, property, has) => (has ? Promise.all(p.os.map((os) => values(event, property, { os }))) : Promise.resolve([[]]));
-		const [a, o] = await Promise.all([read('ad_consent', 'result', total(answers) > 0), read('app_open', 'ads', total(opens) > 0)]);
-		if (a.includes(null) || o.includes(null)) return null;
-		return { platform: p.platform, visitors: p.visitors, answers: sum(a), opens: sum(o) };
+		const [a, o, w] = await Promise.all([
+			read('ad_consent', 'result', total(answers) > 0), read('app_open', 'ads', total(opens) > 0),
+			words ? Promise.all(p.os.map((os) => words.by({ os }))) : [],
+		]);
+		if (a.includes(null) || o.includes(null) || w.includes(null)) return null;
+		return { platform: p.platform, visitors: p.visitors, answers: sumCounts(a), opens: sumCounts(o), ...(words && { launches: sumCounts(w) }) };
 	}));
 	if (platforms.includes(null)) return consent;
 	// An Umami that ignores the OS filter answers every platform with the app's totals: more than the whole.
 	const over = (field, all) => platforms.reduce((s, p) => s + total(p[field]), 0) > total(all);
-	if (over('answers', answers) || over('opens', opens)) {
+	if (over('answers', answers) || over('opens', opens) || (words && over('launches', words.all))) {
 		errors.push('consent per platform: Umami did not filter by OS');
 		return consent;
 	}
 	consent.platforms = platforms.sort((x, y) => x.platform.localeCompare(y.platform));
 	return consent;
+}
+
+/** The hostnames of an app's store builds. */
+function storeHostsOf(hosts, domain) {
+	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !TEST_HOST.test(h));
+	return listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
 }
 
 /** app_open's versions, beta builds left out: one row per x.y.z, newest first. */
@@ -200,8 +285,7 @@ export function storeVersions(counts) {
  *  build's ends in .dev or .beta: each store host is read with Umami's host filter (host in v2, hostname in v3) and
  *  summed. Launches, not players. */
 export async function readVersions(values, osVisitors, hosts, domain, errors, days = 28) {
-	const listed = (hosts ?? []).map((h) => h.key).filter((h) => h && !/\.(dev|beta)$/i.test(h));
-	const storeHosts = listed.length ? listed : [baseAppKey(domain)].filter(Boolean);
+	const storeHosts = storeHostsOf(hosts, domain);
 	if (!storeHosts.length) return null;
 	const read = async (filters = {}) => {
 		const lists = await Promise.all(storeHosts.map((h) => values('app_open', 'app_version', { host: h, hostname: h, ...filters })));
@@ -210,7 +294,7 @@ export async function readVersions(values, osVisitors, hosts, domain, errors, da
 	const [all, store] = await Promise.all([values('app_open', 'app_version'), read()]);
 	if (store === null || !total(all ?? store)) return null;
 	// An Umami that ignores the host filter answers each host with every build's launches: as many as without it, or more.
-	const tests = (hosts ?? []).some((h) => /\.(dev|beta)$/i.test(h.key) && h.count > 0);
+	const tests = (hosts ?? []).some((h) => TEST_HOST.test(h.key) && h.count > 0);
 	const allBuilds = all !== null && total(all) > 0 && (tests || storeHosts.length > 1) && total(store) >= total(all);
 	if (allBuilds) errors.push('app_version: Umami did not filter by host, test builds included');
 	const versions = { days, total: storeVersions(allBuilds ? all : store), platforms: null, allBuilds };
@@ -283,10 +367,10 @@ export function versionAtMost(a, b) {
 	return true;
 }
 
-/** store, dev or beta from the build's hostname (a test build's id ends in .dev or .beta); ? without one. */
+/** store, dev or beta from the build's hostname; ? without one. */
 export function buildOf(hostname, appVersion = '') {
-	if (/beta/i.test(appVersion) || /\.beta$/i.test(hostname ?? '')) return 'beta';
-	if (/\.dev$/i.test(hostname ?? '')) return 'dev';
+	if (/beta/i.test(appVersion) || BETA_HOST.test(hostname ?? '')) return 'beta';
+	if (DEV_HOST.test(hostname ?? '')) return 'dev';
 	return hostname ? 'store' : '?';
 }
 
@@ -522,7 +606,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 			// stats, which count every event (Umami 2.14 and later). The larger of the two wins.
 			const page = readStats(await u.get(`/websites/${id}/stats?${query(r)}`));
 			const all = await u.get(`/websites/${id}/sessions/stats?${query(r)}`).then(readStats).catch(() => null);
-			return all ? { visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits), pageviews: page.pageviews } : page;
+			return all ? { ...page, visitors: Math.max(page.visitors, all.visitors), visits: Math.max(page.visits, all.visits) } : page;
 		});
 		return Promise.all([
 			...Object.values(PERIODS).map((days) => periodStats(`stats ${days} j`, range(days))),
@@ -558,8 +642,11 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 	const dayValues = (event, property, startAt, endAt, filters) => endAt < end - 1
 		? part(`day ${event}.${property} ${startAt}`, () => umami(event, property, startAt, endAt, filters), PAST_DAY_MINUTES).then((r) => r.value)
 		: umami(event, property, startAt, endAt, filters);
-	const [[consent, versions], paths, coins, gameDays, levels, purchaseOutcomes, signInOutcomes] = await Promise.all([
-		piece('versions', (errs) => Promise.all([readConsent(valuesIn(errs), os, errs), readVersions(valuesIn(errs), os, hostname, site.domain, errs)])),
+	// Scans per day: one light reading a store host, the test builds left out.
+	const scansPerDay = (startAt, endAt) => Promise.all(storeHostsOf(hostname, site.domain).map(async (h) =>
+		seriesByDay(await u.get(`/websites/${id}/events/series?${query({ startAt, endAt, unit: 'day', timezone: TIMEZONE, event: SCAN_EVENT, host: h, hostname: h })}`), SCAN_EVENT)));
+	const [[consent, versions], paths, coins, gameDays, scanDays, levels, purchaseOutcomes, signInOutcomes] = await Promise.all([
+		piece('versions', (errs) => Promise.all([readConsent(valuesIn(errs), os, errs, hostname, `${site.name ?? ''} ${site.domain ?? ''}`), readVersions(valuesIn(errs), os, hostname, site.domain, errs)])),
 		// The website only: its views per page over 7 days, for its sections on /admin/projet/ (Umami 3 says path, 2 url).
 		String(site.id) === SITE_WEBSITE_ID
 			? piece('paths', (errs) => safeIn(errs)('paths 7 j', async () => {
@@ -570,6 +657,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		piece('coins', (errs) => readCoins(valuesIn(errs), events)),
 		// Duels per day, for an app that sent any match_start: one read a day.
 		sent('match_start') ? piece('duels', (errs) => umamiGameDays(dayValues, now, errs)) : null,
+		sent(SCAN_EVENT) ? piece('scans', (errs) => umamiScanDays(scansPerDay, now, errs)) : null,
 		// Starts, wins and losses per level, for an app that sent any level_start.
 		sent('level_start') ? piece('levels', (errs) => levelFunnel(umami, now, errs)) : null,
 		// Read day by day, each past day kept: Pétanque Game's 28 days of sign-ins never fitted in one call (15-12-2026).
@@ -589,7 +677,7 @@ export async function appStats(u, site, now, part = plainPart, { until, late } =
 		adStarts: startFormat || startSource ? { formats: startFormat ?? [], sources: startSource ?? [] } : null,
 		coins,
 		online: onlineMatches(onlineVersions, matchModes, errors),
-		gameDays,
+		gameDays: gameDays ?? scanDays,
 		levels,
 		versions,
 		paths,
@@ -662,8 +750,9 @@ export async function campaignStats(env, fetchFn, now) {
 
 /** A logged-in Umami client and every website its user sees. */
 export async function umamiSites(env, fetchFn) {
-	const u = umami(env.UMAMI_URL, fetchFn);
-	await u.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
+	const umamiOnly = umami(env.UMAMI_URL, fetchFn);
+	await umamiOnly.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
+	const u = withTotals(umamiOnly, env, fetchFn, (line) => console.log(line));
 	// The user's own websites, then each of its teams' websites: this Umami does not mix team websites into
 	// /websites, and the studio's sites belong to a team the dashboard user only views (2026-11-20).
 	const own = rows(await u.get(`/websites?${query({ includeTeams: 'true', pageSize: 200 })}`));
@@ -782,7 +871,9 @@ export const OVERVIEW_BUDGET_MS = 100_000;
 // Each part of an app (its base figures, versions, duels, outcomes…) is cached on its own too: Pétanque Game alone took
 // more than 150 s (15-12-2026), so its read restarted from nothing at each call and never ended.
 export const PART_KEY = 'overview-part:';
-export const PAST_DAY_MINUTES = 24 * 60;
+// A day that is over no longer changes: read once for the 28 days it shows (a day and its events asked again every
+// morning were most of the overview's questions, 27-12-2026). One read with an error is not kept so long.
+export const PAST_DAY_MINUTES = 30 * 24 * 60;
 // A part outlives the app's 10 minutes: the home reloads every 10, and a part gone by then made Pétanque Game start over
 // at each load (15-12-2026). Figures over 28 days hardly move in an hour.
 export const PART_MINUTES = 60;
@@ -825,7 +916,7 @@ export async function overview(env, fetchFn, now, opts = {}) {
 	const partOf = (s) => async (name, run, minutes) => {
 		const key = `${PART_KEY}${s.id}:${name}`;
 		const hit = await cached(key, minutes ?? PART_MINUTES + partSpread(s.id), minutes !== undefined);
-		if (hit && Array.isArray(hit.errors)) return hit;
+		if (hit && Array.isArray(hit.errors) && (minutes !== PAST_DAY_MINUTES || !hit.errors.length)) return hit;
 		const t0 = Date.now();
 		const r = await plainPart(name, run);
 		// Times only, never a figure: which part is slow.
@@ -957,7 +1048,9 @@ export function readBoard(rows, now) {
 // Ad revenue from the LevelPlay Reporting API (every mediated network, Unity Ads included), per app and day.
 export const LEVELPLAY = 'https://platform.ironsrc.com';
 export const REVENUE_KEY = 'revenue';
-export const REVENUE_CACHE_MINUTES = 10;
+// Under the admin home's 5 minutes: with the same time on both, a copy written a few seconds after the question was
+// still kept at the next one, and the figure moved every other time only.
+export const REVENUE_CACHE_MINUTES = 4;
 export const REVENUE_DAYS = 30;
 const MAX_PAGES = 20;
 
@@ -1339,8 +1432,8 @@ export const COUNTED = new Set(['real', 'unchecked']);
  *  - real: test=no, or none on Google Play; unchecked: test=unknown, or none elsewhere (the App Store). */
 export function purchaseKind(props, hostname = '') {
 	const test = props.get('test') ?? '';
-	if (/beta/i.test(props.get('app_version') ?? '') || /\.beta$/i.test(hostname)) return 'beta';
-	if (test === 'dev' || props.get('store') === 'dev' || props.get('build') === 'dev' || /\.dev$/i.test(hostname)) return 'dev';
+	if (/beta/i.test(props.get('app_version') ?? '') || BETA_HOST.test(hostname)) return 'beta';
+	if (test === 'dev' || props.get('store') === 'dev' || props.get('build') === 'dev' || DEV_HOST.test(hostname)) return 'dev';
 	if (TESTER.has(test)) return 'tester';
 	if (test === 'promo') return 'promo';
 	if (test === 'no' || (!test && props.get('store') === 'play')) return 'real';
@@ -1596,6 +1689,15 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 				return json({ error: 'board not readable' }, 502);
 			}
 		}
+		if (body?.action === 'quotas') {
+			// Written by the night (ops limits/), only read here: its age is the page's to say.
+			try {
+				const q = readQuotas((await cache.get(QUOTAS_KEY))?.body);
+				return q ? json(q) : json({ error: 'no reading yet' }, 404);
+			} catch {
+				return json({ error: 'quotas not readable' }, 502);
+			}
+		}
 		if (body?.action === 'appstore' || body?.action === 'rates') {
 			const apple = body.action === 'appstore';
 			if (apple && (!env.ASC_ISSUER_ID || !env.ASC_KEY_ID || !env.ASC_PRIVATE_KEY || !env.ASC_VENDOR_NUMBER)) return json({ error: 'appstore not configured' }, 503);
@@ -1613,7 +1715,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			return json({ ...data, cached: false });
 		}
 		if (body?.action === 'ranks') {
-			// The stores are read three times a day at most, and « Actualiser » reads again only after two hours: Play's
+			// The stores are read every two hours at most, and « Actualiser » reads again only after half an hour: Play's
 			// search page is read the way a browser does, never in bursts.
 			const at = now();
 			const hit = await Promise.resolve().then(() => cache.get(RANKS_KEY)).catch(() => null);

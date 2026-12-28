@@ -127,7 +127,7 @@ describe('stats-admin ranks action', () => {
 		return { handle, calls };
 	};
 
-	it('saves the day, sends the history back, and reads the stores again only after 8 hours, or 2 on « Actualiser »', async () => {
+	it('saves the day, sends the history back, and reads the stores again only after 2 hours, or 30 minutes on « Actualiser »', async () => {
 		clock.at = NOW;
 		const saved: RankRow[] = [];
 		const old: RankRow = { day: '2026-12-01', app: PG.app, store: 'appstore', list: 'free', country: 'fr', scope: '7016', rank: 40 };
@@ -139,12 +139,18 @@ describe('stats-admin ranks action', () => {
 		expect(first.history?.[0]).toEqual(old);
 		expect(first.history?.some((r) => r.day === '2026-12-09' && r.rank === 34)).toBe(true);
 		const read = calls.length;
-		clock.at = new Date(NOW.getTime() + 60 * 60_000);
+		clock.at = new Date(NOW.getTime() + 29 * 60_000);
 		expect(((await (await handle(post({ action: 'ranks', refresh: true }))).json()) as Ranks).cached).toBe(true);
 		expect(calls.length).toBe(read);
-		clock.at = new Date(NOW.getTime() + 2 * 60 * 60_000 + 1);
+		clock.at = new Date(NOW.getTime() + 30 * 60_000);
 		expect(((await (await handle(post({ action: 'ranks', refresh: true }))).json()) as Ranks).cached).toBe(false);
 		expect(calls.length).toBe(read * 2);
+		const second = clock.at.getTime();
+		clock.at = new Date(second + 119 * 60_000);
+		expect(((await (await handle(post({ action: 'ranks' }))).json()) as Ranks).cached).toBe(true);
+		clock.at = new Date(second + 120 * 60_000);
+		expect(((await (await handle(post({ action: 'ranks' }))).json()) as Ranks).cached).toBe(false);
+		expect(calls.length).toBe(read * 3);
 	});
 
 	it('peeks at the last reading whatever its age, and never reads the stores for it', async () => {
