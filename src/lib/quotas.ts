@@ -60,6 +60,17 @@ const paris = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
 
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 const amount = (n: number): string => (Math.abs(n) < 100 ? one : int).format(n);
+/** « 5 Go », and « 142 Mo » for GB under `from`; '' when it rounds to nothing. */
+function size(n: number, unit: string, from: number): string {
+	const small = unit === 'GB' && Math.abs(n) < from;
+	const text = small ? int.format(n * 1000) : amount(n);
+	const word = small ? 'Mo' : (UNITS[unit] ?? unit);
+	return text === '0' || text === '-0' ? '' : `${text}${word ? ` ${word}` : ''}`;
+}
+/** Its value is hours since the last copy: just before the next one it is near a day, and that is fine. */
+export const isCopy = (c: QuotaCounter): boolean => c.key.startsWith('copy.');
+/** Its value is one day's count, against a limit per month. */
+const isDaily = (c: QuotaCounter): boolean => /_day(_|$)/.test(c.key);
 
 export const quotaName = (c: QuotaCounter): string => QUOTA_LABELS[c.key] ?? c.label ?? c.key;
 export const quotaStops = (c: QuotaCounter): string => STOPS[c.key] ?? '';
@@ -69,17 +80,23 @@ export function quotaTone(c: QuotaCounter): QuotaTone {
 	if (c.value === null) return 'plain';
 	if (c.fullBy === 'passed') return 'bad';
 	if (c.usedPct === null) return 'plain';
+	if (isCopy(c)) return c.usedPct >= 100 ? 'bad' : 'ok';
 	return c.usedPct >= BAD_PCT ? 'bad' : c.usedPct >= WARN_PCT ? 'warn' : 'ok';
 }
 const TONE_WORDS: Record<QuotaTone, string> = { ok: 'tout va bien', warn: 'à surveiller', bad: 'presque plein', plain: 'suivi, sans limite propre' };
 const ICONS: Record<QuotaTone, string> = { ok: '✓', warn: '!', bad: '✕', plain: '·' };
 /** The state's sign and its word: never read is not « no limit of its own ». */
-export const quotaMark = (c: QuotaCounter): { icon: string; word: string } => (c.value === null ? { icon: '?', word: 'pas de mesure' } : { icon: ICONS[quotaTone(c)], word: TONE_WORDS[quotaTone(c)] });
+export function quotaMark(c: QuotaCounter): { icon: string; word: string } {
+	if (c.value === null) return { icon: '?', word: 'pas de mesure' };
+	const tone = quotaTone(c);
+	return { icon: ICONS[tone], word: isCopy(c) && tone === 'bad' ? 'trop vieille' : TONE_WORDS[tone] };
+}
 
-/** « 27,8 sur 32 Go », « faite il y a 2 h », « jamais lu ». */
+/** « 27,8 sur 32 Go », « 8 866 par jour, limite 500 000 par mois », « faite il y a 2 h », « jamais lu ». */
 export function quotaValue(c: QuotaCounter): string {
 	if (c.value === null) return 'jamais lu';
-	if (c.key.startsWith('copy.')) return `faite il y a ${amount(c.value)} h`;
+	if (isCopy(c)) return `faite il y a ${amount(c.value)} h`;
+	if (isDaily(c)) return `${size(c.value, c.unit, 1) || '0'} par jour${c.limit === null ? '' : `, limite ${size(c.limit, c.unit, 1)} par mois`}`;
 	// A small base in GB reads « 8 Mo », not « 0 Go ».
 	if (c.unit === 'GB' && c.limit === null && c.value > 0 && c.value < 1) return `${int.format(Math.max(1, c.value * 1000))} Mo`;
 	const unit = UNITS[c.unit] ?? c.unit;
@@ -93,8 +110,8 @@ export function quotaFull(c: QuotaCounter, now: Date): string {
 		const left = daysBetween(paris.format(now), c.fullBy);
 		return left > 365 ? 'pas avant un an' : `plein vers le ${(c.fullBy.slice(0, 4) === paris.format(now).slice(0, 4) || left < 60 ? shortDay : longDay).format(Date.parse(`${c.fullBy}T12:00:00Z`))}`;
 	}
-	if (c.perDay && c.limit === null && c.perDay > 0) return `+ ${amount(c.perDay)}${UNITS[c.unit] ? ` ${UNITS[c.unit]}` : ''} par jour`;
-	return '';
+	const more = c.perDay && c.limit === null && c.perDay > 0 && !isDaily(c) ? size(c.perDay, c.unit, 0.1) : '';
+	return more && `+ ${more} par jour`;
 }
 
 /** How old the reading is; `late`: the night missed it, or the week's screenshot is due. */
@@ -132,7 +149,7 @@ export function quotaTile(q: Quotas, now: Date): { watch: number; lines: string[
 			s.captureDue ? 'Capture Unity à faire' : '',
 			s.missed.length ? 'Relevé de la nuit en retard' : '',
 		].filter(Boolean),
-		more: s.watch.map((c) => `${quotaName(c)} : ${Math.round(c.usedPct ?? 100)}\u00a0%`),
+		more: s.watch.map((c) => `${quotaName(c)} : ${isCopy(c) ? quotaValue(c) : `${Math.round(c.usedPct ?? 100)}\u00a0%`}`),
 		read: at ? `Relevé ${paris.format(at) === paris.format(now) ? '' : `le ${shortDay.format(Date.parse(`${paris.format(at)}T12:00:00Z`))} `}à ${clock.format(at)}` : 'Pas encore de relevé',
 	};
 }
