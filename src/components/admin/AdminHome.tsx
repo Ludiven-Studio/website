@@ -16,6 +16,7 @@ import { homeIncome, latestAds, revenueTile, weekLine, weekShort, type HomeMoney
 import { ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
+import { readTesterCode } from '../../lib/testerCode';
 import type { Live, Overview } from '../../lib/statsAdmin';
 import pgVersion from '../../../public/jeux/petanque/version.json';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
@@ -49,7 +50,7 @@ export function whyMissing(e: unknown): string {
 	return "n'ont pas répondu";
 }
 
-export default function AdminHome() {
+export default function AdminHome({ testers }: { testers?: string }) {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [ov, setOv] = useState<Overview | null>(null);
 	// undefined until the db action answers: no line rather than a false « pas lue ».
@@ -278,7 +279,10 @@ export default function AdminHome() {
 		},
 		{
 			href: '/tests/', title: 'Versions de test', text: 'Les APK de test des applis et les prototypes, au même endroit.', wait: wait('tests'), lines: tests.length ? ['Les plus récentes :', ...tests] : [],
-			links: PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${shownAppName(a.name)}`, href: a.playInternal! })),
+			links: [
+				...readTesterCode(testers).flatMap((a) => (a.beta ? [{ label: `Bêta · ${a.name}`, href: a.beta }] : [])),
+				...PLAY_INTERNAL.map((a) => ({ label: `Test interne Google Play · ${shownAppName(a.name)}`, href: a.playInternal! })),
+			],
 		},
 	];
 

@@ -2,6 +2,7 @@
 // Each app's versions on the stores, for testers and on main, and what waits for Raphaël (his account only).
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AdminVersions from '../../components/admin/AdminVersions';
+import { testerCode } from '../../data/testerLinks';
 import '../../components/admin/admin.css';
 ---
 
@@ -9,6 +10,6 @@ import '../../components/admin/admin.css';
 	<div class="wrapper stack gap-6">
 		<p class="pa-note"><a href="/admin/">← Admin du studio</a></p>
 		<h1 class="pa-h1">Versions</h1>
-		<AdminVersions client:only="react" />
+		<AdminVersions client:only="react" testers={testerCode()} />
 	</div>
 </BaseLayout>

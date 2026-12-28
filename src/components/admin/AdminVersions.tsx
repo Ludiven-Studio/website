@@ -11,6 +11,7 @@ import { useAdminSession } from './useAdminSession';
 import { useTurn } from './useTurn';
 import { AppName, Loading, Pill, Refresh, Spin, Tile, appStyle, type Tone } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
+import { linksOf, readTesterCode } from '../../lib/testerCode';
 import { liveVersion, readVersionJson, versionFile, versionGaps, type VersionJson } from '../../lib/versionBoard';
 
 /** An app's version.json: read, unreadable, or on its way. */
@@ -87,7 +88,7 @@ function boardMessage(e: unknown): string {
 	return statsMessage(e);
 }
 
-export function AppCard({ app, now, rated, title = shownAppName(app.name), vj, usage }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj; usage?: string | null }) {
+export function AppCard({ app, now, rated, title = shownAppName(app.name), vj, usage, tests = [] }: { app: BoardApp; now: number; rated: Reviews | null; title?: string; vj?: Vj; usage?: string | null; tests?: { label: string; href: string }[] }) {
 	const stale = !!app.updatedAt && now - Date.parse(app.updatedAt) > STALE_HOURS * HOUR;
 	return (
 		<article className="pa-card ak-appcard" id={`app-${app.app}`} style={appStyle(app.name, app.app)}>
@@ -106,6 +107,7 @@ export function AppCard({ app, now, rated, title = shownAppName(app.name), vj, u
 							<dt>{label}</dt>
 							<dd>
 								{!text ? <span className="as-muted">–</span> : t === 'plain' ? text : <Pill tone={t}>{text}</Pill>}
+								{key === 'beta' && tests.map((l) => <a key={l.href} className="av-test" href={l.href}>{l.label}</a>)}
 								{text && r?.live && <a className="av-star" href="/admin/avis/" title={`Note ${store === 'play' ? 'Google Play' : 'App Store'}`}>{starLabel(r)}</a>}
 							</dd>
 						</div>
@@ -131,7 +133,7 @@ export function AppCard({ app, now, rated, title = shownAppName(app.name), vj, u
 	);
 }
 
-export default function AdminVersions() {
+export default function AdminVersions({ testers }: { testers?: string }) {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Board | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
@@ -190,6 +192,7 @@ export default function AdminVersions() {
 
 	const now = data ? Date.parse(data.generatedAt) : Date.now();
 	const apps = data?.apps ?? [];
+	const testApps = readTesterCode(testers);
 	const usageOf = (a: BoardApp) => {
 		const k = projectKey(a.name, a.app);
 		return usageLine(stats?.apps.find((x) => k && projectKey(x.name, x.domain) === k)?.versions);
@@ -225,7 +228,7 @@ export default function AdminVersions() {
 					</ul>
 				</section>
 			)}
-			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} vj={versionFile(a.app, a.name) ? files[a.app] ?? 'loading' : undefined} usage={usageOf(a)} />)}</div>}
+			{apps.length > 0 && <div className="ak-apps ak-apps--narrow">{apps.map((a) => <AppCard key={a.app} app={a} now={now} rated={rated} vj={versionFile(a.app, a.name) ? files[a.app] ?? 'loading' : undefined} usage={usageOf(a)} tests={linksOf(testApps, a.name)} />)}</div>}
 			{probe && <p className="ak-note">Rapports d'installation Google Play : {probeLine(probe)}</p>}
 		</div>
 	);
