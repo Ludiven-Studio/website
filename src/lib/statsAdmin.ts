@@ -215,7 +215,39 @@ export function rates(): Promise<Rates> {
 	return call<Rates>({ action: 'rates' });
 }
 
+const AGAIN_AFTER_MS = 1_500;
+/** Past this wait, a cut call is not tried again: the last copy comes at once. */
+const LONG_WAIT_MS = 20_000;
+
+/** A call the platform cut is asked once more, then the function's last copy is taken; without one, the first failure stands. */
 async function call<T>(payload: Record<string, unknown>): Promise<T> {
+	const from = Date.now();
+	try {
+		return await ask<T>(payload);
+	} catch (first) {
+		if (!wasCut(first)) throw first;
+		if (Date.now() - from < LONG_WAIT_MS) {
+			await new Promise((r) => setTimeout(r, AGAIN_AFTER_MS));
+			try {
+				return await ask<T>(payload);
+			} catch (second) {
+				if (!wasCut(second)) throw second;
+			}
+		}
+		const same = { ...payload, last: true };
+		delete (same as { refresh?: unknown }).refresh;
+		return ask<T>(same).catch(() => { throw first; });
+	}
+}
+
+/** Cut on its way: the platform's own 5xx, which carry no `error` of the function's (or no CORS header, seen as a
+ *  network error), a sign-in check that did not answer, a worker at its end. The function's own refusals are final. */
+function wasCut(e: unknown): boolean {
+	if (!(e instanceof StatsError)) return false;
+	return e.status === 0 || (e.status >= 500 && /^(HTTP \d+$|auth not reachable|busy)/.test(e.message));
+}
+
+async function ask<T>(payload: Record<string, unknown>): Promise<T> {
 	const token = STATS_LOCAL ? 'local-dev' : await accessToken();
 	if (!token) throw new StatsError(401, 'not signed in');
 	let res: Response;
@@ -255,6 +287,7 @@ export function statsMessage(e: unknown): string {
 	const err = e instanceof StatsError ? e : new StatsError(0, String(e));
 	if (err.status === 401) return 'Ta session a expiré : déconnecte-toi puis reconnecte-toi.';
 	if (err.status === 403) return "Ce compte n'a pas accès au tableau de bord.";
+	if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return 'La lecture a été coupée par le serveur : réessaie dans un moment.';
 	if (err.status === 503) return "Le tableau de bord n'est pas encore installé (fonction stats-admin ou ses secrets).";
 	if (err.status === 502) return unanswered(err.message);
 	if (err.status === 404) return "La fonction stats-admin n'est pas encore déployée.";

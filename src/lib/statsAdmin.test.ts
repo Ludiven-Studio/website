@@ -1673,6 +1673,37 @@ describe('session', () => {
 	});
 });
 
+describe('the last copy', () => {
+	const post = (b: unknown) => new Request('https://f.example/stats-admin', { method: 'POST', body: JSON.stringify(b) });
+	const SITE = '0b2f3c3e-1d4a-4c7e-9a52-6a1d5b7f2e10';
+	const noSource = (() => { throw new Error('no source asked'); }) as unknown as typeof fetch;
+	const at = '2026-11-01T00:00:00Z';
+	const handle = (kept: Record<string, unknown>, admin = true) => statsHandler({
+		env: { PROMO_ADMIN_USER_ID: 'raph' }, isAdmin: async () => admin, fetch: noSource, now: () => NOW,
+		cache: { get: async (key: string) => (kept[key] ? { body: kept[key], fetchedAt: at } : null), put: async () => { throw new Error('written'); } } as never,
+	});
+
+	it('is given whatever its age, without reading any source or needing its keys', async () => {
+		const actions: [Record<string, unknown>, string][] = [
+			[{ action: 'overview' }, CACHE_KEY], [{ action: 'purchases' }, PURCHASES_KEY], [{ action: 'revenue' }, REVENUE_KEY], [{ action: 'db' }, DB_KEY],
+			[{ action: 'campaigns' }, 'campaigns'], [{ action: 'orders' }, 'orders'], [{ action: 'appstore' }, 'appstore'], [{ action: 'rates' }, 'rates'],
+			[{ action: 'reviews' }, 'reviews'], [{ action: 'ranks' }, 'ranks'], [{ action: 'project', site: SITE.toUpperCase() }, `project:${SITE}`],
+			[{ action: 'retention', site: SITE }, `retention:${SITE}`], [{ action: 'leagues', site: SITE, days: 28 }, `leagues:${SITE}:28`], [{ action: 'versions', site: SITE, days: 7 }, `versions:${SITE}:7`],
+		];
+		for (const [body, key] of actions) {
+			const res = await handle({ [cacheSlot(key)]: { figure: key } })(post({ ...body, last: true }));
+			expect([res.status, await res.json()]).toEqual([200, { figure: key, cached: true, stale: at, staleWhy: 'the reading was cut' }]);
+		}
+	});
+
+	it('is missing for the live count, an unknown key or nothing kept, and refused to another account', async () => {
+		const kept = { [cacheSlot('live')]: { total: 9 }, 'months': { secret: 1 } };
+		for (const body of [{ action: 'live' }, { action: 'overview' }, { action: 'project', site: 'months' }, { action: 'nothing' }, {}])
+			expect((await handle(kept)(post({ ...body, last: true }))).status).toBe(404);
+		expect((await handle({ [cacheSlot(CACHE_KEY)]: { a: 1 } }, false)(post({ action: 'overview', last: true }))).status).toBe(403);
+	});
+});
+
 describe('database figures', () => {
 	/** A fake reader: a count per table, the filters it got, and a table that fails. */
 	function fakeTables(counts: Record<string, number>, broken = '') {

@@ -1624,6 +1624,21 @@ export async function dbFigures(reader, now) {
 	return { generatedAt: now.toISOString(), apps, gameDays, size, errors };
 }
 
+const LAST_KEYS = {
+	overview: CACHE_KEY, purchases: PURCHASES_KEY, campaigns: CAMPAIGNS_KEY, revenue: REVENUE_KEY, orders: ORDERS_KEY, appstore: APPSTORE_KEY,
+	rates: RATES_KEY, reviews: REVIEWS_KEY, ranks: RANKS_KEY, db: DB_KEY,
+};
+/** Where an action keeps its last answer, null when it keeps none. Not the live count: an old one is false. */
+function lastKey({ action, site, days }) {
+	if (Object.hasOwn(LAST_KEYS, action ?? '')) return LAST_KEYS[action];
+	if (typeof site !== 'string' || !/^[0-9a-f-]{36}$/i.test(site)) return null;
+	const id = site.toLowerCase();
+	if (action === 'project') return `${PROJECT_KEY}${id}`;
+	if (action === 'retention') return `${RETENTION_KEY}${id}`;
+	if (action === 'leagues' && LEAGUE_PERIODS.includes(days)) return `${LEAGUES_KEY}${id}:${days}`;
+	return action === 'versions' && VERSION_DAYS.includes(days) ? `${VERSIONS_KEY}${id}:${days}` : null;
+}
+
 /**
  * The function's request handler. deps:
  * - env: UMAMI_URL, UMAMI_USER, UMAMI_PASSWORD, PROMO_ADMIN_USER_ID, LEVELPLAY_SECRET_KEY, LEVELPLAY_REFRESH_TOKEN,
@@ -1682,6 +1697,12 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			body = await req.json();
 		} catch {
 			return json({ error: 'invalid JSON body' }, 400);
+		}
+		// The platform cut the reading (a worker out of memory or time): the page asks for the last copy, whatever its age.
+		if (body?.last === true) {
+			const key = lastKey(body);
+			const hit = key ? await Promise.resolve().then(() => cache.get(key)).catch(() => null) : null;
+			return hit?.body ? json({ ...hit.body, cached: true, stale: hit.fetchedAt, staleWhy: 'the reading was cut' }) : json({ error: 'no copy yet' }, 404);
 		}
 		if (body?.action === 'board') {
 			if (!board) return json({ error: 'not configured' }, 503);
