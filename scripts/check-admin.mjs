@@ -200,7 +200,8 @@ async function states(browser, base) {
 			const count = {}, cutOnes = [];
 			const { page, ctx, seen } = await open(browser, base, path, { play: { answer: (a, q) => {
 				const key = JSON.stringify([a, q.site, q.days]), n = count[key] = (count[key] ?? 0) + 1;
-				if (answers(n, q)) return undefined;
+				// A question the made-up figures do not know has no copy either.
+				if (answers(n, q) || !answerOf(a, q.site, q.days)) return undefined;
 				cutOnes.push(a);
 				return { status: 546, body: { code: 'WORKER_LIMIT', message: 'cut' } };
 			} } });
