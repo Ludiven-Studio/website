@@ -1,7 +1,7 @@
 // The dashboard's call to stats-admin (supabase/functions/stats-admin), signed in like /admin/pubs/.
 // PUBLIC_STATS_ADMIN_URL, set in dev only, points at a local mock, with a fixed token and no sign-in.
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../data/site';
-import { accessToken } from './meetupAuth';
+import { accountLabel, currentSession } from './meetupAuth';
 import type { Board, DbFigures, Live, Overview, PurchaseKind, Purchases, Revenue, VersionFigures } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import type { InstallsProbe, PlayOrders } from '../../supabase/functions/_shared/playSales.mjs';
 import type { AppStoreSales, Rates } from '../../supabase/functions/_shared/appStoreSales.mjs';
@@ -32,7 +32,8 @@ export const STATS_URL = LOCAL || `${SUPABASE_URL}/functions/v1/stats-admin`;
 export const STATS_LOCAL = !!LOCAL;
 
 export class StatsError extends Error {
-	constructor(public status: number, message: string) {
+	/** `who`: the account signed in, address and id. */
+	constructor(public status: number, message: string, public who = '') {
 		super(message);
 	}
 }
@@ -248,7 +249,8 @@ function wasCut(e: unknown): boolean {
 }
 
 async function ask<T>(payload: Record<string, unknown>): Promise<T> {
-	const token = STATS_LOCAL ? 'local-dev' : await accessToken();
+	const session = STATS_LOCAL ? null : await currentSession();
+	const token = STATS_LOCAL ? 'local-dev' : session?.access_token;
 	if (!token) throw new StatsError(401, 'not signed in');
 	let res: Response;
 	try {
@@ -261,7 +263,7 @@ async function ask<T>(payload: Record<string, unknown>): Promise<T> {
 		throw new StatsError(0, 'network error');
 	}
 	const body = await res.json().catch(() => ({}));
-	if (!res.ok) throw new StatsError(res.status, body.error ?? `HTTP ${res.status}`);
+	if (!res.ok) throw new StatsError(res.status, body.error ?? `HTTP ${res.status}`, session ? `${accountLabel(session)}, identifiant ${session.user.id}` : '');
 	return body as T;
 }
 
@@ -282,11 +284,14 @@ export function unanswered(message: string): string {
 	return "Un service n'a pas répondu : réessaie dans un moment.";
 }
 
+/** A studio account deleted from an app comes back under a new id, which the admin does not know. */
+export const REMADE = "Compte supprimé puis recréé ? Donne ce nouvel identifiant à la session du site : elle te rend l'accès.";
+
 /** The error in French for the page. */
 export function statsMessage(e: unknown): string {
 	const err = e instanceof StatsError ? e : new StatsError(0, String(e));
 	if (err.status === 401) return 'Ta session a expiré : déconnecte-toi puis reconnecte-toi.';
-	if (err.status === 403) return "Ce compte n'a pas accès au tableau de bord.";
+	if (err.status === 403) return `Ce compte n'a pas accès au tableau de bord${err.who ? ` (${err.who})` : ''}.${err.who ? ` ${REMADE}` : ''}`;
 	if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return 'La lecture a été coupée par le serveur : réessaie dans un moment.';
 	if (err.status === 503) return "Le tableau de bord n'est pas encore installé (fonction stats-admin ou ses secrets).";
 	if (err.status === 502) return unanswered(err.message);

@@ -74,3 +74,25 @@ describe('a call the platform cut', () => {
 		}
 	});
 });
+
+describe('a refused account', () => {
+	afterEach(() => {
+		vi.doUnmock('./meetupAuth');
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+	});
+
+	it('is named with its id, which an account made again must give', async () => {
+		vi.resetModules();
+		vi.stubEnv('PUBLIC_STATS_ADMIN_URL', '');
+		const session = { access_token: 't', user: { id: 'new-id', email: 'x@example.com' } };
+		vi.doMock('./meetupAuth', () => ({ currentSession: async () => session, accountLabel: (s: typeof session) => s.user.email }));
+		const answers = [Response.json({ error: 'not allowed' }, { status: 403 }), Response.json({ error: 'session expired' }, { status: 401 })];
+		vi.stubGlobal('fetch', async () => answers.shift());
+		const { board, statsMessage } = await import('./statsAdmin');
+		const said = async () => statsMessage(await board().catch((e: unknown) => e));
+		expect(await said()).toMatch(/^Ce compte n'a pas accès au tableau de bord \(x@example\.com, identifiant new-id\)\. .*recréé/);
+		expect(await said()).not.toContain('new-id');
+		expect(statsMessage(new Error('x'))).not.toContain('identifiant');
+	});
+});
