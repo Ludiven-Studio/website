@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readQuotas, type QuotaCounter } from '../../supabase/functions/_shared/quotas.mjs';
-import { quotaFull, quotaMark, quotaName, quotaRead, quotaSummary, quotaTile, quotaTone, quotaValue } from './quotas';
+import { QUOTA_GROUPS, quotaFull, quotaMark, quotaName, quotaRead, quotaSummary, quotaTile, quotaTone, quotaValue } from './quotas';
 
 const NOW = new Date('2026-12-27T09:00:00Z');
 const c = (more: Partial<QuotaCounter> = {}): QuotaCounter => ({ key: 'server.disk_used_gb', group: 'server', source: 'auto', label: 'Server disk used', stops: '', value: 27.8, limit: 32, unit: 'GB', date: '2026-12-27', perDay: 0.4, usedPct: 86.9, fullBy: '2027-01-06', ...more });
@@ -15,6 +15,10 @@ describe('the row the night writes', () => {
 });
 
 describe('what each line says', () => {
+	it('names who sets each limit', () => {
+		expect(QUOTA_GROUPS.map(([, title]) => title)).toEqual(['Supabase', 'Unity', 'Serveur Hetzner', 'Bases de données, chez Hetzner', 'Autres']);
+	});
+
 	it('turns orange at 70 %, red at 85 % or once full, and judges nothing it does not know', () => {
 		expect([69.9, 70, 84.9, 85].map((usedPct) => quotaTone(c({ usedPct })))).toEqual(['ok', 'warn', 'warn', 'bad']);
 		expect(quotaTone(c({ usedPct: 40, fullBy: 'passed' }))).toBe('bad');

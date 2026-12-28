@@ -49,7 +49,7 @@ const STOPS: Record<string, string> = {
 	'unity.relay_traffic_gb': 'parties en direct',
 	'resend.emails_month': 'liens de modération de Pétanque Meet, listes de courses',
 };
-export const QUOTA_GROUPS: readonly (readonly [string, string])[] = [['supabase', 'Supabase'], ['unity', 'Unity'], ['server', 'Serveur'], ['databases', 'Bases de données'], ['other', 'Autres']];
+export const QUOTA_GROUPS: readonly (readonly [string, string])[] = [['supabase', 'Supabase'], ['unity', 'Unity'], ['server', 'Serveur Hetzner'], ['databases', 'Bases de données, chez Hetzner'], ['other', 'Autres']];
 
 const int = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const one = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });

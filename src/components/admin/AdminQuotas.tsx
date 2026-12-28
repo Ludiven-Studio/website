@@ -81,7 +81,7 @@ function Page({ data }: { data: Quotas }) {
 			<Help>
 				Orange à partir de 70 %, rouge à partir de 85 %. « Plein vers le » suppose que ça continue au rythme des derniers
 				relevés. Pour un compte par jour, le pourcentage est celui du mois entier à ce rythme. Une copie passe en rouge
-				quand elle a plus de 30 h. Le disque compte comme plein quand il reste 6 Go. Les limites sont celles des formules gratuites ; la sortie
+				quand elle a plus de 30 h. Le disque du serveur Hetzner compte comme plein quand il reste 6 Go. Les limites de Supabase et d'Unity sont celles de leurs formules gratuites ; la sortie
 				de données de Supabase est une estimation.
 			</Help>
 		</>
