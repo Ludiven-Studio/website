@@ -155,7 +155,8 @@ async function access(browser, base) {
 		}
 		for (const [who, play, says] of cases) {
 			const { page, ctx, seen } = await open(browser, base, path, { play });
-			await settled(page, seen);
+			// A cut call is asked again 1.5 s later.
+			await settled(page, seen, 1900);
 			const text = await main(page).innerText();
 			check(says.test(text), `access ${short(path)}, ${who}: said plainly`, flat(text));
 			check(await rings(page) === 0, `access ${short(path)}, ${who}: no ring left turning`, `${await rings(page)}`);
@@ -190,6 +191,23 @@ async function states(browser, base) {
 			const text = await main(page).innerText();
 			const odd = text.match(/.{0,30}(NaN|undefined|Infinity|\[object).{0,20}/)?.[0];
 			check(seen.errors.length === 0 && !odd, `states ${short(path)}: opens on empty answers`, seen.errors[0] ?? odd);
+			await ctx.close();
+		}
+	}
+	// The platform cuts the calls: asked once more, then the last copy, never a failure on screen.
+	for (const path of paths.filter((p) => p !== '/admin/pubs/')) {
+		for (const [how, answers] of [['once', (n) => n > 1], ['each time', (n, q) => q.last]]) {
+			const count = {}, cutOnes = [];
+			const { page, ctx, seen } = await open(browser, base, path, { play: { answer: (a, q) => {
+				const key = JSON.stringify([a, q.site, q.days]), n = count[key] = (count[key] ?? 0) + 1;
+				if (answers(n, q)) return undefined;
+				cutOnes.push(a);
+				return { status: 546, body: { code: 'WORKER_LIMIT', message: 'cut' } };
+			} } });
+			await settled(page, seen, 1900);
+			const text = await main(page).innerText();
+			check(cutOnes.length > 0 && !/coupée|Refusé|HTTP|ne répond/.test(text) && await rings(page) === 0, `states ${short(path)}: calls cut ${how} still end with their figures`, flat(text));
+			check(seen.errors.length === 0, `states ${short(path)}: calls cut ${how}, no script error`, seen.errors[0]);
 			await ctx.close();
 		}
 	}
