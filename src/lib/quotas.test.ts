@@ -42,6 +42,29 @@ describe('what each line says', () => {
 		expect(quotaName(c({ key: 'new.one', label: 'New one' }))).toBe('New one');
 	});
 
+	it('takes a copy under its limit as fine, however close to the next one, and one past it as late', () => {
+		const copy = (value: number) => c({ key: 'copy.supabase_age_h', label: '', value, limit: 30, unit: 'h', usedPct: (100 * value) / 30, perDay: null, fullBy: null });
+		expect([22.6, 29.9, 30, 47].map((h) => quotaTone(copy(h)))).toEqual(['ok', 'ok', 'bad', 'bad']);
+		expect(quotaMark(copy(47))).toEqual({ icon: '✕', word: 'trop vieille' });
+		expect(quotaTile({ takenAt: null, counters: [copy(22.6)] }, NOW).watch).toBe(0);
+		expect(quotaTile({ takenAt: null, counters: [copy(47)] }, NOW).more).toEqual(['Copie de Supabase : faite il y a 47 h']);
+	});
+
+	it('writes a count per day as one, beside its limit per month', () => {
+		const plain = (s: string) => s.replace(/\s/g, ' ');
+		const calls = c({ key: 'supabase.edge_calls_day', value: 8866, perDay: 8866, limit: 500_000, unit: '', usedPct: 55, fullBy: null });
+		expect(plain(quotaValue(calls))).toBe('8 866 par jour, limite 500 000 par mois');
+		expect(quotaFull(calls, NOW)).toBe('');
+		expect(quotaValue(c({ key: 'supabase.egress_gb_day_est', value: 0.1415, perDay: 0.1415, limit: 5, usedPct: 88 }))).toBe('142 Mo par jour, limite 5 Go par mois');
+		const direct = c({ key: 'supabase.rest_calls_day', value: 132_246, perDay: 132_246, limit: null, unit: '', usedPct: null, fullBy: null });
+		expect([plain(quotaValue(direct)), quotaFull(direct, NOW)]).toEqual(['132 246 par jour', '']);
+	});
+
+	it('says no growth rather than « + 0 »', () => {
+		const grows = (perDay: number) => quotaFull(c({ key: 'db.mm_gb', limit: null, usedPct: null, fullBy: null, perDay }), NOW);
+		expect([0.000075, 0.012, 0.45].map(grows)).toEqual(['', '+ 12 Mo par jour', '+ 0,5 Go par jour']);
+	});
+
 	it('keeps its tile when nothing is to watch, with the hour of the reading', () => {
 		const calm = c({ usedPct: 20, fullBy: null });
 		expect(quotaTile({ takenAt: '2026-12-27T02:40:00Z', counters: [calm] }, NOW)).toEqual({ watch: 0, lines: ['à surveiller'], more: [], read: 'Relevé à 03:40' });
