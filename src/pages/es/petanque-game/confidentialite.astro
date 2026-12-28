@@ -172,13 +172,13 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				final, tercer puesto u otro puesto), el ganador, el marcador final, y si la partida se jugó o se ganó porque el
 				otro no estaba. Tu teléfono accede a él con tu token de sesión de Unity (verificado, no guardado). Antes del
 				inicio, los demás jugadores solo ven el número de inscritos. Después, los jugadores de tu grupo ven tu apodo,
-				tus puntos, tu diferencia (puntos marcados menos puntos encajados), tu puesto y el marcador de las semifinales,
-				de la final y de las partidas por los puestos; en las partidas de grupo, el juego solo muestra a cada uno sus
-				propios marcadores (el teléfono de los demás recibe también tus totales de victorias y de puntos marcados y
-				encajados, sin mostrarlos); tu rival ve también tu puntuación. Una partida de torneo es también una partida
-				clasificada: sigue las mismas reglas (ver Clasificación), y tu teléfono le añade el número de la partida del
-				torneo. El marcador de una partida jugada viene de nuestro servidor de partidas clasificadas. Todo esto se borra
-				30 días después del torneo. Tu trofeo se queda en tu progreso, en Unity.
+				tus puntos, tu diferencia (puntos marcados menos puntos encajados), tu puesto y, en las semifinales, la final y
+				las partidas por los puestos, el marcador y si un jugador no estaba; en las partidas de grupo, el juego solo
+				muestra a cada uno sus propios marcadores (el teléfono de los demás recibe también tus totales de victorias y de
+				puntos marcados y encajados, sin mostrarlos); tu rival ve también tu puntuación. Una partida de torneo es
+				también una partida clasificada: sigue las mismas reglas (ver Clasificación), y tu teléfono le añade el número
+				de la partida del torneo. El marcador de una partida jugada viene de nuestro servidor de partidas clasificadas.
+				Todo esto se borra 30 días después del torneo. Tu trofeo se queda en tu progreso, en Unity.
 			</p>
 			<p>
 				<strong>Invitar a un amigo (código de invitación).</strong> Desde la versión 1.0.41, cuando lo abrimos,
@@ -306,7 +306,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Torneos del día: identificador y token de sesión de Unity, apodo, puntuación, horas de inscripción, de participación y de presencia, participación pagada con monedas o con un vídeo, grupo, puntos, puntos marcados y encajados, victorias, partidas (jugadores, tipo de partida, ganador, marcador final, ausencia), puesto, monedas ganadas, fecha en que tu teléfono las cobró y número sacado al azar para ello</td>
 							<td>Sortear las partidas, llevar la tabla de tu grupo y de las finales y pagar los premios una sola vez</td>
 							<td>Ejecución del contrato</td>
-							<td>Nuestro servidor (Hetzner, Alemania); los jugadores de tu grupo (apodo, puntos, puntos marcados y encajados, victorias, puesto, marcador de las semifinales, de la final y de las partidas por los puestos) y tu rival (también tu puntuación)</td>
+							<td>Nuestro servidor (Hetzner, Alemania); los jugadores de tu grupo (apodo, puntos, puntos marcados y encajados, victorias, puesto, marcador y ausencia en las semifinales, la final y las partidas por los puestos) y tu rival (también tu puntuación)</td>
 						</tr>
 						<tr>
 							<td>Invitación de amigos: identificador de Unity de quien invita y del amigo, código, número de amigos que lo han escrito y de recompensas recibidas, fecha en que se escribió, fecha en que el amigo abrió el juego por primera vez (comprobada, no guardada), hora de fin y número sacado al azar de sus partidas contadas (borrados al final), número de partidas y de días, fecha en que llega; fecha en que el teléfono de quien invita cobró la recompensa y número sacado al azar para ello</td>
