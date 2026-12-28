@@ -71,7 +71,7 @@
 .qu-value { color: var(--sc-ink); }
 :is(.qu-warn, .qu-bad) .qu-full, .qu-late { color: var(--sc-ink); font-weight: 700; }
 @media (max-width: 60em) {
-	.qu-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.8rem; }
+	.qu-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; }
 	.qu-name, .qu-bar, .qu-read { grid-column: 1 / -1; }
 	.qu-bar:empty, .qu-full:empty { display: none; }
 	.qu-full { text-align: right; }
@@ -352,6 +352,7 @@
 .av-posts li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; }
 .av-star { margin-left: 0.5rem; font-size: 0.8rem; color: var(--sc-ink-2); text-decoration: none; white-space: nowrap; }
 .av-star:hover { text-decoration: underline; }
+.av-test { margin-left: 0.6rem; font-size: 0.8rem; }
 
 /* /admin/projet/: the project chips, the page title in the app's colour, the database tiles. */
 .ap-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }

@@ -11,7 +11,6 @@ import Icon from './Icon.astro';
 import MoreApps from './MoreApps.astro';
 import PetanqueGameMore from './PetanqueGameMore.astro';
 import ShareButton from './ShareButton.astro';
-import TesterLinks from './TesterLinks.astro';
 import { HOME_GAMES } from '../data/homeGames';
 import { GAME, ICON } from '../data/petanqueGame';
 import { GAME_DOWNLOAD, REVIEWS_MIN } from '../data/petanqueGameDownload';
@@ -101,7 +100,6 @@ const STORE = { play: 'Google Play', appstore: 'App Store' } as const;
 							{ratingApple && <span class="r-apple"><span class="star" aria-hidden="true">★</span> {ratingApple}</span>}
 						</p>
 					)}
-					<TesterLinks app="petanque-game" lang={lang} icon=".pg-dl .hero .app-icon" />
 				</div>
 				<p class="line">{w.line}</p>
 			</section>
