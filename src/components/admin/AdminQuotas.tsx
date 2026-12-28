@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, quotas, signInDown, statsMessage, type QuotaCounter, type Quotas } from '../../lib/statsAdmin';
-import { CAPTURE_DAYS, QUOTA_GROUPS, isCopy, quotaFull, quotaMark, quotaName, quotaRead, quotaStops, quotaSummary, quotaTone, quotaValue } from '../../lib/quotas';
+import { CAPTURE_DAYS, QUOTA_GROUPS, isCopy, quotaFull, quotaMark, quotaName, quotaPct, quotaRead, quotaSummary, quotaTone, quotaValue, quotaWarning } from '../../lib/quotas';
 import { useAdminSession } from './useAdminSession';
 import { Help, Loading, Refresh, Tile } from './AdminParts';
 
@@ -18,8 +18,8 @@ function quotasMessage(e: unknown): string {
 }
 
 function Row({ c, now, group }: { c: QuotaCounter; now: Date; group?: string }) {
-	const tone = quotaTone(c), mark = quotaMark(c), read = quotaRead(c, now), stops = quotaStops(c);
-	const pct = c.usedPct !== null && !isCopy(c) ? Math.max(0, Math.round(c.usedPct)) : null;
+	const tone = quotaTone(c), mark = quotaMark(c), read = quotaRead(c, now), warning = quotaWarning(c), share = quotaPct(c);
+	const pct = share !== null && !isCopy(c) ? Math.max(0, Math.round(share)) : null;
 	return (
 		<li className={`qu-row qu-${tone}`}>
 			<span className="qu-name">
@@ -27,7 +27,7 @@ function Row({ c, now, group }: { c: QuotaCounter; now: Date; group?: string }) 
 				<span>
 					<strong>{quotaName(c)}</strong>{group && <small> {group}</small>}
 					<span className="qu-sr"> : {mark.word}</span>
-					{stops && (tone === 'warn' || tone === 'bad') && <small className="qu-stops">{isCopy(c) ? 'Ça touche' : "Si c'est plein, ça touche"} : {stops}</small>}
+					{warning && (tone === 'warn' || tone === 'bad') && <small className="qu-stops">{warning}</small>}
 				</span>
 			</span>
 			<span className="qu-bar">
@@ -82,7 +82,8 @@ function Page({ data }: { data: Quotas }) {
 				Orange à partir de 70 %, rouge à partir de 85 %. « Plein vers le » suppose que ça continue au rythme des derniers
 				relevés. Pour un compte par jour, le pourcentage est celui du mois entier à ce rythme. Une copie passe en rouge
 				quand elle a plus de 30 h. Le disque du serveur Hetzner compte comme plein quand il reste 6 Go. Les limites de Supabase et d'Unity sont celles de leurs formules gratuites ; la sortie
-				de données de Supabase est une estimation.
+				de données de Supabase est une estimation. Unity facture ce qui dépasse sa part gratuite, sans rien arrêter ; le prix
+				par jour est calculé avec son tarif public.
 			</Help>
 		</>
 	);

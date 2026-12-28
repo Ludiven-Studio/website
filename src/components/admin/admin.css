@@ -71,7 +71,7 @@
 .qu-value { color: var(--sc-ink); }
 :is(.qu-warn, .qu-bad) .qu-full, .qu-late { color: var(--sc-ink); font-weight: 700; }
 @media (max-width: 60em) {
-	.qu-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0.35rem 0.8rem; }
+	.qu-row { grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; }
 	.qu-name, .qu-bar, .qu-read { grid-column: 1 / -1; }
 	.qu-bar:empty, .qu-full:empty { display: none; }
 	.qu-full { text-align: right; }
