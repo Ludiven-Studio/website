@@ -12,7 +12,8 @@
 // Optional: TOTALS_URL (https://stats.ludiven-studio.fr/fn/umami-totals) and TOTALS_KEY, the stats server's daily totals
 // (ops umami-totals): without them every question goes to Umami.
 // Secrets: UMAMI_URL (https://stats.ludiven-studio.fr), UMAMI_USER and UMAMI_PASSWORD (the view-only
-// « dashboard » user), PROMO_ADMIN_USER_ID (Raphaël's Supabase user id, the same as promo-admin),
+// « dashboard » user), PROMO_ADMIN_USER_ID (Raphaël's Supabase user id, the same as promo-admin)
+// and PROMO_ADMIN_EMAIL (his Google address, which still lets him in once his account was deleted and made again),
 // LEVELPLAY_SECRET_KEY and LEVELPLAY_REFRESH_TOKEN (LevelPlay, My Account), PLAY_REPORTS_KEY (the JSON key, or
 // its base64, of a service account with only « View financial data » in the Play Console) and PLAY_REPORTS_BUCKET
 // (pubsite_prod_…, Play Console → Download reports → Financial → Copy Cloud Storage URI); ASC_ISSUER_ID, ASC_KEY_ID,
@@ -25,7 +26,7 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/statsAdmin.d.mts"
-import { PRESENCE_APPS, authStatus, adminJwtLook, statsHandler, tableCache } from '../_shared/statsAdmin.mjs';
+import { PRESENCE_APPS, authStatus, adminJwtLook, isAdminUser, statsHandler, tableCache } from '../_shared/statsAdmin.mjs';
 import type { BoardRow, DbFilter } from '../_shared/statsAdmin.d.mts';
 import type { RankRow } from '../_shared/storeRanks.d.mts';
 
@@ -33,9 +34,9 @@ const env = Deno.env.toObject();
 const db = createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 
 async function isAdmin(req: Request): Promise<boolean> {
-	const admin = env.PROMO_ADMIN_USER_ID;
+	const admin = { id: env.PROMO_ADMIN_USER_ID, email: env.PROMO_ADMIN_EMAIL };
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-	if (!admin || !jwt) return false;
+	if (!jwt) return false;
 	const look = adminJwtLook(jwt, admin, Date.now());
 	if (look === 'other') return false;
 	if (look === 'expired') throw Object.assign(new Error('session expired'), { status: 401 });
@@ -48,7 +49,7 @@ async function isAdmin(req: Request): Promise<boolean> {
 	}
 	if (answer.error) throw fail(authStatus(answer.error));
 	if (!answer.data?.user) throw fail(401);
-	return answer.data.user.id === admin;
+	return isAdminUser(answer.data.user, admin);
 }
 
 const cache = tableCache(db);

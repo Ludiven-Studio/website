@@ -4,14 +4,14 @@
 // its build checks it once more. It writes under public/promo/v1/ only.
 //
 // Secrets: PROMO_GITHUB_TOKEN (fine-grained, Contents read and write on the website repo), PROMO_ADMIN_USER_ID
-// (Raphaël's Supabase user id). Deploy: supabase functions deploy promo-admin --project-ref mzrdfahmzllgbpudpsdi
+// (Raphaël's Supabase user id), PROMO_ADMIN_EMAIL (his Google address, for an account made again). Deploy: supabase functions deploy promo-admin --project-ref mzrdfahmzllgbpudpsdi
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
 // @deno-types="../_shared/promoRules.d.mts"
 import { CATALOG_PATH, PROMO_DIR, UPLOAD_PATH, checkCatalog, checkClip, checkImage } from '../_shared/promoRules.mjs';
 import type { Catalog } from '../_shared/promoRules.d.mts';
 // @deno-types="../_shared/adminAuth.d.mts"
-import { adminJwtLook, authStatus } from '../_shared/adminAuth.mjs';
+import { adminJwtLook, authStatus, isAdminUser } from '../_shared/adminAuth.mjs';
 
 const CORS = {
 	'Access-Control-Allow-Origin': '*',
@@ -180,9 +180,9 @@ async function publish(next: Catalog, baseBlob: string | null, uploads: Upload[]
 /** Raphaël's account only. A session past its time or refused throws a 401, a sign-in service that does not answer a 502:
  *  told « not allowed », the page said this account has no access. */
 async function isAdmin(req: Request): Promise<boolean> {
-	const admin = Deno.env.get('PROMO_ADMIN_USER_ID');
+	const admin = { id: Deno.env.get('PROMO_ADMIN_USER_ID'), email: Deno.env.get('PROMO_ADMIN_EMAIL') };
 	const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-	if (!admin || !jwt) return false;
+	if (!jwt) return false;
 	const look = adminJwtLook(jwt, admin, Date.now());
 	if (look === 'other') return false;
 	const no = (status: number) => new Refused(status, status === 401 ? 'session expired' : 'auth not reachable');
@@ -190,7 +190,7 @@ async function isAdmin(req: Request): Promise<boolean> {
 	const { data, error } = await createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!).auth.getUser(jwt)
 		.catch(() => { throw no(502); });
 	if (error) throw no(authStatus(error));
-	return data?.user?.id === admin;
+	return isAdminUser(data?.user, admin);
 }
 
 const SHA = /^[0-9a-f]{7,40}$/;
@@ -198,7 +198,7 @@ const SHA = /^[0-9a-f]{7,40}$/;
 Deno.serve(async (req) => {
 	if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 	if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-	if (!Deno.env.get('PROMO_GITHUB_TOKEN') || !Deno.env.get('PROMO_ADMIN_USER_ID')) return json({ error: 'not configured' }, 503);
+	if (!Deno.env.get('PROMO_GITHUB_TOKEN') || !(Deno.env.get('PROMO_ADMIN_USER_ID') || Deno.env.get('PROMO_ADMIN_EMAIL'))) return json({ error: 'not configured' }, 503);
 	try {
 		if (!(await isAdmin(req))) return json({ error: 'not allowed' }, 403);
 	} catch (e) {

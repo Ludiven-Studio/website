@@ -7,7 +7,8 @@ Needs Raphaël's word (server and production database). Run from the website fol
    - Settings → Users → Create user: `dashboard`, a long random password, role **View only**.
    - Settings → Teams: add `dashboard` to the team that holds the apps' websites (or create one and move them in).
    - Settings → About: note the version. Retention needs v2.10 or later; below, J1/J7 show « – ».
-2. **Secrets** (PROMO_ADMIN_USER_ID is already set for promo-admin):
+2. **Secrets** (PROMO_ADMIN_USER_ID is already set for promo-admin; it changes when the account is deleted and made
+   again, PROMO_ADMIN_EMAIL, his Google address, does not: Raphaël gives it, it is never written in this repo):
    ```
    & $s secrets set --project-ref mzrdfahmzllgbpudpsdi UMAMI_URL=https://stats.ludiven-studio.fr UMAMI_USER=dashboard
    & $s secrets set --project-ref mzrdfahmzllgbpudpsdi UMAMI_PASSWORD=<the password>

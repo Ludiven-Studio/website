@@ -3,17 +3,20 @@
 //   deno run -A --no-lock --node-modules-dir=none supabase/tests/admin_functions.ts
 const ADMIN = 'a0000000-0000-4000-8000-000000000001', OTHER = 'b0000000-0000-4000-8000-000000000002';
 for (const [k, v] of Object.entries({
-	SUPABASE_URL: 'http://127.0.0.1:9', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service-secret', PROMO_ADMIN_USER_ID: ADMIN,
+	SUPABASE_URL: 'http://127.0.0.1:9', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service-secret', PROMO_ADMIN_USER_ID: ADMIN, PROMO_ADMIN_EMAIL: 'boss@example.com',
 	PROMO_GITHUB_TOKEN: 'github-secret', GITHUB_API: 'http://github.test', PROMO_REPO: 'studio/site',
 })) Deno.env.set(k, v);
 
 const b64url = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const jwt = (sub: string, exp = Date.now() / 1000 + 3600) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub, exp: Math.floor(exp), role: 'authenticated' })}.c2ln`;
+const jwt = (sub: string, exp = Date.now() / 1000 + 3600, email = '') => `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub, email, exp: Math.floor(exp), role: 'authenticated' })}.c2ln`;
 
 // --- what is played ---
 let auth: () => Response | Promise<Response> = () => new Response('{}', { status: 500 });
 let asked: string[] = [];
 const user = (id: string) => () => Response.json({ id, aud: 'authenticated', role: 'authenticated', email: 'x@example.com' });
+/** An account with the admin's address: opened with Google, or with a password by somebody else. */
+const mailed = (provider: string, email_verified: boolean) => () => Response.json({ id: OTHER, email: 'boss@example.com', user_metadata: { email_verified: true }, identities: [{ provider, identity_data: { email: 'boss@example.com', email_verified } }] });
+const REMADE = jwt(OTHER, undefined, 'boss@example.com');
 const CATALOG = 'public/promo/v1/catalog.json';
 const git = { n: 0, main: 'c0c0c0c', commits: new Map<string, { tree: string; parent: string | null; message: string; date: string }>(), trees: new Map<string, Map<string, string>>(), blobs: new Map<string, string>(), moves: 0, refuse: null as null | [RegExp, number], beforeMove: null as null | (() => void) };
 const sha = () => (++git.n).toString(16).padStart(40, '0');
@@ -138,6 +141,9 @@ for (const [name, actions] of Object.entries(ACTIONS)) {
 		['nobody signed in', null, user(ADMIN), 403],
 		['a garbage token', 'garbage', () => Response.json({ msg: 'invalid JWT' }, { status: 403 }), 403],
 		['another Google account', jwt(OTHER), user(OTHER), 403],
+		['a password account opened with the admin\'s address', REMADE, mailed('email', true), 403],
+		['a Google account whose address is not verified', REMADE, mailed('google', false), 403],
+		['a token forged with the admin\'s address', REMADE, () => Response.json({ msg: 'invalid signature' }, { status: 403 }), 401],
 		['a token forged with the admin\'s id', jwt(ADMIN), () => Response.json({ msg: 'invalid signature' }, { status: 403 }), 401],
 		['the admin\'s token, expired', jwt(ADMIN, 1), () => Response.json({ msg: 'expired' }, { status: 403 }), 401],
 		['the sign-in service refusing everybody for a while', jwt(ADMIN), () => Response.json({ msg: 'rate limit' }, { status: 429 }), 502],
@@ -153,6 +159,8 @@ for (const [name, actions] of Object.entries(ACTIONS)) {
 		}
 		is(`${name}, ${who}: ${want} on its ${actions.length} actions, and no source asked`, [[...got], [...reached]], [[want], []]);
 	}
+	auth = mailed('google', true);
+	is(`${name}: the admin's account deleted and made again is let in`, (await call(name, { action: 'nothing' }, REMADE)).status, 400);
 	auth = user(ADMIN);
 	is(`${name}: a GET is refused`, (await call(name, null, jwt(ADMIN), 'GET')).status, 405);
 	is(`${name}: a body that is not JSON is refused`, (await call(name, '{"action":')).status, 400);

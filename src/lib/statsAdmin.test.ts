@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache, withTotals,
+	APP_KEY, CACHE_KEY, cacheSlot, adminJwtLook, authStatus, isAdminUser, COIN_EVENTS, amounts, readCoins, DB_FIGURES, DB_KEY, LIVE_KEY, dbFigures, dbWhere, NO_CANCEL, adFormat, readActive, OUTCOME_BATCH, OUTCOME_PAGE, OUTCOME_PAGES, PRESENCE_MODE_URLS, PURCHASES_KEY, REVENUE_KEY, baseVersion, buildOf, num, versionAtMost, onlineMatches, osPlatform, outcomeOf, onePerTransaction, purchasesWithHistory, revenueWithHistory, HISTORY_FROM, readOutcomes, readOutcomesByDay, OUTCOME_DAYS, partSpread, PART_SPREAD_MINUTES, wallLeft, WALL_MS, WALL_MARGIN_MS, purchaseKind, readPurchase, readBoard, readRevenueRow, revenueRange, revenueSummary, readCounts, readHosts, readStats, statsHandler, tapRates, tableCache, withTotals,
 	type AppStats, type Board, type BoardRow, type DbFigures, type DbFilter, type Live, type Overview, type Purchases, type Revenue,
 } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { DB_GAME_DAYS, GAME_DAYS, dbGameDays, lastParisDays, umamiGameDays } from '../../supabase/functions/_shared/gameDays.mjs';
@@ -796,17 +796,43 @@ describe('the token look before auth', () => {
 	const later = now / 1000 + 3600;
 
 	it("sends only the admin's live token on to Supabase", () => {
-		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), 'raph', now)).toBe('check');
-		expect(adminJwtLook(jwt({ sub: 'raph', exp: now / 1000 - 1 }), 'raph', now)).toBe('expired');
-		expect(adminJwtLook(jwt({ sub: 'raph' }), 'raph', now)).toBe('expired');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), { id: 'raph' }, now)).toBe('check');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: now / 1000 - 1 }), { id: 'raph' }, now)).toBe('expired');
+		expect(adminJwtLook(jwt({ sub: 'raph' }), { id: 'raph' }, now)).toBe('expired');
 	});
 
 	it('refuses strangers and garbage without a network call', () => {
 		for (const bad of ['', 'abc', 'a.b', 'a.b.c.d', 'a.$$$.c', `x.${b64('not json')}x.y`, jwt({ sub: 'eve', exp: later }), jwt(null), jwt([1])])
-			expect(adminJwtLook(bad, 'raph', now)).toBe('other');
-		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), '', now)).toBe('other');
-		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), undefined, now)).toBe('other');
-		expect(adminJwtLook(null, 'raph', now)).toBe('other');
+			expect(adminJwtLook(bad, { id: 'raph' }, now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), { id: '' }, now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'raph', exp: later }), {}, now)).toBe('other');
+		expect(adminJwtLook(null, { id: 'raph' }, now)).toBe('other');
+	});
+
+	it('sends on a token with the admin address too, whatever its id: an account remade keeps its owner', () => {
+		const admin = { id: 'raph', email: 'Boss@Example.com ' };
+		expect(adminJwtLook(jwt({ sub: 'new', email: 'boss@example.com', exp: later }), admin, now)).toBe('check');
+		expect(adminJwtLook(jwt({ sub: 'raph', email: 'other@example.com', exp: later }), admin, now)).toBe('check');
+		for (const claims of [{ sub: 'new', email: 'other@example.com' }, { sub: 'new' }, { sub: 'new', email: '' }, { sub: 'new', email: ['boss@example.com'] }])
+			expect(adminJwtLook(jwt({ ...claims, exp: later }), admin, now)).toBe('other');
+		expect(adminJwtLook(jwt({ sub: 'new', email: '', exp: later }), { id: 'raph', email: '' }, now)).toBe('other');
+	});
+
+	it('knows the admin by the id, or by an address Google itself verified', () => {
+		const admin = { id: 'raph', email: 'boss@example.com' };
+		const google = (data: unknown, provider = 'google') => ({ id: 'new', identities: [{ provider, identity_data: data }] });
+		expect(isAdminUser({ id: 'raph' }, admin)).toBe(true);
+		expect(isAdminUser(google({ email: 'Boss@example.com', email_verified: true }), admin)).toBe(true);
+		for (const no of [
+			google({ email: 'boss@example.com', email_verified: false }), google({ email: 'boss@example.com' }), google({ email: 'boss@example.com', email_verified: 'true' }),
+			google({ email: 'boss@example.com', email_verified: true }, 'email'), google({ email: 'boss@example.com', email_verified: true }, 'apple'),
+			google({ email: 'eve@example.com', email_verified: true }), google(null),
+			{ id: 'new', email: 'boss@example.com', user_metadata: { email: 'boss@example.com', email_verified: true } }, { id: 'new', identities: 'x' }, null, undefined,
+		]) expect(isAdminUser(no, admin)).toBe(false);
+		for (const unset of [{}, { id: '', email: '' }, { id: ' ', email: ' ' }]) {
+			expect(isAdminUser({ id: '' }, unset)).toBe(false);
+			expect(isAdminUser(google({ email: '', email_verified: true }), unset)).toBe(false);
+		}
 	});
 });
 

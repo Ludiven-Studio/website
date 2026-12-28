@@ -1024,7 +1024,7 @@ export async function liveCounts(env, fetchFn, presence, now) {
 	return { generatedAt: now.toISOString(), apps, errors };
 }
 
-export { adminJwtLook, authStatus } from './adminAuth.mjs';
+export { adminJwtLook, authStatus, isAdminUser } from './adminAuth.mjs';
 
 // The board's text fields, as board.py writes them; anything else in a row is left out.
 export const BOARD_FIELDS = ['name', 'play_prod', 'play_test', 'ios', 'beta', 'main'];
@@ -1641,7 +1641,7 @@ function lastKey({ action, site, days }) {
 
 /**
  * The function's request handler. deps:
- * - env: UMAMI_URL, UMAMI_USER, UMAMI_PASSWORD, PROMO_ADMIN_USER_ID, LEVELPLAY_SECRET_KEY, LEVELPLAY_REFRESH_TOKEN,
+ * - env: UMAMI_URL, UMAMI_USER, UMAMI_PASSWORD, PROMO_ADMIN_USER_ID or PROMO_ADMIN_EMAIL, LEVELPLAY_SECRET_KEY, LEVELPLAY_REFRESH_TOKEN,
  *   PLAY_REPORTS_KEY, PLAY_REPORTS_BUCKET;
  * - isAdmin(req): true for Raphaël's account only (the same check as promo-admin);
  * - cache: { get(key) → { body, fetchedAt } | null, put(key, body) };
@@ -1684,7 +1684,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 	return async (req) => {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-		if (!env.PROMO_ADMIN_USER_ID) return json({ error: 'not configured' }, 503);
+		if (!env.PROMO_ADMIN_USER_ID && !env.PROMO_ADMIN_EMAIL) return json({ error: 'not configured' }, 503);
 		try {
 			if (!(await isAdmin(req))) return json({ error: 'not allowed' }, 403);
 		} catch (e) {

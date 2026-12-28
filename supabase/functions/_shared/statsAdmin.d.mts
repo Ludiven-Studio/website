@@ -147,6 +147,7 @@ export interface StatsEnv {
 	UMAMI_USER?: string;
 	UMAMI_PASSWORD?: string;
 	PROMO_ADMIN_USER_ID?: string;
+	PROMO_ADMIN_EMAIL?: string;
 	LEVELPLAY_SECRET_KEY?: string;
 	LEVELPLAY_REFRESH_TOKEN?: string;
 	PLAY_REPORTS_KEY?: string;
@@ -326,7 +327,7 @@ export const DB_CACHE_MINUTES: number;
 export const DB_FIGURES: DbFigureSpec[];
 export function dbWhere(where: DbFilter[], now: Date): DbFilter[];
 export function dbFigures(reader: DbReader, now: Date): Promise<DbFigures>;
-export { adminJwtLook, authStatus } from './adminAuth.d.mts';
+export { adminJwtLook, authStatus, isAdminUser } from './adminAuth.d.mts';
 export function statsHandler(deps: {
 	env: StatsEnv;
 	isAdmin: (req: Request) => Promise<boolean>;
