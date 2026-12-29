@@ -80,7 +80,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li><strong>advertising</strong>, if you accepted it (see §6);</li>
-				<li>on Android, at each launch, a request to <strong>Google's consent service</strong>, to find out whether you must be asked the question about ads (see §6);</li>
+				<li>on Android and, since version 1.0.32, on iPhone, at each launch, a request to <strong>Google's consent service</strong>, to find out whether you must be asked the question about ads (see §6);</li>
 				<li><strong>usage statistics</strong> with no identifier (see §7);</li>
 				<li>reading the <strong>number of the latest version</strong> of the game on our website (see §9);</li>
 				<li>the <strong>count of players online</strong>: since version 1.0.26, the game signs in to <strong>Unity</strong> under an <strong>anonymous player ID</strong>, drawn at random by Unity for this phone, with no name or email. Every 5 minutes while the game is open, and every 5 seconds while an online screen shows, it reads from Unity how many players are there and which games wait for an opponent. While you are on an online screen, searching for an opponent or playing online, your phone also joins a counting group of up to 25 phones, renewed every 10 minutes: Unity and the other phones of that group can see its anonymous ID, which the game does not show. If we go back to our former system, it is our function that receives a number drawn at random at each launch (see §5 and §12);</li>
@@ -132,8 +132,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<p>
 				<strong>Without an account.</strong> You can play online without an account, as a guest: the game
 				carries your name, its format, points and surface, as with an account, under your anonymous player ID
-				(see §2). Nothing is then kept in the cloud, and you have no ranking, no friends and no games over days:
-				your progress stays on your phone. Ranked games bring together accounts only, and the list says whether
+				(see §2). You then have no ranking, no friends and no games over days, and your progress is not kept in
+				the cloud: it stays on your phone. Ranked games bring together accounts only, and the list says whether
 				a game counts.
 			</p>
 			<p><strong>What other players see:</strong></p>
@@ -608,7 +608,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>
 				<strong>Without the app</strong>: write to
-				<a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a> giving your name, the type of
+				<a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a> giving the name you use in the game, the type of
 				account (Google or Apple) and, if you remember it, the date of your last game. We erase your progress,
 				your account, your games over days, your friends and your lines in the rankings within one month, and confirm it to you by email. We may ask
 				you for something to check that the account is really yours. You can also reinstall the game, sign in
@@ -657,7 +657,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Online games</strong>: a public game leaves the list as soon as it starts or you close it; throws and ready-made messages are not kept after the game.</li>
 				<li><strong>Games over days</strong>: a game waiting for an opponent, 7 days; a finished game, 30 days after its last throw; when you delete your account, see §11.</li>
 				<li><strong>Daily tournaments</strong>: sign-ups, games and their scores, points, places and prizes, 30 days after the tournament; when you delete your account, see §11.</li>
-				<li><strong>Referral</strong>: the link between the player who invites and the friend, 12 months after the code was typed; your reward, 12 months after you earned it; a code that nobody has used, 12 months; sooner if either of them deletes their account (see §11).</li>
+				<li><strong>Referral</strong>: the link between the player who invites and the friend, 12 months after the code was typed, or until either of them deletes their account; your reward, 12 months after you earned it, or until you delete your account; your code, if nobody has used it, 12 months, or until you delete your account (see §11).</li>
 				<li><strong>Backups of the tournament and referral database</strong>: encrypted, on our server, 72 hours; what is deleted from the database therefore stays there for up to 72 more hours.</li>
 				<li><strong>Friends</strong>: until you remove the friend or delete your account (see §11); Unity keeps the IP address in its logs for 30 days.</li>
 				<li><strong>"Contact support" emails</strong>: we keep these emails while we handle your request, then for 3 years at most.</li>
@@ -688,7 +688,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Correct your name</strong>: "My character", from Options.</li>
 				<li><strong>Withdraw your consent to ads</strong>: on Android, Options › "Ad choices"; on iPhone, Options › "Ad choices" where Google asks the question (since version 1.0.32), otherwise Settings › Privacy &amp; Security › Tracking (up to version 1.0.19, Options › "Ad choices"). Since version 1.0.41, "Ad choices" is in Options › "Help and information".</li>
 				<li><strong>Erase your data</strong>: see <a href="#suppression">§11</a>.</li>
-				<li><strong>Everything else</strong> (a copy of your data, objection, a question): write to <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>, with your name and your type of account. We reply within one month.</li>
+				<li><strong>Everything else</strong> (a copy of your data, objection, a question): write to <a href="mailto:contact@ludiven-studio.fr">contact@ludiven-studio.fr</a>, with the name you use in the game and your type of account. We reply within one month.</li>
 			</ul>
 			<p>
 				If you believe your rights are not being respected, you can lodge a complaint with the French data

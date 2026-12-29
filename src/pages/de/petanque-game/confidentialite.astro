@@ -82,7 +82,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>die <strong>Werbung</strong>, wenn du sie akzeptiert hast (siehe §6);</li>
-				<li>unter Android bei jedem Start eine Abfrage beim <strong>Einwilligungsdienst von Google</strong>, ob dir die Frage zur Werbung gestellt werden muss (siehe §6);</li>
+				<li>unter Android und seit Version 1.0.32 auch auf dem iPhone bei jedem Start eine Abfrage beim <strong>Einwilligungsdienst von Google</strong>, ob dir die Frage zur Werbung gestellt werden muss (siehe §6);</li>
 				<li><strong>Nutzungsstatistiken</strong> ohne Kennung (siehe §7);</li>
 				<li>das Abrufen der <strong>Nummer der neuesten Version</strong> des Spiels auf unserer Website (siehe §9);</li>
 				<li>die <strong>Zählung der Online-Spieler</strong>: Seit Version 1.0.26 meldet sich das Spiel bei <strong>Unity</strong> mit einer <strong>anonymen Spieler-ID</strong> an, die Unity für dieses Handy zufällig erzeugt, ohne Namen oder E-Mail. Alle 5 Minuten, solange das Spiel offen ist, und alle 5 Sekunden, solange ein Online-Bildschirm angezeigt wird, liest es bei Unity, wie viele Spieler da sind und welche Partien auf einen Gegner warten. Solange du auf einem Online-Bildschirm bist, einen Gegner suchst oder online spielst, tritt dein Handy außerdem einer Zählgruppe von höchstens 25 Handys bei, die alle 10 Minuten neu gebildet wird: Unity und die anderen Handys dieser Gruppe können seine anonyme ID sehen, die das Spiel nicht anzeigt. Kehren wir zu unserem früheren System zurück, erhält unsere Funktion eine bei jedem Start zufällig gezogene Nummer (siehe §5 und §12);</li>
@@ -135,8 +135,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<p>
 				<strong>Ohne Konto.</strong> Du kannst ohne Konto als Gast online spielen: Die Partie trägt deinen
 				Spitznamen, ihr Format, ihre Punkte und ihren Boden, wie mit einem Konto, unter deiner anonymen
-				Spieler-ID (siehe §2). Dann wird nichts in der Cloud gespeichert, und du hast keine Rangliste, keine
-				Freunde und keine Partien über mehrere Tage: Dein Spielstand bleibt auf deinem Handy. Gewertete Partien
+				Spieler-ID (siehe §2). Dann hast du keine Rangliste, keine Freunde und keine Partien über mehrere Tage,
+				und dein Spielstand wird nicht in der Cloud gespeichert: Er bleibt auf deinem Handy. Gewertete Partien
 				bringen nur Konten zusammen, und die Liste zeigt, ob eine Partie zählt.
 			</p>
 			<p><strong>Was die anderen Spieler sehen:</strong></p>
@@ -684,7 +684,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Online-Partien</strong>: Eine öffentliche Partie verschwindet aus der Liste, sobald sie beginnt oder du sie schließt; die Würfe und die vorgefertigten Nachrichten werden nach der Partie nicht aufbewahrt.</li>
 				<li><strong>Partien über mehrere Tage</strong>: eine Partie, die auf einen Gegner wartet, 7 Tage; eine beendete Partie 30 Tage nach dem letzten Wurf; beim Löschen deines Kontos siehe §11.</li>
 				<li><strong>Turniere des Tages</strong>: Anmeldungen, Partien mit ihrem Endstand, Punkte, Plätze und Preise 30 Tage nach dem Turnier; beim Löschen deines Kontos siehe §11.</li>
-				<li><strong>Einladen von Freunden</strong>: die Verknüpfung zwischen dem einladenden Spieler und dem Freund 12 Monate nach der Eingabe des Codes; deine Belohnung 12 Monate, nachdem du sie verdient hast; ein Code, den niemand benutzt hat, 12 Monate; früher, wenn einer von beiden sein Konto löscht (siehe §11).</li>
+				<li><strong>Einladen von Freunden</strong>: die Verknüpfung zwischen dem einladenden Spieler und dem Freund 12 Monate nach der Eingabe des Codes oder bis einer von beiden sein Konto löscht; deine Belohnung 12 Monate, nachdem du sie verdient hast, oder bis du dein Konto löschst; dein Code, wenn ihn niemand benutzt hat, 12 Monate oder bis du dein Konto löschst (siehe §11).</li>
 				<li><strong>Sicherungen der Datenbank für Turniere und Einladungen</strong>: verschlüsselt, auf unserem Server, 72 Stunden; was aus der Datenbank gelöscht wird, bleibt dort also bis zu 72 Stunden länger.</li>
 				<li><strong>Freunde</strong>: bis du den Freund entfernst oder dein Konto löschst (siehe §11); Unity bewahrt die IP-Adresse 30 Tage in seinen Protokollen auf.</li>
 				<li><strong>E-Mails „Support kontaktieren“</strong>: Wir bewahren diese E-Mails auf, solange wir deine Anfrage bearbeiten, danach höchstens 3 Jahre.</li>

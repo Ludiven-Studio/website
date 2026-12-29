@@ -77,7 +77,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>la <strong>publicité</strong>, si tu l'as acceptée (voir §6)&nbsp;;</li>
-				<li>sur Android, à chaque lancement, une demande au <strong>service de consentement de Google</strong>, pour savoir s'il faut te poser la question sur la publicité (voir §6)&nbsp;;</li>
+				<li>sur Android et, depuis la version 1.0.32, sur iPhone, à chaque lancement, une demande au <strong>service de consentement de Google</strong>, pour savoir s'il faut te poser la question sur la publicité (voir §6)&nbsp;;</li>
 				<li>des <strong>statistiques d'usage</strong> sans identifiant (voir §7)&nbsp;;</li>
 				<li>la lecture du <strong>numéro de la dernière version</strong> du jeu sur notre site (voir §9)&nbsp;;</li>
 				<li>le <strong>compte des joueurs en ligne</strong>&nbsp;: depuis la version 1.0.26, le jeu se connecte à <strong>Unity</strong> sous un <strong>identifiant de joueur anonyme</strong>, tiré au hasard par Unity pour ce téléphone, sans nom ni adresse mail. Toutes les 5 minutes tant que le jeu est ouvert, et toutes les 5 secondes tant qu'un écran du jeu en ligne est affiché, il lit chez Unity combien de joueurs sont là et quelles parties attendent un adversaire. Pendant que tu es sur un écran du jeu en ligne, que tu cherches un adversaire ou que tu joues en ligne, ton téléphone rejoint aussi un groupe de comptage de 25 téléphones au plus, renouvelé toutes les 10 minutes&nbsp;: Unity et les autres téléphones de ce groupe peuvent voir son identifiant anonyme, que le jeu n'affiche pas. Si nous revenons à notre ancien système, c'est notre fonction qui reçoit un numéro tiré au hasard à chaque lancement (voir §5 et §12)&nbsp;;</li>
@@ -130,8 +130,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<p>
 				<strong>Sans compte.</strong> Tu peux jouer en ligne sans compte, en invité&nbsp;: la partie porte ton
 				pseudo, son format, ses points et sa surface, comme avec un compte, sous ton identifiant de joueur
-				anonyme (voir §2). Rien n'est alors gardé dans le nuage, et tu n'as ni classement, ni amis, ni parties
-				en différé&nbsp;: ta progression reste sur ton téléphone. Les parties classées ne réunissent que des
+				anonyme (voir §2). Tu n'as alors ni classement, ni amis, ni parties en différé, et ta progression n'est
+				pas gardée dans le nuage&nbsp;: elle reste sur ton téléphone. Les parties classées ne réunissent que des
 				comptes, et la liste dit si une partie compte.
 			</p>
 			<p><strong>Ce que voient les autres joueurs&nbsp;:</strong></p>
@@ -669,7 +669,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><strong>Parties en ligne</strong>&nbsp;: une partie publique quitte la liste dès qu'elle commence ou que tu la fermes&nbsp;; les lancers et les messages tout prêts ne sont pas gardés après la partie.</li>
 				<li><strong>Parties en différé</strong>&nbsp;: une partie qui attend un adversaire, 7 jours&nbsp;; une partie finie, 30 jours après le dernier coup&nbsp;; à la suppression de ton compte, voir §11.</li>
 				<li><strong>Tournois du jour</strong>&nbsp;: les inscriptions, les parties et leur score, les points, les places et les gains, 30 jours après le tournoi&nbsp;; à la suppression de ton compte, voir §11.</li>
-				<li><strong>Parrainage</strong>&nbsp;: le lien entre le parrain et l'ami, 12 mois après la saisie du code&nbsp;; ta récompense, 12 mois après que tu l'as gagnée&nbsp;; un code qui n'a servi à personne, 12 mois&nbsp;; plus tôt si l'un des deux supprime son compte (voir §11).</li>
+				<li><strong>Parrainage</strong>&nbsp;: le lien entre le parrain et l'ami, 12 mois après la saisie du code, ou jusqu'à ce que l'un des deux supprime son compte&nbsp;; ta récompense, 12 mois après que tu l'as gagnée, ou jusqu'à ce que tu supprimes ton compte&nbsp;; ton code, s'il n'a servi à personne, 12 mois, ou jusqu'à ce que tu supprimes ton compte (voir §11).</li>
 				<li><strong>Sauvegardes de la base des tournois et du parrainage</strong>&nbsp;: chiffrées, sur notre serveur, 72 heures&nbsp;; ce qui est effacé de la base y reste donc jusqu'à 72 heures de plus.</li>
 				<li><strong>Amis</strong>&nbsp;: jusqu'à ce que tu retires l'ami ou supprimes ton compte (voir §11)&nbsp;; Unity garde l'adresse IP 30 jours dans ses journaux.</li>
 				<li><strong>Mails «&nbsp;Contacter le support&nbsp;»</strong>&nbsp;: nous gardons ces mails le temps de traiter ta demande, puis au plus 3 ans.</li>
