@@ -44,9 +44,11 @@ export interface LandingStats extends Landing { days: LandingDay[] }
 export interface PostCell { visits: number; play: number; appstore: number }
 /** One post of a network by its utm_campaign; a span is null when Umami refused it. */
 export interface PostRow { network: string; campaign: string; all: PostCell | null; week: PostCell | null; today: PostCell | null }
-export interface Posts { since: string; rows: PostRow[] }
+export type PostSpan = 'all' | 'week' | 'today';
+/** unread: the spans Umami refused, whose clicks are unknown even without a row. */
+export interface Posts { since: string; rows: PostRow[]; unread: PostSpan[] }
 /** posts: missing in a copy kept from before the function read them. */
-export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; posts?: Posts; errors: string[]; cached?: boolean; reading?: boolean }
+export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; posts?: Posts; errors: string[]; cached?: boolean; reading?: boolean; /** The last copy's time, once its new reading failed. */ stale?: string }
 
 export const CAMPAIGNS_KEY: string;
 export const CAMPAIGNS_CACHE_MINUTES: number;
@@ -87,7 +89,7 @@ export function readCampaigns(
 ): Promise<Campaigns>;
 export const POST_NETWORKS: string[];
 export const POSTS_SINCE: string;
-type PostSpans = Record<'all' | 'week' | 'today', { visits: Count[]; taps: Count[] } | null>;
+type PostSpans = Record<PostSpan, { visits: Count[]; taps: Count[] } | null>;
 export function postRows(spans: PostSpans, campaigns?: Campaign[]): PostRow[];
 export function readPosts(values: Values, now: number, campaigns?: Campaign[]): Promise<Posts & { errors: string[] }>;
 export function umamiValues(u: { get: (path: string) => Promise<unknown> }, readCounts: (raw: unknown) => Count[], websiteId?: string): Values;

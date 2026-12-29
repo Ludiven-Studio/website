@@ -1,7 +1,7 @@
 // /admin/campagnes/: the clicks that came from the posts on LinkedIn, Facebook and the other networks, post by post,
 // with the store taps after them.
 import type { PostRow, Posts } from '../../lib/statsAdmin';
-import { NETWORK_NAMES, postName, postTotals } from '../../lib/campaignPosts';
+import { NETWORK_NAMES, postDays, postName, postTotals } from '../../lib/campaignPosts';
 import { Tile } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -23,19 +23,19 @@ function Row({ r }: { r: PostRow }) {
 	);
 }
 
-export default function AdminPosts({ posts }: { posts: Posts }) {
-	const since = shortDay(posts.since);
+export default function AdminPosts({ posts, readAt }: { posts: Posts; readAt: string }) {
+	const since = shortDay(posts.since), days = postDays(readAt, new Date());
 	return (
 		<section className="pa-card ak-card">
 			<header>
 				<h2>Posts sur les réseaux <small>depuis le {since}</small></h2>
 			</header>
 			<div className="ak-tiles">
-				{postTotals(posts.rows).map((t) => (
-					<Tile key={t.network} label={`Clics depuis ${NETWORK_NAMES[t.network] ?? t.network}`} value={n(t.clicks)} sub={`${n(t.week)} ces 7 jours · ${n(t.taps)} appui${s(t.taps)} sur un store`} />
+				{postTotals(posts.rows, posts.unread).map((t) => (
+					<Tile key={t.network} label={`Clics depuis ${NETWORK_NAMES[t.network] ?? t.network}`} value={n(t.clicks)} sub={`${n(t.week)} ${days.week} · ${n(t.taps)} appui${s(t.taps)} sur un store`} />
 				))}
 			</div>
-			{posts.rows.length === 0 ? <p className="ak-note">Aucun clic compté pour l'instant.</p> : (
+			{posts.rows.length === 0 ? <p className="ak-note">{posts.unread.length ? "Umami n'a pas donné tous les clics : réessaie dans un moment." : "Aucun clic compté pour l'instant."}</p> : (
 				<div className="as-scroll">
 					<table className="ak-table ak-num">
 						<thead>
@@ -43,7 +43,7 @@ export default function AdminPosts({ posts }: { posts: Posts }) {
 								<th scope="col" className="ak-left">Post</th>
 								<th scope="col">Clics</th>
 								<th scope="col">7 jours</th>
-								<th scope="col">Aujourd'hui</th>
+								<th scope="col">{days.today}</th>
 								<th scope="col">Google Play</th>
 								<th scope="col">App Store</th>
 							</tr>

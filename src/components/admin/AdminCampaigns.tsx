@@ -191,7 +191,7 @@ export default function AdminCampaigns() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{busy && data ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.cached ? ' (gardés 10 min)' : ''}` : ''}
+					{busy && data ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.stale ? ', la dernière lecture a échoué' : data.cached ? ' (gardés 10 min)' : ''}` : ''}
 				</span>
 				<Again on={data?.reading} />
 				<Refresh busy={busy || !!data?.reading} onClick={() => void load(true)} />
@@ -212,7 +212,7 @@ export default function AdminCampaigns() {
 				comme une première ouverture, comme un téléphone qui passe d'une version d'avant la 1.0.14.
 			</Help>
 			{busy && !data && <Loading card>Lecture d'Umami…</Loading>}
-			{data?.posts && <AdminPosts posts={data.posts} />}
+			{data?.posts && <AdminPosts posts={data.posts} readAt={data.generatedAt} />}
 			{data?.campaigns.map((c) => <Campaign key={c.id} c={c} />)}
 			{data?.landings?.map((l) => <AdminLanding key={l.app} l={l} />)}
 			{data && data.campaigns.length === 0 && <p className="pa-card as-muted">Aucune campagne.</p>}

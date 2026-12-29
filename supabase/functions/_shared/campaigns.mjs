@@ -309,7 +309,7 @@ export async function readPosts(values, now, campaigns = CAMPAIGNS) {
 		const [visits, taps] = await Promise.all([read('campaign_visit', 'ad'), read('store_click', 'tap')]);
 		return [span, visits && taps ? { visits, taps } : null];
 	})));
-	return { since: POSTS_SINCE, rows: postRows(spans, campaigns), errors };
+	return { since: POSTS_SINCE, rows: postRows(spans, campaigns), unread: POST_SPANS.filter((s) => !spans[s]), errors };
 }
 
 /** The campaigns read through an Umami client (statsAdmin.mjs's umami() and readCounts). */

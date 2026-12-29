@@ -288,7 +288,7 @@ const DB = { generatedAt: new Date(NOW).toISOString(), errors: [], gameDays: [{ 
 ] };
 // /admin/campagnes/: the posts' clicks (made-up counts), today not read.
 const postCell = (visits, play, appstore) => ({ visits, play, appstore });
-const POSTS = { since: '2026-12-04', rows: [
+const POSTS = { since: '2026-12-04', unread: [], rows: [
 	{ network: 'linkedin', campaign: 'pg-2026-12-chiffres', all: postCell(64, 7, 5), week: postCell(64, 7, 5), today: null },
 	{ network: 'facebook', campaign: 'pg-2026-12-1040', all: postCell(41, 9, 3), week: postCell(38, 9, 2), today: null },
 	{ network: 'facebook', campaign: 'pg-groupes-petanque', all: postCell(39, 14, 2), week: postCell(4, 1, 0), today: null },
