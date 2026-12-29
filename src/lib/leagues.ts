@@ -22,15 +22,16 @@ export interface LeagueRow {
 	most: number;
 	/** Both bounds over the new phones; null on a part of the time, or without them. */
 	share: [number, number] | null;
-	/** This gate's wins over the gate before's; null for the first one or on too few wins. */
+	/** How many passed this gate, wins and skips, over the gate before's; null for the first one or on too few wins. */
 	step: number | null;
 }
 
 export function leagueRows(d: LeagueFigures, ladder: LeagueLadder): LeagueRow[] {
 	const base = d.all && d.phones ? d.phones : null;
+	const passed = ladder.passed ?? ladder.wins;
 	return GATES.map((gate, g) => {
 		const last = g === GATES.length - 1;
-		const before = g ? ladder.wins[GATES[g - 1]] : 0;
+		const before = g ? passed[GATES[g - 1]] : 0;
 		return {
 			key: String(gate),
 			label: last ? 'Dernière coupe gagnée' : LEVELS[g],
@@ -38,7 +39,7 @@ export function leagueRows(d: LeagueFigures, ladder: LeagueLadder): LeagueRow[] 
 			least: ladder.least[g],
 			most: ladder.most[g],
 			share: base ? [Math.min(1, ladder.least[g] / base), Math.min(1, ladder.most[g] / base)] : null,
-			step: before >= MIN_WINS ? ladder.wins[gate] / before : null,
+			step: before >= MIN_WINS ? passed[gate] / before : null,
 		};
 	});
 }

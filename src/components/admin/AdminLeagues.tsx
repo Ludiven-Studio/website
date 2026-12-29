@@ -109,16 +109,18 @@ export default function Leagues({ site, color, stamp }: { site: string; color: s
 			)}
 			<Help>
 				<p>
-					Une coupe ne s'ouvre qu'en gagnant celle d'avant : arriver à un niveau, c'est gagner la dernière coupe du niveau
-					précédent. Chaque format a sa propre échelle ; un joueur peut être dans les trois, ils ne s'additionnent donc pas.
+					Une coupe s'ouvre en gagnant celle d'avant : arriver à un niveau, c'est gagner la dernière coupe du niveau
+					précédent ou, depuis la 1.0.41, dire oui au passage direct proposé après une coupe gagnée nettement. Chaque format a sa propre échelle ; un joueur peut être dans les trois, ils ne s'additionnent donc pas.
 				</p>
 				<p>
-					Au moins : les téléphones différents (modèle et version d'Android ou d'iOS) parmi ces victoires ; deux joueurs avec le
-					même téléphone n'en font qu'un. Au plus : les victoires de la coupe la moins gagnée sur le chemin ; un joueur qui
+					Au moins : les téléphones différents (modèle et version d'Android ou d'iOS) parmi ces victoires et ces passages directs ; deux
+					joueurs avec le même téléphone n'en font qu'un. Au plus : les victoires de la coupe la moins
+					gagnée sur le chemin, avec les passages directs par-dessus elle ; un joueur qui
 					rejoue ses coupes compte plusieurs fois.
 				</p>
 				<p>
-					Passage : les victoires de la dernière coupe avant ce niveau, sur celles de la dernière coupe avant le niveau précédent.
+					Passage : les victoires de la dernière coupe avant ce niveau et les passages directs vers lui, sur le même compte
+					pour le niveau précédent.
 					Il ne dépend pas des nouveaux arrivés ; « – » sous 20 victoires. Une coupe gagnée sans réseau n'est pas comptée. Builds
 					des stores seulement, sans Dev ni bêta ; relu toutes les heures.
 				</p>

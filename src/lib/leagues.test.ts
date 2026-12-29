@@ -14,6 +14,10 @@ const hit = (t: string | number, name: string, data: Record<string, string>, hos
 const win = (cup: number, phone = 'Pixel 8', more: Record<string, string> = {}, t: string | number = '2026-12-20T10:00:00Z', players = 1): Hit =>
 	hit(t, 'cup_end', { cup: String(cup), players: String(players), won: 'yes', device_model: phone, ...more });
 
+/** The next level taken at once after a clear win (1.0.41): the cups up to its first one are passed over, unwon. */
+const skip = (cup: number, phone = 'Pixel 8', more: Record<string, string> = {}, t: string | number = '2026-12-20T10:00:00Z', players = 1): Hit =>
+	hit(t, 'cup_skip', { cup: String(cup), to: String(Math.floor(cup / 4) + 1), players: String(players), take: 'yes', app_version: '1.0.41', device_model: phone, ...more });
+
 /** Umami's filter on the event's own properties: <type>.<operator>.<property>.<value>, a list for eq, all of them met. */
 const meets = (h: Hit, filters: Record<string, string>) => h.host === filters.hostname && Object.entries(filters).filter(([k]) => k.startsWith('epf')).every(([, f]) => {
 	const [, op, prop, value] = /^1\.([a-z]+)\.([^.]+)\.(.*)$/.exec(f)!;
@@ -60,6 +64,55 @@ describe('leagueFigures (stats-admin)', () => {
 				});
 			}
 		}
+	});
+
+	it('keeps it too when players pass cups over, and go back for some of them', async () => {
+		let s = 11;
+		const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647);
+		for (let round = 0; round < 25; round++) {
+			const hits: Hit[] = [];
+			for (let id = 0; id < 60; id++) {
+				const phone = `Phone ${Math.floor(rnd() * 30)}`, best = Math.floor(rnd() * 34) - 6;
+				const day = () => NOW.getTime() - Math.floor(rnd() * 40) * 86_400_000;
+				for (let c = 0; c <= Math.min(best, CUPS - 1);) {
+					hits.push(win(c, phone, { by: String(id) }, day()));
+					if (c < 24 && c % 4 < 3 && rnd() < 0.4) {
+						hits.push(skip(c, phone, { by: String(id) }, day()));
+						if (rnd() < 0.3) hits.push(win(c + 1, phone, { by: String(id) }, day()));
+						c = 4 * (Math.floor(c / 4) + 1);
+					} else c++;
+				}
+			}
+			for (const days of [0, 28, 7]) {
+				const [solo] = (await read(hits, days)).formats;
+				GATES.forEach((gate, g) => {
+					const past = (h: Hit) => (h.name === 'cup_skip' ? 4 * Number(h.data.to) > gate : Number(h.data.cup) >= gate);
+					const truth = new Set(hits.filter((h) => past(h) && (!days || h.t >= NOW.getTime() - days * 86_400_000)).map((h) => h.data.by)).size;
+					expect(solo.least[g]).toBeLessThanOrEqual(truth);
+					expect(solo.most[g]).toBeGreaterThanOrEqual(truth);
+				});
+			}
+		}
+	});
+
+	it('counts who took the next level at once as past the cups passed over', async () => {
+		// B wins the Bronze and the Argent, skips to Amateur and wins its Bronze; C only skips; D says no.
+		const hits = [...climb(4, 'A'), win(0, 'B'), win(1, 'B'), skip(1, 'B'), win(4, 'B'), win(0, 'C'), skip(0, 'C'), win(0, 'D'), skip(0, 'D', { take: 'no' }), skip(0, 'E', { app_version: '1.0.41-beta26' })];
+		const d = await read(hits), [solo, duo] = d.formats;
+		expect(solo.wins.slice(0, 5)).toEqual([4, 2, 1, 1, 2]);
+		expect(solo.passed!.slice(0, 5)).toEqual([4, 3, 3, 3, 2]);
+		expect([solo.least[0], solo.most[0], solo.least[1]]).toEqual([3, 3, 0]);
+		expect(duo.passed!.every((n) => n === 0)).toBe(true);
+		expect(d.errors).toEqual([]);
+	});
+
+	it('asks for the levels skipped by format only once somebody skipped one, and says when it could not', async () => {
+		const none = umamiOf(climb(3, 'A')), some = umamiOf([...climb(3, 'A'), skip(0, 'B')]);
+		await leagueFigures(none.api, SITE, NOW, 0);
+		await leagueFigures(some.api, SITE, NOW, 0);
+		expect([none, some].map((x) => x.calls.filter((c) => c.includes('cup_skip')))).toEqual([['values cup_skip.take'], ['values cup_skip.take', ...Array(3).fill('values cup_skip.cup')]]);
+		const cut = await read([...climb(3, 'A'), skip(0, 'B')], 0, { fail: 'cup_skip' });
+		expect([cut.formats[0].most[0], cut.errors]).toEqual([1, ['cup_skip: 500']]);
 	});
 
 	it('takes the least won cup on the way as the most', async () => {
@@ -184,7 +237,7 @@ describe('the leagues action', () => {
 });
 
 describe('the leagues card', () => {
-	const ladder = { players: 1 as const, wins: Array.from({ length: CUPS }, (_, c) => 280 - c * 10), least: [40, 20, 10, 5, 2, 1, 0], most: [250, 210, 170, 130, 90, 50, 10], partial: false };
+	const ladder = { players: 1 as const, wins: Array.from({ length: CUPS }, (_, c) => 280 - c * 10), passed: Array.from({ length: CUPS }, (_, c) => 280 - c * 10), least: [40, 20, 10, 5, 2, 1, 0], most: [250, 210, 170, 130, 90, 50, 10], partial: false };
 	const d: LeagueFigures = { generatedAt: '', id: 'x', days: 0, from: '', all: true, phones: 1000, formats: [ladder], errors: [] };
 
 	it('gives a row per level reached, then the last cup', () => {
@@ -200,7 +253,13 @@ describe('the leagues card', () => {
 		expect(leagueRows({ ...d, phones: null }, ladder)[0].share).toBeNull();
 		expect(leagueRows({ ...d, phones: 0 }, ladder)[0].share).toBeNull();
 		expect(leagueRows({ ...d, phones: 100 }, ladder)[0].share).toEqual([0.4, 1]);
-		expect(leagueRows(d, { ...ladder, wins: ladder.wins.map(() => 19) })[1].step).toBeNull();
+		expect(leagueRows(d, { ...ladder, passed: ladder.passed.map(() => 19) })[1].step).toBeNull();
+	});
+
+	it('counts the levels skipped in the passage, and reads a copy from before them', () => {
+		const passed = ladder.wins.map((n, c) => (c === 7 ? n + 30 : n));
+		expect(leagueRows(d, { ...ladder, passed })[1].step).toBe(240 / 250);
+		expect(leagueRows(d, { ...ladder, passed: undefined } as never)[1].step).toBe(210 / 250);
 	});
 
 	it('writes a range, never one exact number', () => {

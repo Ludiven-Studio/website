@@ -1,8 +1,11 @@
 // How many Pétanque Game players got to each league level, per format, from Umami's cup_end (cup, players, won): cup 0
-// to 27, level = cup div 4, metal = cup mod 4, and a cup opens only by winning the one before (Core/Leagues.cs).
+// to 27, level = cup div 4, metal = cup mod 4, and a cup opens by winning the one before (Core/Leagues.cs) or, from
+// 1.0.41, by taking the next level at once after a clear win (cup_skip: cup, the one won; take, yes or no): the cups from
+// the one after it to the level's last are then passed over, unwon.
 // Nothing tells one player from another there, so each count is a pair of bounds:
-//  - most: a player past cup s won every cup from 0 to s, so there are no more of them than wins of the least won one;
-//  - least: the different phones (model, system's major version) among those wins.
+//  - most: a player past cup s won or passed over every cup from 0 to s, so there are no more of them than the wins and
+//    the skips of the least passed one;
+//  - least: the different phones (model, system's major version) among those wins and skips.
 // Umami's sessions are not used: hits without an IP are merged, a new network or month makes a new one. Language and
 // screen sit on the session, so they would split one phone in two. Only counts leave this module, never a phone.
 import { parisMidnight } from './campaigns.mjs';
@@ -43,15 +46,25 @@ export function phoneOf(event) {
 	return model ? `${model}|${String(props.os_version ?? '').split('.')[0]}` : null;
 }
 
-/** The most players who can have won cup `gate` or a later one: no more than those wins, nor than the wins `ever` of
- *  any cup up to it, since whoever is past a cup won it and all those before. */
-export function mostPast(wins, gate, ever = wins) {
-	return Math.min(sum(wins.slice(gate)), ...ever.slice(0, gate + 1));
+/** The most players who can be past cup `gate`: no more than passed it or a later one, nor than ever passed any cup up
+ *  to it. `passed`: per cup, its wins and the skips over it. */
+export function mostPast(passed, gate, ever = passed) {
+	return Math.min(sum(passed.slice(gate)), ...ever.slice(0, gate + 1));
+}
+
+/** Each cup's wins and the skips over it. `skips`: per cup won, how many then took the next level at once. */
+function passedOf(wins, skips) {
+	const passed = [...wins];
+	skips.forEach((n, cup) => {
+		for (let c = cup + 1; c <= GATES[Math.floor(cup / 4)]; c++) passed[c] += n;
+	});
+	return passed;
 }
 
 /**
  * api: { values(event, property, startAt, endAt, filters) → Count[], events(event, startAt, endAt, filters, page, pageSize)
- * → { data, count } }. Per format, the wins of each cup and, for each gate, the bounds of the players past it. `phones`:
+ * → { data, count } }. Per format, the wins of each cup, `passed` with the skips over it and, for each gate, the bounds
+ * of the players past it. `phones`:
  * the new phones of the period (onboarding, step launch, sent since 1.0.14), null when not read. `partial`: the lower
  * bounds come from a part of the wins.
  */
@@ -60,37 +73,41 @@ export async function leagueFigures(api, site, now, days, { until = Infinity, cl
 	const startAt = days ? Math.max(first, endAt - days * DAY) : first;
 	const all = startAt === first;
 	const errors = [];
-	const tally = (from) => LEAGUE_FORMATS.map((f) => api.values('cup_end', 'cup', from, endAt, filtersOf('1.eq.won.yes', `1.eq.players.${f}`)));
+	const tally = (from, event = 'cup_end', yes = 'won') => LEAGUE_FORMATS.map((f) => api.values(event, 'cup', from, endAt, filtersOf(`1.eq.${yes}.yes`, `1.eq.players.${f}`)));
+	const perCup = (counts) => {
+		const list = Array(CUPS).fill(0);
+		for (const { key, count } of counts) if (/^\d+$/.test(key) && Number(key) < CUPS) list[Number(key)] += count;
+		return list;
+	};
+	// One question while nobody skips (before 1.0.41); its failure leaves `most` too low, so it is said.
+	const skipped = api.values('cup_skip', 'take', first, endAt, filtersOf())
+		.then((r) => (r.some((x) => x.key === 'yes') ? Promise.all([...tally(startAt, 'cup_skip', 'take'), ...(all ? [] : tally(first, 'cup_skip', 'take'))]) : []))
+		.catch((e) => void errors.push(`cup_skip: ${why(e)}`));
 	const [steps, results, ...tallies] = await Promise.all([
 		api.values('onboarding', 'step', startAt, endAt, filtersOf()).catch((e) => void errors.push(`onboarding: ${why(e)}`)),
 		api.values('cup_end', 'won', startAt, endAt, filtersOf()),
 		...tally(startAt), ...(all ? [] : tally(first)),
 	]);
-	const lists = tallies.map((counts) => {
-		const wins = Array(CUPS).fill(0);
-		for (const { key, count } of counts) if (/^\d+$/.test(key) && Number(key) < CUPS) wins[Number(key)] += count;
-		return wins;
-	});
+	const lists = tallies.map(perCup), skips = ((await skipped) ?? []).map(perCup);
 	const winsOf = lists.slice(0, LEAGUE_FORMATS.length), everOf = all ? winsOf : lists.slice(LEAGUE_FORMATS.length);
 	// An Umami before 3.3 ignores the property filters: every format would then show every cup played.
 	const won = results.find((r) => r.key === 'yes')?.count ?? 0;
 	if (sum(winsOf.flat()) > won) throw new Error('Umami did not filter by property');
 
 	const formats = await Promise.all(LEAGUE_FORMATS.map(async (players, i) => {
-		const wins = winsOf[i];
+		const wins = winsOf[i], skip = skips[i] ?? Array(CUPS).fill(0);
+		const passed = passedOf(wins, skip), ever = passedOf(everOf[i], (all ? skips[i] : skips[LEAGUE_FORMATS.length + i]) ?? []);
 		const least = GATES.map(() => 0);
 		const phones = new Set();
 		let partial = false;
-		// From the last cup down: a phone seen past a gate is past every gate below.
-		for (let g = GATES.length - 1; g >= 0; g--) {
-			const cups = Array.from({ length: (GATES[g + 1] ?? CUPS) - GATES[g] }, (_, k) => GATES[g] + k).filter((c) => wins[c] > 0);
+		const see = async (event, yes, cups) => {
 			try {
 				for (let page = 1; cups.length; page++) {
 					if (page > PHONE_PAGES || clock() > until) {
 						partial = true;
 						break;
 					}
-					const body = await api.events('cup_end', startAt, endAt, filtersOf('1.eq.won.yes', `1.eq.players.${players}`, `1.eq.cup.${cups.join(',')}`), page, PHONE_PAGE);
+					const body = await api.events(event, startAt, endAt, filtersOf(`1.eq.${yes}.yes`, `1.eq.players.${players}`, `1.eq.cup.${cups.join(',')}`), page, PHONE_PAGE);
 					const list = Array.isArray(body?.data) ? body.data : [];
 					for (const e of list) {
 						const phone = phoneOf(e);
@@ -100,13 +117,19 @@ export async function leagueFigures(api, site, now, days, { until = Infinity, cl
 				}
 			} catch (e) {
 				partial = true;
-				errors.push(`cup_end (${players}, ${cups[0]}): ${why(e)}`);
+				errors.push(`${event} (${players}, ${cups[0]}): ${why(e)}`);
 			}
+		};
+		const cupsFrom = (first, end, counts) => Array.from({ length: end - first }, (_, k) => first + k).filter((c) => counts[c] > 0);
+		// From the last cup down: a phone seen past a gate is past every gate below. A skip from a level's cup passes its gate.
+		for (let g = GATES.length - 1; g >= 0; g--) {
+			await see('cup_end', 'won', cupsFrom(GATES[g], GATES[g + 1] ?? CUPS, wins));
+			await see('cup_skip', 'take', cupsFrom(Math.max(0, GATES[g] - 3), GATES[g], skip));
 			least[g] = phones.size;
 		}
 		// A win sent without a network is lost: the phones seen can then pass the wins of an earlier cup.
-		const most = GATES.map((gate, g) => Math.max(least[g], mostPast(wins, gate, everOf[i])));
-		return { players, wins, least, most, partial };
+		const most = GATES.map((gate, g) => Math.max(least[g], mostPast(passed, gate, ever)));
+		return { players, wins, passed, least, most, partial };
 	}));
 	return {
 		generatedAt: now.toISOString(), id: String(site.id), days, from: new Date(startAt).toISOString(), all,
