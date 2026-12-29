@@ -79,16 +79,23 @@ export async function leagueFigures(api, site, now, days, { until = Infinity, cl
 		for (const { key, count } of counts) if (/^\d+$/.test(key) && Number(key) < CUPS) list[Number(key)] += count;
 		return list;
 	};
-	// One question while nobody skips (before 1.0.41); its failure leaves `most` too low, so it is said.
-	const skipped = api.values('cup_skip', 'take', first, endAt, filtersOf())
-		.then((r) => (r.some((x) => x.key === 'yes') ? Promise.all([...tally(startAt, 'cup_skip', 'take'), ...(all ? [] : tally(first, 'cup_skip', 'take'))]) : []))
-		.catch((e) => void errors.push(`cup_skip: ${why(e)}`));
-	const [steps, results, ...tallies] = await Promise.all([
+	// One question while nobody skips (before 1.0.41). Without the skips `most` is too low: their failure is the whole
+	// reading's, and the last good one stays on the card.
+	const readSkips = async () => {
+		const yes = (await api.values('cup_skip', 'take', first, endAt, filtersOf())).find((x) => x.key === 'yes')?.count ?? 0;
+		if (!yes) return [];
+		if (clock() > until) throw new Error('out of time before the skips');
+		const lists = (await Promise.all([...tally(startAt, 'cup_skip', 'take'), ...(all ? [] : tally(first, 'cup_skip', 'take'))])).map(perCup);
+		if (sum(lists.slice(-LEAGUE_FORMATS.length).flat()) > yes) throw new Error('Umami did not filter by property');
+		return lists;
+	};
+	const [skips, steps, results, ...tallies] = await Promise.all([
+		readSkips(),
 		api.values('onboarding', 'step', startAt, endAt, filtersOf()).catch((e) => void errors.push(`onboarding: ${why(e)}`)),
 		api.values('cup_end', 'won', startAt, endAt, filtersOf()),
 		...tally(startAt), ...(all ? [] : tally(first)),
 	]);
-	const lists = tallies.map(perCup), skips = ((await skipped) ?? []).map(perCup);
+	const lists = tallies.map(perCup);
 	const winsOf = lists.slice(0, LEAGUE_FORMATS.length), everOf = all ? winsOf : lists.slice(LEAGUE_FORMATS.length);
 	// An Umami before 3.3 ignores the property filters: every format would then show every cup played.
 	const won = results.find((r) => r.key === 'yes')?.count ?? 0;

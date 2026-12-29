@@ -106,13 +106,19 @@ describe('leagueFigures (stats-admin)', () => {
 		expect(d.errors).toEqual([]);
 	});
 
-	it('asks for the levels skipped by format only once somebody skipped one, and says when it could not', async () => {
+	it('asks for the levels skipped by format only once somebody skipped one', async () => {
 		const none = umamiOf(climb(3, 'A')), some = umamiOf([...climb(3, 'A'), skip(0, 'B')]);
 		await leagueFigures(none.api, SITE, NOW, 0);
 		await leagueFigures(some.api, SITE, NOW, 0);
 		expect([none, some].map((x) => x.calls.filter((c) => c.includes('cup_skip')))).toEqual([['values cup_skip.take'], ['values cup_skip.take', ...Array(3).fill('values cup_skip.cup')]]);
-		const cut = await read([...climb(3, 'A'), skip(0, 'B')], 0, { fail: 'cup_skip' });
-		expect([cut.formats[0].most[0], cut.errors]).toEqual([1, ['cup_skip: 500']]);
+	});
+
+	it('gives no figure at all when the skips cannot be read, filtered or waited for: the last good card stays', async () => {
+		const hits = [...climb(3, 'A'), skip(0, 'B')];
+		await expect(read(hits, 0, { fail: 'cup_skip' })).rejects.toThrow('500');
+		await expect(read([skip(0, 'B'), skip(1, 'C')], 7, { noProperty: true })).rejects.toThrow('did not filter');
+		await expect(read(hits, 0, {}, { until: 5, clock: () => 6 })).rejects.toThrow('time');
+		expect((await read(climb(3, 'A'), 0, {}, { until: 5, clock: () => 6 })).formats[0].most[0]).toBe(1);
 	});
 
 	it('takes the least won cup on the way as the most', async () => {
