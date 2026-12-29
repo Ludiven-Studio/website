@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { purchases } from './statsAdmin';
 
-vi.mock('./meetupAuth', () => ({ accessToken: async () => 'token' }));
+vi.mock('./meetupAuth', () => ({ currentSession: async () => ({ access_token: 'token', user: { id: 'u' } }), accountLabel: () => 'x@example.com' }));
 
 const LIST = { generatedAt: '2026-12-27T06:00:00Z', from: '2026-11-27', purchases: [{ at: '2026-12-26T10:00:00Z', app: 'Pétanque Game' }], counted: 1, buyers: 1, errors: [] };
 let kept: Map<string, string>;
@@ -28,6 +28,13 @@ it('never shows that list to another account on the same computer, and drops it 
 	answer = async () => Response.json({ error: 'not allowed' }, { status: 403 });
 	await expect(purchases()).rejects.toMatchObject({ status: 403 });
 	expect([...kept.keys()]).toEqual([]);
+
+	answer = async () => Response.json(LIST);
+	await purchases();
+	let asked = 0;
+	answer = async () => (++asked < 3 ? new Response('<html>', { status: 504 }) : Response.json({ error: 'not allowed' }, { status: 403 }));
+	await expect(purchases()).rejects.toMatchObject({ status: 403 });
+	expect([asked, ...kept.keys()]).toEqual([3]);
 });
 
 it('asks to sign in again when the session is over, without that list', async () => {
