@@ -237,7 +237,8 @@ async function call<T>(payload: Record<string, unknown>): Promise<T> {
 		}
 		const same = { ...payload, last: true };
 		delete (same as { refresh?: unknown }).refresh;
-		return ask<T>(same).catch(() => { throw first; });
+		// Another account or a session past its time stays refused: `purchases` then shows nothing it kept.
+		return ask<T>(same).catch((last) => { throw last instanceof StatsError && (last.status === 401 || last.status === 403) ? last : first; });
 	}
 }
 

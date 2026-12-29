@@ -59,6 +59,13 @@ describe('a call the platform cut', () => {
 		expect(p.statsMessage(new p.StatsError(503, 'not configured'))).toMatch(/pas encore installé/);
 	});
 
+	it('ends on a refusal of the account or the session, even on the last copy', async () => {
+		for (const [status, error] of [[403, 'not allowed'], [401, 'session expired']] as const) {
+			const p = await page(['cut', { status: 546 }, { status, body: { error } }]);
+			await expect(settled(p.overview())).rejects.toMatchObject({ status, message: error });
+		}
+	});
+
 	it('is not one the function answered itself', async () => {
 		for (const [status, error] of [[502, 'Umami did not answer'], [503, 'not configured'], [403, 'not allowed'], [401, 'session expired'], [400, 'unknown action'], [404, 'no reading yet']] as const) {
 			const p = await page([{ status, body: { error } }]);
