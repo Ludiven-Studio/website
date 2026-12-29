@@ -9,7 +9,7 @@ import { usageLine } from '../../lib/versionShares';
 import { ratingOf, starLabel } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
 import { useTurn } from './useTurn';
-import { AppName, Loading, Pill, Refresh, Spin, Tile, appStyle, type Tone } from './AdminParts';
+import { AppName, Loading, Pill, Refresh, Spin, Tile, appStyle, type Tone, guarded } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import { linksOf, readTesterCode } from '../../lib/testerCode';
 import { liveVersion, readVersionJson, versionFile, versionGaps, type VersionJson } from '../../lib/versionBoard';
@@ -133,7 +133,7 @@ export function AppCard({ app, now, rated, title = shownAppName(app.name), vj, u
 	);
 }
 
-export default function AdminVersions({ testers }: { testers?: string }) {
+function AdminVersions({ testers }: { testers?: string }) {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Board | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
@@ -233,3 +233,5 @@ export default function AdminVersions({ testers }: { testers?: string }) {
 		</div>
 	);
 }
+
+export default guarded(AdminVersions);

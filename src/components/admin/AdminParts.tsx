@@ -1,5 +1,5 @@
 // The admin pages' small visual pieces: key-figure tiles, labelled bars, a stacked bar per day, state pills.
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Component, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { freshLine, type CachedSource } from '../../lib/freshness';
 import { appColor, shownAppName } from '../../lib/appColors';
 import { umamiPage } from '../../lib/adminProject';
@@ -19,6 +19,28 @@ export function Help({ children, label = 'Comment lire' }: { children: ReactNode
 		</details>
 	);
 }
+
+class Guard extends Component<{ children: ReactNode }, { problem: string | null }> {
+	state = { problem: null };
+	static getDerivedStateFromError(e: unknown) {
+		return { problem: e instanceof Error ? e.message : String(e) };
+	}
+	render() {
+		if (this.state.problem === null) return this.props.children;
+		return (
+			<div className="as-root">
+				<p className="pa-card as-error">
+					Cette page n'a pas pu s'afficher ({this.state.problem}). Recharge-la dans un moment ; si ça revient, envoie cette
+					phrase à la session du site.
+				</p>
+			</div>
+		);
+	}
+}
+/** An admin page that says why when an answer it cannot read breaks its drawing, instead of going empty. */
+export const guarded = <P extends object>(Page: ComponentType<P>) => function Guarded(props: P) {
+	return <Guard><Page {...props} /></Guard>;
+};
 
 /** A turning ring: something is being read. With a label it is said to a screen reader; without, the words are beside it. */
 export function Spin({ label }: { label?: string }) {

@@ -11,7 +11,7 @@ import {
 import { forgetFigures } from '../../lib/statsAdmin';
 import PromoWeights, { SHOWING_OTHERS } from './PromoWeights';
 import PromoMix from './PromoMix';
-import { Help, Loading, Pill, Spin, appStyle } from './AdminParts';
+import { Help, Loading, Pill, Spin, appStyle, guarded } from './AdminParts';
 import { pendingChanges, pendingLabel } from '../../lib/promoPending';
 import { BANNER_TEXT_MAX, CATALOG_URL, LANGUAGES, PROMO_DIR, catalogUrl, checkCatalog, sitePath } from '../../../supabase/functions/_shared/promoRules.mjs';
 
@@ -58,7 +58,7 @@ function emptyEntry(n: number, lang: string): CatalogEntry {
 	};
 }
 
-export default function PromoAdmin() {
+function PromoAdmin() {
 	const [session, setSession] = useState<Session | null>(null);
 	const [authReady, setAuthReady] = useState(LOCAL_RUN);
 	const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -473,3 +473,5 @@ function Editor({ entry, readOnly, lang, setLang, edit, pick, fileUrl, toggle, r
 		</div>
 	);
 }
+
+export default guarded(PromoAdmin);

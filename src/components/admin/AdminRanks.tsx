@@ -5,7 +5,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, ranks, signInDown, statsMessage, type Ranks } from '../../lib/statsAdmin';
 import { LIST_NAMES, STORE_LABEL, appRanks, countryName, type AppRanks, type RankLine } from '../../lib/ranks';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Fresh, Help, Loading, Refresh, Tile } from './AdminParts';
+import { AppName, Fresh, Help, Loading, Refresh, Tile, guarded } from './AdminParts';
 import { RANK_WORDS } from '../../../supabase/functions/_shared/storeRanks.mjs';
 
 function ranksMessage(e: unknown): string {
@@ -147,7 +147,7 @@ function Page({ data }: { data: Ranks }) {
 	);
 }
 
-export default function AdminRanks() {
+function AdminRanks() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Ranks | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -194,3 +194,5 @@ export default function AdminRanks() {
 		</div>
 	);
 }
+
+export default guarded(AdminRanks);

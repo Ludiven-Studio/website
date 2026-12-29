@@ -19,7 +19,7 @@ import { RecentBuys } from './AdminRecentBuys';
 import { InAppSales } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
 import { useTurn } from './useTurn';
-import { Again, AppName, Bars, DayStack, Fresh, Help, Loading, Pill, Refresh, Tile, appStyle, type DaySeries } from './AdminParts';
+import { Again, AppName, Bars, DayStack, Fresh, Help, Loading, Pill, Refresh, Tile, appStyle, type DaySeries, guarded } from './AdminParts';
 
 const PLATFORMS: Record<string, string> = { android: 'Android', ios: 'iOS' };
 const int = new Intl.NumberFormat('fr-FR');
@@ -370,7 +370,7 @@ function Studio({ data, fmt }: { data: Revenue; fmt: (n: number) => string }) {
 	);
 }
 
-export default function AdminRevenue() {
+function AdminRevenue() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Revenue | null>(null);
 	const [orders, setOrders] = useState<Loaded<PlayOrders>>({ data: null, problem: null });
@@ -463,3 +463,5 @@ export default function AdminRevenue() {
 		</div>
 	);
 }
+
+export default guarded(AdminRevenue);

@@ -22,7 +22,7 @@ import pgVersion from '../../../public/jeux/petanque/version.json';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { campaignTile } from './AdminCampaigns';
-import { AppName, Fresh, Help, Loading, Spin } from './AdminParts';
+import { AppName, Fresh, Help, Loading, Spin, guarded } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import { quotaTile } from '../../lib/quotas';
 import { projectHref, projectKey, topProjects, type TopBy, type TopRow as Ranked } from '../../lib/adminProject';
@@ -50,7 +50,7 @@ export function whyMissing(e: unknown): string {
 	return "n'ont pas répondu";
 }
 
-export default function AdminHome({ testers }: { testers?: string }) {
+function AdminHome({ testers }: { testers?: string }) {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [ov, setOv] = useState<Overview | null>(null);
 	// undefined until the db action answers: no line rather than a false « pas lue ».
@@ -392,3 +392,5 @@ function More({ children }: { children: ReactNode }) {
 		</details>
 	);
 }
+
+export default guarded(AdminHome);

@@ -6,7 +6,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, campaigns, follow, statsMessage, type CampaignStats, type Campaigns } from '../../lib/statsAdmin';
 import { useAdminSession } from './useAdminSession';
 import { useTurn } from './useTurn';
-import { Again, Help, Loading, Refresh, Tile } from './AdminParts';
+import { Again, Help, Loading, Refresh, Tile, guarded } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import AdminLanding from './AdminLanding';
 import AdminPosts from './AdminPosts';
@@ -149,7 +149,7 @@ function Campaign({ c }: { c: CampaignStats }) {
 	);
 }
 
-export default function AdminCampaigns() {
+function AdminCampaigns() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Campaigns | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -222,3 +222,5 @@ export default function AdminCampaigns() {
 		</div>
 	);
 }
+
+export default guarded(AdminCampaigns);

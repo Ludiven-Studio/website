@@ -17,7 +17,7 @@ import { STORE_NAMES } from '../../lib/reviews';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
 import { useTurn } from './useTurn';
-import { Again, Bars, Help, Loading, Pill, Refresh, Spin, Tile, UmamiLink } from './AdminParts';
+import { Again, Bars, Help, Loading, Pill, Refresh, Spin, Tile, UmamiLink, guarded } from './AdminParts';
 import { sendsRetention } from '../../lib/retention';
 import { siteSections } from '../../lib/siteSections';
 import { AppCard as StatsCard, GameDaysCard, PlayOrdersCard, RecentPurchases } from './AdminStats';
@@ -255,7 +255,7 @@ function ProjectList({ data, busy }: { data: Loaded; busy: boolean }) {
 	);
 }
 
-export default function AdminProject() {
+function AdminProject() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [project] = useState(() => projectFrom(window.location.search));
 	const [data, setData] = useState<Loaded>(NOTHING);
@@ -354,3 +354,5 @@ export default function AdminProject() {
 		</div>
 	);
 }
+
+export default guarded(AdminProject);

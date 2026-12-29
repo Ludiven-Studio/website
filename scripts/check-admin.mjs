@@ -222,6 +222,18 @@ async function states(browser, base) {
 			await ctx.close();
 		}
 	}
+	// Answers whose lists are gone (a function and a page of two different days): said, never an empty page.
+	for (const path of paths) {
+		const bare = (a, q) => {
+			const body = answerOf(a, q.site, q.days);
+			return body && { body: Object.fromEntries(Object.entries(body).filter(([, v]) => v === null || typeof v !== 'object')) };
+		};
+		const { page, ctx, seen } = await open(browser, base, path, { play: { answer: bare } });
+		await settled(page, seen);
+		const text = await main(page).innerText({ timeout: 2000 }).catch(() => '');
+		check(text.trim().length > 20 && await rings(page) === 0, `states ${short(path)}: an answer without its lists leaves words on the page`, flat(text));
+		await ctx.close();
+	}
 	// The last copy, being read again, then the new figures by themselves.
 	const old = answerOf('overview');
 	const more = structuredClone(old);

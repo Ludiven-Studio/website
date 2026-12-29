@@ -6,7 +6,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, reviews, signInDown, statsMessage, type ApplePage, type Review, type Reviews, type StoreRating } from '../../lib/statsAdmin';
 import { STORE_NAMES, byRatings, playProblem, starLabel, studioAverage, unanswered } from '../../lib/reviews';
 import { useAdminSession } from './useAdminSession';
-import { AppName, Fresh, Help, Loading, Pill, Refresh, Tile } from './AdminParts';
+import { AppName, Fresh, Help, Loading, Pill, Refresh, Tile, guarded } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -182,7 +182,7 @@ function Page({ data }: { data: Reviews }) {
 	);
 }
 
-export default function AdminReviews() {
+function AdminReviews() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Reviews | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -230,3 +230,5 @@ export default function AdminReviews() {
 		</div>
 	);
 }
+
+export default guarded(AdminReviews);

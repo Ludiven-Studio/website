@@ -12,7 +12,7 @@ import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs
 import { useAdminSession } from './useAdminSession';
 import { useTurn } from './useTurn';
 import { RetentionTable } from './AdminRetention';
-import { Again, AppName, Bars, DayStack, Fresh, Help, Loading, Pill, Refresh, Spin, Tile, UmamiLink, type Bar, type DaySeries, type Tone, ShortTable } from './AdminParts';
+import { Again, AppName, Bars, DayStack, Fresh, Help, Loading, Pill, Refresh, Spin, Tile, UmamiLink, type Bar, type DaySeries, type Tone, ShortTable, guarded } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
 const pct = (x: number | null | undefined): string => (x == null ? '–' : `${(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`);
@@ -595,7 +595,7 @@ export function AppCard({ app, catalog, title = shownAppName(app.name) }: { app:
 	);
 }
 
-export default function AdminStats() {
+function AdminStats() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Overview | null>(null);
 	const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -682,3 +682,5 @@ export default function AdminStats() {
 		</div>
 	);
 }
+
+export default guarded(AdminStats);

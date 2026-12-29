@@ -5,7 +5,7 @@ import GoogleSignIn from './GoogleSignIn';
 import { STATS_LOCAL, StatsError, quotas, signInDown, statsMessage, type QuotaCounter, type Quotas } from '../../lib/statsAdmin';
 import { CAPTURE_DAYS, QUOTA_GROUPS, isCopy, quotaFull, quotaMark, quotaName, quotaPct, quotaRead, quotaSummary, quotaTone, quotaValue, quotaWarning } from '../../lib/quotas';
 import { useAdminSession } from './useAdminSession';
-import { Help, Loading, Refresh, Tile } from './AdminParts';
+import { Help, Loading, Refresh, Tile, guarded } from './AdminParts';
 
 const when = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const shortDay = (iso: string): string => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -89,7 +89,7 @@ function Page({ data }: { data: Quotas }) {
 	);
 }
 
-export default function AdminQuotas() {
+function AdminQuotas() {
 	const { session, ready, error } = useAdminSession(STATS_LOCAL);
 	const [data, setData] = useState<Quotas | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -134,3 +134,5 @@ export default function AdminQuotas() {
 		</div>
 	);
 }
+
+export default guarded(AdminQuotas);
