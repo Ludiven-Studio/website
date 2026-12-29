@@ -82,7 +82,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<ul>
 				<li>la <strong>publicidad</strong>, si la has aceptado (ver §6);</li>
-				<li>en Android, en cada inicio, una consulta al <strong>servicio de consentimiento de Google</strong>, para saber si hay que hacerte la pregunta sobre la publicidad (ver §6);</li>
+				<li>en Android y, desde la versión 1.0.32, en iPhone, en cada inicio, una consulta al <strong>servicio de consentimiento de Google</strong>, para saber si hay que hacerte la pregunta sobre la publicidad (ver §6);</li>
 				<li>unas <strong>estadísticas de uso</strong> sin identificador (ver §7);</li>
 				<li>la lectura del <strong>número de la última versión</strong> del juego en nuestro sitio web (ver §9);</li>
 				<li>el <strong>recuento de los jugadores conectados</strong>: desde la versión 1.0.26, el juego se conecta a <strong>Unity</strong> con un <strong>identificador de jugador anónimo</strong>, generado al azar por Unity para este teléfono, sin nombre ni correo electrónico. Cada 5 minutos mientras el juego está abierto, y cada 5 segundos mientras se muestra una pantalla del juego en línea, lee en Unity cuántos jugadores hay y qué partidas esperan un rival. Mientras estás en una pantalla del juego en línea, buscas un rival o juegas en línea, tu teléfono se une también a un grupo de recuento de 25 teléfonos como máximo, renovado cada 10 minutos: Unity y los demás teléfonos de ese grupo pueden ver su identificador anónimo, que el juego no muestra. Si volvemos a nuestro sistema anterior, es nuestra función la que recibe un número sacado al azar en cada inicio (ver §5 y §12);</li>
@@ -134,8 +134,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<p>
 				<strong>Sin cuenta.</strong> Puedes jugar en línea sin cuenta, como invitado: la partida lleva tu
 				apodo, su formato, sus puntos y su superficie, como con una cuenta, con tu identificador de jugador
-				anónimo (ver §2). Entonces no se guarda nada en la nube, y no tienes ni clasificación, ni amigos, ni
-				partidas por turnos: tu progreso se queda en tu teléfono. Las partidas clasificatorias solo reúnen
+				anónimo (ver §2). Entonces no tienes ni clasificación, ni amigos, ni partidas por turnos, y tu progreso
+				no se guarda en la nube: se queda en tu teléfono. Las partidas clasificatorias solo reúnen
 				cuentas, y la lista indica si una partida cuenta.
 			</p>
 			<p><strong>Lo que ven los demás jugadores:</strong></p>
@@ -673,7 +673,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><strong>Partidas en línea</strong>: una partida pública sale de la lista en cuanto empieza o la cierras; los lanzamientos y los mensajes predefinidos no se guardan después de la partida.</li>
 				<li><strong>Partidas por turnos</strong>: una partida que espera un rival, 7 días; una partida terminada, 30 días después del último lanzamiento; al eliminar tu cuenta, ver §11.</li>
 				<li><strong>Torneos del día</strong>: las inscripciones, las partidas y su marcador, los puntos, los puestos y los premios, 30 días después del torneo; al eliminar tu cuenta, ver §11.</li>
-				<li><strong>Invitación de amigos</strong>: el vínculo entre quien invita y el amigo, 12 meses después de escribir el código; tu recompensa, 12 meses después de ganarla; un código que nadie ha usado, 12 meses; antes si uno de los dos elimina su cuenta (ver §11).</li>
+				<li><strong>Invitación de amigos</strong>: el vínculo entre quien invita y el amigo, 12 meses después de escribir el código, o hasta que uno de los dos elimine su cuenta; tu recompensa, 12 meses después de ganarla, o hasta que elimines tu cuenta; tu código, si nadie lo ha usado, 12 meses, o hasta que elimines tu cuenta (ver §11).</li>
 				<li><strong>Copias de seguridad de la base de los torneos y la invitación de amigos</strong>: cifradas, en nuestro servidor, 72 horas; lo que se borra de la base permanece en ellas, por tanto, hasta 72 horas más.</li>
 				<li><strong>Amigos</strong>: hasta que quites al amigo o elimines tu cuenta (ver §11); Unity guarda la dirección IP 30 días en sus registros.</li>
 				<li><strong>Correos «Contactar con soporte»</strong>: guardamos estos correos el tiempo de tramitar tu solicitud y después 3 años como máximo.</li>
