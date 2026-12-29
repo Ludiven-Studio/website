@@ -128,6 +128,7 @@ export function quotaFull(c: QuotaCounter, now: Date): string {
 		const left = daysBetween(paris.format(now), c.fullBy);
 		return left > 365 ? 'pas avant un an' : `${isBilled(c) ? 'part gratuite finie' : 'plein'} vers le ${(c.fullBy.slice(0, 4) === paris.format(now).slice(0, 4) || left < 60 ? shortDay : longDay).format(Date.parse(`${c.fullBy}T12:00:00Z`))}`;
 	}
+	if (c.source === 'auto' && c.limit && c.value !== null && c.usedPct !== null && !isDaily(c) && !isCopy(c) && c.usedPct - (100 * c.value) / c.limit > 1) return 'à la fin du mois, à ce rythme';
 	const more = c.perDay && c.limit === null && c.perDay > 0 && !isDaily(c) ? size(c.perDay, c.unit, 0.1) : '';
 	return more && `+ ${more} par jour`;
 }

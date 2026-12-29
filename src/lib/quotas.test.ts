@@ -96,6 +96,9 @@ describe('what each line says', () => {
 		expect([quotaName(held), quotaValue(held), quotaTone(held)]).toEqual(['Gros fichiers sur GitHub', '9,8 sur 10 Go', 'bad']);
 		expect([quotaName(hours), plain(quotaValue(hours)), quotaTone(hours)]).toEqual(['Gros fichiers sur GitHub, cumul du mois', '6 119 sur 7 440 Go-heures', 'warn']);
 		for (const x of [held, hours]) expect(quotaWarning(x)).toMatch(/projets Unity/);
+		// The night's share is the whole month's at its pace: said, or it contradicts the figures beside it.
+		expect(quotaFull({ ...hours, value: 6216.5, usedPct: 93 }, NOW)).toBe('à la fin du mois, à ce rythme');
+		expect([quotaFull(hours, NOW), quotaFull(held, NOW)]).toEqual(['', '']);
 	});
 
 	it('says no growth rather than « + 0 »', () => {
