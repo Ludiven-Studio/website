@@ -7,6 +7,7 @@
 .pa-btn:disabled { opacity: 0.5; cursor: default; }
 .pa-primary { background: var(--sc-accent); border-color: var(--sc-accent); color: #fff; font-weight: 700; }
 .as-error { color: var(--st-bad); box-shadow: inset 4px 0 0 var(--st-bad) !important; }
+.as-error:not(.pa-card) { padding-left: 14px; }
 
 .as-root { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-bottom: 3rem; }
 .as-scroll { overflow-x: auto; }

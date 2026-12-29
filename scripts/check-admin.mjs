@@ -160,6 +160,8 @@ async function access(browser, base) {
 			const text = await main(page).innerText();
 			check(says.test(text), `access ${short(path)}, ${who}: said plainly`, flat(text));
 			check(await rings(page) === 0, `access ${short(path)}, ${who}: no ring left turning`, `${await rings(page)}`);
+			const tight = await page.$$eval('.as-error', (els) => els.filter((e) => parseFloat(getComputedStyle(e).paddingLeft) < 8).length);
+			check(tight === 0, `access ${short(path)}, ${who}: the message is clear of its red bar`, `${tight}`);
 			const z = await zeros(page);
 			const none = text.match(/.{0,30}(?<![\d,.])(?<!\d\s)0([,.]0+)?[\s\u00a0\u202f](€|\$US|visiteurs|parties).{0,10}/)?.[0];
 			check(z.length === 0 && !none, `access ${short(path)}, ${who}: no « 0 » for what was not read`, [...z, none].filter(Boolean).join(' | '));
