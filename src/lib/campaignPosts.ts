@@ -1,6 +1,6 @@
 // The posts on social networks for /admin/campagnes/: the links to share, a post's name from its link, the totals per
 // network (counted by supabase/functions/_shared/campaigns.mjs, readPosts).
-import type { PostCell, PostRow, PostSpan } from '../../supabase/functions/_shared/campaigns.mjs';
+import type { PostCell, PostRow, PostSpan, Posts } from '../../supabase/functions/_shared/campaigns.mjs';
 import { APP_NAMES } from './appColors';
 
 /** The links to share, each counted as its own source and never as the paid ad (its source and campaign are not a
@@ -44,6 +44,9 @@ export function postTotals(rows: PostRow[], unread: readonly PostSpan[] = []): {
 		return { network, clicks: sum('all', (c) => c.visits), week: sum('week', (c) => c.visits), taps: sum('all', (c) => c.play + c.appstore) };
 	});
 }
+
+/** Without a row: no click yet, or no answer. */
+export const postsEmpty = (posts: Posts): string => (posts.unread?.length ? "Umami n'a pas donné tous les clics : réessaie dans un moment." : "Aucun clic compté pour l'instant.");
 
 const parisDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' });
 const dayName = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' });

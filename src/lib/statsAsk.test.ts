@@ -56,6 +56,7 @@ describe('a call the platform cut', () => {
 		await expect(settled(p.overview())).rejects.toMatchObject({ status: 546 });
 		expect(p.asked).toHaveLength(3);
 		for (const status of [500, 503, 504, 546]) expect(p.statsMessage(new p.StatsError(status, `HTTP ${status}`))).toMatch(/lecture a été coupée/);
+		expect(p.statsMessage(new p.StatsError(503, 'busy, try again'))).toMatch(/occupé/);
 		expect(p.statsMessage(new p.StatsError(503, 'not configured'))).toMatch(/pas encore installé/);
 	});
 

@@ -294,6 +294,7 @@ export function statsMessage(e: unknown): string {
 	if (err.status === 401) return 'Ta session a expiré : déconnecte-toi puis reconnecte-toi.';
 	if (err.status === 403) return `Ce compte n'a pas accès au tableau de bord${err.who ? ` (${err.who})` : ''}.${err.who ? ` ${REMADE}` : ''}`;
 	if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return 'La lecture a été coupée par le serveur : réessaie dans un moment.';
+	if (/^busy/.test(err.message)) return 'Le serveur est occupé : réessaie dans un moment.';
 	if (err.status === 503) return "Le tableau de bord n'est pas encore installé (fonction stats-admin ou ses secrets).";
 	if (err.status === 502) return unanswered(err.message);
 	if (err.status === 404) return "La fonction stats-admin n'est pas encore déployée.";

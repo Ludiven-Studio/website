@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parisMidnight, postRows, readPosts } from '../../supabase/functions/_shared/campaigns.mjs';
 import { statsHandler } from '../../supabase/functions/_shared/statsAdmin.mjs';
-import { postDays, postName, postTotals } from './campaignPosts';
+import { postDays, postName, postTotals, postsEmpty } from './campaignPosts';
 import { clickData, visitData } from './storeCampaign';
 
 const post = { utm_source: 'linkedin', utm_medium: 'social', utm_campaign: 'pg-2026-12-chiffres' };
@@ -77,6 +77,11 @@ describe("the posts' clicks", () => {
 		expect(none).toMatchObject({ rows: [], unread: ['all', 'week', 'today'] });
 		expect(postTotals(none.rows, none.unread)).toEqual(['linkedin', 'facebook'].map((network) => ({ network, clicks: null, week: null, taps: null })));
 		expect(postTotals([], ['all'])[1]).toEqual({ network: 'facebook', clicks: null, week: 0, taps: null });
+	});
+
+	it('tells no click from no answer, a copy from before the page knew the difference included', () => {
+		expect([postsEmpty({ since: '2026-12-04', rows: [], unread: [] }), postsEmpty({ since: '2026-12-04', rows: [] } as never)]).toEqual(["Aucun clic compté pour l'instant.", "Aucun clic compté pour l'instant."]);
+		expect(postsEmpty({ since: '2026-12-04', rows: [], unread: ['all'] })).toMatch(/réessaie/);
 	});
 
 	it('names its days from the day of the reading, an old copy included', () => {

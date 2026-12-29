@@ -45,8 +45,8 @@ export interface PostCell { visits: number; play: number; appstore: number }
 /** One post of a network by its utm_campaign; a span is null when Umami refused it. */
 export interface PostRow { network: string; campaign: string; all: PostCell | null; week: PostCell | null; today: PostCell | null }
 export type PostSpan = 'all' | 'week' | 'today';
-/** unread: the spans Umami refused, whose clicks are unknown even without a row. */
-export interface Posts { since: string; rows: PostRow[]; unread: PostSpan[] }
+/** unread: the spans Umami refused, whose clicks are unknown even without a row; missing in an older copy. */
+export interface Posts { since: string; rows: PostRow[]; unread?: PostSpan[] }
 /** posts: missing in a copy kept from before the function read them. */
 export interface Campaigns { generatedAt: string; campaigns: CampaignStats[]; landings?: LandingStats[]; posts?: Posts; errors: string[]; cached?: boolean; reading?: boolean; /** The last copy's time, once its new reading failed. */ stale?: string }
 

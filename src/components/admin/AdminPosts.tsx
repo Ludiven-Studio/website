@@ -1,7 +1,7 @@
 // /admin/campagnes/: the clicks that came from the posts on LinkedIn, Facebook and the other networks, post by post,
 // with the store taps after them.
 import type { PostRow, Posts } from '../../lib/statsAdmin';
-import { NETWORK_NAMES, postDays, postName, postTotals } from '../../lib/campaignPosts';
+import { NETWORK_NAMES, postDays, postName, postTotals, postsEmpty } from '../../lib/campaignPosts';
 import { Tile } from './AdminParts';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -35,7 +35,7 @@ export default function AdminPosts({ posts, readAt }: { posts: Posts; readAt: st
 					<Tile key={t.network} label={`Clics depuis ${NETWORK_NAMES[t.network] ?? t.network}`} value={n(t.clicks)} sub={`${n(t.week)} ${days.week} · ${n(t.taps)} appui${s(t.taps)} sur un store`} />
 				))}
 			</div>
-			{posts.rows.length === 0 ? <p className="ak-note">{posts.unread.length ? "Umami n'a pas donné tous les clics : réessaie dans un moment." : "Aucun clic compté pour l'instant."}</p> : (
+			{posts.rows.length === 0 ? <p className="ak-note">{postsEmpty(posts)}</p> : (
 				<div className="as-scroll">
 					<table className="ak-table ak-num">
 						<thead>

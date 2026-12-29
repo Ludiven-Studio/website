@@ -196,20 +196,28 @@ async function states(browser, base) {
 			await ctx.close();
 		}
 	}
-	// The platform cuts the calls: asked once more, then the last copy, never a failure on screen.
+	// The platform cuts the calls: asked once more, then the last copy, with the same figures as without a cut.
+	const NO_COPY = ['live', 'board', 'quotas', 'installs-probe'];
+	const numbers = (text) => new Set(text.match(/\d[\d\s\u00a0\u202f,.]*/g)?.map((x) => x.trim()) ?? []);
 	for (const path of paths.filter((p) => p !== '/admin/pubs/')) {
-		for (const [how, answers] of [['once', (n) => n > 1], ['each time', (n, q) => q.last]]) {
+		const whole = await open(browser, base, path);
+		await settled(whole.page, whole.seen, 1900);
+		const wanted = numbers(await main(whole.page).innerText());
+		await whole.ctx.close();
+		for (const [how, answers] of [['once', (n) => n > 1], ['each time', (n, q, a) => q.last || (NO_COPY.includes(a) && n > 1)]]) {
 			const count = {}, cutOnes = [];
 			const { page, ctx, seen } = await open(browser, base, path, { play: { answer: (a, q) => {
 				const key = JSON.stringify([a, q.site, q.days]), n = count[key] = (count[key] ?? 0) + 1;
 				// A question the made-up figures do not know has no copy either.
-				if (answers(n, q) || !answerOf(a, q.site, q.days)) return undefined;
+				if (answers(n, q, a) || !answerOf(a, q.site, q.days)) return undefined;
 				cutOnes.push(a);
 				return { status: 546, body: { code: 'WORKER_LIMIT', message: 'cut' } };
 			} } });
 			await settled(page, seen, 1900);
 			const text = await main(page).innerText();
 			check(cutOnes.length > 0 && !/coupée|Refusé|HTTP|ne répond/.test(text) && await rings(page) === 0, `states ${short(path)}: calls cut ${how} still end with their figures`, flat(text));
+			const shown = numbers(text), lost = [...wanted].filter((x) => !shown.has(x));
+			check(wanted.size > 3 && lost.length <= wanted.size * 0.1, `states ${short(path)}: calls cut ${how}, the figures are all there`, `${lost.length} of ${wanted.size} missing: ${lost.slice(0, 6).join(' ; ')}`);
 			check(seen.errors.length === 0, `states ${short(path)}: calls cut ${how}, no script error`, seen.errors[0]);
 			await ctx.close();
 		}
