@@ -29,7 +29,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 
 		<p class="updated">
 			App <strong>Pétanque Game</strong> (<code>com.ludivenstudio.petanquegame</code>) — letzte
-			Aktualisierung: 27. Dezember 2026 (Version 1.0.41).
+			Aktualisierung: 29. Dezember 2026 (Version 1.0.41).
 		</p>
 		<p class="updated">
 			Dies ist eine Höflichkeitsübersetzung. Bei Abweichungen gilt die
@@ -72,7 +72,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>3. Das Spiel</h2>
 			<p>
-				Pétanque Game ist ein Pétanque-Spiel in 3D, mit Partien auf 13 Punkte: gegen den Computer, zu zweit an
+				Pétanque Game ist ein Pétanque-Spiel in 3D, mit Partien auf 7 oder 13 Punkte: gegen den Computer, zu zweit an
 				einem Handy oder online gegen einen anderen Spieler (mit einem Freund über einen Code oder über
 				„Schnelles Spiel“), im Tête-à-tête, im Doublette oder im Triplette. Es bietet außerdem Ligen, eine
 				Online-Rangliste, tägliche Herausforderungen und einen Shop mit Kugeln, Zielkugeln, Wurfkreisen,
@@ -80,7 +80,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			</p>
 			<p>
 				Das Spiel gegen den Computer und zu zweit an einem Handy funktioniert ohne Konto und offline. Münzen,
-				Shop, Ligen und Käufe funktionieren auch ohne Konto und bleiben auf deinem Handy. Für das Online-Spiel brauchst du Internet; für die Ranglisten, die Freunde und die Partien über mehrere Tage ein Konto. Verbindungs- und Gerätekosten
+				Shop, Ligen und Käufe funktionieren auch ohne Konto und bleiben auf deinem Handy. Für das Online-Spiel brauchst du Internet; für die Ranglisten, die Freunde, die Partien über mehrere Tage, die Turniere und deinen Einladungscode ein Konto. Verbindungs- und Gerätekosten
 				trägst du selbst.
 			</p>
 		</section>
@@ -109,15 +109,17 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>5. Münzen und virtuelle Gegenstände</h2>
 			<p>
 				<strong>Münzen</strong> gewinnst du beim Spielen (Partien gegen den Computer, Tagesbonus,
-				Herausforderungen, Ligen, freiwillige Videos) oder kaufst sie in Paketen (siehe §6). Mit ihnen kaufst du
-				Gegenstände im Spiel (Kugeln, Zielkugeln, Wurfkreise, Spielorte, Trikots) und meldest dich für die Pokale
-				der Ligen an.
+				Herausforderungen, Ligen, Turniere, Einladen von Freunden, freiwillige Videos) oder kaufst sie in Paketen (siehe §6). Mit ihnen kaufst du
+				Gegenstände im Spiel (Kugeln, Zielkugeln, Wurfkreise, Spielorte, Trikots) und nimmst an den Pokalen
+				der Ligen und an den Turnieren teil.
 			</p>
 			<ul>
 				<li>Münzen und Gegenstände sind eine <strong>persönliche Nutzungslizenz</strong> im Spiel. Du bist nicht ihr Eigentümer.</li>
-				<li>Sie <strong>haben keinen Geldwert</strong>: Sie lassen sich nicht in Geld umtauschen, nicht zwischen Spielern tauschen, nicht weiterverkaufen und nicht erstatten, außer wo das Gesetz es vorschreibt.</li>
+				<li>Sie <strong>haben keinen Geldwert</strong>: Sie lassen sich nicht in Geld umtauschen, nicht zwischen Spielern verschenken oder tauschen, nicht weiterverkaufen und nicht erstatten, außer wo das Gesetz es vorschreibt.</li>
 				<li>Die <strong>Ligen</strong> sind Pokale gegen den Computer, in denen Geschick zählt: Startgebühr und Gewinne sind Münzen, nie Geld.</li>
-				<li>Die <strong>Schuss-Challenge</strong>: Die erste Serie jedes Tages (UTC) ist kostenlos; jede weitere kostet 200 Münzen oder ein Belohnungsvideo (für das die Regeln zur Werbung gelten, §8).</li>
+				<li>Die <strong>Online-Turniere</strong> (seit Version 1.0.41, wenn sie geöffnet sind, mit einem Konto) sind Geschicklichkeitswettbewerbe, die Ludiven Studio veranstaltet; Apple und Google sponsern die Turniere nicht, sind daran nicht beteiligt und nicht dafür verantwortlich. Die Anmeldung ist kostenlos. In den 30 Minuten vor dem Start bezahlst du deine Teilnahme: 100 Münzen oder ein Belohnungsvideo (für das die Regeln zur Werbung gelten, §8). Bist du beim Start nicht da, wird sie nicht erstattet. Wird das Turnier abgesagt, bekommst du deine Münzen zurück oder eine Teilnahme für ein späteres Turnier. Die Preise stehen vorher fest, je nach Zahl der Spieler: Münzen und ein Pokal, nie Geld. Die offiziellen Regeln und die Tabelle der Preise werden im Spiel vor der Anmeldung angezeigt.</li>
+				<li>Das <strong>Einladen von Freunden</strong> (seit Version 1.0.41, wenn es geöffnet ist): Du bekommst 500 Münzen, wenn ein neuer Spieler deinen Code innerhalb von 7 Tagen nach seinem ersten Öffnen des Spiels eingibt und dann 5 Partien zu Ende spielt, gegen den Computer, in einer Liga oder online, live oder über mehrere Tage, an 2 verschiedenen Tagen (eine verlassene Partie zählt nicht, ebenso wenig eine Partie zu zweit am selben Handy oder eine Partie, die weniger als 3 Minuten nach der vorigen endet). Für deinen Code brauchst du ein Konto; dein Freund kann ihn ohne Konto eingeben. Du kannst höchstens 10 Belohnungen bekommen, und jeder Freund kann nur einen Code eingeben. Eigene oder eigens dafür erstellte Konten einzuladen, ist Schummeln (siehe §9 und §10).</li>
+				<li>Die <strong>Schuss-Challenge</strong>: Die erste Serie jedes Tages (UTC) ist kostenlos; jede weitere kostet 200 Münzen oder ein Belohnungsvideo (für das die Regeln zur Werbung gelten, §8). Ihre Preise sind Münzen, nie Geld; Apple und Google sponsern sie nicht und sind daran nicht beteiligt.</li>
 				<li>Sie sind an dein Spielkonto gebunden, wenn du angemeldet bist, sonst an dein Handy, und <strong>verschwinden, wenn du dieses Konto löschst</strong> oder das Spiel deinstallierst, ohne dich angemeldet zu haben.</li>
 				<li>Der Herausgeber kann die Preise in Münzen, die Gewinne und das Angebot ändern. Ein bereits erworbener Gegenstand bleibt erworben. Münzen oder Gegenstände, die durch einen Fehler des Spiels, durch Schummeln oder durch einen erstatteten Kauf erhalten wurden, können entzogen werden.</li>
 			</ul>
@@ -166,7 +168,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>8. Werbung</h2>
 			<p>
-				Das Spiel zeigt Werbung der Werbenetzwerke ironSource Ads und Unity Ads (Unity Technologies) und Google AdMob (Google), über Unity LevelPlay, nur wenn du sie akzeptiert hast: unter Android im Einwilligungsformular von Google oder im Fenster „Personalisierte Werbung“, unter Optionen › „Werbeeinstellungen“ (seit Version 1.0.41 unter „Hilfe und Informationen“) oder vor einem Video; auf dem iPhone, indem du das Tracking erlaubst, wenn Apple dich danach fragt (bis Version 1.0.19 zuerst im Fenster „Personalisierte Werbung“). Lehnst du sie ab, spielst du ganz normal, ohne Werbung der Netzwerke zwischen den Partien; für eine Belohnung, und manchmal zwischen den Partien, zeigt dir das Spiel dann ein Video zu unseren anderen Spielen und Apps. Die Auswahl ihrer Anzeigen liegt bei diesen Netzwerken: Der Herausgeber kontrolliert ihren Inhalt nicht und haftet nicht für die Produkte oder Dienstleistungen, die sie zeigen. Deine Zustimmung und die verwendeten Daten sind in der <a href="/de/petanque-game/confidentialite/">Datenschutzerklärung</a> (§6) beschrieben.
+				Das Spiel zeigt Werbung der Werbenetzwerke ironSource Ads und Unity Ads (Unity Technologies) und Google AdMob (Google), über Unity LevelPlay, nur wenn du sie akzeptiert hast: unter Android im Einwilligungsformular von Google oder im Fenster „Personalisierte Werbung“, unter Optionen › „Werbeeinstellungen“ (seit Version 1.0.41 unter „Hilfe und Informationen“) oder vor einem Video; auf dem iPhone im Formular von Google, wo Google die Frage stellt (seit Version 1.0.32), sonst, indem du das Tracking erlaubst, wenn Apple dich danach fragt (bis Version 1.0.19 zuerst im Fenster „Personalisierte Werbung“). Lehnst du sie ab, spielst du ganz normal, ohne Werbung der Netzwerke zwischen den Partien; für eine Belohnung, und manchmal zwischen den Partien, zeigt dir das Spiel dann ein Video zu unseren anderen Spielen und Apps. Die Auswahl ihrer Anzeigen liegt bei diesen Netzwerken: Der Herausgeber kontrolliert ihren Inhalt nicht und haftet nicht für die Produkte oder Dienstleistungen, die sie zeigen. Deine Zustimmung und die verwendeten Daten sind in der <a href="/de/petanque-game/confidentialite/">Datenschutzerklärung</a> (§6) beschrieben.
 			</p>
 		</section>
 
@@ -174,7 +176,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>9. Online-Spiel: die Regeln</h2>
 			<p>Online verpflichtest du dich, fair zu spielen:</p>
 			<ul>
-				<li><strong>kein Schummeln</strong>: das Spiel, seine Dateien oder seinen Netzwerkverkehr nicht verändern, keine automatischen Werkzeuge benutzen, keinen Fehler des Spiels ausnutzen, um Münzen, Partien oder Punkte in der Rangliste zu gewinnen;</li>
+				<li><strong>kein Schummeln</strong>: das Spiel, seine Dateien oder seinen Netzwerkverkehr nicht verändern, keine automatischen Werkzeuge benutzen, keinen Fehler des Spiels ausnutzen, um Münzen, Partien oder Punkte in der Rangliste zu gewinnen, sich nicht mit anderen Spielern absprechen und nicht mit mehreren Konten spielen, um ein Turnier oder eine Einladungsbelohnung zu gewinnen;</li>
 				<li>ein <strong>anständiger Spitzname</strong>: nichts Beleidigendes, Hasserfülltes, Diskriminierendes, Sexuelles oder Werbliches, nicht der Name einer anderen Person, kein Nachname, keine Telefonnummer und keine Adresse. Der Filter des Spiels lehnt die häufigsten beleidigenden Spitznamen ab, aber er erkennt nicht alles;</li>
 				<li>die Partien der anderen und den Dienst nicht stören.</li>
 			</ul>
