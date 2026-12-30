@@ -229,6 +229,8 @@ export function purchasesWithHistory(env: StatsEnv, fetchFn: typeof fetch, now: 
 export const PART_SPREAD_MINUTES: number;
 export function partSpread(id: string): number;
 export const WALL_MS: number;
+export const LATE_TRIES: number;
+export const LATE_WAIT_MINUTES: number;
 export const WALL_MARGIN_MS: number;
 export function wallLeft(t?: number, boot?: number): number;
 export function readOutcomesByDay(

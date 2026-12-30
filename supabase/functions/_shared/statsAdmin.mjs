@@ -927,6 +927,10 @@ export const OLD_COPY_HOURS = 48;
 const READING_KEY = 'reading-';
 // After a reading that failed, the next one waits this long: the page asks every few seconds.
 export const READING_RETRY_MINUTES = 2;
+// A reading cut at the worker's end is started over whole by the next question, Umami still working on the first one:
+// after this many in a row it waits. Not the overview's, which keeps each part it read.
+export const LATE_TRIES = 2;
+export const LATE_WAIT_MINUTES = 10;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 /**
@@ -1948,15 +1952,19 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const going = await quiet(() => cache.get(mark));
 		const since = going ? at.getTime() - new Date(going.fetchedAt).getTime() : Infinity;
 		if (going?.body?.failed && since < READING_RETRY_MINUTES * 60_000) return json({ ...last.body, cached: true, stale: last.fetchedAt, staleWhy: going.body.failed });
+		const cut = going?.body?.late || (going?.body?.on && since > WALL_MS);
+		const tries = cut && read.key !== CACHE_KEY ? going.body.tries ?? 1 : 0;
+		if (tries >= LATE_TRIES && since < LATE_WAIT_MINUTES * 60_000) return json({ ...last.body, cached: true, stale: last.fetchedAt, staleWhy: 'busy, try again' });
 		if (!going?.body?.on || since > WALL_MS) {
-			await quiet(() => cache.put(mark, { on: true }));
+			const nth = (tries >= LATE_TRIES ? 0 : tries) + 1;
+			await quiet(() => cache.put(mark, { on: true, tries: nth }));
 			defer((async () => {
 				const answer = await readNow().then((r) => r.json()).catch((e) => ({ error: String(e?.message ?? e).slice(0, 160) }));
 				const why = answer.error ?? answer.staleWhy;
 				// A worker at its end is no failure: the next call starts on another.
 				const failed = why && !/^busy/.test(why) ? why : null;
 				// Apps still being read go on after this: the mark stays until the worker's end, so nobody starts them over.
-				if (!answer.pending?.length) await quiet(() => cache.put(mark, failed ? { failed } : { on: false }));
+				if (!answer.pending?.length) await quiet(() => cache.put(mark, failed ? { failed } : why ? { on: false, late: true, tries: nth } : { on: false }));
 			})());
 		}
 		return json({ ...last.body, cached: true, reading: true });
