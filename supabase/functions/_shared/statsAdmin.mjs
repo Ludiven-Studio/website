@@ -109,8 +109,35 @@ export function readHosts(counts) {
 		.sort((a, b) => Number(a.test) - Number(b.test) || b.visitors - a.visitors);
 }
 
-/** A small Umami client on `fetch`: login, then GET and POST with the token. */
+/** How many questions one call asks Umami at once about one app: its server has two processors, and the games' servers
+ *  share them (30-12-2026: 17 long reads together took both). By app, so a slow one never holds the others back. */
+export const UMAMI_AT_ONCE = 2;
+/** Runs each work given, at most `max` at a time, the others in their order. */
+export function lane(max) {
+	let running = 0;
+	const waiting = [];
+	return async (work) => {
+		if (running >= max) await new Promise((go) => waiting.push(go));
+		else running++;
+		try {
+			return await work();
+		} finally {
+			// The place goes straight to the next one, so `running` only drops when nobody waits.
+			const next = waiting.shift();
+			if (next) next();
+			else running--;
+		}
+	};
+}
+
+/** A small Umami client on `fetch`: login, then GET (UMAMI_AT_ONCE at a time per website) and POST with the token. */
 export function umami(base, fetchFn) {
+	const lanes = new Map();
+	const inTurn = (path, work) => {
+		const site = /^\/websites\/([^/?]+)\//.exec(path)?.[1] ?? '';
+		if (!lanes.has(site)) lanes.set(site, lane(UMAMI_AT_ONCE));
+		return lanes.get(site)(work);
+	};
 	const root = String(base).replace(/\/+$/, '');
 	let token = '';
 	async function call(method, path, body) {
@@ -132,7 +159,7 @@ export function umami(base, fetchFn) {
 			if (!r?.token) throw new Error('Umami login: no token');
 			token = r.token;
 		},
-		get: (path) => call('GET', path),
+		get: (path) => inTurn(path, () => call('GET', path)),
 		post: (path, body) => call('POST', path, body),
 	};
 }

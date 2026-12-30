@@ -248,6 +248,8 @@ export function readConsent(
 	hosts?: Count[] | null,
 	app?: string,
 ): Promise<Consent | null>;
+export const UMAMI_AT_ONCE: number;
+export function lane(max: number): <T>(work: () => Promise<T>) => Promise<T>;
 export function umami(base: string, fetchFn: typeof fetch): {
 	login(username: string, password: string): Promise<void>;
 	get(path: string): Promise<unknown>;
