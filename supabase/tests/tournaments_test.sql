@@ -573,6 +573,45 @@ begin
 	perform public.t_word(g.a, g.id, 'lost', 2, 7);
 	perform public.t_word(g.b, g.id, 'won', 7, 4);
 	if (select array[a_score, b_score] from public.t_games where id = g.id) <> array[4, 7]::smallint[] then raise exception 'words with two scores: no score'; end if;
+	-- A word alone in a trial (the other phone left for good): it rules 90 s later, no score; a game nobody spoke of
+	-- (both still playing) is left alone; a late second word changes nothing; never outside a trial.
+	t := pg_temp.t(8);
+	update public.tournaments set trial = true where id = t;
+	perform public.t_tick();
+	n := (select offset_s from public.t_clock);
+	perform public.t_word(x.a, x.id, 'won', 7, 1) from (select * from public.t_games where tournament = t and round = 1 order by id offset 0 limit 1) x;
+	perform public.t_word(x.b, x.id, 'lost') from (select * from public.t_games where tournament = t and round = 1 order by id offset 1 limit 1) x;
+	perform public.t_word(x.a, x.id, 'lost') from (select * from public.t_games where tournament = t and round = 1 order by id offset 2 limit 1) x;
+	update public.t_clock set offset_s = n + 80;
+	perform public.t_tick();
+	if exists (select 1 from public.t_games where tournament = t and ruled_at is not null) then raise exception 'a word alone ruled at 80 s'; end if;
+	update public.t_clock set offset_s = n + 100;
+	perform public.t_tick();
+	select jsonb_agg(case when x.ruled_at is null then 'open' else x.how || ':' || case x.winner when x.a then 'a' when x.b then 'b' else '-' end || ':' || x.a_score || '-' || x.b_score end order by x.id)
+		into r from public.t_games x where x.tournament = t and x.round = 1;
+	if r <> '["words:a:7-4", "words:a:7-4", "words:b:4-7", "open"]'::jsonb then raise exception 'a word alone at 100 s: %', r; end if;
+	if (select pts from public.t_entries where tournament = t and player = (select a from public.t_games where tournament = t and round = 1 order by id limit 1)) <> 3 then raise exception 'the lone winner''s points'; end if;
+	select * into g from public.t_games where tournament = t and round = 1 order by id limit 1;
+	if public.t_word(g.b, g.id, 'won') <> 'ok' or (select array[winner, how] from public.t_games where id = g.id) <> array[g.a, 'words'] then raise exception 'a late second word changed the ruling'; end if;
+	-- The last game's phones speak later: they agree, and the rule of two words stands.
+	select * into g from public.t_games where tournament = t and round = 1 order by id offset 3 limit 1;
+	perform public.t_word(g.b, g.id, 'won', 7, 5); perform public.t_word(g.a, g.id, 'lost', 5, 7);
+	if (select array[a_score, b_score] from public.t_games where id = g.id) <> array[5, 7]::smallint[] then raise exception 'two words after the lone ones'; end if;
+	-- A word alone from before this rule (no word_at) waits for the cutoff, as it did.
+	perform public.t_tick();
+	select * into g from public.t_games where tournament = t and round = 2 order by id limit 1;
+	update public.t_games set a_word = 'won' where id = g.id;
+	update public.t_clock set offset_s = n + 400;
+	perform public.t_tick();
+	if (select ruled_at from public.t_games where id = g.id) is not null and (select how from public.t_games where id = g.id) = 'words' then raise exception 'a word without word_at ruled'; end if;
+	-- Outside a trial, a word alone is never read.
+	update public.t_clock set offset_s = n;
+	t := pg_temp.t(8);
+	perform public.t_tick();
+	select * into g from public.t_games where tournament = t and round = 1 order by id limit 1;
+	update public.t_games set a_word = 'won', word_at = public.t_now() - interval '10 minutes' where id = g.id;
+	perform public.t_tick();
+	if (select ruled_at from public.t_games where id = g.id) is not null then raise exception 'a word alone ruled a public game'; end if;
 	-- One tournament at a time: a player still in one cannot pay the next; once placed, it can.
 	insert into public.tournaments (starts_at) values (now() + interval '10 minutes' + interval '3 seconds') returning id into n;
 	select * into e from public.t_entries where tournament = t and place is null limit 1;

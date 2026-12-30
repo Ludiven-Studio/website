@@ -191,6 +191,8 @@ alter table public.t_games add column if not exists a_score smallint;
 alter table public.t_games add column if not exists b_score smallint;
 alter table public.t_games add column if not exists a_said smallint[];
 alter table public.t_games add column if not exists b_said smallint[];
+-- In a trial: when the first word came; a word alone rules its game 90 s later (the other phone left for good).
+alter table public.t_games add column if not exists word_at timestamptz;
 create index if not exists t_games_open on public.t_games (tournament, pool, round) where ruled_at is null;
 create index if not exists t_games_a on public.t_games (a);
 create index if not exists t_games_b on public.t_games (b);
@@ -795,6 +797,13 @@ begin
 		else perform public.t_rule(gm.id, null, 'none');
 		end if;
 	end loop;
+	-- In a trial, one side's word alone 90 s after it: that word rules, no score. A game nobody spoke of is left alone.
+	for gm in select g.* from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool
+		join public.tournaments t on t.id = g.tournament
+		where t.trial and g.ruled_at is null and g.b is not null and g.round = p.round and p.done_at is null
+			and (g.a_word is null) <> (g.b_word is null) and g.word_at <= public.t_now() - interval '90 seconds' loop
+		perform public.t_rule(gm.id, case when (gm.a_word is not null) = (coalesce(gm.a_word, gm.b_word) = 'won') then gm.a else gm.b end, 'words');
+	end loop;
 	-- Past the round and rated-match's time to rule: nobody.
 	for gm in select g.id from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool
 		where g.ruled_at is null and g.round = p.round and p.done_at is null
@@ -1139,7 +1148,7 @@ end;
 $$;
 
 -- A trial game's result as one phone tells it (test builds never tell rated-match): both words agreeing rule it, two that
--- disagree void it; one alone waits for the round's cutoff (nobody). 'refused' outside a trial or another's game.
+-- disagree void it; one alone rules it 90 s later (t_tick). 'refused' outside a trial or another's game.
 drop function if exists public.t_word(bigint, text, text);
 drop function if exists public.t_word(text, bigint, text);
 -- `p_me`-`p_them`: the score this phone saw at the end; kept when both phones' agree, mirrored.
@@ -1165,9 +1174,11 @@ begin
 	end if;
 	said := case when p_me between 0 and 99 and p_them between 0 and 99 then array[p_me, p_them]::smallint[] end;
 	if g.a = p_player then
-		update public.t_games set a_word = coalesce(a_word, p_word), a_said = case when a_word is null then said else a_said end where id = p_game returning * into g;
+		update public.t_games set a_word = coalesce(a_word, p_word), a_said = case when a_word is null then said else a_said end,
+			word_at = coalesce(word_at, public.t_now()) where id = p_game returning * into g;
 	else
-		update public.t_games set b_word = coalesce(b_word, p_word), b_said = case when b_word is null then said else b_said end where id = p_game returning * into g;
+		update public.t_games set b_word = coalesce(b_word, p_word), b_said = case when b_word is null then said else b_said end,
+			word_at = coalesce(word_at, public.t_now()) where id = p_game returning * into g;
 	end if;
 	if g.a_word is not null and g.b_word is not null then
 		if g.a_word <> g.b_word then
