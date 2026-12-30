@@ -57,6 +57,8 @@ const CORS = {
 	'Access-Control-Allow-Origin': '*',
 	'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 	'Access-Control-Allow-Methods': 'POST, OPTIONS',
+	// Without it the browser asks for leave before almost every question: two calls for one.
+	'Access-Control-Max-Age': '7200',
 };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -1375,6 +1377,8 @@ async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 // properties through Umami's event-data list (Umami 3, newest first). The buyer is the Umami session (one device,
 // salted anew each month), read from the events list and turned into « 1, 2, 3… » here: no id leaves the function.
 export const PURCHASES_KEY = 'purchases';
+// Thirty days read whole each time: under the home's half hour, so each reload finds them due.
+export const PURCHASES_CACHE_MINUTES = 25;
 // Purchases older than the 30 days read each time: every past UTC day is kept once, a row a month, from this day on.
 export const HISTORY_FROM = '2026-11-01';
 const BUYS_MONTH = 'buys-';
@@ -1917,7 +1921,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			log,
 		};
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
-			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: CACHE_MINUTES }
+			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: PURCHASES_CACHE_MINUTES }
 			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: campaignStats, minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
 			: null;

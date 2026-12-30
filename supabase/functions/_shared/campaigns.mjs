@@ -5,7 +5,7 @@
 // all of them, ad or not, so a correlation only; the days before the campaign give the usual level.
 
 export const CAMPAIGNS_KEY = 'campaigns';
-export const CAMPAIGNS_CACHE_MINUTES = 10;
+export const CAMPAIGNS_CACHE_MINUTES = 25;
 
 /** The website's Umami id (src/data/site.ts, UMAMI_WEBSITE_ID). */
 export const SITE_WEBSITE_ID = '371c514d-01e2-4a14-bd13-b87702bf8f8b';

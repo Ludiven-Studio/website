@@ -291,6 +291,7 @@ export function readBoard(rows: unknown, now: Date): Board;
 export const LEVELPLAY: string;
 export const REVENUE_KEY: string;
 export const REVENUE_CACHE_MINUTES: number;
+export const PURCHASES_CACHE_MINUTES: number;
 export const REVENUE_DAYS: number;
 export function revenueRange(now: Date): { today: string; monthStart: string; from30: string; startDate: string };
 export function readRevenueRow(row: unknown): { date: string; key: string; name: string; platform: string; network: string; format: string; revenue: number; impressions: number } | null;

@@ -739,7 +739,9 @@ describe('the stats-admin function', () => {
 		const handle = statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW });
 		expect((await handle(post({ action: 'overview' }, 'someone-else'))).status).toBe(403);
 		expect((await handle(new Request('https://fn.example/', { method: 'GET' }))).status).toBe(405);
-		expect((await handle(new Request('https://fn.example/', { method: 'OPTIONS' }))).status).toBe(204);
+		const leave = await handle(new Request('https://fn.example/', { method: 'OPTIONS' }));
+		expect(leave.status).toBe(204);
+		expect(Number(leave.headers.get('Access-Control-Max-Age'))).toBeGreaterThanOrEqual(3600);
 		expect((await handle(post({ action: 'drop' }))).status).toBe(400);
 		expect((await handle(new Request('https://fn.example/', { method: 'POST', headers: { Authorization: 'Bearer raph-jwt' }, body: '{not json' }))).status).toBe(400);
 		const throwing = statsHandler({ env: ENV, isAdmin: async () => { throw new Error('auth down'); }, cache: fakeCache(), fetch: fetchFn });
