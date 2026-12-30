@@ -2,15 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (0c194453) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (86982dd4) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
 	version: '1.0.41',
-	date: '2026-12-28',
-	size: 100960940,
+	date: '2026-12-30',
+	size: 100961376,
 	android: '7.1',
-	sha256: '55b9b9b52c0790d27888208b867c11d108d9c9fa5b26973814836dde2eaabb14',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta26.apk',
+	sha256: '7aa130300756ccfb4a6473dfcd3b585bca3638d0a1ca34964f27add61cecdfc8',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta27.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
@@ -38,78 +38,39 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
-			<h3>Pétanque Game β 1.0.41 (beta26), ce qui change depuis la beta25</h3>
-			<p>Elle remplace la bêta précédente sur ton téléphone et garde ta progression.</p>
-			<p>
-				<strong>Presque rien ne change à l'écran.</strong> Le travail de cette version est dans les tournois,
-				encore fermés&nbsp;: on te dira quand ils ouvrent. Ne rien voir de nouveau est normal.
-			</p>
-			<p>Si tu n'as pas encore essayé la beta25, ses questions restent les bonnes&nbsp;:</p>
-			<p>
-				<strong>1. La mesure qui manque&nbsp;: le jeu saccade-t-il quand l'adversaire réfléchit&nbsp;?</strong>
-			</p>
-			<p>Deux minutes suffisent. Plus ton téléphone est lent, plus ta réponse compte.</p>
+			<h3>Pétanque Game β 1.0.41 (beta27)&nbsp;: un tournoi d'essai ce soir</h3>
+			<p><strong>Ce soir, mercredi 30 décembre, départ à 20 h 30</strong></p>
+			<ul>
+				<li><strong>Installe-la avant 20 h</strong>, le temps de te connecter et de faire une partie. Il faut un téléphone Android&nbsp;; l'iPhone n'a pas de version d'essai.</li>
+				<li><strong>Où</strong>&nbsp;: onglet <strong>Multi</strong>, puis <strong>Tournois</strong>, le départ de 20 h 30. Il porte le mot «&nbsp;essai&nbsp;».</li>
+				<li><strong>Inscris-toi</strong> dès que tu peux, puis reviens <strong>entre 20 h et 20 h 30</strong> et touche «&nbsp;Je suis là&nbsp;». Sans cela, tu n'es pas au départ.</li>
+				<li><strong>Garde ta soirée jusqu'à 21 h 45 environ</strong>&nbsp;: quatre ou cinq parties, une heure au rythme habituel, presque deux au pire.</li>
+				<li><strong>Gratuit, et pour de faux</strong>&nbsp;: pas de pièces à payer, pas de récompense, pas de trophée, ton classement ne bouge pas.</li>
+			</ul>
+			<p><strong>Comment ça se passe</strong></p>
 			<ol>
-				<li>Ouvre une coupe de la ligue <strong>Club</strong> ou plus haut.</li>
-				<li>
-					Touche <strong>«&nbsp;réglages&nbsp;»</strong>, à droite du cadre en haut du match. La ligne à lire
-					est la première du texte tout en bas du panneau. Elle ressemble à «&nbsp;42 images/s on 60 asked,
-					<strong>slowest 35 ms</strong>&nbsp;».
-				</li>
-				<li>
-					Laisse le panneau ouvert pendant deux ou trois lancers de l'adversaire. Le chiffre après
-					«&nbsp;slowest&nbsp;» est la pire image des trois dernières secondes&nbsp;: lis-le juste avant que
-					l'adversaire lance, et fais une capture.
-				</li>
-				<li>Envoie la capture avec le nom de ton téléphone.</li>
+				<li>Reste sur la page&nbsp;: chaque partie s'ouvre toute seule, en 7 points ou 10 minutes.</li>
+				<li>Trois parties de poule&nbsp;: 3 points pour une victoire, 1 pour une défaite, et la différence de points départage.</li>
+				<li>Les quatre premiers jouent les demi-finales, puis la finale. Les autres jouent encore une partie, pour leur place. À deux ou trois joueurs, la finale vient tout de suite après la poule.</li>
 			</ol>
-			<p>Repère&nbsp;: jusqu'à 50 ms, on ne voit rien. Au-dessus de 100 ms, l'image s'arrête un instant.</p>
-			<p><strong>2. Les ligues&nbsp;: l'essai le plus utile</strong></p>
-			<p>
-				À partir de la ligue Club, tes adversaires réfléchissent avant de lancer&nbsp;: ils essaient plusieurs
-				coups dans leur tête et gardent le meilleur. Leur main n'est pas plus précise qu'avant.
-			</p>
+			<p><strong>Si tu dois partir, touche «&nbsp;Quitter&nbsp;»</strong> dans le menu de la partie, et préviens les autres&nbsp;: ta partie est perdue tout de suite, et le tournoi continue sans attendre. <strong>Ne ferme pas simplement le jeu</strong>&nbsp;: si ton téléphone ne revient pas, sa partie attend la fin du tour, jusqu'à 22 minutes, et tout le monde attend avec elle. Le jeu s'est fermé tout seul&nbsp;? Rouvre-le vite et va sur la page des tournois. Dans les vrais tournois, celui qui reste gagne en quelques minutes.</p>
+			<p><strong>Pour l'installer</strong></p>
 			<ul>
-				<li>Joue une coupe à ton niveau habituel. Est-ce plus dur&nbsp;? Trop, ou pas assez&nbsp;?</li>
-				<li>Leurs choix te paraissent-ils ceux d'un vrai joueur&nbsp;?</li>
-				<li>Attends-tu plus longtemps avant qu'ils lancent&nbsp;?</li>
+				<li><strong>Tu as déjà la bêta</strong>&nbsp;: télécharge celle-ci et installe-la par-dessus. Ta progression de la bêta reste. Ne désinstalle rien.</li>
+				<li><strong>Tu ne l'as pas</strong>&nbsp;: télécharge, ouvre le fichier et accepte l'installation depuis ton navigateur si Android la demande. «&nbsp;Pétanque Game β&nbsp;» se met à côté du jeu du Play Store.</li>
+				<li><strong>Connecte-toi avec ton compte Google habituel.</strong> La bêta a sa propre sauvegarde&nbsp;: tu y commences avec peu de pièces, et ta vraie partie, tes pièces et ton classement ne bougent pas. Tes amis et tes parties en différé sont les mêmes&nbsp;: un tour joué là compte pour de vrai.</li>
 			</ul>
-			<p><strong>3. Les boules</strong></p>
-			<p>
-				Magasin, touche une boule&nbsp;: sa fiche montre ce qu'elle fait, comparée à la boule de base. Quatre
-				lignes&nbsp;: tenir sa ligne sur les cailloux, rester sur place après un tir, être difficile à toucher,
-				la précision en main. Chaque boule a au moins un défaut et une qualité.
-			</p>
+			<p><strong>Ce que j'aimerais savoir</strong></p>
 			<ul>
-				<li>Comprends-tu la fiche sans explication&nbsp;?</li>
-				<li>Joue une partie avec une boule tendre, puis une avec une dure. Sens-tu la différence&nbsp;?</li>
+				<li>Chaque partie s'est-elle ouverte toute seule&nbsp;? Combien de temps as-tu attendu entre deux&nbsp;?</li>
+				<li>Le tableau et le classement se comprennent-ils sans explication&nbsp;?</li>
+				<li>Si quelque chose bloque&nbsp;: une capture, l'heure et le modèle du téléphone.</li>
 			</ul>
-			<p><strong>4. En ligne</strong></p>
+			<p>C'est un essai&nbsp;: il peut s'arrêter à tout moment. Rien n'est perdu, puisque rien n'est payé.</p>
+			<p><strong>Ce qui change depuis la beta26</strong></p>
 			<ul>
-				<li>
-					<strong>Les points en jeu</strong>&nbsp;: avant une partie classée, la liste et le tirage au sort
-					disent ce que tu peux gagner ou perdre. À la fin, est-ce bien ce chiffre&nbsp;?
-				</li>
-				<li>
-					<strong>Ajouter en ami</strong>&nbsp;: après une partie en ligne, ou en touchant un pseudo dans la
-					liste, tu peux demander ton adversaire en ami. «&nbsp;Amis&nbsp;» montre aussi les cinq derniers
-					joueurs rencontrés. L'autre reçoit-il la demande&nbsp;? Pouvez-vous ensuite jouer dans la même
-					équipe&nbsp;?
-				</li>
-				<li><strong>Les bulles</strong> des dialogues ont plus de place.</li>
-				<li>
-					Refais les coupures de la beta24 si tu ne les as pas encore essayées&nbsp;: Wi-Fi coupé quinze
-					secondes, puis passage en 4G.
-				</li>
-			</ul>
-			<p><strong>À savoir</strong></p>
-			<ul>
-				<li>
-					<strong>Tournois</strong> et <strong>parrainage</strong> sont dans cette version, mais fermés. Il
-					n'y a rien à essayer avant que le studio les ouvre.
-				</li>
-				<li>Les vidéos à récompense&nbsp;: ici, une petite carte remplace toujours la pub. Rien à essayer.</li>
-				<li>Un joueur resté en 1.0.40 peut toujours jouer contre toi.</li>
+				<li>Une longue vidéo regardée jusqu'au bout donne bien sa récompense.</li>
+				<li>Les tournois gardent mieux les entrées et les résultats, même si le jeu se ferme au mauvais moment.</li>
 			</ul>
 			<h3>Pétanque Game β 1.0.41 (beta25), ce qui change depuis la beta24</h3>
 			<p>Elle remplace la bêta précédente sur ton téléphone et garde ta progression.</p>
@@ -175,8 +136,8 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 					remplace toujours la pub&nbsp;: rien à essayer.
 				</li>
 				<li>
-					<strong>Tournois</strong> et <strong>parrainage</strong> sont dans cette version, mais fermés. Tu ne
-					les verras pas tant que le studio ne les ouvre pas.
+					Le <strong>parrainage</strong> est dans cette version, mais fermé. Tu ne le verras pas tant que le studio ne
+					l'ouvre pas.
 				</li>
 				<li>Un joueur resté en 1.0.40 peut toujours jouer contre toi.</li>
 			</ul>
