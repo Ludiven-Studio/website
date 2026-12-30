@@ -2,7 +2,7 @@
 // of arrival, before and after a version, on Android and on iPhone, and the phones per day. From stats-admin's
 // « retention » action (the apps' `active` event); the sums are in src/lib/retention.ts.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { StatsError, retention, statsMessage, type AppStats, type RetentionDays, type RetentionPlatform } from '../../lib/statsAdmin';
+import { StatsError, retention, statsMessage, tabShown, type AppStats, type RetentionDays, type RetentionPlatform } from '../../lib/statsAdmin';
 import {
 	MIN_PLAYERS, STEPS, actives, addDays, beforeAfter, byPlatform, cellOf, cohorts, coverage, curve, measuredFrom, received, sendsRetention, versionChanges, weeks,
 	type Cell, type Duel, type Rate, type VersionChange,
@@ -42,7 +42,7 @@ function useRetention(site: string | null, stamp?: string): Read {
 			retention(site, fresh).then((data) => {
 				if (!live) return;
 				setRead({ data, problem: null, old: false });
-				if (data.pending > 0 && left > 0) timer = window.setTimeout(() => load(left - 1, false), RETRY_MS);
+				if (data.pending > 0 && left > 0) timer = window.setTimeout(() => void tabShown().then(() => { if (live) load(left - 1, false); }), RETRY_MS);
 			}).catch((e: unknown) => {
 				if (live) setRead((r) => ({ ...r, problem: statsMessage(e), old: e instanceof StatsError && e.status === 400 }));
 			});
