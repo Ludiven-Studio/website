@@ -575,35 +575,52 @@ begin
 	if (select array[a_score, b_score] from public.t_games where id = g.id) <> array[4, 7]::smallint[] then raise exception 'words with two scores: no score'; end if;
 	-- A word alone in a trial (the other phone left for good): it rules 90 s later, no score; a game nobody spoke of
 	-- (both still playing) is left alone; a late second word changes nothing; never outside a trial.
-	t := pg_temp.t(8);
+	t := pg_temp.t(10);
 	update public.tournaments set trial = true where id = t;
 	perform public.t_tick();
 	n := (select offset_s from public.t_clock);
 	perform public.t_word(x.a, x.id, 'won', 7, 1) from (select * from public.t_games where tournament = t and round = 1 order by id offset 0 limit 1) x;
 	perform public.t_word(x.b, x.id, 'lost') from (select * from public.t_games where tournament = t and round = 1 order by id offset 1 limit 1) x;
 	perform public.t_word(x.a, x.id, 'lost') from (select * from public.t_games where tournament = t and round = 1 order by id offset 2 limit 1) x;
-	update public.t_clock set offset_s = n + 80;
+	perform public.t_word(x.b, x.id, 'won') from (select * from public.t_games where tournament = t and round = 1 order by id offset 3 limit 1) x;
+	-- The fifth game: nobody spoke. A null word is refused and starts no clock; even an old word_at without a word rules nothing.
+	select * into g from public.t_games where tournament = t and round = 1 order by id offset 4 limit 1;
+	if public.t_word(g.a, g.id, null) <> 'refused' or (select word_at from public.t_games where id = g.id) is not null then raise exception 'a null word'; end if;
+	update public.t_clock set offset_s = n + 30;
+	perform public.t_word(x.a, x.id, 'won') from (select * from public.t_games where tournament = t and round = 1 order by id offset 0 limit 1) x;
+	if (select word_at from public.t_games where tournament = t and round = 1 order by id limit 1) <> now() + make_interval(secs => n) then raise exception 'the same word again moved the clock'; end if;
+	update public.t_clock set offset_s = n + 89;
 	perform public.t_tick();
-	if exists (select 1 from public.t_games where tournament = t and ruled_at is not null) then raise exception 'a word alone ruled at 80 s'; end if;
-	update public.t_clock set offset_s = n + 100;
+	if exists (select 1 from public.t_games where tournament = t and ruled_at is not null) then raise exception 'a word alone ruled at 89 s'; end if;
+	update public.t_games set word_at = public.t_now() - interval '10 minutes' where id = g.id;
+	update public.t_clock set offset_s = n + 90;
 	perform public.t_tick();
 	select jsonb_agg(case when x.ruled_at is null then 'open' else x.how || ':' || case x.winner when x.a then 'a' when x.b then 'b' else '-' end || ':' || x.a_score || '-' || x.b_score end order by x.id)
 		into r from public.t_games x where x.tournament = t and x.round = 1;
-	if r <> '["words:a:7-4", "words:a:7-4", "words:b:4-7", "open"]'::jsonb then raise exception 'a word alone at 100 s: %', r; end if;
-	if (select pts from public.t_entries where tournament = t and player = (select a from public.t_games where tournament = t and round = 1 order by id limit 1)) <> 3 then raise exception 'the lone winner''s points'; end if;
+	if r is distinct from '["words:a:7-4", "words:a:7-4", "words:b:4-7", "words:b:4-7", "open"]'::jsonb then raise exception 'a word alone at 90 s: %', r; end if;
+	-- Points once: the winner's win, the loser's loss; a late second word, even one that disagrees, changes nothing.
 	select * into g from public.t_games where tournament = t and round = 1 order by id limit 1;
-	if public.t_word(g.b, g.id, 'won') <> 'ok' or (select array[winner, how] from public.t_games where id = g.id) <> array[g.a, 'words'] then raise exception 'a late second word changed the ruling'; end if;
-	-- The last game's phones speak later: they agree, and the rule of two words stands.
-	select * into g from public.t_games where tournament = t and round = 1 order by id offset 3 limit 1;
+	perform public.t_word(g.b, g.id, 'won');
+	if (select array[winner, how] from public.t_games where id = g.id) is distinct from array[g.a, 'words']
+		or (select array[pts, wins, scored, conceded]::int[] from public.t_entries where tournament = t and player = g.a) is distinct from array[3, 1, 7, 4]
+		or (select array[pts, wins, scored, conceded]::int[] from public.t_entries where tournament = t and player = g.b) is distinct from array[1, 0, 4, 7] then
+		raise exception 'a late second word: %', (select jsonb_agg(to_jsonb(e2)) from public.t_entries e2 where tournament = t and player in (g.a, g.b));
+	end if;
+	-- The silent game's phones speak at last: they agree, and the rule of two words stands.
+	select * into g from public.t_games where tournament = t and round = 1 order by id offset 4 limit 1;
 	perform public.t_word(g.b, g.id, 'won', 7, 5); perform public.t_word(g.a, g.id, 'lost', 5, 7);
-	if (select array[a_score, b_score] from public.t_games where id = g.id) <> array[5, 7]::smallint[] then raise exception 'two words after the lone ones'; end if;
-	-- A word alone from before this rule (no word_at) waits for the cutoff, as it did.
+	if (select array[a_score, b_score] from public.t_games where id = g.id) is distinct from array[5, 7]::smallint[] then raise exception 'two words after the lone ones'; end if;
+	-- A word alone from before this rule (no word_at) waits for the cutoff, both sides seen: then nobody, as before.
 	perform public.t_tick();
 	select * into g from public.t_games where tournament = t and round = 2 order by id limit 1;
-	update public.t_games set a_word = 'won' where id = g.id;
-	update public.t_clock set offset_s = n + 400;
+	if g.id is null then raise exception 'no second round'; end if;
+	update public.t_games set a_word = 'won', a_seen_at = public.t_now(), b_seen_at = public.t_now() where id = g.id;
+	update public.t_clock set offset_s = n + 90 + 400;
 	perform public.t_tick();
-	if (select ruled_at from public.t_games where id = g.id) is not null and (select how from public.t_games where id = g.id) = 'words' then raise exception 'a word without word_at ruled'; end if;
+	if (select ruled_at from public.t_games where id = g.id) is not null then raise exception 'a word without word_at ruled before the cutoff'; end if;
+	update public.t_clock set offset_s = n + 90 + 960 + 360 + 5;
+	perform public.t_tick();
+	if (select array[how, coalesce(winner, '-')] from public.t_games where id = g.id) is distinct from array['none', '-'] then raise exception 'a word without word_at at the cutoff: %', (select to_jsonb(x) from public.t_games x where id = g.id); end if;
 	-- Outside a trial, a word alone is never read.
 	update public.t_clock set offset_s = n;
 	t := pg_temp.t(8);

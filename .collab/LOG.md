@@ -86,3 +86,4 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2026-12-19 · 0090 · Renversant : images, niveaux experts (101 à 200), lot E15 (Codex, images) · 4 retenues sur 10, dans le jeu (images-expert.json)
 - 2026-12-19 · 0091 · Renversant : images, niveaux experts (101 à 200), lot E16 (Codex, images) · 6 retenues sur 10, dans le jeu (images-expert.json)
 - 2026-12-19 · 0092 · Renversant : images, niveaux experts (101 à 200), lot E17 (Codex, images) · 7 retenues sur 10, dans le jeu (images-expert.json)
+- 2026-12-30 Back : ticket 0094, revue Codex de la règle du mot seul en essai (adopter avec changements, corrigés).

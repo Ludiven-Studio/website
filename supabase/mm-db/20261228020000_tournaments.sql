@@ -1166,7 +1166,7 @@ begin
 	perform public.t_lock();
 	select x.* into g from public.t_games x join public.tournaments t on t.id = x.tournament join public.t_pools p on p.tournament = x.tournament and p.pool = x.pool
 	where x.id = p_game and t.trial and x.b is not null and x.round = p.round and p.done_at is null and (x.a = p_player or x.b = p_player);
-	if not found or p_word not in ('won', 'lost') then
+	if not found or p_word is null or p_word not in ('won', 'lost') then
 		return 'refused';
 	end if;
 	if g.ruled_at is not null then
