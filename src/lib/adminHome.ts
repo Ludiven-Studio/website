@@ -139,11 +139,11 @@ export function liveShort(l: Live, lobby: readonly string[] = [], max = 2): stri
 	];
 }
 
-/** The live card reloads every minute, in a visible tab: its count is for the last few minutes. */
-export const LIVE_RELOAD_MS = 60_000;
+/** The live card reloads every two minutes, in a visible tab: its count is for the last few minutes. */
+export const LIVE_RELOAD_MS = 2 * 60_000;
 
 /** The home reloads its cards this often, and only in a visible tab. */
-export const RELOAD_MS = 10 * 60_000;
+export const RELOAD_MS = 30 * 60_000;
 /** The ad revenue alone, between two reloads of the cards. */
 export const ADS_RELOAD_MS = 5 * 60_000;
 // The home looks every minute: a look a few milliseconds early must not wait for the next one.

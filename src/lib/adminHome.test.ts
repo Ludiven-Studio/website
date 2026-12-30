@@ -63,12 +63,12 @@ describe('admin home lines', () => {
 
 describe('admin home reloads', () => {
 	const min = 60_000;
-	it('reloads only in a visible tab, once the last reading is 10 minutes old', () => {
+	it('reloads only in a visible tab, once the last reading is half an hour old', () => {
 		expect(dueReload('visible', 0, Date.UTC(2026, 10, 26))).toBe(true); // never read yet
-		expect(dueReload('visible', 10 * min, 19 * min)).toBe(false);
-		expect(dueReload('visible', 10 * min, 20 * min)).toBe(true);
+		expect(dueReload('visible', 10 * min, 39 * min)).toBe(false);
+		expect(dueReload('visible', 10 * min, 40 * min)).toBe(true);
 		expect(dueReload('hidden', 10 * min, 60 * min)).toBe(false);
-		expect(dueReload('visible', 10 * min, 60 * min)).toBe(true); // back on the tab after a long while
+		expect(dueReload('visible', 10 * min, 90 * min)).toBe(true); // back on the tab after a long while
 	});
 
 	it('reads the ads every 5 minutes, and the server never answers that question with the copy before', () => {
