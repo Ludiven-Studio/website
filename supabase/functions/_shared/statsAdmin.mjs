@@ -10,7 +10,7 @@ import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './p
 import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
-import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
+import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, LANDINGS, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, umamiValues } from './campaigns.mjs';
 import { SCAN_EVENT, dbGameDays, umamiGameDays, umamiScanDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
@@ -752,9 +752,45 @@ export async function readCoins(values, events) {
 }
 
 
+export const CAMPAIGN_DAYS_KEY = 'campaign-days';
+const DAYS_SAVE_EVERY = 40;
+/** The answers about a day that is over, kept for good in one row: read whole at each visit, the campaigns' days came to
+ *  264 questions by 30-12-2026, eight more a day. Saved on the way, so a worker cut in the middle still moves on. An
+ *  error or an empty list is not kept. A question asked twice in one reading goes out once. */
+async function finishedDays(cache, now) {
+	const row = cache ? await Promise.resolve().then(() => cache.get(CAMPAIGN_DAYS_KEY)).catch(() => null) : null;
+	const days = { ...row?.body?.days }, asked = new Map();
+	let fresh = 0, saving = Promise.resolve();
+	const save = () => {
+		if (!cache || !fresh) return saving;
+		fresh = 0;
+		saving = saving.then(() => cache.put(CAMPAIGN_DAYS_KEY, { days: { ...days } })).catch(() => undefined);
+		return saving;
+	};
+	const once = (key, endAt, read) => {
+		if (days[key]) return Promise.resolve(days[key]);
+		if (!asked.has(key)) asked.set(key, read().then((list) => {
+			// Ten minutes for an event still on its way.
+			if (endAt < now.getTime() - 600_000 && list.length) {
+				days[key] = list;
+				if (++fresh >= DAYS_SAVE_EVERY) void save();
+			}
+			return list;
+		}));
+		return asked.get(key);
+	};
+	return { once, save };
+}
+
 /** The paid campaigns' days (campaigns.mjs), from the website's Umami, with the advertised app's new players read
  *  on the app's own website (found by its domain) for each OS name it saw since PLAYERS_BEFORE_DAYS before the start. */
-export async function campaignStats(env, fetchFn, now) {
+export async function campaignStats(env, fetchFn, now, cache) {
+	const kept = await finishedDays(cache, now);
+	const keptValues = (website) => {
+		const values = umamiValues(u, readCounts, website);
+		return (event, property, startAt, endAt, filters = {}) =>
+			kept.once([website, event, property, startAt, endAt, JSON.stringify(filters)].join('|'), endAt, () => values(event, property, startAt, endAt, filters));
+	};
 	const { u, sites } = await umamiSites(env, fetchFn);
 	const appReader = async (c) => {
 		const site = sites.find((s) => String(s.domain ?? '').toLowerCase() === c.appDomain);
@@ -767,14 +803,19 @@ export async function campaignStats(env, fetchFn, now) {
 			const p = osPlatform(key);
 			if (p) (platforms[p] ??= []).push(key);
 		}
-		return { values: umamiValues(u, readCounts, site.id), platforms };
+		return { values: keptValues(site.id), platforms };
 	};
 	// The site's page views per path: Umami 3 calls the metric « path », Umami 2 « url ».
 	const site = encodeURIComponent(SITE_WEBSITE_ID);
-	const pageViews = async (startAt, endAt) =>
+	const shown = new Set(LANDINGS.flatMap((l) => l.paths));
+	const readViews = async (startAt, endAt) =>
 		(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'path', limit: 500 })}`).then(readCounts).catch(() => null))
 		?? readCounts(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'url', limit: 500 })}`));
-	return readCampaigns(umamiValues(u, readCounts), now.getTime(), undefined, appReader, pageViews);
+	const pageViews = (startAt, endAt) =>
+		kept.once(['views', startAt, endAt, shown.size].join('|'), endAt, async () => (await readViews(startAt, endAt)).filter((x) => shown.has(x.key)));
+	const stats = await readCampaigns(keptValues(SITE_WEBSITE_ID), now.getTime(), undefined, appReader, pageViews);
+	await kept.save();
+	return stats;
 }
 
 /** A logged-in Umami client and every website its user sees. */
@@ -1922,7 +1963,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		};
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
 			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: PURCHASES_CACHE_MINUTES }
-			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: campaignStats, minutes: CAMPAIGNS_CACHE_MINUTES }
+			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: (e, f, t) => campaignStats(e, f, t, cache), minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
 			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);

@@ -292,6 +292,8 @@ export const LEVELPLAY: string;
 export const REVENUE_KEY: string;
 export const REVENUE_CACHE_MINUTES: number;
 export const PURCHASES_CACHE_MINUTES: number;
+export const CAMPAIGN_DAYS_KEY: string;
+export function campaignStats(env: StatsEnv, fetchFn: typeof fetch, now: Date, cache?: Cache): Promise<import('./campaigns.d.mts').Campaigns>;
 export const REVENUE_DAYS: number;
 export function revenueRange(now: Date): { today: string; monthStart: string; from30: string; startDate: string };
 export function readRevenueRow(row: unknown): { date: string; key: string; name: string; platform: string; network: string; format: string; revenue: number; impressions: number } | null;
