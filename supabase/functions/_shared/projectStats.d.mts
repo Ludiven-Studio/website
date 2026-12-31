@@ -2,6 +2,7 @@ import type { Count } from './statsAdmin.d.mts';
 
 export const PROJECT_KEY: string;
 export const PROJECT_CACHE_MINUTES: number;
+export const PROJECT_DAYS_KEY: string;
 export const TOP_SCREENS: number;
 export interface SoloEvent { event: string; mode?: string; label: string }
 export const SOLO_GAMES: { match: RegExp; events: SoloEvent[] }[];
@@ -12,11 +13,12 @@ export interface RewardedFunnel { offered: number; started: number; rewarded: nu
 export function rewardedFunnel(offers: Count[] | null, formats: Count[] | null, results: Count[] | null): RewardedFunnel | null;
 export interface ProjectApi {
 	series(event: string, filters: Record<string, string>, startAt: number, endAt: number): Promise<unknown>;
-	sessions(startAt: number, endAt: number): Promise<{ visits: number; visitors: number }>;
+	sessions(startAt: number, endAt: number): Promise<{ visits: number; visitors: number; until?: string }>;
 	stats(startAt: number, endAt: number): Promise<{ visits: number; pageviews: number; totaltime: number }>;
 	paths(startAt: number, endAt: number, limit: number): Promise<Count[]>;
 	values(event: string, property: string, startAt: number, endAt: number): Promise<Count[]>;
 }
+export interface ProjectDays { get(): Promise<{ days?: Record<string, { visits: number; visitors: number }> } | null | undefined>; put(body: unknown): Promise<unknown> }
 /** Null parts: the app does not send it, or a read failed (then an error line says which). */
 export interface ProjectStats {
 	generatedAt: string;
@@ -31,5 +33,8 @@ export interface ProjectStats {
 	rewarded: RewardedFunnel | null;
 	errors: string[];
 	cached?: boolean;
+	reading?: boolean;
+	/** The last copy, and when it was read: the new reading failed. */
+	stale?: string;
 }
-export function projectStats(api: ProjectApi, site: { id: string | number; name?: string; domain?: string }, now: Date): Promise<ProjectStats>;
+export function projectStats(api: ProjectApi, site: { id: string | number; name?: string; domain?: string }, now: Date, store?: ProjectDays): Promise<ProjectStats>;

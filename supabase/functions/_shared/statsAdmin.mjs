@@ -14,7 +14,7 @@ import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, LANDINGS, PLAYERS_BEFORE_DAYS, 
 import { SCAN_EVENT, dbGameDays, umamiGameDays, umamiScanDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
-import { PROJECT_CACHE_MINUTES, PROJECT_KEY, projectStats, seriesByDay } from './projectStats.mjs';
+import { PROJECT_CACHE_MINUTES, PROJECT_DAYS_KEY, PROJECT_KEY, projectStats, seriesByDay } from './projectStats.mjs';
 import { RETENTION_CACHE_MINUTES, RETENTION_KEY, RETENTION_MONTH_KEY, TEST_HOST, retentionDays } from './retention.mjs';
 import { RANKS_CACHE_MINUTES, RANKS_HISTORY_DAYS, RANKS_KEY, RANKS_REFRESH_MIN_MINUTES, historyRows, storeRanks } from './storeRanks.mjs';
 
@@ -859,11 +859,13 @@ export function projectApi(u, websiteId) {
 	};
 }
 
-/** One app's extra figures (projectStats.mjs), for a website the Umami user sees; null for any other id. */
-export async function projectFigures(env, fetchFn, now, siteId) {
+/** One app's extra figures (projectStats.mjs), for a website the Umami user sees; null for any other id. cache keeps the
+ *  visits of the days that are over. */
+export async function projectFigures(env, fetchFn, now, siteId, cache) {
 	const { u, sites } = await umamiSites(env, fetchFn);
 	const site = sites.find((s) => String(s.id) === siteId);
-	return site ? projectStats(projectApi(u, site.id), site, now) : null;
+	const key = `${PROJECT_DAYS_KEY}${siteId}`;
+	return site ? projectStats(projectApi(u, site.id), site, now, cache && { get: async () => (await cache.get(key))?.body, put: (body) => cache.put(key, body) }) : null;
 }
 
 /** One app's `active` events per day and platform (retention.mjs), for a website the Umami user sees; null for any other
@@ -965,6 +967,14 @@ export const WALL_MS = 150_000;
 export const WALL_MARGIN_MS = 20_000;
 /** Milliseconds left before the worker's answers are due. */
 export const wallLeft = (t = Date.now(), boot = BOOT) => boot + WALL_MS - WALL_MARGIN_MS - t;
+// What a worker near its end keeps for sending the last copy.
+const LAST_WORD_MS = 2_000;
+/** Milliseconds a request may take on this worker: up to the margin, five seconds at least while they fit before its end. */
+export function dueIn(t = Date.now(), boot = BOOT) {
+	const due = Math.max(5_000, wallLeft(t, boot)), end = boot + WALL_MS - LAST_WORD_MS - t;
+	// Past its end, it is no worker of the platform's: a local server, a test.
+	return end > -LAST_WORD_MS ? Math.max(0, Math.min(due, end)) : due;
+}
 // Reading Umami's 28 days lasts one to two minutes (27-12-2026: 36 million rows, two processors): a copy younger than
 // this goes out at once, « reading », and the reading goes on behind it, one at a time.
 export const OLD_COPY_HOURS = 48;
@@ -1715,6 +1725,22 @@ function lastKey({ action, site, days }) {
 	return action === 'versions' && VERSION_DAYS.includes(days) ? `${VERSIONS_KEY}${id}:${days}` : null;
 }
 
+const ACTIONS = new Set([...Object.keys(LAST_KEYS), 'live', 'project', 'versions', 'retention', 'leagues', 'board', 'quotas', 'installs-probe']);
+const PARTIAL = 'partial reading';
+/** A failure in one word for the log, from the function's own error text: which kind, never what was asked. `source-504`: the
+ *  service answered that; `source`: it did not answer, or not in its usual shape. */
+export function failureCause(error, detail) {
+	const e = String(error ?? '');
+	if (/^busy/.test(e)) return 'late';
+	if (/^auth/.test(e)) return 'sign-in';
+	if (/not configured/.test(e)) return 'config';
+	if (/not readable/.test(e)) return 'database';
+	if (e === PARTIAL) return 'partial';
+	if (e === 'unexpected') return 'unexpected';
+	const status = /: ([45]\d\d)\b/.exec(String(detail ?? ''))?.[1];
+	return status ? `source-${status}` : 'source';
+}
+
 /**
  * The function's request handler. deps:
  * - env: UMAMI_URL, UMAMI_USER, UMAMI_PASSWORD, PROMO_ADMIN_USER_ID or PROMO_ADMIN_EMAIL, LEVELPLAY_SECRET_KEY, LEVELPLAY_REFRESH_TOKEN,
@@ -1727,7 +1753,7 @@ function lastKey({ action, site, days }) {
  * - ranks: { save(rows), since(day) → rows } on store_ranks, the ranks action's history;
  * - defer(promise): keeps work running after the answer (EdgeRuntime.waitUntil), for the overview's late apps;
  *   overviewBudgetMs for the tests;
- * - log(line): each overview part's time (console.log in the function);
+ * - log(line): each overview part's time, and each failure's cause (console.log in the function);
  * - fetch, now() for the tests.
  */
 export function statsHandler({ env, isAdmin, cache: store, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
@@ -1744,12 +1770,24 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 	};
 	// The cached copy while it is younger than its time; « Actualiser » skips it, but not within a minute of the last
 	// reading, so a burst of clicks never reaches a source.
+	// The failure behind an answer served from the last copy: counted like a refusal, or fewer refusals would hide it.
+	const behind = new WeakMap();
 	// A read that failed serves the last good copy whatever its age, dated: no page drops to nothing (16-12-2026).
 	const lastGood = async (key, failed) => {
 		const hit = await Promise.resolve().then(() => cache.get(key)).catch(() => null);
 		if (!hit?.body) return failed;
-		const why = await failed.clone().json().then((b) => String(b?.error ?? 'read failed')).catch(() => 'read failed');
-		return json({ ...hit.body, cached: true, stale: hit.fetchedAt, staleWhy: why });
+		const why = await failed.clone().json().catch(() => ({}));
+		const answer = json({ ...hit.body, cached: true, stale: hit.fetchedAt, staleWhy: String(why.error ?? 'read failed') });
+		behind.set(answer, failureCause(why.error, why.detail));
+		return answer;
+	};
+	/** One line per failure: the action, its cause, how long it took, what was answered. Never an id, an address or a figure. */
+	const failure = (action, cause, from, answered) => log?.(`stats-admin failure ${action} ${cause} ${Date.now() - from} ms ${answered}`);
+	/** True when the last copy holds more than this reading: fewer questions refused, and not yet too old. */
+	const poorer = async (key, data, at) => {
+		if (!data?.errors?.length) return false;
+		const hit = await Promise.resolve().then(() => cache.get(key)).catch(() => null);
+		return Array.isArray(hit?.body?.errors) && hit.body.errors.length < data.errors.length && at.getTime() - new Date(hit.fetchedAt).getTime() < OLD_COPY_HOURS * 3_600_000;
 	};
 	const kept = async (key, minutes, at, refresh) => {
 		const hit = await Promise.resolve().then(() => cache.get(key)).catch(() => null);
@@ -1757,7 +1795,9 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const age = at.getTime() - new Date(hit.fetchedAt).getTime();
 		return age < (refresh ? REFRESH_MIN_MINUTES : minutes) * 60_000 ? hit.body : null;
 	};
-	return async (req) => {
+	const running = new Set();
+	// `ask.action` and `ask.key` (its copy) are known once the account is: a request out of time before that gets no figure.
+	const answerTo = async (req, ask) => {
 		if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 		if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
 		if (!env.PROMO_ADMIN_USER_ID && !env.PROMO_ADMIN_EMAIL) return json({ error: 'not configured' }, 503);
@@ -1774,6 +1814,8 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		} catch {
 			return json({ error: 'invalid JSON body' }, 400);
 		}
+		if (ACTIONS.has(body?.action)) ask.action = body.action;
+		ask.key = lastKey(body ?? {}) ?? (body?.action === 'live' ? LIVE_KEY : null);
 		// The platform cut the reading (a worker out of memory or time): the page asks for the last copy, whatever its age.
 		if (body?.last === true) {
 			const key = lastKey(body);
@@ -1850,6 +1892,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			} catch (e) {
 				return lastGood(REVIEWS_KEY, json({ error: 'the stores did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}
+			if (await poorer(REVIEWS_KEY, data, at)) return lastGood(REVIEWS_KEY, json({ error: PARTIAL }, 502));
 			await Promise.resolve().then(() => cache.put(REVIEWS_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
@@ -1899,24 +1942,6 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			await Promise.resolve().then(() => cache.put(DB_KEY, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
-		if (body?.action === 'project') {
-			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
-			if (!site) return json({ error: 'bad site' }, 400);
-			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
-			const at = now();
-			const key = `${PROJECT_KEY}${site}`;
-			const hit = await kept(key, PROJECT_CACHE_MINUTES, at, body.refresh === true);
-			if (hit) return json({ ...hit, cached: true });
-			let data;
-			try {
-				data = await projectFigures(env, fetchFn, at, site);
-			} catch (e) {
-				return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
-			}
-			if (!data) return json({ error: 'unknown site' }, 404);
-			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
-			return json({ ...data, cached: false });
-		}
 		if (body?.action === 'retention') {
 			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
 			if (!site) return json({ error: 'bad site' }, 400);
@@ -1957,37 +1982,23 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			if (!data.errors.length) await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
 			return json({ ...data, cached: false });
 		}
-		if (body?.action === 'versions') {
-			const site = typeof body.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
-			const days = VERSION_DAYS.includes(body.days) ? body.days : null;
-			if (!site || !days) return json({ error: 'bad site or days' }, 400);
-			if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
-			const at = now();
-			const key = `${VERSIONS_KEY}${site}:${days}`;
-			const hit = await kept(key, PROJECT_CACHE_MINUTES, at, body.refresh === true);
-			if (hit) return json({ ...hit, cached: true });
-			let data;
-			try {
-				data = await versionFigures(env, fetchFn, at, site, days);
-			} catch (e) {
-				return json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502);
-			}
-			if (!data) return json({ error: 'unknown site' }, 404);
-			await Promise.resolve().then(() => cache.put(key, data)).catch(() => undefined);
-			return json({ ...data, cached: false });
-		}
 		const appsCache = {
 			// A past day is not read again on refresh: it no longer changes.
 			fromCache: (key, minutes, fixed) => kept(key, minutes ?? CACHE_MINUTES, now(), !fixed && body?.refresh === true),
 			save: (key, data) => cache.put(key, data),
 			defer,
-			budgetMs: Math.max(5_000, Math.min(overviewBudgetMs ?? OVERVIEW_BUDGET_MS, wallLeft())),
+			budgetMs: Math.max(3_000, Math.min(overviewBudgetMs ?? OVERVIEW_BUDGET_MS, dueIn() - 2_000)),
 			log,
 		};
+		const site = typeof body?.site === 'string' && /^[0-9a-f-]{36}$/i.test(body.site) ? body.site.toLowerCase() : null;
+		if (body?.action === 'project' && !site) return json({ error: 'bad site' }, 400);
+		if (body?.action === 'versions' && !(site && VERSION_DAYS.includes(body.days))) return json({ error: 'bad site or days' }, 400);
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
 			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: PURCHASES_CACHE_MINUTES }
 			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: (e, f, t) => campaignStats(e, f, t, cache), minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
+			: body?.action === 'project' ? { key: ask.key, load: (e, f, t) => projectFigures(e, f, t, site, cache), minutes: PROJECT_CACHE_MINUTES, whole: true }
+			: body?.action === 'versions' ? { key: ask.key, load: (e, f, t) => versionFigures(e, f, t, site, body.days), minutes: PROJECT_CACHE_MINUTES, whole: true }
 			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);
 		// The live count still gives app-presence's phones without Umami's secrets.
@@ -2000,12 +2011,15 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			let data;
 			const BUSY = Symbol('busy');
 			try {
-				data = await Promise.race([read.load(env, fetchFn, at), sleep(Math.max(5_000, wallLeft())).then(() => BUSY)]);
+				data = await Promise.race([read.load(env, fetchFn, at), sleep(dueIn()).then(() => BUSY)]);
 			} catch (e) {
 				return lastGood(read.key, json({ error: 'Umami did not answer', detail: String(e?.message ?? e).slice(0, 200) }, 502));
 			}
 			// Out of time on this worker: the last good copy, else a quick refusal the page retries, rather than a 546.
 			if (data === BUSY) return lastGood(read.key, json({ error: 'busy, try again' }, 503));
+			if (!data) return json({ error: 'unknown site' }, 404);
+			// Questions refused by Umami leave holes: they never replace a copy that has fewer.
+			if (read.whole && await poorer(read.key, data, at)) return lastGood(read.key, json({ error: PARTIAL }, 502));
 			// Every app failed: nothing read is not « no purchase ».
 			if (read.key === PURCHASES_KEY && data.errors?.length && !data.purchases?.length) return lastGood(read.key, json({ error: 'Umami did not answer', detail: data.errors.join(' | ').slice(0, 200) }, 502));
 			// An overview with apps still running is not the whole picture: only its apps are kept, each on its own.
@@ -2026,8 +2040,14 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		if (!going?.body?.on || since > WALL_MS) {
 			const nth = (tries >= LATE_TRIES ? 0 : tries) + 1;
 			await quiet(() => cache.put(mark, { on: true, tries: nth }));
+			const behindIt = { action: `${ask.action}-behind` }, from = Date.now();
+			running.add(behindIt);
 			defer((async () => {
-				const answer = await readNow().then((r) => r.json()).catch((e) => ({ error: String(e?.message ?? e).slice(0, 160) }));
+				const res = await readNow().catch((e) => json({ error: 'unexpected', detail: String(e?.message ?? e).slice(0, 160) }, 500));
+				const cause = await causeOf(res);
+				const answer = await res.json();
+				if (cause) failure(behindIt.action, cause, from, 'copy');
+				running.delete(behindIt);
 				const why = answer.error ?? answer.staleWhy;
 				// A worker at its end is no failure: the next call starts on another.
 				const failed = why && !/^busy/.test(why) ? why : null;
@@ -2037,4 +2057,36 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		}
 		return json({ ...last.body, cached: true, reading: true });
 	};
+	const causeOf = async (res) => {
+		if (behind.has(res)) return behind.get(res);
+		if (res.status < 500) return null;
+		const { error, detail } = await res.clone().json().catch(() => ({}));
+		return failureCause(error, detail);
+	};
+	/** Every request ends before its worker does: out of time, the last copy, dated, else a refusal the page can explain. */
+	const handle = async (req) => {
+		const ask = { action: 'unknown', key: null }, from = Date.now();
+		running.add(ask);
+		let timer;
+		const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), dueIn()); });
+		const work = answerTo(req, ask).catch((e) => json({ error: 'unexpected', detail: String(e?.message ?? e).slice(0, 160) }, 500));
+		try {
+			let res = await Promise.race([work, late]);
+			if (!res) res = json({ error: 'busy, try again' }, 503);
+			// A missing setting is said, not hidden behind old figures.
+			let cause = await causeOf(res);
+			if (ask.key && cause && cause !== 'config' && res.status >= 500) {
+				res = await lastGood(ask.key, res);
+				cause = await causeOf(res);
+			}
+			if (cause) failure(ask.action, cause, from, res.status < 500 ? 'copy' : String(res.status));
+			return res;
+		} finally {
+			clearTimeout(timer);
+			running.delete(ask);
+		}
+	};
+	/** The actions not answered yet, for the line a worker writes when it is stopped. */
+	handle.running = () => [...running].map((r) => r.action);
+	return handle;
 }

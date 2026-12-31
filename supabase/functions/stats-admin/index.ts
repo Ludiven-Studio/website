@@ -126,4 +126,11 @@ const ranks = {
 const runtime = (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime;
 const defer = (work: Promise<unknown>) => runtime?.waitUntil(work);
 
-Deno.serve(statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, defer, log: (line: string) => console.log(line) }));
+const handle = statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, defer, log: (line: string) => console.log(line) });
+// A worker the platform stops (time, processor, memory) says which actions it took with it: names only.
+addEventListener('beforeunload', (e) => {
+	const lost = handle.running();
+	const why = String((e as CustomEvent<{ reason?: string }>).detail?.reason ?? 'unknown').replace(/[^A-Za-z_-]/g, '').slice(0, 30);
+	if (lost.length) console.log(`stats-admin stopped ${why}: ${lost.join(' ')}`);
+});
+Deno.serve(handle);

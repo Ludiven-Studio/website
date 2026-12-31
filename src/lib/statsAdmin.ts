@@ -79,6 +79,13 @@ export async function follow<T extends { reading?: boolean }>(ask: (refresh?: bo
 	})();
 }
 
+/** Said beside figures from an old copy, once the new reading failed; null for a reading that went well. */
+export function oldCopyLine(v: { generatedAt: string; stale?: string } | null | undefined): string | null {
+	if (!v?.stale) return null;
+	const at = new Date(v.generatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
+	return `Relevé du ${at} : la dernière lecture n'a pas abouti.`;
+}
+
 /** The purchases that went through over the last 30 days, newest first (Umami's iap_result events). */
 export async function purchases(refresh = false): Promise<Purchases> {
 	try {

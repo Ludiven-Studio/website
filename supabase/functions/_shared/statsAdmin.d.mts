@@ -234,6 +234,8 @@ export const LATE_TRIES: number;
 export const LATE_WAIT_MINUTES: number;
 export const WALL_MARGIN_MS: number;
 export function wallLeft(t?: number, boot?: number): number;
+export function dueIn(t?: number, boot?: number): number;
+export function failureCause(error: unknown, detail?: unknown): string;
 export function readOutcomesByDay(
 	u: { get: (path: string) => Promise<unknown> },
 	id: string,
@@ -282,11 +284,11 @@ export function overview(env: StatsEnv, fetchFn: typeof fetch, now: Date, opts?:
 export function projectApi(u: ReturnType<typeof umami>, websiteId: string): ProjectApi;
 export const VERSION_DAYS: number[];
 export const VERSIONS_KEY: string;
-export interface VersionFigures { generatedAt: string; days: number; versions: AppVersions | null; errors: string[]; cached?: boolean }
+export interface VersionFigures { generatedAt: string; days: number; versions: AppVersions | null; errors: string[]; cached?: boolean; reading?: boolean; /** The last copy, and when it was read: the new reading failed. */ stale?: string }
 export function versionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, days: number): Promise<VersionFigures | null>;
 export function retentionFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, store: RetentionStore, opts?: { until?: number; clock?: () => number }): Promise<RetentionDays | null>;
 export function leaguesOf(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, days: number, opts?: { until?: number; clock?: () => number }): Promise<LeagueFigures | null>;
-export function projectFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string): Promise<ProjectStats | null>;
+export function projectFigures(env: StatsEnv, fetchFn: typeof fetch, now: Date, siteId: string, cache?: Cache): Promise<ProjectStats | null>;
 export const BOARD_FIELDS: string[];
 export function readBoard(rows: unknown, now: Date): Board;
 export const LEVELPLAY: string;
@@ -349,4 +351,4 @@ export function statsHandler(deps: {
 	defer?: (work: Promise<unknown>) => void;
 	overviewBudgetMs?: number;
 	log?: (line: string) => void;
-}): (req: Request) => Promise<Response>;
+}): ((req: Request) => Promise<Response>) & { /** The actions not answered yet. */ running(): string[] };

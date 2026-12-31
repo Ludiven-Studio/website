@@ -6,6 +6,9 @@ import { parisDay } from './campaigns.mjs';
 
 export const PROJECT_KEY = 'project:';
 export const PROJECT_CACHE_MINUTES = 10;
+export const PROJECT_DAYS_KEY = 'project-days:';
+/** How long after its end a day is kept for good, and how many new ones are read between two saves. */
+const SETTLE_MS = 3_600_000, SAVE_EVERY = 6;
 export const TOP_SCREENS = 8;
 
 /** Each app's finished solo games, found by its Umami name or domain: the events counted, each with its filter. */
@@ -62,8 +65,10 @@ export function rewardedFunnel(offers, formats, results) {
 
 /** api: { series(event, filters, startAt, endAt), sessions(startAt, endAt) → { visits, visitors },
  *  stats(startAt, endAt) → { visits, pageviews, totaltime }, paths(startAt, endAt, limit) → Count[],
- *  values(event, property, startAt, endAt) → Count[] }. Each part that fails is null with an error line. */
-export async function projectStats(api, site, now) {
+ *  values(event, property, startAt, endAt) → Count[] }. Each part that fails is null with an error line.
+ *  store: { get() → { days } or nothing, put(body) } keeps the visits of the days that are over: one question a day,
+ *  28 of the 38. Saved on the way, so a reading cut in the middle still moves on. */
+export async function projectStats(api, site, now, store) {
 	const errors = [];
 	const days = lastParisDays(now, GAME_DAYS);
 	const startAt = days[0].start, endAt = now.getTime();
@@ -77,18 +82,38 @@ export async function projectStats(api, site, now) {
 	};
 	const list = (byDay) => days.map((d) => ({ day: d.day, count: byDay.get(d.day) ?? 0 }));
 	const solo = soloSpec(site.name, site.domain);
+	const before = store ? (await Promise.resolve().then(() => store.get()).catch(() => null))?.days ?? {} : {};
+	const kept = Object.fromEntries(days.filter((d) => before[d.day]).map((d) => [d.day, before[d.day]]));
+	let fresh = 0, saving = Promise.resolve();
+	const save = () => {
+		if (!store || !fresh) return saving;
+		fresh = 0;
+		return saving = saving.then(() => store.put({ days: { ...kept } })).catch(() => undefined);
+	};
+	const visitsOf = async (d) => {
+		if (kept[d.day]) return kept[d.day];
+		const r = await api.sessions(d.start, d.end - 1);
+		// A day without a visit may be an answer in another shape: asked again. `until`: an answer that stops before the day's end.
+		if (r.visits > 0 && !r.until && endAt >= d.end + SETTLE_MS) {
+			kept[d.day] = { visits: r.visits, visitors: r.visitors };
+			if (++fresh >= SAVE_EVERY) void save();
+		}
+		return r;
+	};
 
 	const [soloReads, firsts, visitDays, stats, screens, offers, formats, results] = await Promise.all([
 		solo ? Promise.all(solo.map((e) => safe(`${e.event}${e.mode ? ` (${e.mode})` : ''} par jour`, async () =>
 			seriesByDay(await api.series(e.event, e.mode ? { epf0: `1.eq.mode.${e.mode}` } : {}, startAt, endAt), e.event)))) : null,
 		safe('app_open first par jour', async () => seriesByDay(await api.series('app_open', { epf0: '1.eq.first.yes' }, startAt, endAt), 'app_open')),
-		Promise.all(days.map((d) => safe(`visites ${d.day}`, () => api.sessions(d.start, d.end - 1)))),
+		Promise.all(days.map((d) => safe(`visites ${d.day}`, () => visitsOf(d)))),
 		safe('durée des visites', () => api.stats(startAt, endAt)),
 		safe('écrans', () => api.paths(startAt, endAt, TOP_SCREENS)),
 		safe('ad_offer', () => api.values('ad_offer', 'placement', startAt, endAt)),
 		safe('ad_start', () => api.values('ad_start', 'format', startAt, endAt)),
 		safe('ad_rewarded', () => api.values('ad_rewarded', 'result', startAt, endAt)),
 	]);
+
+	await save();
 
 	let soloGames = null;
 	if (solo && soloReads && soloReads.every(Boolean)) {
