@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Dragon Gems Swipe mobile app</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) and its leaderboards, shared with the game on the website
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a> (in French). Last updated: 28 December 2026 (version 1.6.1: lighter usage statistics, the coins spent and a number drawn at random in the account's save; since 1.5.5: a short mark in that save for each pack of coins bought; since 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
+			<a href="/confidentialite/">own policy</a> (in French). Last updated: 31 December 2026 (what Unity's purchase module sends at each step of a purchase; version 1.6.1: lighter usage statistics, the coins spent and a number drawn at random in the account's save; since 1.5.5: a short mark in that save for each pack of coins bought; since 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -174,7 +174,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Your phone; Unity and Google; Google receives and counts the answers to its form; Umami counts the yeses and noes of our window, with no identifier (see §8)</td>
 						</tr>
 						<tr>
-							<td>Product bought, store receipt, transaction number</td>
+							<td>Product bought, price, store receipt, transaction number, technical information about the device and, on iPhone, vendor identifier (see §7)</td>
 							<td>Sell, credit and restore your purchases</td>
 							<td>Performance of a contract</td>
 							<td>Google Play or App Store; Unity (purchase module)</td>
@@ -272,8 +272,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The shop sells coin packs and "Unlimited hearts" (a one-time purchase). Payment is handled entirely by
 				Google Play or the App Store: we never see your payment method or your billing address. Unity's
 				purchase module receives the proof of purchase from the store; the game credits your purchase and
-				keeps its transaction number on your phone (and in the copy of your progress, see §10). According to
-				Unity, this module may also send it your purchase history and technical information about the device.
+				keeps its transaction number on your phone (and in the copy of your progress, see §10). At each step of a purchase (start, payment, failure, delivery), this module sends Unity: the product, its price, the transaction number, the store receipt and technical information about the device (model, language, system version, storage size, time of the last restart); on iPhone, also the vendor identifier (IDFV), which Apple gives your device for all the apps of one publisher.
 			</p>
 			<p>
 				A purchase needs no account; signed in, your unlimited hearts follow your account. "Restore purchases",

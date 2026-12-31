@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Questa informativa riguarda <strong>l'app mobile Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) e le sue classifiche, condivise con il gioco del sito
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Il resto del sito ha una
-			<a href="/confidentialite/">propria informativa</a> (in francese). Ultimo aggiornamento: 28 dicembre 2026 (versione 1.6.1: statistiche d'uso più leggere, le monete spese e un numero estratto a sorte nel salvataggio dell'account; dalla 1.5.5: un breve contrassegno in quel salvataggio per ogni pacchetto di monete acquistato; dalla 1.5.0: la modalità infinita con i suoi bonus e la sua classifica, nuove statistiche d'uso senza identificativo, la copia iCloud salvata sotto un nome estratto a sorte per ogni installazione; il registro degli acquisti, che non è in servizio, tolto da questa pagina).
+			<a href="/confidentialite/">propria informativa</a> (in francese). Ultimo aggiornamento: 31 dicembre 2026 (ciò che il modulo di acquisto di Unity invia a ogni passo di un acquisto; versione 1.6.1: statistiche d'uso più leggere, le monete spese e un numero estratto a sorte nel salvataggio dell'account; dalla 1.5.5: un breve contrassegno in quel salvataggio per ogni pacchetto di monete acquistato; dalla 1.5.0: la modalità infinita con i suoi bonus e la sua classifica, nuove statistiche d'uso senza identificativo, la copia iCloud salvata sotto un nome estratto a sorte per ogni installazione; il registro degli acquisti, che non è in servizio, tolto da questa pagina).
 		</p>
 		<p class="updated">
 			Questa è una traduzione di cortesia. In caso di discordanza, prevale la
@@ -176,7 +176,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Il tuo telefono; Unity e Google; Google riceve e conta le risposte al suo modulo; Umami conta i sì e i no della nostra finestra, senza identificativo (vedi §8)</td>
 						</tr>
 						<tr>
-							<td>Prodotto acquistato, ricevuta dello store, numero di transazione</td>
+							<td>Prodotto acquistato, prezzo, ricevuta dello store, numero di transazione, informazioni tecniche sul dispositivo e, su iPhone, identificativo del fornitore (vedi §7)</td>
 							<td>Vendere, accreditare e ripristinare i tuoi acquisti</td>
 							<td>Esecuzione del contratto</td>
 							<td>Google Play o App Store; Unity (modulo di acquisto)</td>
@@ -281,8 +281,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				interamente da Google Play o dall'App Store: non vediamo mai il tuo metodo di pagamento né il tuo
 				indirizzo di fatturazione. Il modulo di acquisto di Unity riceve dallo store la prova d'acquisto; il gioco
 				accredita il tuo acquisto e conserva il suo numero di transazione sul tuo telefono (e nella copia dei
-				tuoi progressi, vedi §10). Secondo Unity, questo modulo può anche trasmettergli la cronologia degli acquisti e informazioni
-				tecniche sul dispositivo.
+				tuoi progressi, vedi §10). A ogni passo di un acquisto (inizio, pagamento, errore, consegna), questo modulo invia a Unity: il prodotto, il suo prezzo, il numero di transazione, la ricevuta dello store e informazioni tecniche sul dispositivo (modello, lingua, versione del sistema, dimensione della memoria, ora dell'ultimo riavvio); su iPhone, anche l'identificativo del fornitore (IDFV), che Apple dà al tuo dispositivo per tutte le app di uno stesso editore.
 			</p>
 			<p>
 				Un acquisto non richiede un account; con l'accesso fatto, i tuoi cuori illimitati seguono il tuo
