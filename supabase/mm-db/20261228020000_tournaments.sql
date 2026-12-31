@@ -779,7 +779,8 @@ begin
 	end if;
 	update public.t_clock set beat_at = now(), back_at = case when gap > interval '60 seconds' then public.t_now() else back_at end;
 	perform public.t_plan();
-	-- Not in the 30 s after a gap: nobody could be seen meanwhile, and a phone asks again within 15 s.
+	-- Not in the 30 s after a gap: nobody could be seen meanwhile, and a phone asks again within 15 s. 29, so that the
+	-- third run, 30 s on give or take, starts it; a clock set back starts it at once rather than never.
 	for r in select id from public.tournaments where status = 'planned' and starts_at <= public.t_now()
 		and not coalesce((select back_at between public.t_now() - interval '29 seconds' and public.t_now() from public.t_clock), false) order by starts_at loop
 		perform public.t_start(r.id);

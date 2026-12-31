@@ -17,7 +17,9 @@ const poll = async (p: string, t: number) => { await rpc('t_seen', { p_player: p
 const word = (p: string, g: number, w: string, me: number | null = null, them: number | null = null) => rpc('t_word', { p_player: p, p_game: g, p_word: w, p_me: me, p_them: them });
 const reset = async () => {
 	await sql`truncate public.tournaments, public.t_rewards, public.t_days restart identity cascade`;
+	// The column only from the engine that holds a start back after an outage.
 	await sql`update public.t_clock set offset_s = 0, beat_at = now()`;
+	await sql`update public.t_clock set back_at = null`.catch(() => {});
 };
 const names = (n: number, k = '') => Array.from({ length: n }, (_, i) => `p${k}${i}`);
 const slot = async (inS: number, trial = true) => Number((await sql`insert into public.tournaments (starts_at, trial) values (public.t_now() + make_interval(secs => ${inS}), ${trial}) returning id`)[0].id);
@@ -38,6 +40,8 @@ for (const d of [30, 60, 100, 130, 300]) for (const at of ['before', 'middle']) 
 	await join(t, ps);
 	// Everyone polled every 15 s until the service went: `before` ends just at the start, `middle` holds it.
 	const back = at === 'before' ? 0 : d / 2;
+	// Paid, then gone 3 minutes before the outage: absent whatever the wait.
+	await rpc('t_enter', { p_player: 'gone', p_t: t, p_nick: 'gone', p_elo: 0 }); await rpc('t_pay', { p_player: 'gone', p_t: t, p_by: 'coins' });
 	await on(600 - (d - back)); await tick(); for (const p of ps) await poll(p, t);
 	await down(d);
 	for (const [i, p] of ps.entries()) { if (1.5 * i >= 10) break; await poll(p, t); }
@@ -128,5 +132,10 @@ for (const [n, trial] of [[1, true], [2, true], [3, true], [5, true], [5, false]
 // A poll of the next slot counts as presence at the game of the first: a forfeit held back.
 { const ps = names(2), t = await started(ps); await winAll(t); const u = await slot(1200); await rpc('t_enter', { p_player: 'p1', p_t: u, p_nick: 'p1', p_elo: 0 }); await poll('p0', t); await poll('p1', u); await on(181); await tick();
 	const g = (await sql`select how from public.t_games where tournament = ${t} and round = 2`)[0]; say('E7b', `p1 looks at another slot only, absent from its round 2: ${g.how ?? 'no forfeit'}`); }
+// Two big tournaments due after a long outage, every wave late: one clock run draws them under the service's 2 s.
+for (const n of [100, 300]) { await reset(); const a = await slot(60, false), b = await slot(120, false);
+	for (const [t, k] of [[a, 'x'], [b, 'y']] as [number, string][]) await sql`insert into public.t_entries (tournament, player, nick, elo, paid_at, seen_at) select ${t}, ${k} || i, 'n', (i * 37 % 2000)::smallint, public.t_now(), public.t_now() + interval '1 hour' from generate_series(1, ${n}) i`;
+	await down(3600); const at: number[] = []; for (let i = 0; i < 5; i++) { const s = performance.now(); await tick(); at.push(Math.round(performance.now() - s)); await on(10); }
+	const g = (await sql`select count(*) as n from public.t_games`)[0].n; say('E10', `two of ${n} players after an hour down: clock runs of ${at} ms, ${g} games`, Math.max(...at) < 1000 && Number(g) >= n); }
 console.log(bad ? `${bad} wrong` : 'all as wanted');
 await sql.end();

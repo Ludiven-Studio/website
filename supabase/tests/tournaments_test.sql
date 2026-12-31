@@ -212,7 +212,10 @@ begin
 	begin
 		perform public.t_tick();
 		if (select status from public.tournaments where id = tb) <> 'planned' then raise exception 'started right after a gap'; end if;
-		update public.t_clock set back_at = back_at - interval '30 seconds';
+		update public.t_clock set back_at = back_at - interval '20 seconds';
+		perform public.t_tick();
+		if (select status from public.tournaments where id = tb) <> 'planned' then raise exception 'started 20 s after a gap'; end if;
+		update public.t_clock set back_at = back_at - interval '10 seconds';
 		perform public.t_tick();
 		if (select status from public.tournaments where id = tb) <> 'running' then raise exception 'not started 30 s after a gap'; end if;
 		delete from public.tournaments where id = tb;
