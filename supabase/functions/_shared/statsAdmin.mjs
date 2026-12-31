@@ -1496,7 +1496,8 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 }
 export const PURCHASES_DAYS = 30;
 const PURCHASE_PAGE = 100;
-const PURCHASE_PAGES = 5;
+// 3,000 answers of the shop, the cancelled ones too. Past it the oldest are missing, and no day is kept any more.
+const PURCHASE_PAGES = 30;
 const TESTER = new Set(['yes', 'true', '1']);
 // What a purchase that went through really was. Only real and unchecked count; the others show on request.
 export const COUNTED = new Set(['real', 'unchecked']);
