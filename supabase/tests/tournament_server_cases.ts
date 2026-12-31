@@ -42,6 +42,8 @@ for (const d of [30, 60, 100, 130, 300]) for (const at of ['before', 'middle']) 
 	await down(d);
 	for (const [i, p] of ps.entries()) { if (1.5 * i >= 10) break; await poll(p, t); }
 	await down(10); await tick();
+	for (const [i, p] of ps.entries()) if (1.5 * i >= 10) await poll(p, t);
+	for (let i = 0; i < 4; i++) { await on(10); await tick(); }
 	const s = await status(t);
 	say('E3', `down ${d} s, back ${back} s after the start: ${s.status}, ${s.present} of 10 drawn`, s.present === 10);
 }

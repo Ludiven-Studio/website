@@ -270,6 +270,8 @@ create table if not exists public.t_clock (
 insert into public.t_clock (id) values (true) on conflict (id) do nothing;
 -- A copy laid before these columns came.
 alter table public.t_clock add column if not exists offset_s integer not null default 0;
+-- When the clock last came back after such a gap: no tournament starts in the 30 s after it.
+alter table public.t_clock add column if not exists back_at timestamptz;
 alter table public.r_links add column if not exists played smallint not null default 0;
 alter table public.r_codes add column if not exists uses integer not null default 0;
 alter table public.r_codes drop constraint if exists r_codes_code_check;
@@ -775,9 +777,11 @@ begin
 		where done_at is null and deadline is not null;
 		get diagnostics moved = row_count;
 	end if;
-	update public.t_clock set beat_at = now();
+	update public.t_clock set beat_at = now(), back_at = case when gap > interval '60 seconds' then public.t_now() else back_at end;
 	perform public.t_plan();
-	for r in select id from public.tournaments where status = 'planned' and starts_at <= public.t_now() order by starts_at loop
+	-- Not in the 30 s after a gap: nobody could be seen meanwhile, and a phone asks again within 15 s.
+	for r in select id from public.tournaments where status = 'planned' and starts_at <= public.t_now()
+		and not coalesce((select back_at between public.t_now() - interval '29 seconds' and public.t_now() from public.t_clock), false) order by starts_at loop
 		perform public.t_start(r.id);
 	end loop;
 	-- Pools waiting for their wave.
