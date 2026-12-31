@@ -158,19 +158,6 @@ function GemSVG({ color, special }: { color: number; special?: SpecialKind }) {
 	);
 }
 
-/** Prefer generated gem art (public/assets/mine/gem-N.png) when present; else the SVG gem.
- *  Rainbow always uses the SVG (its look is colour-agnostic). */
-function GemVisual({ color, special, useImg }: { color: number; special?: SpecialKind; useImg: boolean }) {
-	if (!useImg || special === 'rainbow') return <GemSVG color={color} special={special} />;
-	const n = ((color - 1) % GEM_COLORS.length) + 1;
-	return (
-		<>
-			<img className="mn-gemimg" src={`/assets/mine/gem-${n}.png`} alt="" draggable={false} />
-			{special && <svg viewBox="0 0 100 100" className="mn-mark" aria-hidden="true">{specialMarkEls(special)}</svg>}
-		</>
-	);
-}
-
 function CocotteMini() {
 	// The hen is drawn small in its viewBox; scale it up around the centre so it fills the frame.
 	return (
@@ -214,7 +201,6 @@ export default function MineGame({ gameId }: { gameId: string }) {
 	const [finaleOn, setFinaleOn] = useState(false); // leftover moves being cashed in as rockets
 	const [wonMoves, setWonMoves] = useState(0); // moves left at the win, before the finale spent them
 	const [finaleGain, setFinaleGain] = useState(0); // points the finale added
-	const [gemImg, setGemImg] = useState(false); // true once generated gem art is available
 
 	const boardRef = useRef<GenBoard | null>(null);
 	const statusRef = useRef<Status>('playing');
@@ -339,9 +325,6 @@ export default function MineGame({ gameId }: { gameId: string }) {
 		newFree(d);
 		/* eslint-disable-next-line react-hooks/exhaustive-deps */
 	}, []);
-
-	// Use generated gem art if present (drop PNGs in public/assets/mine/ — no code change needed).
-	useEffect(() => { const img = new Image(); img.onload = () => setGemImg(true); img.src = '/assets/mine/gem-1.png'; }, []);
 
 	/* ---------- end of game ---------- */
 	// `movesAtEnd` is the budget left when the run was decided — the finale spends it
@@ -619,7 +602,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 								else if (isTo) style.transform = `translate(${-drag!.dx}px, ${-drag!.dy}px)`;
 								return (
 									<div key={cell.id} className={`mn-gem${cl}${sel}${hi}${isFrom || isTo ? ' drag' : ''}`} style={style}>
-										<GemVisual color={cell.color} special={cell.special} useImg={gemImg} />
+										<GemSVG color={cell.color} special={cell.special} />
 									</div>
 								);
 							}
@@ -754,14 +737,12 @@ const CSS = `
 .mn-gem, .mn-cage, .mn-hit { position: absolute; box-sizing: border-box; }
 .mn-gem { padding: 1.5%; transition: left 0.28s cubic-bezier(0.3,1.1,0.5,1), top 0.32s cubic-bezier(0.3,1.25,0.5,1), transform 0.22s cubic-bezier(0.3,1.1,0.5,1); animation: mn-in 0.42s cubic-bezier(0.3,1.3,0.5,1); pointer-events: none; }
 .mn-gem.drag { transition: none; } /* follow the pointer 1:1 while dragging (snap animates on release) */
-.mn-gemsvg, .mn-gemimg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
-.mn-gemimg { object-fit: contain; -webkit-user-drag: none; user-select: none; }
-.mn-mark { position: absolute; inset: 1.5%; width: auto; height: auto; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.85)); }
-.mn-gem.sel .mn-gemsvg, .mn-gem.sel .mn-gemimg { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 2px 3px rgba(0,0,0,0.4)); transform: scale(1.08); }
-.mn-gem.hint .mn-gemsvg, .mn-gem.hint .mn-gemimg { animation: mn-hint 0.8s ease-in-out infinite; }
+.mn-gemsvg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
+.mn-gem.sel .mn-gemsvg { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 2px 3px rgba(0,0,0,0.4)); transform: scale(1.08); }
+.mn-gem.hint .mn-gemsvg { animation: mn-hint 0.8s ease-in-out infinite; }
 /* clearing: flash bright, swell, then burst away in a spin */
 .mn-gem.clr { z-index: 4; animation: mn-burst 0.46s cubic-bezier(0.45,0,0.4,1) forwards; }
-.mn-gem.clr .mn-gemsvg, .mn-gem.clr .mn-gemimg { animation: mn-flash 0.46s ease-out forwards; }
+.mn-gem.clr .mn-gemsvg { animation: mn-flash 0.46s ease-out forwards; }
 @keyframes mn-in { 0% { transform: translateY(-28%) scale(0.55); opacity: 0; } 55% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
 @keyframes mn-hint { 0%,100%{transform:scale(1)} 50%{transform:scale(1.18)} }
 /* sparkle glint over each gem — gentle opacity twinkle (staggered per colour) */
@@ -822,5 +803,5 @@ const CSS = `
 .mn-act:disabled { opacity: 0.4; cursor: default; }
 
 .mn-help { max-width: 440px; text-align: center; color: var(--gray-300); font-size: 12.5px; line-height: 1.5; margin-top: 1.2rem; }
-@media (prefers-reduced-motion: reduce) { .mn-gem, .mn-gem.clr .mn-gemsvg, .mn-gem.clr .mn-gemimg, .mn-glint, .mn-combo, .mn-halo, .mn-flyer, .mn-egg span, .mn-cstat, .mn-board.shake { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mn-gem, .mn-gem.clr .mn-gemsvg, .mn-glint, .mn-combo, .mn-halo, .mn-flyer, .mn-egg span, .mn-cstat, .mn-board.shake { animation: none; transition: none; } }
 `;
