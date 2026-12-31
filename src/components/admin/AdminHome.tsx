@@ -3,7 +3,7 @@
 // same count as /admin/revenus/), what waits on the studio board, the stores' ratings, and the house ads from the
 // catalogue online. Two or three short lines under each figure, the rest folded under « Détails » (Raphaël,
 // 18-12-2026: « les infos importantes condensées et un bouton détails si on veut plus d'infos »).
-// « En ce moment » counts who is in each app now and reloads every minute; the other cards reload every 10 minutes in a visible
+// « En ce moment » counts who is in each app now and reloads every 2 minutes; the other cards every 30 in a visible
 // tab (the ad revenue every 5), keep their figures while they do, and badge what moved.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
@@ -13,7 +13,8 @@ import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
 import { homeIncome, latestAds, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
-import { ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
+import { readHomeMoney } from '../../lib/homeMoney';
+import { copyNote, ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import { readTesterCode } from '../../lib/testerCode';
@@ -68,7 +69,7 @@ function AdminHome({ testers }: { testers?: string }) {
 	const [statsError, setStatsError] = useState<string | null>(null);
 	const [ads, setAds] = useState<number | null>(null);
 	const [ad, setAd] = useState<ReturnType<typeof campaignTile>>(null);
-	const [adAt, setAdAt] = useState<string | null>(null);
+	const [adCopy, setAdCopy] = useState<{ generatedAt: string; reading?: boolean } | null>(null);
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [ranked, setRanked] = useState<Ranks | null>(null);
@@ -87,7 +88,6 @@ function AdminHome({ testers }: { testers?: string }) {
 		const note = (key: string, value: number) => setMoved((t) => track(t, key, value));
 		// A failed reload keeps the figures already shown: only an answer replaces them.
 		let on = true;
-		const alive = () => on;
 		const show = (next: Money) => {
 			lastMoney.current = next;
 			setMoney(next);
@@ -101,27 +101,20 @@ function AdminHome({ testers }: { testers?: string }) {
 			const m = lastMoney.current;
 			if (on && m) show({ ...m, money: latestAds(ad, m.money), now: new Date() });
 		}).catch(() => undefined);
-		// The purchases may be the last copy, being read again: the money is asked again a little later, its other sources kept.
-		const readMoney = (times = 20): Promise<void> => Promise.allSettled([revenue(), playOrders(), appStore(), purchases(), rates()]).then(([ad, o, a, p, r]) => {
-			if (!on) return;
-			if (times > 0 && p.status === 'fulfilled' && p.value.reading) window.setTimeout(() => void (on && readMoney(times - 1)), 20_000);
-			const ok = <T,>(x: PromiseSettledResult<T>): T | null => (x.status === 'fulfilled' ? x.value : null);
-			const m = lastMoney.current;
-			if (m && ![ad, o, a, p, r].some((x) => x.status === 'fulfilled')) return;
-			show({
-				money: latestAds(ok(ad), m?.money ?? null), orders: ok(o) ?? m?.orders ?? null, apple: ok(a) ?? m?.apple ?? null,
-				seen: ok(p) ?? m?.seen ?? null, rates: ok(r) ?? m?.rates ?? null, now: new Date(),
-				why: p.status === 'rejected' && !m?.seen ? whyMissing(p.reason) : '',
-			});
-		});
+		const readMoney = (current: () => boolean) => readHomeMoney({ revenue, orders: playOrders, apple: appStore, purchases, rates }, () => lastMoney.current,
+			(next, noBuys) => show({ ...next, why: noBuys && !next.seen ? whyMissing(noBuys) : '' }), current);
+		// A reload ends the questions of the one before: a tab hidden for long would come back with both.
+		let round = 0;
 		const load = () => {
+			const mine = ++round;
+			const alive = () => on && round === mine;
 			follow(overview, (o) => {
 				setOv(o);
 				setStatsError(null);
 				// Apps still being read would show as a drop.
 				if (!o.pending?.length) note('visitors', totals(o).visitors7);
 			}, alive).catch((e) => setStatsError(statsMessage(e))).finally(done('overview'));
-			void readMoney().finally(done('money'));
+			void readMoney(alive).finally(done('money'));
 			reviews().then((r) => {
 				setRated(r);
 				note('reviews', r.reviews.length);
@@ -138,7 +131,7 @@ function AdminHome({ testers }: { testers?: string }) {
 			follow(campaigns, (r) => {
 				const tile = campaignTile(r.campaigns);
 				setAd(tile);
-				setAdAt(r.generatedAt);
+				setAdCopy(r);
 				if (tile) note('taps', tile.taps);
 			}, alive).catch(() => undefined).finally(done('campaigns'));
 			quotas().then(setLimits).catch(() => undefined).finally(done('quotas'));
@@ -217,7 +210,7 @@ function AdminHome({ testers }: { testers?: string }) {
 	const top = topProjects(ov, counted?.apps ?? null, topBy);
 	const tiles: Tile[] = [
 		{
-			href: '/admin/stats/', title: 'En ce moment', text: 'Les personnes dans chaque appli, à la minute.', wait: wait('live'),
+			href: '/admin/stats/', title: 'En ce moment', text: 'Les personnes dans chaque appli, à deux minutes près.', wait: wait('live'),
 			figure: present ? int.format(present.total) : undefined,
 			lines: present && now ? [`personne${present.total > 1 ? 's' : ''} en ce moment`, ...liveShort(now, LOBBY)] : [liveError ?? undefined],
 			more: present?.lines,
@@ -239,7 +232,7 @@ function AdminHome({ testers }: { testers?: string }) {
 				counted && money ? weekLine(counted, money.why) : undefined,
 				dbSize === undefined || dbSize?.warn ? undefined : dbSizeLine(dbSize),
 			],
-			fresh: ov && <Fresh at={ov.generatedAt} source="overview" brief />,
+			fresh: ov && <Fresh at={ov.generatedAt} source="overview" brief note={(t) => copyNote(ov, t)} />,
 		},
 		{
 			href: '/admin/revenus/', title: 'Revenus', text: 'La publicité et les achats intégrés, en euros.', wait: wait('money'),
@@ -249,7 +242,7 @@ function AdminHome({ testers }: { testers?: string }) {
 		{
 			href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.', wait: wait('campaigns'),
 			figure: ad?.figure, ...badge('taps'), lines: ad?.lines ?? [], more: ad?.more,
-			fresh: ad && <Fresh at={adAt} source="campaigns" brief />,
+			fresh: ad && <Fresh at={adCopy?.generatedAt} source="campaigns" brief note={(t) => copyNote(adCopy, t)} />,
 		},
 		{
 			href: '/admin/versions/', title: 'Versions', text: 'Chaque appli sur les stores, chez les testeurs et sur main.', wait: wait('board'),

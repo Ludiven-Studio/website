@@ -42,17 +42,30 @@ export function overview(refresh = false): Promise<Overview> {
 	return call<Overview>({ action: 'overview', refresh });
 }
 
-const AGAIN_MS = 15_000;
-const AGAIN_TIMES = 24;
-/** Asks, and while the answer is the last copy being read again (« reading »), asks every 15 s for six minutes: `got`
- *  receives each answer, until `alive` says the page wants no more. Resolves once the first one is in. */
+// Six minutes in seven questions, further and further apart: each one costs the function a run.
+const AGAIN_S = [15, 30, 60, 60, 60, 60, 75];
+/** Resolves at once in a visible tab, else when the tab comes back. */
+export function tabShown(): Promise<void> {
+	if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return Promise.resolve();
+	return new Promise((resolve) => {
+		const look = () => {
+			if (document.visibilityState === 'hidden') return;
+			document.removeEventListener('visibilitychange', look);
+			resolve();
+		};
+		document.addEventListener('visibilitychange', look);
+	});
+}
+/** Asks, and while the answer is the last copy being read again (« reading »), asks again for six minutes, never from a
+ *  hidden tab: `got` receives each answer, until `alive` says the page wants no more. Resolves once the first one is in. */
 export async function follow<T extends { reading?: boolean }>(ask: (refresh?: boolean) => Promise<T>, got: (v: T) => void, alive: () => boolean, refresh = false): Promise<void> {
 	let last = await ask(refresh);
 	if (!alive()) return;
 	got(last);
 	void (async () => {
-		for (let i = 0; last.reading && i < AGAIN_TIMES; i++) {
-			await new Promise((r) => setTimeout(r, AGAIN_MS));
+		for (let i = 0; last.reading && i < AGAIN_S.length; i++) {
+			await new Promise((r) => setTimeout(r, AGAIN_S[i] * 1000));
+			await tabShown();
 			if (!alive()) return;
 			try {
 				last = await ask();

@@ -230,6 +230,8 @@ export function purchasesWithHistory(env: StatsEnv, fetchFn: typeof fetch, now: 
 export const PART_SPREAD_MINUTES: number;
 export function partSpread(id: string): number;
 export const WALL_MS: number;
+export const LATE_TRIES: number;
+export const LATE_WAIT_MINUTES: number;
 export const WALL_MARGIN_MS: number;
 export function wallLeft(t?: number, boot?: number): number;
 export function readOutcomesByDay(
@@ -249,6 +251,8 @@ export function readConsent(
 	hosts?: Count[] | null,
 	app?: string,
 ): Promise<Consent | null>;
+export const UMAMI_AT_ONCE: number;
+export function lane(max: number): <T>(work: () => Promise<T>) => Promise<T>;
 export function umami(base: string, fetchFn: typeof fetch): {
 	login(username: string, password: string): Promise<void>;
 	get(path: string): Promise<unknown>;
@@ -288,6 +292,9 @@ export function readBoard(rows: unknown, now: Date): Board;
 export const LEVELPLAY: string;
 export const REVENUE_KEY: string;
 export const REVENUE_CACHE_MINUTES: number;
+export const PURCHASES_CACHE_MINUTES: number;
+export const CAMPAIGN_DAYS_KEY: string;
+export function campaignStats(env: StatsEnv, fetchFn: typeof fetch, now: Date, cache?: Cache): Promise<import('./campaigns.d.mts').Campaigns>;
 export const REVENUE_DAYS: number;
 export function revenueRange(now: Date): { today: string; monthStart: string; from30: string; startDate: string };
 export function readRevenueRow(row: unknown): { date: string; key: string; name: string; platform: string; network: string; format: string; revenue: number; impressions: number } | null;

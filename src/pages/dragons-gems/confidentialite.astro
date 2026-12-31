@@ -30,7 +30,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			Cette politique concerne <strong>l'application mobile Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) et ses classements, partagés avec le jeu du site
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Le reste du site a sa
-			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 28 décembre 2026 (version 1.6.1&nbsp;: des statistiques d'usage plus légères, les pièces dépensées et un nombre tiré au hasard dans la sauvegarde du compte&nbsp;; depuis la 1.5.5&nbsp;: une marque courte pour chaque pack de pièces acheté dans cette sauvegarde&nbsp;; depuis la 1.5.0&nbsp;: le mode infini avec ses bonus et son propre classement, de nouvelles statistiques d'usage sans identifiant, la copie iCloud rangée sous un nom tiré au hasard pour chaque installation&nbsp;; le registre des achats, qui n'est pas en service, retiré de cette page).
+			<a href="/confidentialite/">propre politique</a>. Dernière mise à jour&nbsp;: 31 décembre 2026 (ce que le module d'achat de Unity envoie à chaque étape d'un achat&nbsp;; version 1.6.1&nbsp;: des statistiques d'usage plus légères, les pièces dépensées et un nombre tiré au hasard dans la sauvegarde du compte&nbsp;; depuis la 1.5.5&nbsp;: une marque courte pour chaque pack de pièces acheté dans cette sauvegarde&nbsp;; depuis la 1.5.0&nbsp;: le mode infini avec ses bonus et son propre classement, de nouvelles statistiques d'usage sans identifiant, la copie iCloud rangée sous un nom tiré au hasard pour chaque installation&nbsp;; le registre des achats, qui n'est pas en service, retiré de cette page).
 		</p>
 
 		<div class="summary">
@@ -38,7 +38,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 			<ul>
 				<li>Le jeu se joue <strong>sans compte</strong>. Ta progression est gardée sur ton téléphone.</li>
 				<li>Un <strong>compte Google ou Apple</strong>, facultatif, sauvegarde ta progression en ligne pour la retrouver sur tous tes appareils.</li>
-				<li>Les classements du défi du jour, du mode infini et du défi du sommet montrent <strong>ton pseudo et ton score</strong>, à tout le monde. Rien d'autre.</li>
+				<li>Les classements du défi du jour, du mode infini et du défi du sommet montrent <strong>ton pseudo, ton score et sa date</strong>, à tout le monde. Rien d'autre.</li>
 				<li>Des <strong>vidéos facultatives</strong> offrent des cœurs et des pièces&nbsp;: celles de Unity et de Google AdMob si tu les acceptes (dans le formulaire de Google ou notre fenêtre), sinon des vidéos de nos autres jeux et applis. L'application ne demande ni ta position, ni tes contacts, ni tes photos.</li>
 				<li>Des <strong>statistiques d'usage</strong> sans identifiant (niveaux joués, vidéos, achats…) partent sur notre propre serveur, en Allemagne.</li>
 				<li>Des <strong>achats intégrés</strong> facultatifs (pièces, cœurs illimités), payés par Google Play ou l'App Store.</li>
@@ -171,7 +171,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 							<td>Ton téléphone&nbsp;; Unity et Google&nbsp;; Google reçoit et compte les réponses à son formulaire&nbsp;; Umami compte les oui et les non de notre fenêtre, sans identifiant (voir §8)</td>
 						</tr>
 						<tr>
-							<td>Produit acheté, reçu du store, numéro de transaction</td>
+							<td>Produit acheté, prix, reçu du store, numéro de transaction, informations techniques sur l'appareil et, sur iPhone, identifiant fournisseur (voir §7)</td>
 							<td>Vendre, créditer et restaurer tes achats</td>
 							<td>Exécution du contrat</td>
 							<td>Google Play ou App Store&nbsp;; Unity (module d'achat)</td>
@@ -279,8 +279,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				paiement est traité entièrement par Google Play ou l'App Store&nbsp;: nous ne voyons jamais tes moyens
 				de paiement, ni ton adresse de facturation. Le module d'achat de Unity reçoit du store la preuve
 				d'achat&nbsp;; le jeu crédite ton achat et garde son numéro de transaction sur ton téléphone (et dans la
-				copie de ta progression, voir §10). Selon Unity, ce module peut aussi lui transmettre l'historique d'achats et des informations techniques sur
-				l'appareil.
+				copie de ta progression, voir §10). À chaque étape d'un achat (début, paiement, échec, livraison), ce module envoie à Unity&nbsp;: le produit, son prix, le numéro de transaction, le reçu du store et des informations techniques sur l'appareil (modèle, langue, version du système, taille du stockage, heure du dernier démarrage)&nbsp;; sur iPhone, aussi l'identifiant fournisseur (IDFV), qu'Apple donne à ton appareil pour toutes les applis d'un même éditeur.
 			</p>
 			<p>
 				Un achat ne demande pas de compte&nbsp;; connecté, tes cœurs illimités suivent ton compte.
@@ -302,7 +301,7 @@ import LangSwitch from '../../components/LangSwitch.astro';
 				<li><code>visit_end</code> — à la fin d'une visite, le nombre de niveaux joués jusqu'au bout pendant cette visite (rien si aucun niveau), sans identifiant&nbsp;; s'il n'a pas pu partir, il est renvoyé plus tard&nbsp;;</li>
 				<li><code>run_end</code> — une partie du défi du jour, du mode infini ou du défi du sommet finit (mode, résultat, score, coups joués)&nbsp;;</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — un tutoriel commence ou finit (lequel, passé ou non, étape atteinte)&nbsp;;</li>
-				<li><code>bonus_use</code>, <code>bonus_buy</code> — un bonus est utilisé (envoyé une fois sur dix) ou acheté avec des pièces (lequel, mode, niveau)&nbsp;;</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code> — un bonus est utilisé (envoyé une fois sur dix depuis la version 1.6.1) ou acheté avec des pièces (lequel, mode, niveau)&nbsp;;</li>
 				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — une vidéo est proposée (pour un cœur, continuer un niveau, doubler le cadeau ou des pièces de la boutique), commence, puis est regardée, passée ou indisponible (vidéo d'une régie ou de nos autres jeux)&nbsp;;</li>
 				<li><code>house_ad_show</code>, <code>house_ad_tap</code> — une vidéo de nos autres jeux ou applis est montrée ou ouverte (laquelle, où)&nbsp;;</li>
 				<li><code>coins_spend</code>, <code>coins_short</code> — des pièces sont dépensées (pour quoi, combien, mode, niveau) ou manquent (dans quelle tranche, et si une vidéo est proposée)&nbsp;;</li>
@@ -437,9 +436,9 @@ import LangSwitch from '../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>14. Mineurs</h2>
 			<p>
-				Le jeu ne s'adresse pas aux enfants de moins de 13 ans et se joue sans compte. Si tu as moins de
-				15 ans, demande à tes parents avant d'accepter la publicité (formulaire de Google, notre fenêtre ou question d'Apple), avant un
-				achat et avant de te connecter avec un compte. Choisis un pseudo qui n'est pas ton vrai nom. Si tu es
+				Le jeu ne s'adresse pas aux enfants de moins de 13 ans et se joue sans compte. Si tu es mineur,
+				demande l'accord de tes parents avant un achat&nbsp;; si tu as moins de 15 ans, aussi avant d'accepter la
+				publicité (formulaire de Google, notre fenêtre ou question d'Apple) et avant de te connecter avec un compte. Choisis un pseudo qui n'est pas ton vrai nom. Si tu es
 				parent et souhaites faire supprimer un compte ou un pseudo, écris-nous&nbsp;: nous le supprimerons.
 			</p>
 		</section>
@@ -447,8 +446,8 @@ import LangSwitch from '../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Sécurité</h2>
 			<p>
-				Tous les échanges sont chiffrés (HTTPS). Les sauvegardes ne sont accessibles que par notre
-				serveur&nbsp;: aucun accès direct à la base n'est ouvert. L'identifiant technique des classements n'est
+				Tous les échanges sont chiffrés (HTTPS). Les sauvegardes en ligne des comptes ne sont accessibles que
+				par notre serveur&nbsp;: aucun accès direct à la base n'est ouvert. L'identifiant technique des classements n'est
 				jamais publié. Ta session est conservée dans le stockage de l'application sur ton téléphone.
 			</p>
 		</section>

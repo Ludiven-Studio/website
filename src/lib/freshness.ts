@@ -4,8 +4,8 @@
 /** How long stats-admin keeps each source, in minutes: the same values as the function's (freshness.test.ts). */
 export const CACHE_MINUTES = {
 	overview: 10,
-	purchases: 10,
-	campaigns: 10,
+	purchases: 25,
+	campaigns: 25,
 	project: 10,
 	revenue: 4,
 	orders: 60,

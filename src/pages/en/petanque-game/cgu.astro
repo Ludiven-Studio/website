@@ -29,7 +29,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 
 		<p class="updated">
 			<strong>Pétanque Game</strong> app (<code>com.ludivenstudio.petanquegame</code>) — last updated:
-			27 December 2026 (version 1.0.41).
+			29 December 2026 (version 1.0.41).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -72,14 +72,14 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>3. The Game</h2>
 			<p>
-				Pétanque Game is a 3D pétanque game, in games to 13 points: against the computer, with two players on
+				Pétanque Game is a 3D pétanque game, in games to 7 or 13 points: against the computer, with two players on
 				one phone, or online against another player (with a friend through a code, or in a quick match), in
 				singles, doubles or triples. It also offers leagues, an online ranking, daily challenges and a shop of
 				boules, jacks, throwing circles, scenery and outfits.
 			</p>
 			<p>
 				Playing against the computer and with two players on one phone works without an account and offline.
-				Coins, the shop, leagues and purchases also work without an account, kept on your phone. Online play needs the internet; the rankings, friends and games over days, an account. Connection and
+				Coins, the shop, leagues and purchases also work without an account, kept on your phone. Online play needs the internet; the rankings, friends, games over days, tournaments and your own referral code, an account. Connection and
 				equipment costs are borne by you.
 			</p>
 		</section>
@@ -105,16 +105,18 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>5. Coins and virtual items</h2>
 			<p>
 				<strong>Coins</strong> are earned by playing (games against the computer, daily bonus, challenges,
-				leagues, optional videos) or bought in packs (see §6). They are used to buy items in the Game (boules,
-				jacks, throwing circles, scenery, outfits) and to enter league cups.
+				leagues, tournaments, referral, optional videos) or bought in packs (see §6). They are used to buy items in the Game (boules,
+				jacks, throwing circles, scenery, outfits) and to enter league cups and tournaments.
 			</p>
 			<ul>
 				<li>Coins and items are a <strong>personal user licence</strong> within the Game. You do not own them.</li>
-				<li>They <strong>have no cash value</strong>: they cannot be converted into money, traded between players, resold or refunded, except where the law requires it.</li>
+				<li>They <strong>have no cash value</strong>: they cannot be converted into money, given or traded between players, resold or refunded, except where the law requires it.</li>
 				<li><strong>Leagues</strong> are skill cups against the computer: the entry fee and the winnings are in coins, never in money.</li>
-				<li>The <strong>shooting challenge</strong>: the first series of each day (UTC) is free; another one costs 200 coins or a rewarded video (which follows the advertising rules, §8).</li>
+				<li><strong>Online tournaments</strong> (since version 1.0.41, when they are open, with an account) are contests of skill organised by Ludiven Studio; Apple and Google do not sponsor the tournaments, are not involved in them and are not responsible for them. Signing up is free. In the 30 minutes before the start, you settle your entry: 100 coins, or a rewarded video (which follows the advertising rules, §8). If you are not there at the start, it is not given back. If the tournament is cancelled, you get your coins back, or an entry for a later tournament. The prizes are fixed in advance, by the number of players: coins and a trophy, never money. The official rules and the table of prizes are shown in the Game before you sign up.</li>
+				<li><strong>Referral</strong> (since version 1.0.41, when it is open): you receive 500 coins when a new player types your code within 7 days of first opening the Game, then finishes 5 games, against the computer, in a league or online, live or over days, on 2 different days (a game left before its end does not count, nor does a game with two players on the same phone, nor a game that ends less than 3 minutes after the previous one). You need an account to have your code; your friend can type it without one. You can receive 10 rewards at most, and each friend can type only one code. Inviting your own accounts, or accounts created for this purpose, is cheating (see §9 and §10).</li>
+				<li>The <strong>shooting challenge</strong>: the first series of each day (UTC) is free; another one costs 200 coins or a rewarded video (which follows the advertising rules, §8). Its prizes are in coins, never in money; Apple and Google do not sponsor it and are not involved in it.</li>
 				<li>They are tied to your game account if you are signed in, otherwise to your phone, and <strong>disappear if you delete that account</strong>, or if you uninstall the game without having signed in.</li>
-				<li>The publisher may change the coin prices, the winnings and the catalogue. An item you already have stays yours. Coins or items obtained through an error in the Game, through cheating or through a refunded purchase may be taken away.</li>
+				<li>The publisher may change the coin prices, the winnings and the catalogue. You keep the right to use the items you already have. Coins or items obtained through an error in the Game, through cheating or through a refunded purchase may be taken away.</li>
 			</ul>
 		</section>
 
@@ -161,7 +163,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>8. Advertising</h2>
 			<p>
-				The Game shows ads provided by the ad networks ironSource Ads and Unity Ads (Unity Technologies) and Google AdMob (Google), through Unity LevelPlay, only if you accepted them: on Android, in Google's consent form or in the "Personalised advertising" window, in Options › "Ad choices" (in "Help and information" since version 1.0.41) or before a video; on iPhone, by allowing tracking when Apple asks you (up to version 1.0.19, in the "Personalised advertising" window first). If you refuse them, you play as usual, with no ads from the networks between games; for a reward, and now and then between games, the Game then shows you a video of our other games and apps. These networks choose their ads: the publisher does not control their content and is not liable for the products or services they present. Your consent and the data used are described in the <a href="/en/petanque-game/confidentialite/">privacy policy</a> (§6).
+				The Game shows ads provided by the ad networks ironSource Ads and Unity Ads (Unity Technologies) and Google AdMob (Google), through Unity LevelPlay, only if you accepted them: on Android, in Google's consent form or in the "Personalised advertising" window, in Options › "Ad choices" (in "Help and information" since version 1.0.41) or before a video; on iPhone, in Google's form where Google asks the question (since version 1.0.32), otherwise by allowing tracking when Apple asks you (up to version 1.0.19, in the "Personalised advertising" window first). If you refuse them, you play as usual, with no ads from the networks between games; for a reward, and now and then between games, the Game then shows you a video of our other games and apps. These networks choose their ads: the publisher does not control their content and is not liable for the products or services they present. Your consent and the data used are described in the <a href="/en/petanque-game/confidentialite/">privacy policy</a> (§6).
 			</p>
 		</section>
 
@@ -169,7 +171,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<h2>9. Online play: the rules</h2>
 			<p>Online, you agree to play fair:</p>
 			<ul>
-				<li><strong>no cheating</strong>: do not modify the Game, its files or its network exchanges, do not use automated tools, do not use a flaw in the Game to win coins, games or ranking points;</li>
+				<li><strong>no cheating</strong>: do not modify the Game, its files or its network exchanges, do not use automated tools, do not use a flaw in the Game to win coins, games or ranking points, do not fix results between players or play with several accounts to win a tournament or a referral reward;</li>
 				<li>a <strong>decent name</strong>: nothing offensive, hateful, discriminatory, sexual or promotional, not another person's name, and no surname, number or address. The Game's filter refuses the most common offensive names, but it does not catch everything;</li>
 				<li>do not disrupt other players' games, or the service.</li>
 			</ul>

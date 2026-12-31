@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Esta política se refiere a <strong>la aplicación móvil Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) y a sus clasificaciones, compartidas con el juego del sitio web
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). El resto del sitio web tiene su
-			<a href="/confidentialite/">propia política</a> (en francés). Última actualización: 28 de diciembre de 2026 (versión 1.6.1: estadísticas de uso más ligeras, las monedas gastadas y un número generado al azar en la copia de la cuenta; desde la 1.5.5: una marca corta en esa copia por cada paquete de monedas comprado; desde la 1.5.0: el modo infinito con sus bonus y su propia clasificación, nuevas estadísticas de uso sin identificador, la copia de iCloud guardada con un nombre generado al azar para cada instalación; el registro de compras, que no está en servicio, retirado de esta página).
+			<a href="/confidentialite/">propia política</a> (en francés). Última actualización: 31 de diciembre de 2026 (lo que el módulo de compra de Unity envía en cada paso de una compra; versión 1.6.1: estadísticas de uso más ligeras, las monedas gastadas y un número generado al azar en la copia de la cuenta; desde la 1.5.5: una marca corta en esa copia por cada paquete de monedas comprado; desde la 1.5.0: el modo infinito con sus bonus y su propia clasificación, nuevas estadísticas de uso sin identificador, la copia de iCloud guardada con un nombre generado al azar para cada instalación; el registro de compras, que no está en servicio, retirado de esta página).
 		</p>
 		<p class="updated">
 			Esta es una traducción de cortesía. En caso de discrepancia, prevalece la
@@ -43,7 +43,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li>El juego se juega <strong>sin cuenta</strong>. Tu progreso se guarda en tu teléfono.</li>
 				<li>Una <strong>cuenta de Google o Apple</strong>, opcional, guarda tu progreso en línea para recuperarlo en todos tus dispositivos.</li>
-				<li>Las clasificaciones del reto del día, del modo infinito y del reto de la cima muestran <strong>tu nombre y tu puntuación</strong> a todo el mundo. Nada más.</li>
+				<li>Las clasificaciones del reto del día, del modo infinito y del reto de la cima muestran <strong>tu nombre, tu puntuación y su fecha</strong> a todo el mundo. Nada más.</li>
 				<li>Unos <strong>vídeos opcionales</strong> dan corazones y monedas: los de Unity y de Google AdMob si los aceptas (en el formulario de Google o en nuestra ventana); si no, vídeos de nuestros otros juegos y apps. La aplicación no pide ni tu ubicación, ni tus contactos, ni tus fotos.</li>
 				<li>Unas <strong>estadísticas de uso</strong> sin identificador (niveles jugados, vídeos, compras…) se envían a nuestro propio servidor, en Alemania.</li>
 				<li><strong>Compras integradas</strong> opcionales (monedas, corazones ilimitados), pagadas a través de Google Play o el App Store.</li>
@@ -174,10 +174,10 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Tu respuesta sobre la publicidad (al formulario de Google o a nuestra ventana; en iPhone, también a la pregunta de seguimiento de Apple) y su fecha</td>
 							<td>Recordarla, volver a preguntarte cuando haga falta; transmitirla a las redes publicitarias</td>
 							<td>Obligación legal</td>
-							<td>Tu teléfono; Unity y Google; Google recibe y cuenta las respuestas a su formulario; Umami cuenta los sí y los no de nuestra ventana, sin identificador (ver §8)</td>
+							<td>Tu teléfono; Unity y Google; Google recibe y cuenta las respuestas a su formulario; Umami cuenta los síes y los noes de nuestra ventana, sin identificador (ver §8)</td>
 						</tr>
 						<tr>
-							<td>Producto comprado, recibo de la tienda, número de transacción</td>
+							<td>Producto comprado, precio, recibo de la tienda, número de transacción, información técnica sobre el dispositivo y, en iPhone, identificador de proveedor (ver §7)</td>
 							<td>Vender, acreditar y restaurar tus compras</td>
 							<td>Ejecución del contrato</td>
 							<td>Google Play o App Store; Unity (módulo de compra)</td>
@@ -282,8 +282,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				La tienda vende packs de monedas y los «Corazones ilimitados» (una compra única). El pago lo gestionan
 				por completo Google Play o el App Store: nunca vemos tus medios de pago ni tu dirección de facturación.
 				El módulo de compra de Unity recibe de la tienda la prueba de compra; el juego acredita tu compra y
-				guarda su número de transacción en tu teléfono (y en la copia de tu progreso, ver §10). Según Unity, este
-				módulo también puede transmitirle el historial de compras e información técnica sobre el dispositivo.
+				guarda su número de transacción en tu teléfono (y en la copia de tu progreso, ver §10). En cada paso de una compra (inicio, pago, fallo, entrega), este módulo envía a Unity: el producto, su precio, el número de transacción, el recibo de la tienda e información técnica sobre el dispositivo (modelo, idioma, versión del sistema, tamaño del almacenamiento, hora del último arranque); en iPhone, también el identificador de proveedor (IDFV), que Apple da a tu dispositivo para todas las aplicaciones de un mismo editor.
 			</p>
 			<p>
 				Una compra no requiere cuenta; con la sesión iniciada, tus corazones ilimitados siguen a tu cuenta.
@@ -306,7 +305,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>visit_end</code> — al final de una visita, el número de niveles jugados hasta el final durante esa visita (nada si no hay ninguno), sin identificador; si no pudo enviarse, se reenvía más tarde;</li>
 				<li><code>run_end</code> — termina una partida del reto del día, del modo infinito o del reto de la cima (modo, resultado, puntuación, movimientos jugados);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — un tutorial empieza o termina (cuál, saltado o no, paso alcanzado);</li>
-				<li><code>bonus_use</code>, <code>bonus_buy</code> — se usa un bonus (enviado una de cada diez veces) o se compra con monedas (cuál, modo, nivel);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code> — se usa un bonus (enviado una de cada diez veces desde la versión 1.6.1) o se compra con monedas (cuál, modo, nivel);</li>
 				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — se propone un vídeo (para un corazón, continuar un nivel, duplicar el regalo o monedas de la tienda), empieza, y luego se ve, se salta o no está disponible (vídeo de una red publicitaria o de nuestros otros juegos);</li>
 				<li><code>house_ad_show</code>, <code>house_ad_tap</code> — se muestra o se abre un vídeo de nuestros otros juegos o apps (cuál, dónde);</li>
 				<li><code>coins_spend</code>, <code>coins_short</code> — se gastan monedas (en qué, cuántas, modo, nivel) o faltan (en qué tramo, y si se propone un vídeo);</li>
@@ -442,9 +441,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>14. Menores</h2>
 			<p>
-				El juego no está dirigido a menores de 13 años y se juega sin cuenta. Si tienes menos de 15 años,
-				pregunta a tus padres antes de aceptar la publicidad (formulario de Google, nuestra ventana o pregunta de Apple), antes de una compra y
-				antes de iniciar sesión con una cuenta. Elige un nombre que no sea tu nombre real. Si eres padre o madre
+				El juego no está dirigido a menores de 13 años y se juega sin cuenta. Si eres menor de edad,
+				pide permiso a tus padres antes de una compra; si tienes menos de 15 años, también antes de aceptar la
+				publicidad (formulario de Google, nuestra ventana o pregunta de Apple) y antes de iniciar sesión con una cuenta. Elige un nombre que no sea tu nombre real. Si eres padre o madre
 				y quieres que se elimine una cuenta o un nombre, escríbenos: lo eliminaremos.
 			</p>
 		</section>
@@ -452,8 +451,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Seguridad</h2>
 			<p>
-				Todos los intercambios están cifrados (HTTPS). Las copias solo son accesibles a través de
-				nuestro servidor: no hay ningún acceso directo abierto a la base de datos. El identificador técnico de
+				Todos los intercambios están cifrados (HTTPS). Las copias en línea de las cuentas solo son
+				accesibles a través de nuestro servidor: no hay ningún acceso directo abierto a la base de datos. El identificador técnico de
 				las clasificaciones nunca se publica. Tu sesión se conserva en el almacenamiento de la aplicación en tu
 				teléfono.
 			</p>

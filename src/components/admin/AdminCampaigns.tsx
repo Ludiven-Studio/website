@@ -191,7 +191,7 @@ function AdminCampaigns() {
 		<div className="as-root">
 			<div className="pa-bar">
 				<span className="as-muted">
-					{busy && data ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.stale ? ', la dernière lecture a échoué' : data.cached ? ' (gardés 10 min)' : ''}` : ''}
+					{busy && data ? "Lecture d'Umami…" : data ? `Chiffres du ${when(data.generatedAt)}${data.stale ? ', la dernière lecture a échoué' : data.cached ? ' (gardés 25 min)' : ''}` : ''}
 				</span>
 				<Again on={data?.reading} />
 				<Refresh busy={busy || !!data?.reading} onClick={() => void load(true)} />

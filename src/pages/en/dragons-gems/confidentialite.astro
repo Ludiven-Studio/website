@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			This policy covers <strong>the Dragon Gems Swipe mobile app</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) and its leaderboards, shared with the game on the website
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). The rest of the website has its
-			<a href="/confidentialite/">own policy</a> (in French). Last updated: 28 December 2026 (version 1.6.1: lighter usage statistics, the coins spent and a number drawn at random in the account's save; since 1.5.5: a short mark in that save for each pack of coins bought; since 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
+			<a href="/confidentialite/">own policy</a> (in French). Last updated: 31 December 2026 (what Unity's purchase module sends at each step of a purchase; version 1.6.1: lighter usage statistics, the coins spent and a number drawn at random in the account's save; since 1.5.5: a short mark in that save for each pack of coins bought; since 1.5.0: endless mode with its bonuses and its own leaderboard, new usage statistics with no identifier, the iCloud copy stored under a name drawn at random for each install; the purchase ledger, which is not in service, removed from this page).
 		</p>
 		<p class="updated">
 			This is a courtesy translation. In case of discrepancy, the
@@ -43,7 +43,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li>The game is played <strong>without an account</strong>. Your progress is kept on your phone.</li>
 				<li>An optional <strong>Google or Apple account</strong> saves your progress online, to find it on all your devices.</li>
-				<li>The daily challenge, endless mode and summit challenge leaderboards show <strong>your name and your score</strong> to everyone. Nothing else.</li>
+				<li>The daily challenge, endless mode and summit challenge leaderboards show <strong>your name, your score and its date</strong> to everyone. Nothing else.</li>
 				<li><strong>Optional videos</strong> give hearts and coins: Unity's and Google AdMob's if you accept them (in Google's form or our window), otherwise videos of our other games and apps. The app asks for neither your location, nor your contacts, nor your photos.</li>
 				<li><strong>Usage statistics</strong> with no identifier (levels played, videos, purchases…) go to our own server, in Germany.</li>
 				<li>Optional <strong>in-app purchases</strong> (coins, unlimited hearts), paid through Google Play or the App Store.</li>
@@ -174,7 +174,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Your phone; Unity and Google; Google receives and counts the answers to its form; Umami counts the yeses and noes of our window, with no identifier (see §8)</td>
 						</tr>
 						<tr>
-							<td>Product bought, store receipt, transaction number</td>
+							<td>Product bought, price, store receipt, transaction number, technical information about the device and, on iPhone, vendor identifier (see §7)</td>
 							<td>Sell, credit and restore your purchases</td>
 							<td>Performance of a contract</td>
 							<td>Google Play or App Store; Unity (purchase module)</td>
@@ -272,8 +272,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				The shop sells coin packs and "Unlimited hearts" (a one-time purchase). Payment is handled entirely by
 				Google Play or the App Store: we never see your payment method or your billing address. Unity's
 				purchase module receives the proof of purchase from the store; the game credits your purchase and
-				keeps its transaction number on your phone (and in the copy of your progress, see §10). According to
-				Unity, this module may also send it your purchase history and technical information about the device.
+				keeps its transaction number on your phone (and in the copy of your progress, see §10). At each step of a purchase (start, payment, failure, delivery), this module sends Unity: the product, its price, the transaction number, the store receipt and technical information about the device (model, language, system version, storage size, time of the last restart); on iPhone, also the vendor identifier (IDFV), which Apple gives your device for all the apps of one publisher.
 			</p>
 			<p>
 				A purchase needs no account; signed in, your unlimited hearts follow your account. "Restore purchases",
@@ -296,7 +295,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>visit_end</code> — at the end of a visit, how many levels were played to their end during it (nothing when none), with no identifier; sent again later when it could not leave;</li>
 				<li><code>run_end</code> — a daily challenge, endless mode or summit challenge game ends (mode, result, score, moves played);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — a tutorial starts or ends (which one, skipped or not, step reached);</li>
-				<li><code>bonus_use</code>, <code>bonus_buy</code> — a bonus is used (sent one time in ten) or bought with coins (which one, mode, level);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code> — a bonus is used (sent one time in ten since version 1.6.1) or bought with coins (which one, mode, level);</li>
 				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — a video is offered (for a heart, to continue a level, to double the gift or for shop coins), starts, then is watched, skipped or unavailable (an ad network's video or one of our other games);</li>
 				<li><code>house_ad_show</code>, <code>house_ad_tap</code> — a video of our other games or apps is shown or opened (which one, where);</li>
 				<li><code>coins_spend</code>, <code>coins_short</code> — coins are spent (on what, how many, mode, level) or are short (in which range, and whether a video is offered);</li>
@@ -427,9 +426,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>14. Children</h2>
 			<p>
-				The game is not meant for children under 13 and is played without an account. If you are under 15,
-				ask your parents before accepting ads (Google's form, our window or Apple's question), before a purchase and before signing in
-				with an account. Pick a name that is not your real name. If you are a parent and want an account or a
+				The game is not meant for children under 13 and is played without an account. If you are a minor,
+				ask your parents for permission before a purchase; if you are under 15, also before accepting ads (Google's
+				form, our window or Apple's question) and before signing in with an account. Pick a name that is not your real name. If you are a parent and want an account or a
 				name removed, write to us: we will delete it.
 			</p>
 		</section>
@@ -437,7 +436,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Security</h2>
 			<p>
-				All exchanges are encrypted (HTTPS). Saves can only be reached through our server: no direct access
+				All exchanges are encrypted (HTTPS). The accounts' online saves can only be reached through our server: no direct access
 				to the database is open. The leaderboards' technical id is never published. Your session is kept in
 				the app's storage on your phone.
 			</p>

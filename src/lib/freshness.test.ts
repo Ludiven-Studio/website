@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CACHE_MINUTES, ago, freshLine, isDue } from './freshness';
-import { CACHE_MINUTES as UMAMI, REVENUE_CACHE_MINUTES } from '../../supabase/functions/_shared/statsAdmin.mjs';
+import { CACHE_MINUTES as UMAMI, PURCHASES_CACHE_MINUTES, REVENUE_CACHE_MINUTES } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import { ORDERS_CACHE_MINUTES } from '../../supabase/functions/_shared/playSales.mjs';
 import { APPSTORE_CACHE_MINUTES, RATES_CACHE_MINUTES } from '../../supabase/functions/_shared/appStoreSales.mjs';
 import { REVIEWS_CACHE_MINUTES } from '../../supabase/functions/_shared/storeReviews.mjs';
@@ -11,7 +11,7 @@ import { RANKS_CACHE_MINUTES } from '../../supabase/functions/_shared/storeRanks
 describe('freshness', () => {
 	it('keeps the same cache times as stats-admin', () => {
 		expect(CACHE_MINUTES).toEqual({
-			overview: UMAMI, purchases: UMAMI, campaigns: CAMPAIGNS_CACHE_MINUTES, project: PROJECT_CACHE_MINUTES,
+			overview: UMAMI, purchases: PURCHASES_CACHE_MINUTES, campaigns: CAMPAIGNS_CACHE_MINUTES, project: PROJECT_CACHE_MINUTES,
 			revenue: REVENUE_CACHE_MINUTES, orders: ORDERS_CACHE_MINUTES, appstore: APPSTORE_CACHE_MINUTES,
 			reviews: REVIEWS_CACHE_MINUTES, rates: RATES_CACHE_MINUTES, ranks: RANKS_CACHE_MINUTES,
 		});

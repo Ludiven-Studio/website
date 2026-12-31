@@ -139,11 +139,11 @@ export function liveShort(l: Live, lobby: readonly string[] = [], max = 2): stri
 	];
 }
 
-/** The live card reloads every minute, in a visible tab: its count is for the last few minutes. */
-export const LIVE_RELOAD_MS = 60_000;
+/** The live card reloads every two minutes, in a visible tab: its count is for the last few minutes. */
+export const LIVE_RELOAD_MS = 2 * 60_000;
 
 /** The home reloads its cards this often, and only in a visible tab. */
-export const RELOAD_MS = 10 * 60_000;
+export const RELOAD_MS = 30 * 60_000;
 /** The ad revenue alone, between two reloads of the cards. */
 export const ADS_RELOAD_MS = 5 * 60_000;
 // The home looks every minute: a look a few milliseconds early must not wait for the next one.
@@ -152,6 +152,14 @@ const EARLY_MS = 5_000;
 /** Whether the cards are due a reload: the tab is visible and the last reading is `every` old. */
 export function dueReload(visibility: DocumentVisibilityState, lastAt: number, now: number, every = RELOAD_MS): boolean {
 	return visibility === 'visible' && now - lastAt >= every - EARLY_MS;
+}
+
+/** Beside a tile's « Relevé à … »: whether the copy shown is being read again, or is older than two reloads would leave it. */
+export function copyNote(copy: { generatedAt?: string | null; reading?: boolean } | null | undefined, now: Date): string | null {
+	if (!copy) return null;
+	if (copy.reading) return 'relecture en cours';
+	const age = now.getTime() - Date.parse(copy.generatedAt ?? '');
+	return age > 2 * RELOAD_MS ? 'la relecture n\'a pas abouti' : null;
 }
 
 /** Each figure's last value, and its change against the reading before when it moved. */

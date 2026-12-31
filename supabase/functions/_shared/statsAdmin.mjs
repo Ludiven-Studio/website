@@ -10,7 +10,7 @@ import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './p
 import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
-import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, readPosts, umamiValues } from './campaigns.mjs';
+import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, LANDINGS, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, readPosts, umamiValues } from './campaigns.mjs';
 import { SCAN_EVENT, dbGameDays, umamiGameDays, umamiScanDays } from './gameDays.mjs';
 import { LEAGUES_CACHE_MINUTES, LEAGUES_KEY, LEAGUE_PERIODS, hasLeagues, leagueFigures } from './leagues.mjs';
 import { levelFunnel } from './levelFunnel.mjs';
@@ -57,6 +57,8 @@ const CORS = {
 	'Access-Control-Allow-Origin': '*',
 	'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 	'Access-Control-Allow-Methods': 'POST, OPTIONS',
+	// Without it the browser asks for leave before almost every question: two calls for one.
+	'Access-Control-Max-Age': '7200',
 };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -109,8 +111,35 @@ export function readHosts(counts) {
 		.sort((a, b) => Number(a.test) - Number(b.test) || b.visitors - a.visitors);
 }
 
-/** A small Umami client on `fetch`: login, then GET and POST with the token. */
+/** How many questions one call asks Umami at once about one app: its server has two processors, and the games' servers
+ *  share them (30-12-2026: 17 long reads together took both). By app, so a slow one never holds the others back. */
+export const UMAMI_AT_ONCE = 2;
+/** Runs each work given, at most `max` at a time, the others in their order. */
+export function lane(max) {
+	let running = 0;
+	const waiting = [];
+	return async (work) => {
+		if (running >= max) await new Promise((go) => waiting.push(go));
+		else running++;
+		try {
+			return await work();
+		} finally {
+			// The place goes straight to the next one, so `running` only drops when nobody waits.
+			const next = waiting.shift();
+			if (next) next();
+			else running--;
+		}
+	};
+}
+
+/** A small Umami client on `fetch`: login, then GET (UMAMI_AT_ONCE at a time per website) and POST with the token. */
 export function umami(base, fetchFn) {
+	const lanes = new Map();
+	const inTurn = (path, work) => {
+		const site = /^\/websites\/([^/?]+)\//.exec(path)?.[1] ?? '';
+		if (!lanes.has(site)) lanes.set(site, lane(UMAMI_AT_ONCE));
+		return lanes.get(site)(work);
+	};
 	const root = String(base).replace(/\/+$/, '');
 	let token = '';
 	async function call(method, path, body) {
@@ -132,7 +161,7 @@ export function umami(base, fetchFn) {
 			if (!r?.token) throw new Error('Umami login: no token');
 			token = r.token;
 		},
-		get: (path) => call('GET', path),
+		get: (path) => inTurn(path, () => call('GET', path)),
 		post: (path, body) => call('POST', path, body),
 	};
 }
@@ -723,9 +752,45 @@ export async function readCoins(values, events) {
 }
 
 
+export const CAMPAIGN_DAYS_KEY = 'campaign-days';
+const DAYS_SAVE_EVERY = 40;
+/** The answers about a day that is over, kept for good in one row: read whole at each visit, the campaigns' days came to
+ *  264 questions by 30-12-2026, eight more a day. Saved on the way, so a worker cut in the middle still moves on. An
+ *  error or an empty list is not kept. A question asked twice in one reading goes out once. */
+async function finishedDays(cache, now) {
+	const row = cache ? await Promise.resolve().then(() => cache.get(CAMPAIGN_DAYS_KEY)).catch(() => null) : null;
+	const days = { ...row?.body?.days }, asked = new Map();
+	let fresh = 0, saving = Promise.resolve();
+	const save = () => {
+		if (!cache || !fresh) return saving;
+		fresh = 0;
+		saving = saving.then(() => cache.put(CAMPAIGN_DAYS_KEY, { days: { ...days } })).catch(() => undefined);
+		return saving;
+	};
+	const once = (key, endAt, read) => {
+		if (days[key]) return Promise.resolve(days[key]);
+		if (!asked.has(key)) asked.set(key, read().then((list) => {
+			// Ten minutes for an event still on its way.
+			if (endAt < now.getTime() - 600_000 && list.length) {
+				days[key] = list;
+				if (++fresh >= DAYS_SAVE_EVERY) void save();
+			}
+			return list;
+		}));
+		return asked.get(key);
+	};
+	return { once, save };
+}
+
 /** The paid campaigns' days (campaigns.mjs), from the website's Umami, with the advertised app's new players read
  *  on the app's own website (found by its domain) for each OS name it saw since PLAYERS_BEFORE_DAYS before the start. */
-export async function campaignStats(env, fetchFn, now) {
+export async function campaignStats(env, fetchFn, now, cache) {
+	const kept = await finishedDays(cache, now);
+	const keptValues = (website) => {
+		const values = umamiValues(u, readCounts, website);
+		return (event, property, startAt, endAt, filters = {}) =>
+			kept.once([website, event, property, startAt, endAt, JSON.stringify(filters)].join('|'), endAt, () => values(event, property, startAt, endAt, filters));
+	};
 	const { u, sites } = await umamiSites(env, fetchFn);
 	const appReader = async (c) => {
 		const site = sites.find((s) => String(s.domain ?? '').toLowerCase() === c.appDomain);
@@ -738,15 +803,19 @@ export async function campaignStats(env, fetchFn, now) {
 			const p = osPlatform(key);
 			if (p) (platforms[p] ??= []).push(key);
 		}
-		return { values: umamiValues(u, readCounts, site.id), platforms };
+		return { values: keptValues(site.id), platforms };
 	};
 	// The site's page views per path: Umami 3 calls the metric « path », Umami 2 « url ».
 	const site = encodeURIComponent(SITE_WEBSITE_ID);
-	const pageViews = async (startAt, endAt) =>
+	const shown = new Set(LANDINGS.flatMap((l) => l.paths));
+	const readViews = async (startAt, endAt) =>
 		(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'path', limit: 500 })}`).then(readCounts).catch(() => null))
 		?? readCounts(await u.get(`/websites/${site}/metrics?${query({ startAt, endAt, type: 'url', limit: 500 })}`));
-	const values = umamiValues(u, readCounts);
+	const pageViews = (startAt, endAt) =>
+		kept.once(['views', startAt, endAt, shown.size].join('|'), endAt, async () => (await readViews(startAt, endAt)).filter((x) => shown.has(x.key)));
+	const values = keptValues(SITE_WEBSITE_ID);
 	const [read, { errors, ...posts }] = await Promise.all([readCampaigns(values, now.getTime(), undefined, appReader, pageViews), readPosts(values, now.getTime())]);
+	await kept.save();
 	return { ...read, posts, errors: [...read.errors, ...errors] };
 }
 
@@ -902,6 +971,10 @@ export const OLD_COPY_HOURS = 48;
 const READING_KEY = 'reading-';
 // After a reading that failed, the next one waits this long: the page asks every few seconds.
 export const READING_RETRY_MINUTES = 2;
+// A reading cut at the worker's end is started over whole by the next question, Umami still working on the first one:
+// after this many in a row it waits. Not the overview's, which keeps each part it read.
+export const LATE_TRIES = 2;
+export const LATE_WAIT_MINUTES = 10;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 /**
@@ -1346,6 +1419,8 @@ async function reportRows(fetchFn, token, startDate, today, breakdowns) {
 // properties through Umami's event-data list (Umami 3, newest first). The buyer is the Umami session (one device,
 // salted anew each month), read from the events list and turned into « 1, 2, 3… » here: no id leaves the function.
 export const PURCHASES_KEY = 'purchases';
+// Thirty days read whole each time: under the home's half hour, so each reload finds them due.
+export const PURCHASES_CACHE_MINUTES = 25;
 // Purchases older than the 30 days read each time: every past UTC day is kept once, a row a month, from this day on.
 export const HISTORY_FROM = '2026-11-01';
 const BUYS_MONTH = 'buys-';
@@ -1422,7 +1497,8 @@ export async function purchasesWithHistory(env, fetchFn, now, cache, read = rece
 }
 export const PURCHASES_DAYS = 30;
 const PURCHASE_PAGE = 100;
-const PURCHASE_PAGES = 5;
+// 3,000 answers of the shop, the cancelled ones too. Past it the oldest are missing, and no day is kept any more.
+const PURCHASE_PAGES = 30;
 const TESTER = new Set(['yes', 'true', '1']);
 // What a purchase that went through really was. Only real and unchecked count; the others show on request.
 export const COUNTED = new Set(['real', 'unchecked']);
@@ -1909,8 +1985,8 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			log,
 		};
 		const read = body?.action === 'overview' ? { key: CACHE_KEY, load: (e, f, t) => overview(e, f, t, appsCache), minutes: CACHE_MINUTES }
-			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: CACHE_MINUTES }
-			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: campaignStats, minutes: CAMPAIGNS_CACHE_MINUTES }
+			: body?.action === 'purchases' ? { key: PURCHASES_KEY, load: (e, f, t) => purchasesWithHistory(e, f, t, cache), minutes: PURCHASES_CACHE_MINUTES }
+			: body?.action === 'campaigns' ? { key: CAMPAIGNS_KEY, load: (e, f, t) => campaignStats(e, f, t, cache), minutes: CAMPAIGNS_CACHE_MINUTES }
 			: body?.action === 'live' ? { key: LIVE_KEY, load: (e, f, t) => liveCounts(e, f, presence, t), minutes: LIVE_CACHE_MINUTES }
 			: null;
 		if (!read) return json({ error: 'unknown action' }, 400);
@@ -1944,15 +2020,19 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const going = await quiet(() => cache.get(mark));
 		const since = going ? at.getTime() - new Date(going.fetchedAt).getTime() : Infinity;
 		if (going?.body?.failed && since < READING_RETRY_MINUTES * 60_000) return json({ ...last.body, cached: true, stale: last.fetchedAt, staleWhy: going.body.failed });
+		const cut = going?.body?.late || (going?.body?.on && since > WALL_MS);
+		const tries = cut && read.key !== CACHE_KEY ? going.body.tries ?? 1 : 0;
+		if (tries >= LATE_TRIES && since < LATE_WAIT_MINUTES * 60_000) return json({ ...last.body, cached: true, stale: last.fetchedAt, staleWhy: 'busy, try again' });
 		if (!going?.body?.on || since > WALL_MS) {
-			await quiet(() => cache.put(mark, { on: true }));
+			const nth = (tries >= LATE_TRIES ? 0 : tries) + 1;
+			await quiet(() => cache.put(mark, { on: true, tries: nth }));
 			defer((async () => {
 				const answer = await readNow().then((r) => r.json()).catch((e) => ({ error: String(e?.message ?? e).slice(0, 160) }));
 				const why = answer.error ?? answer.staleWhy;
 				// A worker at its end is no failure: the next call starts on another.
 				const failed = why && !/^busy/.test(why) ? why : null;
 				// Apps still being read go on after this: the mark stays until the worker's end, so nobody starts them over.
-				if (!answer.pending?.length) await quiet(() => cache.put(mark, failed ? { failed } : { on: false }));
+				if (!answer.pending?.length) await quiet(() => cache.put(mark, failed ? { failed } : why ? { on: false, late: true, tries: nth } : { on: false }));
 			})());
 		}
 		return json({ ...last.body, cached: true, reading: true });

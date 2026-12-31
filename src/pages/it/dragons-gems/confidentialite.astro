@@ -31,7 +31,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			Questa informativa riguarda <strong>l'app mobile Dragon Gems Swipe</strong>
 			(<code>com.ludivenstudio.dragonsgems</code>) e le sue classifiche, condivise con il gioco del sito
 			(<a href="/jeux/eclats/">ludiven-studio.fr/jeux/eclats</a>). Il resto del sito ha una
-			<a href="/confidentialite/">propria informativa</a> (in francese). Ultimo aggiornamento: 28 dicembre 2026 (versione 1.6.1: statistiche d'uso più leggere, le monete spese e un numero estratto a sorte nel salvataggio dell'account; dalla 1.5.5: un breve contrassegno in quel salvataggio per ogni pacchetto di monete acquistato; dalla 1.5.0: la modalità infinita con i suoi bonus e la sua classifica, nuove statistiche d'uso senza identificativo, la copia iCloud salvata sotto un nome estratto a sorte per ogni installazione; il registro degli acquisti, che non è in servizio, tolto da questa pagina).
+			<a href="/confidentialite/">propria informativa</a> (in francese). Ultimo aggiornamento: 31 dicembre 2026 (ciò che il modulo di acquisto di Unity invia a ogni passo di un acquisto; versione 1.6.1: statistiche d'uso più leggere, le monete spese e un numero estratto a sorte nel salvataggio dell'account; dalla 1.5.5: un breve contrassegno in quel salvataggio per ogni pacchetto di monete acquistato; dalla 1.5.0: la modalità infinita con i suoi bonus e la sua classifica, nuove statistiche d'uso senza identificativo, la copia iCloud salvata sotto un nome estratto a sorte per ogni installazione; il registro degli acquisti, che non è in servizio, tolto da questa pagina).
 		</p>
 		<p class="updated">
 			Questa è una traduzione di cortesia. In caso di discordanza, prevale la
@@ -43,7 +43,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 			<ul>
 				<li>Il gioco si gioca <strong>senza account</strong>. I tuoi progressi sono conservati sul tuo telefono.</li>
 				<li>Un <strong>account Google o Apple</strong>, facoltativo, salva i tuoi progressi online, per ritrovarli su tutti i tuoi dispositivi.</li>
-				<li>Le classifiche della sfida del giorno, della modalità infinita e della sfida della vetta mostrano <strong>il tuo nome e il tuo punteggio</strong> a tutti. Nient'altro.</li>
+				<li>Le classifiche della sfida del giorno, della modalità infinita e della sfida della vetta mostrano <strong>il tuo nome, il tuo punteggio e la sua data</strong> a tutti. Nient'altro.</li>
 				<li>Dei <strong>video facoltativi</strong> offrono cuori e monete: quelli di Unity e di Google AdMob se li accetti (nel modulo di Google o nella nostra finestra), altrimenti video dei nostri altri giochi e app. L'app non chiede né la tua posizione, né i tuoi contatti, né le tue foto.</li>
 				<li>Delle <strong>statistiche d'uso</strong> senza identificativo (livelli giocati, video, acquisti…) vanno sul nostro server, in Germania.</li>
 				<li>Degli <strong>acquisti in-app</strong> facoltativi (monete, cuori illimitati), pagati tramite Google Play o l'App Store.</li>
@@ -176,7 +176,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 							<td>Il tuo telefono; Unity e Google; Google riceve e conta le risposte al suo modulo; Umami conta i sì e i no della nostra finestra, senza identificativo (vedi §8)</td>
 						</tr>
 						<tr>
-							<td>Prodotto acquistato, ricevuta dello store, numero di transazione</td>
+							<td>Prodotto acquistato, prezzo, ricevuta dello store, numero di transazione, informazioni tecniche sul dispositivo e, su iPhone, identificativo del fornitore (vedi §7)</td>
 							<td>Vendere, accreditare e ripristinare i tuoi acquisti</td>
 							<td>Esecuzione del contratto</td>
 							<td>Google Play o App Store; Unity (modulo di acquisto)</td>
@@ -281,8 +281,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				interamente da Google Play o dall'App Store: non vediamo mai il tuo metodo di pagamento né il tuo
 				indirizzo di fatturazione. Il modulo di acquisto di Unity riceve dallo store la prova d'acquisto; il gioco
 				accredita il tuo acquisto e conserva il suo numero di transazione sul tuo telefono (e nella copia dei
-				tuoi progressi, vedi §10). Secondo Unity, questo modulo può anche trasmettergli la cronologia degli acquisti e informazioni
-				tecniche sul dispositivo.
+				tuoi progressi, vedi §10). A ogni passo di un acquisto (inizio, pagamento, errore, consegna), questo modulo invia a Unity: il prodotto, il suo prezzo, il numero di transazione, la ricevuta dello store e informazioni tecniche sul dispositivo (modello, lingua, versione del sistema, dimensione della memoria, ora dell'ultimo riavvio); su iPhone, anche l'identificativo del fornitore (IDFV), che Apple dà al tuo dispositivo per tutte le app di uno stesso editore.
 			</p>
 			<p>
 				Un acquisto non richiede un account; con l'accesso fatto, i tuoi cuori illimitati seguono il tuo
@@ -305,7 +304,7 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 				<li><code>visit_end</code> — alla fine di una visita, il numero di livelli giocati fino in fondo durante la visita (niente se nessuno), senza identificativo; se non è potuto partire, viene rinviato più tardi;</li>
 				<li><code>run_end</code> — una partita della sfida del giorno, della modalità infinita o della sfida della vetta finisce (modalità, risultato, punteggio, mosse giocate);</li>
 				<li><code>tutorial_start</code> / <code>tutorial_end</code> — un tutorial inizia o finisce (quale, saltato o no, passaggio raggiunto);</li>
-				<li><code>bonus_use</code>, <code>bonus_buy</code> — un bonus viene usato (inviato una volta su dieci) o acquistato con le monete (quale, modalità, livello);</li>
+				<li><code>bonus_use</code>, <code>bonus_buy</code> — un bonus viene usato (inviato una volta su dieci dalla versione 1.6.1) o acquistato con le monete (quale, modalità, livello);</li>
 				<li><code>ad_offer</code>, <code>ad_start</code>, <code>ad_rewarded</code> — un video viene proposto (per un cuore, per continuare un livello, per raddoppiare il regalo o per monete del negozio), inizia, poi viene guardato, saltato o non è disponibile (video di un circuito pubblicitario o dei nostri altri giochi);</li>
 				<li><code>house_ad_show</code>, <code>house_ad_tap</code> — un video dei nostri altri giochi o app viene mostrato o aperto (quale, dove);</li>
 				<li><code>coins_spend</code>, <code>coins_short</code> — delle monete vengono spese (per cosa, quante, modalità, livello) o mancano (in quale fascia, e se viene proposto un video);</li>
@@ -438,9 +437,9 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>14. Minori</h2>
 			<p>
-				Il gioco non è destinato ai bambini di età inferiore a 13 anni e si gioca senza account. Se hai meno di
-				15 anni, chiedi ai tuoi genitori prima di accettare la pubblicità (modulo di Google, nostra finestra o domanda di Apple), prima di un
-				acquisto e prima di accedere con un account. Scegli un nome che non sia il tuo vero nome. Se sei un
+				Il gioco non è destinato ai bambini di età inferiore a 13 anni e si gioca senza account. Se sei minorenne,
+				chiedi il permesso ai tuoi genitori prima di un acquisto; se hai meno di 15 anni, anche prima di accettare la
+				pubblicità (modulo di Google, nostra finestra o domanda di Apple) e prima di accedere con un account. Scegli un nome che non sia il tuo vero nome. Se sei un
 				genitore e vuoi far eliminare un account o un nome, scrivici: lo elimineremo.
 			</p>
 		</section>
@@ -448,8 +447,8 @@ import LangSwitch from '../../../components/LangSwitch.astro';
 		<section class="stack gap-2">
 			<h2>15. Sicurezza</h2>
 			<p>
-				Tutti gli scambi sono cifrati (HTTPS). I salvataggi sono accessibili solo tramite il nostro
-				server: nessun accesso diretto al database è aperto. L'identificativo tecnico delle classifiche non è mai
+				Tutti gli scambi sono cifrati (HTTPS). I salvataggi online degli account sono accessibili solo
+				tramite il nostro server: nessun accesso diretto al database è aperto. L'identificativo tecnico delle classifiche non è mai
 				pubblicato. La tua sessione è conservata nella memoria dell'app sul tuo telefono.
 			</p>
 		</section>

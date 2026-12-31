@@ -222,7 +222,7 @@ function ProjectPage({ project, data, catalog, problems, waits }: { project: Pro
 			<Help>
 				<p>
 					Cette page reprend, pour ce seul projet, les cartes des autres pages de l'admin : Versions, Statistiques, Revenus et
-					Avis, avec les mêmes chiffres et les mêmes délais. « En ce moment » se relit chaque minute.
+					Avis, avec les mêmes chiffres et les mêmes délais. « En ce moment » se relit toutes les deux minutes.
 				</p>
 				<p>
 					Base de données : des comptes de lignes des tables du projet (sauvegardes en ligne, parties, concours…), jamais leur
@@ -307,7 +307,7 @@ function AdminProject() {
 		if (!signedIn) return;
 		void load();
 		fetch('/promo/v1/catalog.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setCatalog).catch(() => setCatalog(null));
-		// « En ce moment » every minute while the tab is visible; the rest on « Actualiser ».
+		// « En ce moment » every two minutes while the tab is visible; the rest on « Actualiser ».
 		const id = window.setInterval(() => {
 			if (document.visibilityState !== 'visible' || Date.now() - liveAt.current < LIVE_RELOAD_MS) return;
 			liveAt.current = Date.now();

@@ -739,7 +739,9 @@ describe('the stats-admin function', () => {
 		const handle = statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW });
 		expect((await handle(post({ action: 'overview' }, 'someone-else'))).status).toBe(403);
 		expect((await handle(new Request('https://fn.example/', { method: 'GET' }))).status).toBe(405);
-		expect((await handle(new Request('https://fn.example/', { method: 'OPTIONS' }))).status).toBe(204);
+		const leave = await handle(new Request('https://fn.example/', { method: 'OPTIONS' }));
+		expect(leave.status).toBe(204);
+		expect(Number(leave.headers.get('Access-Control-Max-Age'))).toBeGreaterThanOrEqual(3600);
 		expect((await handle(post({ action: 'drop' }))).status).toBe(400);
 		expect((await handle(new Request('https://fn.example/', { method: 'POST', headers: { Authorization: 'Bearer raph-jwt' }, body: '{not json' }))).status).toBe(400);
 		const throwing = statsHandler({ env: ENV, isAdmin: async () => { throw new Error('auth down'); }, cache: fakeCache(), fetch: fetchFn });
@@ -1140,14 +1142,21 @@ describe('the purchases action', () => {
 
 	it('reads the pages it needs, and says when it stopped before the oldest', async () => {
 		const many = (n: number) => Array.from({ length: n }, (_, i) => iap(new Date(NOW.getTime() - (i + 1) * 60_000).toISOString(), { item: 'coins_s', result: 'ok', store: 'play' }));
+		const cache = fakeCache();
 		const { fetchFn, calls } = fakeUmami(3, { iapEvents: { 'w-pg': many(250), 'w-meet': many(700) } });
-		const body = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;
+		const body = await (await statsHandler({ env: ENV, isAdmin, cache, fetch: fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;
 		expect(calls.filter((c) => c.includes('w-pg/event-data?'))).toHaveLength(3);
-		expect(calls.filter((c) => c.includes('w-meet/event-data?'))).toHaveLength(5);
-		expect(body.purchases).toHaveLength(750);
+		expect(calls.filter((c) => c.includes('w-meet/event-data?'))).toHaveLength(7);
+		expect(body.purchases).toHaveLength(950);
 		expect(body.buyers).toBe(2);
 		expect(calls.filter((c) => c.includes('w-pg/events?'))).toHaveLength(3);
-		expect(body.errors).toEqual(["Pétanque Meet : plus de 500 issues d'achat, seules les plus récentes sont lues"]);
+		expect(body.errors).toEqual([]);
+		// Whole, so its days are kept: past 500 answers in 30 days, none was any more (31-12-2026).
+		expect(cache.rows.has('buys-span')).toBe(true);
+		const tooMany = fakeUmami(3, { iapEvents: { 'w-meet': many(3100) } });
+		const cut = await (await statsHandler({ env: ENV, isAdmin, cache: fakeCache(), fetch: tooMany.fetchFn, now: () => NOW })(post({ action: 'purchases' }))).json() as Purchases;
+		expect(cut.purchases).toHaveLength(3000);
+		expect(cut.errors).toEqual(["Pétanque Meet : plus de 3000 issues d'achat, seules les plus récentes sont lues"]);
 	});
 
 	it('names an app it could not read and keeps the others; an Umami without the list says so', async () => {
