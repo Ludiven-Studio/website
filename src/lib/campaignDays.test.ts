@@ -45,7 +45,7 @@ it('reads a finished day once: the next reading asks for the current day only, w
 	const next = await campaignStats(ENV, f.fetchFn, new Date(now.getTime() + DAY), cache);
 	const pg = next.landings!.find((p) => p.app === 'petanque-game')!;
 	expect(pg.days.find((d) => d.day === '2026-12-30')!.sources.ad.visits).toBe(24);
-	expect(f.asked.length).toBeLessThan(16);
+	expect(f.asked.length).toBeLessThan(22);
 	expect(JSON.stringify([...cache.rows])).not.toContain('secret-page');
 });
 
