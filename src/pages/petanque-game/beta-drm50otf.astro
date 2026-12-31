@@ -2,15 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (11855106) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (ce49b6b7) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
 	version: '1.0.41',
 	date: '2026-12-31',
-	size: 101148448,
+	size: 101152960,
 	android: '7.1',
-	sha256: 'cf93d9b147db2e81c59c8886a495a2b795114ba22ad407ef6eb6187cbb3f5ae0',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta29.apk',
+	sha256: 'a7f92909d571f31828e533d64b02c5471248270f96b080d6cb7d8272bbb34ac6',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta30.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
@@ -38,13 +38,16 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
-			<h3>Pétanque Game β 1.0.41 (beta29)&nbsp;: un tournoi d'essai dimanche</h3>
+			<p><a href="#beta30-en" lang="en">English</a> · <a href="#beta30-es" lang="es">Español</a> · <a href="#beta30-de" lang="de">Deutsch</a> · <a href="#beta30-it" lang="it">Italiano</a></p>
+			<h3>Pétanque Game β 1.0.41 (beta30)&nbsp;: un tournoi d'essai dimanche</h3>
 			<p><strong>Dimanche 3 janvier, départ à 18 h</strong></p>
 			<ul>
-				<li><strong>Rien ne change pour dimanche</strong>&nbsp;: même jour, même heure. Installe seulement cette bêta-ci par-dessus la beta28.</li>
+				<li><strong>Rien ne change pour dimanche</strong>&nbsp;: même jour, même heure. Installe seulement cette bêta-ci par-dessus la beta29, <strong>même si la tienne marche bien</strong>&nbsp;: elle évite une longue attente à tous, mais seulement sur les téléphones qui l'ont.</li>
 				<li><strong>Installe-la avant dimanche 17 h</strong>, le temps de te connecter et de faire une partie. Il faut un téléphone Android&nbsp;; l'iPhone n'a pas de version d'essai.</li>
 				<li><strong>Où</strong>&nbsp;: onglet <strong>Multi</strong>, puis <strong>Tournois</strong>, le départ de 18 h. Il porte le mot «&nbsp;essai&nbsp;» et s'affiche dimanche à partir de 15 h.</li>
 				<li><strong>Inscris-toi</strong> dès qu'il s'affiche, puis reviens <strong>entre 17 h 30 et 18 h</strong> et touche «&nbsp;Je suis là&nbsp;»&nbsp;: un petit rond tourne dans le bouton, puis la page du tournoi s'ouvre. Sans cela, tu n'es pas au départ.</li>
+				<li><strong>Juste avant</strong>&nbsp;: ferme complètement le jeu et rouvre-le vers 17 h 40. Si la page dit que les tournois ne répondent pas, fais pareil.</li>
+				<li><strong>Un seul téléphone par compte</strong>&nbsp;: deux téléphones ouverts sur la page avec le même compte fausseraient la partie.</li>
 				<li><strong>Garde du temps jusqu'à 19 h 15 environ</strong>&nbsp;: quatre ou cinq parties, une heure au rythme habituel, presque deux au pire.</li>
 				<li><strong>Gratuit, et pour de faux</strong>&nbsp;: pas de pièces à payer, pas de récompense, pas de trophée, ton classement ne bouge pas.</li>
 			</ul>
@@ -54,7 +57,7 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 				<li>Trois parties de poule&nbsp;: 3 points pour une victoire, 1 pour une défaite, et la différence de points départage.</li>
 				<li>Les quatre premiers jouent les demi-finales, puis la finale. Les autres jouent encore une partie, pour leur place. À deux ou trois joueurs, la finale vient tout de suite après la poule.</li>
 			</ol>
-			<p><strong>Si tu dois partir, touche «&nbsp;Abandonner la partie&nbsp;»</strong> dans le menu de la partie, et préviens les autres&nbsp;: ta partie est perdue tout de suite, le jeu te le dit, et le tournoi continue sans attendre. <strong>Ne ferme pas simplement le jeu</strong>&nbsp;: les autres attendraient environ trois minutes, puis ta partie serait perdue. Le jeu s'est fermé tout seul&nbsp;? Rouvre-le vite et va sur la page des tournois&nbsp;: cette partie est perdue, mais tu joues la suivante si tu reviens dans les trois minutes après son départ. Dans de rares cas, quand les deux téléphones perdent le réseau en même temps, l'attente peut encore aller jusqu'à 22 minutes.</p>
+			<p><strong>Si tu dois partir, touche «&nbsp;Abandonner la partie&nbsp;»</strong> dans le menu de la partie, et préviens les autres&nbsp;: ta partie est perdue tout de suite, le jeu te le dit, et le tournoi continue sans attendre. <strong>Ne ferme pas simplement le jeu</strong>&nbsp;: les autres attendraient environ trois minutes, puis ta partie serait perdue. Le jeu s'est fermé tout seul&nbsp;? Rouvre-le vite et va sur la page des tournois&nbsp;: cette partie est perdue, mais tu joues la suivante si tu reviens dans les trois minutes après son départ. Dans un cas rare, quand les deux joueurs d'une même partie s'en vont sans revenir, l'attente peut encore aller jusqu'à 22 minutes.</p>
 			<p><strong>Pour l'installer</strong></p>
 			<ul>
 				<li><strong>Tu as déjà la bêta</strong>&nbsp;: télécharge celle-ci et installe-la par-dessus. Ta progression de la bêta reste. Ne désinstalle rien.</li>
@@ -70,15 +73,98 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 				<li>Si quelque chose bloque&nbsp;: une capture, l'heure et le modèle du téléphone.</li>
 			</ul>
 			<p>C'est un essai&nbsp;: il peut s'arrêter à tout moment. Rien n'est perdu, puisque rien n'est payé.</p>
-			<p><strong>Ce qui change depuis la beta28</strong></p>
+			<p><strong>Ce qui change depuis la beta29</strong></p>
 			<ul>
-				<li><strong>La fin d'un tournoi se fête</strong>&nbsp;: une médaille pour les trois premiers et, pour le vainqueur, la coupe, son joueur qui saute de joie et des confettis.</li>
-				<li><strong>Chacun a son mot de la fin</strong>, selon sa place, avec sa dernière partie ou le nombre de parties gagnées.</li>
-				<li><strong>La vitrine a une étagère pour les tournois</strong>&nbsp;: les coupes gagnées dans un vrai tournoi, avec leur jour. Celui de dimanche est un essai, il n'en donne pas.</li>
-				<li><strong>Abandonner se voit tout de suite</strong>&nbsp;: «&nbsp;Tu as abandonné. Le tournoi continue.&nbsp;», et le temps avant la partie suivante.</li>
-				<li><strong>Une coupe de ligue gagnée a enfin ses confettis.</strong></li>
-				<li><strong>Corrigé, en ligne</strong>&nbsp;: si ta connexion coupait pendant une partie à deux, un autre joueur pouvait prendre la place de ton adversaire, avec son score. Ce n'est plus possible quand le téléphone qui a ouvert la partie a cette version.</li>
+				<li><strong>Corrigé</strong>&nbsp;: après une longue pause, téléphone en veille ou jeu laissé de côté plus d'une heure, les pages en ligne pouvaient dire qu'elles ne répondaient plus, jusqu'à ce qu'on ferme le jeu. Il se reconnecte maintenant tout seul.</li>
+				<li><strong>Corrigé</strong>&nbsp;: après la même pause, se connecter à son compte pouvait échouer, et se déconnecter sans réseau pouvait laisser l'ancien compte au joueur suivant.</li>
+				<li><strong>Corrigé</strong>&nbsp;: quand un joueur quittait la page juste avant sa partie, ou qu'une coupure arrêtait la partie sans fautif, toute la poule pouvait attendre 22 minutes. Le tournoi continue maintenant au bout de cinq minutes environ, et celui qui a attendu un absent gagne.</li>
+				<li><strong>Plus clair</strong>&nbsp;: si ton adversaire n'est pas là, la page le dit et t'annonce que tu gagnes par forfait dans moins de 2 minutes. Reste dessus. Et si tu arrives trop tard, elle te dit de rester pour la partie suivante.</li>
+				<li>Rien d'autre ne change.</li>
 			</ul>
+			<div id="beta30-en" class="stack gap-3" lang="en">
+				<h3>Pétanque Game β 1.0.41 (beta30): a trial tournament on Sunday 3 January, starting at 18:00, Paris time</h3>
+				<ul>
+					<li><strong>Nothing changes for Sunday.</strong> Install this beta over beta29 before 17:00 that day, even if yours works well: it saves everyone a long wait, but only on the phones that have it. Sign in and play a match. Android only.</li>
+					<li><strong>Where</strong>: the <strong>Multi</strong> tab, then <strong>Tournaments</strong>, the 18:00 start marked "trial". It shows from 15:00 on Sunday.</li>
+					<li><strong>Enter it</strong>, then come back <strong>between 17:30 and 18:00</strong> and tap "I am here". Without that, you are not at the start.</li>
+					<li><strong>Just before</strong>: close the game completely and open it again at about 17:40. If the page says the tournaments are not answering, do the same.</li>
+					<li><strong>One phone per account</strong>: two phones on that page with the same account would spoil the match.</li>
+					<li><strong>Keep some time, until about 19:15.</strong> Four or five matches to 7 points or 10 minutes; each one opens by itself.</li>
+					<li><strong>Free, and just for the trial</strong>: no coins, no prize, no trophy, your ranking does not move.</li>
+					<li><strong>If you have to leave, tap "Resign the match"</strong> in the match's menu. Do not just close the game: the others would wait about three minutes.</li>
+				</ul>
+				<p><strong>New since beta29</strong></p>
+				<ul>
+					<li><strong>Fixed</strong>: after a long break, with the phone asleep or the game left aside for more than an hour, the online pages could say they were not answering until the game was closed. It now signs in again by itself.</li>
+					<li><strong>Fixed</strong>: after the same break, signing in to your account could fail, and signing out without a network could leave the old account to the next player.</li>
+					<li><strong>Fixed</strong>: when a player left the page just before their match, or a cut stopped a match with nobody at fault, the whole pool could wait 22 minutes. The tournament now goes on after about five minutes, and whoever waited for an absent player wins.</li>
+					<li><strong>Clearer</strong>: if your opponent is not there, the page says so and tells you that you win by forfeit in less than 2 minutes. Stay on it. And if you come too late, it tells you to stay for the next match.</li>
+					<li>Nothing else changes.</li>
+				</ul>
+			</div>
+			<div id="beta30-es" class="stack gap-3" lang="es">
+				<h3>Pétanque Game β 1.0.41 (beta30): un torneo de prueba el domingo 3 de enero, a las 18:00, hora de París</h3>
+				<ul>
+					<li><strong>Nada cambia para el domingo.</strong> Instala esta beta encima de la beta29 antes de las 17:00 de ese día, aunque la tuya funcione bien: evita a todos una larga espera, pero solo en los teléfonos que la tienen. Inicia sesión y juega una partida. Solo Android.</li>
+					<li><strong>Dónde</strong>: pestaña <strong>Multi</strong>, luego <strong>Torneos</strong>, el de las 18:00 marcado «prueba». Aparece el domingo a partir de las 15:00.</li>
+					<li><strong>Inscríbete</strong> y vuelve <strong>entre las 17:30 y las 18:00</strong> para tocar «Estoy aquí». Sin eso, no estás en la salida.</li>
+					<li><strong>Justo antes</strong>: cierra el juego por completo y vuelve a abrirlo hacia las 17:40. Si la página dice que los torneos no responden, haz lo mismo.</li>
+					<li><strong>Un solo teléfono por cuenta</strong>: dos teléfonos en esa página con la misma cuenta falsearían la partida.</li>
+					<li><strong>Reserva tiempo hasta las 19:15 más o menos.</strong> Cuatro o cinco partidas a 7 puntos o 10 minutos; cada una se abre sola.</li>
+					<li><strong>Gratis y solo de prueba</strong>: sin monedas, sin premio, sin trofeo, y tu clasificación no se mueve.</li>
+					<li><strong>Si tienes que irte, toca «Abandonar la partida»</strong> en el menú de la partida. No cierres el juego sin más: los demás esperarían unos tres minutos.</li>
+				</ul>
+				<p><strong>Novedades desde la beta29</strong></p>
+				<ul>
+					<li><strong>Corregido</strong>: tras una pausa larga, con el teléfono en reposo o el juego apartado más de una hora, las páginas en línea podían decir que no respondían hasta cerrar el juego. Ahora vuelve a conectarse solo.</li>
+					<li><strong>Corregido</strong>: tras esa misma pausa, iniciar sesión podía fallar, y cerrar sesión sin red podía dejar la cuenta anterior al jugador siguiente.</li>
+					<li><strong>Corregido</strong>: cuando un jugador salía de la página justo antes de su partida, o un corte detenía la partida sin culpa de nadie, todo el grupo podía esperar 22 minutos. Ahora el torneo sigue al cabo de unos cinco minutos, y gana quien esperó a un ausente.</li>
+					<li><strong>Más claro</strong>: si tu rival no está, la página lo dice y te anuncia que ganas por incomparecencia en menos de 2 minutos. Quédate en ella. Y si llegas demasiado tarde, te dice que te quedes para la partida siguiente.</li>
+					<li>Nada más cambia.</li>
+				</ul>
+			</div>
+			<div id="beta30-de" class="stack gap-3" lang="de">
+				<h3>Pétanque Game β 1.0.41 (beta30): ein Testturnier am Sonntag, 3. Januar, Start um 18:00 Uhr, Pariser Zeit</h3>
+				<ul>
+					<li><strong>Für Sonntag ändert sich nichts.</strong> Installiere diese Beta an dem Tag vor 17:00 Uhr über die beta29, auch wenn deine gut läuft: Sie erspart allen eine lange Wartezeit, aber nur auf den Telefonen, die sie haben. Melde dich an und spiele eine Partie. Nur Android.</li>
+					<li><strong>Wo</strong>: Tab <strong>Multi</strong>, dann <strong>Turniere</strong>, der Start um 18:00 Uhr mit dem Wort „Test“. Er erscheint am Sonntag ab 15:00 Uhr.</li>
+					<li><strong>Melde dich an</strong> und komm <strong>zwischen 17:30 und 18:00 Uhr</strong> zurück, um „Ich bin da“ zu tippen. Sonst bist du beim Start nicht dabei.</li>
+					<li><strong>Kurz davor</strong>: Schließe das Spiel ganz und öffne es gegen 17:40 Uhr wieder. Sagt die Seite, dass die Turniere nicht antworten, mach dasselbe.</li>
+					<li><strong>Nur ein Telefon pro Konto</strong>: Zwei Telefone mit demselben Konto auf dieser Seite würden die Partie verfälschen.</li>
+					<li><strong>Nimm dir Zeit bis etwa 19:15 Uhr.</strong> Vier oder fünf Partien bis 7 Punkte oder 10 Minuten; jede öffnet sich von selbst.</li>
+					<li><strong>Kostenlos und nur zum Testen</strong>: keine Münzen, kein Preis, keine Trophäe, deine Wertung bleibt gleich.</li>
+					<li><strong>Wenn du gehen musst, tippe auf „Partie aufgeben“</strong> im Menü der Partie. Schließe nicht einfach das Spiel: Die anderen würden etwa drei Minuten warten.</li>
+				</ul>
+				<p><strong>Neu seit der beta29</strong></p>
+				<ul>
+					<li><strong>Behoben</strong>: Nach einer langen Pause, mit dem Telefon im Ruhezustand oder dem Spiel über eine Stunde im Hintergrund, konnten die Online-Seiten nicht mehr antworten, bis man das Spiel schloss. Jetzt meldet es sich von selbst wieder an.</li>
+					<li><strong>Behoben</strong>: Nach derselben Pause konnte die Anmeldung im Konto scheitern, und wer sich ohne Netz abmeldete, hinterließ dem nächsten Spieler womöglich das alte Konto.</li>
+					<li><strong>Behoben</strong>: Wenn jemand die Seite kurz vor seiner Partie verließ oder ein Netzausfall die Partie ohne Schuld eines Spielers beendete, konnte die ganze Gruppe 22 Minuten warten. Jetzt geht das Turnier nach etwa fünf Minuten weiter, und wer auf einen Abwesenden gewartet hat, gewinnt.</li>
+					<li><strong>Klarer</strong>: Ist dein Gegner nicht da, sagt es die Seite und kündigt an, dass du in weniger als 2 Minuten kampflos gewinnst. Bleib auf der Seite. Und wenn du zu spät kommst, sagt sie dir, dass du für die nächste Partie bleiben sollst.</li>
+					<li>Sonst ändert sich nichts.</li>
+				</ul>
+			</div>
+			<div id="beta30-it" class="stack gap-3" lang="it">
+				<h3>Pétanque Game β 1.0.41 (beta30): un torneo di prova domenica 3 gennaio, inizio alle 18:00, ora di Parigi</h3>
+				<ul>
+					<li><strong>Per domenica non cambia nulla.</strong> Installa questa beta sopra la beta29 prima delle 17:00 di quel giorno, anche se la tua funziona bene: evita a tutti una lunga attesa, ma solo sui telefoni che ce l'hanno. Accedi e gioca una partita. Solo Android.</li>
+					<li><strong>Dove</strong>: scheda <strong>Multi</strong>, poi <strong>Tornei</strong>, quello delle 18:00 con la parola «prova». Compare domenica dalle 15:00.</li>
+					<li><strong>Iscriviti</strong>, poi torna <strong>tra le 17:30 e le 18:00</strong> e tocca «Ci sono». Senza questo non sei alla partenza.</li>
+					<li><strong>Poco prima</strong>: chiudi del tutto il gioco e riaprilo verso le 17:40. Se la pagina dice che i tornei non rispondono, fai lo stesso.</li>
+					<li><strong>Un solo telefono per account</strong>: due telefoni su quella pagina con lo stesso account falserebbero la partita.</li>
+					<li><strong>Tieniti libero fino alle 19:15 circa.</strong> Quattro o cinque partite a 7 punti o 10 minuti; ognuna si apre da sola.</li>
+					<li><strong>Gratis e solo per prova</strong>: niente monete, niente premi, niente trofei, la tua classifica non si muove.</li>
+					<li><strong>Se devi andare via, tocca «Abbandona la partita»</strong> nel menu della partita. Non chiudere semplicemente il gioco: gli altri aspetterebbero circa tre minuti.</li>
+				</ul>
+				<p><strong>Novità dalla beta29</strong></p>
+				<ul>
+					<li><strong>Corretto</strong>: dopo una lunga pausa, con il telefono in standby o il gioco lasciato da parte per più di un'ora, le pagine online potevano dire di non rispondere finché non si chiudeva il gioco. Ora si ricollega da solo.</li>
+					<li><strong>Corretto</strong>: dopo la stessa pausa, accedere al proprio account poteva non riuscire, e uscire dall'account senza rete poteva lasciarlo al giocatore successivo.</li>
+					<li><strong>Corretto</strong>: quando un giocatore lasciava la pagina poco prima della sua partita, o un'interruzione fermava la partita senza colpa di nessuno, tutto il girone poteva aspettare 22 minuti. Ora il torneo continua dopo circa cinque minuti, e vince chi ha aspettato un assente.</li>
+					<li><strong>Più chiaro</strong>: se il tuo avversario non c'è, la pagina lo dice e ti annuncia che vinci a tavolino tra meno di 2 minuti. Restaci. E se arrivi troppo tardi, ti dice di restare per la partita successiva.</li>
+					<li>Non cambia altro.</li>
+				</ul>
+			</div>
 			<h3>Pétanque Game β 1.0.41 (beta25), ce qui change depuis la beta24</h3>
 			<p>Elle remplace la bêta précédente sur ton téléphone et garde ta progression.</p>
 			<p><strong>1. La mesure qui manque&nbsp;: le jeu saccade-t-il quand l'adversaire réfléchit&nbsp;?</strong></p>

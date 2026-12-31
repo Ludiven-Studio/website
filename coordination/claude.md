@@ -5805,3 +5805,15 @@
   non écrit (demande du Producteur)
 - 07:30 : commité et poussé sur main au mot de Raphaël relayé par le Producteur : la page et cette section seulement..
   Statut : terminé. Réservations libérées.
+
+## 2026-12-31 — Pétanque Game bêta 1.0.41 beta30 : page de la bêta (session release-publisher (Producteur))
+- Statut : en cours (2026-12-31T17:24+01:00). Demande de l'utilisateur : Raphaël au Producteur, 31/12 : « Ok pour les 4
+  », dont construire et publier la bêta 30 si tout est vert
+- Réservations actives : `src/pages/petanque-game/beta-drm50otf.astro`, worktree D:/tmp/site-publish-game-beta30.
+- Ressources : eslint, `astro check`. Build annoncé ici avant.
+- 17:24 : APK envoyé dans la prérelease petanque-game-beta à 17:23, le lien sert le sha256 a7f92909… ; page écrite avec
+  les notes de la session PetanqueGame en cinq langues ; build complet lancé dans mon worktree seulement
+- 17:28 : eslint et build complet (282 pages) au vert, captures téléphone et ordinateur relues ; tableau des versions
+  non écrit (demande du Producteur)
+- 17:28 : commité et poussé sur main au mot de Raphaël relayé par le Producteur : la page et cette section seulement.
+  Statut : terminé. Réservations libérées.
