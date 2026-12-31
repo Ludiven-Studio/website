@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import GoogleSignIn from './GoogleSignIn';
 import {
-	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, follow, live, overview, playOrders, projectStats, purchases, rates, revenue, reviews, statsMessage,
+	COUNTED_KINDS, STATS_LOCAL, StatsError, appStore, board, dbFigures, follow, live, oldCopyLine, overview, playOrders, projectStats, purchases, rates, revenue, reviews, statsMessage,
 	type AppStoreSales, type Board, type DbFigures, type Live, type Overview, type PlayOrders, type ProjectStats, type Purchases, type Rates, type Revenue, type Reviews,
 } from '../../lib/statsAdmin';
 import { PROJECTS, projectData, projectFrom, projectHref, projectLine, type Project, type ProjectData } from '../../lib/adminProject';
@@ -179,6 +179,7 @@ function ProjectPage({ project, data, catalog, problems, waits }: { project: Pro
 		<div className="ap-page" style={{ '--app': appColor(project.name, project.key) } as CSSProperties}>
 			<h2 className="ap-title"><i aria-hidden="true" />{project.name}{d.stats && <UmamiLink id={d.stats.id} name={project.name} />}</h2>
 			{unread.length > 0 && <p className="ak-note">Non lu : {unread.join(' · ')}. « Actualiser » relit tout.</p>}
+			{oldCopyLine(extra) && <p className="ak-note">Visites, écrans et vidéos : {oldCopyLine(extra)}</p>}
 			<div className="ak-tiles">
 				<Tile label="En ce moment" value={d.live?.live == null ? none('live') : int.format(d.live.live)}
 					sub={d.live ? (d.live.source === 'presence' ? `téléphones en jeu (${d.live.minutes} min)` : `visiteurs (${d.live.minutes} min)`) : waits('live') ? undefined : problems.live ?? 'pas suivi'} />
@@ -324,10 +325,16 @@ function AdminProject() {
 		if (!siteId) return;
 		const refresh = refreshExtra.current;
 		refreshExtra.current = false;
-		projectStats(siteId, refresh).then((v) => {
+		let on = true;
+		follow((again) => projectStats(siteId, again), (v) => {
 			setData((old) => ({ ...old, extra: v }));
 			setProblems((old) => ({ ...old, extra: null }));
-		}).catch((e: unknown) => setProblems((old) => ({ ...old, extra: extraMessage(e) })));
+		}, () => on, refresh).catch((e: unknown) => {
+			if (on) setProblems((old) => ({ ...old, extra: extraMessage(e) }));
+		});
+		return () => {
+			on = false;
+		};
 	}, [siteId, data.overview]);
 
 	if (!ready) return <Loading />;
@@ -340,7 +347,7 @@ function AdminProject() {
 			</div>
 		);
 
-	const again = !!(data.overview?.reading || data.purchases?.reading);
+	const again = !!(data.overview?.reading || data.purchases?.reading || data.extra?.reading);
 	return (
 		<div className="as-root">
 			<ProjectNav current={project} />

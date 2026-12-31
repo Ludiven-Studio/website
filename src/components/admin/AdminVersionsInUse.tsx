@@ -1,8 +1,8 @@
 // The « Versions en usage » card of /admin/projet/: the store builds' launches per app version over a period picked
 // on the card (30, 14, 7, 3 days or 24 h), all platforms then Android and iPhone, from stats-admin (app_open.app_version).
 // The overview's 28 days show until the period is read, and stay when stats-admin has no « versions » action yet.
-import { useEffect, useState, type CSSProperties } from 'react';
-import { StatsError, statsMessage, versionsInUse, type AppVersions, type Count } from '../../lib/statsAdmin';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { StatsError, follow, oldCopyLine, statsMessage, versionsInUse, type AppVersions, type Count, type VersionFigures } from '../../lib/statsAdmin';
 import { pctLabel, shares } from '../../lib/versionShares';
 import { Loading } from './AdminParts';
 
@@ -35,17 +35,19 @@ function Row({ label, list }: { label: string; list: Count[] }) {
 
 export default function VersionsInUse({ v, site, color }: { v: AppVersions; site?: string | null; color?: string }) {
 	const [days, setDays] = useState<number>(PERIODS[0]);
-	// Per period: the versions read (null: no launch in it), or the reason it could not be read.
-	const [read, setRead] = useState<Record<number, AppVersions | null>>({});
+	// Per period, the last answer (its versions null: no launch in it).
+	const [read, setRead] = useState<Record<number, VersionFigures>>({});
+	const whole = useRef(new Set<number>());
 	const [problem, setProblem] = useState<string | null>(null);
 	const [old, setOld] = useState(false);
 	useEffect(() => {
-		if (!site || old || days in read) return;
+		if (!site || old || whole.current.has(days)) return;
 		let live = true;
 		setProblem(null);
-		versionsInUse(site, days).then((r) => {
-			if (live) setRead((m) => ({ ...m, [days]: r.versions }));
-		}).catch((e: unknown) => {
+		follow(() => versionsInUse(site, days), (r) => {
+			if (!r.reading) whole.current.add(days);
+			setRead((m) => ({ ...m, [days]: r }));
+		}, () => live).catch((e: unknown) => {
 			if (!live) return;
 			if (e instanceof StatsError && e.status === 400) setOld(true);
 			else setProblem(statsMessage(e));
@@ -53,9 +55,9 @@ export default function VersionsInUse({ v, site, color }: { v: AppVersions; site
 		return () => {
 			live = false;
 		};
-	}, [site, days, old, read]);
+	}, [site, days, old]);
 	const has = days in read;
-	const shown = old || !site ? v : has ? read[days] : null;
+	const shown = old || !site ? v : has ? read[days].versions : null;
 	const loading = !old && !!site && !has && !problem;
 	return (
 		<section className="pa-card ak-card vu-card" style={color ? ({ '--app': color } as CSSProperties) : undefined}>
@@ -70,6 +72,7 @@ export default function VersionsInUse({ v, site, color }: { v: AppVersions; site
 				</span>
 			)}
 			{loading && <Loading />}
+			{!old && has && oldCopyLine(read[days]) && <p className="as-muted">{oldCopyLine(read[days])}</p>}
 			{problem && <p className="as-muted">Pas lu : {problem}</p>}
 			{shown ? (
 				<>
