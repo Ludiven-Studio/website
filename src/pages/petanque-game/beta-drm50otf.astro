@@ -2,15 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 // Unlisted: noindex, out of the sitemap and of the offline precache (astro.config.mjs).
-// The next store version, built from the game's main (f038d056) under the .beta id, signed with the dev key,
+// The next store version, built from the game's main (11855106) under the .beta id, signed with the dev key,
 // ARM64 only, on a prerelease of this repo (the earlier betas' APKs stay there).
 const BETA = {
 	version: '1.0.41',
-	date: '2026-12-30',
-	size: 100984032,
+	date: '2026-12-31',
+	size: 101148448,
 	android: '7.1',
-	sha256: '11cf62c61e19846fc649ce003b27317c3b40741d77ae032ccd7252339888a781',
-	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta28.apk',
+	sha256: 'cf93d9b147db2e81c59c8886a495a2b795114ba22ad407ef6eb6187cbb3f5ae0',
+	url: 'https://github.com/Ludiven-Studio/website/releases/download/petanque-game-beta/petanque-game-1.0.41-beta29.apk',
 };
 const date = new Date(BETA.date).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
 const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
@@ -38,10 +38,10 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 
 		<section class="card stack gap-3">
 			<h2>Quoi de neuf à tester</h2>
-			<h3>Pétanque Game β 1.0.41 (beta28)&nbsp;: un tournoi d'essai dimanche</h3>
+			<h3>Pétanque Game β 1.0.41 (beta29)&nbsp;: un tournoi d'essai dimanche</h3>
 			<p><strong>Dimanche 3 janvier, départ à 18 h</strong></p>
 			<ul>
-				<li><strong>La date a changé</strong>&nbsp;: le tournoi prévu mercredi 30 décembre au soir passe à dimanche.</li>
+				<li><strong>Rien ne change pour dimanche</strong>&nbsp;: même jour, même heure. Installe seulement cette bêta-ci par-dessus la beta28.</li>
 				<li><strong>Installe-la avant dimanche 17 h</strong>, le temps de te connecter et de faire une partie. Il faut un téléphone Android&nbsp;; l'iPhone n'a pas de version d'essai.</li>
 				<li><strong>Où</strong>&nbsp;: onglet <strong>Multi</strong>, puis <strong>Tournois</strong>, le départ de 18 h. Il porte le mot «&nbsp;essai&nbsp;» et s'affiche dimanche à partir de 15 h.</li>
 				<li><strong>Inscris-toi</strong> dès qu'il s'affiche, puis reviens <strong>entre 17 h 30 et 18 h</strong> et touche «&nbsp;Je suis là&nbsp;»&nbsp;: un petit rond tourne dans le bouton, puis la page du tournoi s'ouvre. Sans cela, tu n'es pas au départ.</li>
@@ -54,7 +54,7 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 				<li>Trois parties de poule&nbsp;: 3 points pour une victoire, 1 pour une défaite, et la différence de points départage.</li>
 				<li>Les quatre premiers jouent les demi-finales, puis la finale. Les autres jouent encore une partie, pour leur place. À deux ou trois joueurs, la finale vient tout de suite après la poule.</li>
 			</ol>
-			<p><strong>Si tu dois partir, touche «&nbsp;Quitter&nbsp;»</strong> dans le menu de la partie, et préviens les autres&nbsp;: ta partie est perdue tout de suite, et le tournoi continue sans attendre. <strong>Ne ferme pas simplement le jeu</strong>&nbsp;: les autres attendraient environ trois minutes, puis ta partie serait perdue. Le jeu s'est fermé tout seul&nbsp;? Rouvre-le vite et va sur la page des tournois&nbsp;: cette partie est perdue, mais tu joues la suivante si tu reviens dans les trois minutes après son départ. Dans de rares cas, quand les deux téléphones perdent le réseau en même temps, l'attente peut encore aller jusqu'à 22 minutes.</p>
+			<p><strong>Si tu dois partir, touche «&nbsp;Abandonner la partie&nbsp;»</strong> dans le menu de la partie, et préviens les autres&nbsp;: ta partie est perdue tout de suite, le jeu te le dit, et le tournoi continue sans attendre. <strong>Ne ferme pas simplement le jeu</strong>&nbsp;: les autres attendraient environ trois minutes, puis ta partie serait perdue. Le jeu s'est fermé tout seul&nbsp;? Rouvre-le vite et va sur la page des tournois&nbsp;: cette partie est perdue, mais tu joues la suivante si tu reviens dans les trois minutes après son départ. Dans de rares cas, quand les deux téléphones perdent le réseau en même temps, l'attente peut encore aller jusqu'à 22 minutes.</p>
 			<p><strong>Pour l'installer</strong></p>
 			<ul>
 				<li><strong>Tu as déjà la bêta</strong>&nbsp;: télécharge celle-ci et installe-la par-dessus. Ta progression de la bêta reste. Ne désinstalle rien.</li>
@@ -66,15 +66,18 @@ const size = `${(BETA.size / 1e6).toFixed(1).replace('.', ',')} Mo`;
 				<li>Chaque partie s'est-elle ouverte toute seule&nbsp;? Combien de temps as-tu attendu entre deux&nbsp;?</li>
 				<li>Le tableau et le classement se comprennent-ils sans explication&nbsp;?</li>
 				<li>Les pages des tournois s'affichent-elles d'un coup, sans bouger sous tes yeux&nbsp;?</li>
+				<li>L'écran de fin te plaît-il, à ta place, gagnant ou non&nbsp;?</li>
 				<li>Si quelque chose bloque&nbsp;: une capture, l'heure et le modèle du téléphone.</li>
 			</ul>
 			<p>C'est un essai&nbsp;: il peut s'arrêter à tout moment. Rien n'est perdu, puisque rien n'est payé.</p>
-			<p><strong>Ce qui change depuis la beta27</strong></p>
+			<p><strong>Ce qui change depuis la beta28</strong></p>
 			<ul>
-				<li>Les pages des tournois s'affichent d'un coup, avec un petit rond pendant l'attente.</li>
-				<li>Les récompenses tiennent en une phrase&nbsp;; le tableau complet s'ouvre avec un bouton.</li>
-				<li>En partie classée en ligne, le score de la dernière mène compte bien.</li>
-				<li>Un pseudo qui cache une insulte est refusé.</li>
+				<li><strong>La fin d'un tournoi se fête</strong>&nbsp;: une médaille pour les trois premiers et, pour le vainqueur, la coupe, son joueur qui saute de joie et des confettis.</li>
+				<li><strong>Chacun a son mot de la fin</strong>, selon sa place, avec sa dernière partie ou le nombre de parties gagnées.</li>
+				<li><strong>La vitrine a une étagère pour les tournois</strong>&nbsp;: les coupes gagnées dans un vrai tournoi, avec leur jour. Celui de dimanche est un essai, il n'en donne pas.</li>
+				<li><strong>Abandonner se voit tout de suite</strong>&nbsp;: «&nbsp;Tu as abandonné. Le tournoi continue.&nbsp;», et le temps avant la partie suivante.</li>
+				<li><strong>Une coupe de ligue gagnée a enfin ses confettis.</strong></li>
+				<li><strong>Corrigé, en ligne</strong>&nbsp;: si ta connexion coupait pendant une partie à deux, un autre joueur pouvait prendre la place de ton adversaire, avec son score. Ce n'est plus possible quand le téléphone qui a ouvert la partie a cette version.</li>
 			</ul>
 			<h3>Pétanque Game β 1.0.41 (beta25), ce qui change depuis la beta24</h3>
 			<p>Elle remplace la bêta précédente sur ton téléphone et garde ta progression.</p>
