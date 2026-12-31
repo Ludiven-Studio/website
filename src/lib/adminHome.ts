@@ -154,6 +154,14 @@ export function dueReload(visibility: DocumentVisibilityState, lastAt: number, n
 	return visibility === 'visible' && now - lastAt >= every - EARLY_MS;
 }
 
+/** Beside a tile's « Relevé à … »: whether the copy shown is being read again, or is older than two reloads would leave it. */
+export function copyNote(copy: { generatedAt?: string | null; reading?: boolean } | null | undefined, now: Date): string | null {
+	if (!copy) return null;
+	if (copy.reading) return 'relecture en cours';
+	const age = now.getTime() - Date.parse(copy.generatedAt ?? '');
+	return age > 2 * RELOAD_MS ? 'la relecture n\'a pas abouti' : null;
+}
+
 /** Each figure's last value, and its change against the reading before when it moved. */
 export interface Track { last: Record<string, number>; delta: Record<string, number> }
 export const NO_TRACK: Track = { last: {}, delta: {} };

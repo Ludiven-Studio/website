@@ -203,13 +203,14 @@ export function ShortTable({ head, rows, more }: { head: string[]; rows: { key: 
 	);
 }
 
-/** When a cached figure was read and when the next reading comes, kept current every minute. */
-export function Fresh({ at, source, label, className = 'as-fresh', brief = false }: { at: string | null | undefined; source: CachedSource; label?: string; className?: string; brief?: boolean }) {
+/** When a cached figure was read and when the next reading comes, kept current every minute; `note` follows it. */
+export function Fresh({ at, source, label, className = 'as-fresh', brief = false, note }: { at: string | null | undefined; source: CachedSource; label?: string; className?: string; brief?: boolean; note?: (now: Date) => string | null }) {
 	const [now, setNow] = useState(() => new Date());
 	useEffect(() => {
 		const id = window.setInterval(() => setNow(new Date()), 60_000);
 		return () => window.clearInterval(id);
 	}, []);
 	const line = freshLine(at, source, now, label, brief);
-	return line ? <small className={className}>{line}</small> : null;
+	const more = note?.(now);
+	return line ? <small className={className}>{line}{more && ` · ${more}`}</small> : null;
 }

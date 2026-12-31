@@ -204,14 +204,14 @@ async function states(browser, base) {
 		await page.clock.runFor(1000);
 		await sleep(1200);
 		const before = await main(page).innerText();
-		if (path !== '/admin/') check(/Relecture en cours/.test(before), `states ${short(path)}: says the copy is being read again`, flat(before));
+		check(/relecture en cours/i.test(before), `states ${short(path)}: says the copy is being read again`, flat(before));
 		const asked = () => seen.calls.filter((c) => c.action === 'overview').length;
 		const first = asked();
 		ready = true;
 		await page.clock.runFor(16_000);
 		await sleep(1200);
 		const after = await main(page).innerText();
-		check(asked() === first + 1 && after !== before && !/Relecture en cours/.test(after), `states ${short(path)}: then shows the new figures by itself`, `${asked() - first} question more`);
+		check(asked() === first + 1 && after !== before && !/relecture en cours/i.test(after), `states ${short(path)}: then shows the new figures by itself`, `${asked() - first} question more`);
 		await page.clock.runFor(60_000);
 		await sleep(500);
 		check(asked() === first + 1, `states ${short(path)}: and stops asking`);

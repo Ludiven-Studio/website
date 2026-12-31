@@ -14,7 +14,7 @@ import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
 import { homeIncome, latestAds, revenueTile, weekLine, weekShort, type HomeMoney } from '../../lib/homeRevenue';
 import { readHomeMoney } from '../../lib/homeMoney';
-import { ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
+import { copyNote, ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsShort, testLines, track, trendLine, waitLines, type Track } from '../../lib/adminHome';
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import { readTesterCode } from '../../lib/testerCode';
@@ -69,7 +69,7 @@ export default function AdminHome({ testers }: { testers?: string }) {
 	const [statsError, setStatsError] = useState<string | null>(null);
 	const [ads, setAds] = useState<number | null>(null);
 	const [ad, setAd] = useState<ReturnType<typeof campaignTile>>(null);
-	const [adAt, setAdAt] = useState<string | null>(null);
+	const [adCopy, setAdCopy] = useState<{ generatedAt: string; reading?: boolean } | null>(null);
 	const [waits, setWaits] = useState<number | null>(null);
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [ranked, setRanked] = useState<Ranks | null>(null);
@@ -131,7 +131,7 @@ export default function AdminHome({ testers }: { testers?: string }) {
 			follow(campaigns, (r) => {
 				const tile = campaignTile(r.campaigns);
 				setAd(tile);
-				setAdAt(r.generatedAt);
+				setAdCopy(r);
 				if (tile) note('taps', tile.taps);
 			}, alive).catch(() => undefined).finally(done('campaigns'));
 			quotas().then(setLimits).catch(() => undefined).finally(done('quotas'));
@@ -232,7 +232,7 @@ export default function AdminHome({ testers }: { testers?: string }) {
 				counted && money ? weekLine(counted, money.why) : undefined,
 				dbSize === undefined || dbSize?.warn ? undefined : dbSizeLine(dbSize),
 			],
-			fresh: ov && <Fresh at={ov.generatedAt} source="overview" brief />,
+			fresh: ov && <Fresh at={ov.generatedAt} source="overview" brief note={(t) => copyNote(ov, t)} />,
 		},
 		{
 			href: '/admin/revenus/', title: 'Revenus', text: 'La publicité et les achats intégrés, en euros.', wait: wait('money'),
@@ -242,7 +242,7 @@ export default function AdminHome({ testers }: { testers?: string }) {
 		{
 			href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.', wait: wait('campaigns'),
 			figure: ad?.figure, ...badge('taps'), lines: ad?.lines ?? [], more: ad?.more,
-			fresh: ad && <Fresh at={adAt} source="campaigns" brief />,
+			fresh: ad && <Fresh at={adCopy?.generatedAt} source="campaigns" brief note={(t) => copyNote(adCopy, t)} />,
 		},
 		{
 			href: '/admin/versions/', title: 'Versions', text: 'Chaque appli sur les stores, chez les testeurs et sur main.', wait: wait('board'),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADS_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsLines, statsShort, testLines, track, trendLine, waitLines } from './adminHome';
+import { ADS_RELOAD_MS, NO_TRACK, copyNote, dbSizeLine, deltaLabel, dueReload, houseAdLines, liveShort, liveTile, statsLines, statsShort, testLines, track, trendLine, waitLines } from './adminHome';
 import { REVENUE_CACHE_MINUTES } from '../../supabase/functions/_shared/statsAdmin.mjs';
 import type { Board, BoardApp, Overview } from './statsAdmin';
 
@@ -16,6 +16,16 @@ const OVERVIEW = {
 } as unknown as Overview;
 
 describe('admin home lines', () => {
+	it('says an old copy is being read again, or that the reading did not end (31-12-2026)', () => {
+		const now = new Date('2026-12-31T08:50:00Z');
+		const old = '2026-12-31T05:58:00Z';
+		expect(copyNote({ generatedAt: old, reading: true }, now)).toBe('relecture en cours');
+		expect(copyNote({ generatedAt: old, reading: false }, now)).toBe("la relecture n'a pas abouti");
+		expect(copyNote({ generatedAt: '2026-12-31T08:15:00Z' }, now)).toBeNull();
+		expect(copyNote({ generatedAt: '' }, now)).toBeNull();
+		expect(copyNote(null, now)).toBeNull();
+	});
+
 	it('compares the visitors of the last 7 days with the 7 days before', () => {
 		const prev = (o: Overview, visitors: number[]) =>
 			({ ...o, apps: o.apps.map((a, i) => ({ ...a, periods: { ...a.periods, prev7: { visitors: visitors[i], visits: 0, pageviews: 0 } } })) }) as Overview;
