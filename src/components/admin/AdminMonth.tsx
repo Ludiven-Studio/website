@@ -262,7 +262,8 @@ function Months({ session, ready, error }: ReturnType<typeof useAdminSession>) {
 		const alive = turn();
 		try {
 			const data = await monthFigures(m, 'stop');
-			if (alive()) setR({ data, busy: false, problem: null, absent: false });
+			// The last copy, when the call was cut on its way: nothing was stopped.
+			if (alive()) setR({ data, busy: false, problem: data.stopped || data.complete ? null : "L'arrêt n'a pas été enregistré.", absent: false });
 		} catch (e) {
 			if (alive()) setR((old) => ({ ...old, busy: false, problem: `L'arrêt n'a pas été enregistré (${statsMessage(e)}).` }));
 		}
