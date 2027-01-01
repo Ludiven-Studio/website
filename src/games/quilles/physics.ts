@@ -77,6 +77,8 @@ export class Field {
 	cancelled = false;
 	knocks: Knock[] = [];
 	private calm = 0;
+	/** A skittle is on its way down: the time limit waits for it. */
+	private toppling = false;
 	private touched = false;
 	private flying: Kind | null = null;
 	private speeds = new Map<number, Vec>();
@@ -159,13 +161,18 @@ export class Field {
 		const dt = this.world.timestep;
 		this.t += dt;
 		let moving = false;
+		this.toppling = false;
 		for (const b of this.bodies()) {
 			const v = b.linvel(), before = this.speeds.get(b.handle), at = b.translation();
 			this.speeds.set(b.handle, { x: v.x, y: v.y, z: v.z });
 			const played = this.flying !== null && b === this.thrown[this.flying], spent = played && this.spent;
 			// Wood lying down may still turn a little: it fells nothing more.
 			const flat = spent || (b !== this.thrown.boule && at.y < PIN_R + 0.03 && Math.abs(up(b.rotation())) < 0.2);
-			if (!b.isSleeping() && (len(v) > (flat ? 0.2 : 0.04) || (!flat && len(b.angvel()) > 0.15))) moving = true;
+			if (!b.isSleeping() && (len(v) > (flat ? 0.2 : 0.04) || (!flat && len(b.angvel()) > 0.15))) {
+				moving = true;
+				const lean = up(b.rotation());
+				if (b !== this.thrown.boule && lean > DOWN && lean < 0.995) this.toppling = true;
+			}
 			if (!before) continue;
 			const side = Math.hypot(v.x - before.x, v.z - before.z), rise = Math.abs(v.y - before.y);
 			if (played && !spent && Field.ended(at, side)) {
@@ -193,10 +200,10 @@ export class Field {
 	}
 
 	atRest(): boolean {
-		return this.t >= REST_CAP_S || (this.t > 0.5 && this.calm > (this.spent ? 0.15 : 0.3));
+		return this.t >= REST_CAP_S + (this.toppling ? 2 : 0) || (this.t > 0.5 && this.calm > (this.spent ? 0.15 : 0.3));
 	}
 
-	settle(cap = REST_CAP_S): void {
+	settle(cap = Infinity): void {
 		while (!this.atRest() && this.t < cap) this.step();
 	}
 

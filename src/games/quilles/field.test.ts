@@ -61,6 +61,18 @@ describe('the field', () => {
 		f.free();
 	});
 
+	it('waits for a skittle on its way down when the time is up', () => {
+		const f = Field.create(), pin = (f as unknown as { pins: { body: { setRotation(q: object, wake: boolean): void; setAngvel(v: object, wake: boolean): void } }[] }).pins[0].body;
+		f.launch('boule', { yaw: 0, speed: 0.5, loft: 0 }, { x: 2, y: 0.2, z: 24 });
+		pin.setRotation({ x: Math.sin(0.2), y: 0, z: 0, w: Math.cos(0.2) }, true);
+		pin.setAngvel({ x: 1.5, y: 0, z: 0 }, true);
+		f.t = 6.99;
+		f.settle();
+		expect(f.fallen()).toHaveLength(1);
+		expect(f.t).toBeLessThan(9.1);
+		f.free();
+	});
+
 	it('cancels a throw that leaves the field although a skittle far away stirs', () => {
 		const f = Field.create(), pin = (f as unknown as { pins: { body: { setLinvel(v: object, wake: boolean): void } }[] }).pins[0].body;
 		f.launch('boule', { yaw: -0.5, speed: 9, loft: 0.05 }, { x: LEFT + 0.5, y: 0.4, z: 8 });
