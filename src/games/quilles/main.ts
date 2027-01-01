@@ -65,6 +65,7 @@ export async function start(): Promise<void> {
 	// On until a whole game has been played with it.
 	let guide = !readNum(GUIDED);
 	const learnt = new Set<string>();
+	let lesson = '';
 	const d = (): Distance => COUPS[Math.min(coup, COUPS.length - 1)];
 	const side = (): Side => sides[turn];
 	const human = () => side().human && !AUTO;
@@ -238,7 +239,7 @@ export async function start(): Promise<void> {
 	function teach(): void {
 		const l = guide && human() && !paused ? lessonFor(d(), kind, got.quille, learnt) : null;
 		if (!l) return;
-		learnt.add(l.id);
+		lesson = l.id;
 		paused = true;
 		$('coach-title').textContent = l.title;
 		$('coach-text').textContent = l.text;
@@ -430,11 +431,14 @@ export async function start(): Promise<void> {
 
 	const pause = (on = !paused) => {
 		if (phase === 'menu' || phase === 'end') return;
+		// Closed by its button or a key, the lesson is read; hidden by another tab, it comes back.
+		if (!on && !$('coach').hidden) learnt.add(lesson);
 		paused = on;
 		letGo(true);
 		drag = null;
 		keys.clear();
 		open(on ? 'pausemenu' : null);
+		if (!on && phase === 'aim') teach();
 	};
 	window.addEventListener('keydown', (e) => {
 		if (isTypingTarget(e.target) || phase === 'menu' || phase === 'end') return;
