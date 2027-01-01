@@ -1,10 +1,10 @@
-// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover|places|placesphone|placesland|people]
+// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover|places|placesphone|placesland|people|post]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { startServer } from './preview-server.mjs';
 
 const OUT = process.argv[2] ?? 'shots/quilles', what = process.argv[3] ?? 'desk';
-const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720], places: [1280, 720], placesphone: [390, 844], placesland: [844, 390], people: [900, 720] };
+const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720], places: [1280, 720], placesphone: [390, 844], placesland: [844, 390], people: [900, 720], post: [1080, 1080] };
 const [width, height] = VIEWS[what], touch = /phone|land/.test(what);
 mkdirSync(OUT, { recursive: true });
 // Always the built site: the dev server refuses to import the physics engine from public/.
@@ -53,12 +53,14 @@ try {
 			await page.waitForTimeout(450);
 			await shot(`${who}-strike`);
 		}
-	} else if (what === 'cover') {
-		await page.goto(url);
-		await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
-		await page.addStyleTag({ content: '#q8-menu, #cw { display: none !important }' });
-		await page.waitForTimeout(3000);
-		await shot('menu');
+	} else if (what === 'cover' || what === 'post') {
+		for (const id of (process.argv[4] ?? (what === 'post' ? 'rodez,espalion,saint-come,bozouls,laguiole' : 'espalion')).split(',')) {
+			await page.goto(`${url}?lieu=${id}`);
+			await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
+			await page.addStyleTag({ content: '#q8-menu, #cw { display: none !important }' });
+			await page.waitForTimeout(2500);
+			await shot(what === 'post' ? id : 'menu');
+		}
 	} else {
 		const far = what.startsWith('far');
 		await page.addInitScript(() => localStorage.setItem('ludiven-quilles-guided', '1'));

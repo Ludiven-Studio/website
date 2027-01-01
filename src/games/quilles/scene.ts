@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { BACK, BALL_R, BARRIER, GABARIT_D, GABARIT_L, LEFT, PIN_H, PIN_R, RIGHT, SPOTS, type Field, type Vec, type View } from './physics';
 import { buildPlace, type Place } from './places';
 import { CROWD, Person, REFEREE } from './people';
+import { foliage } from './stuff';
 
 /** Same picture at each load. */
 const noise = (n: number): number => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -74,7 +75,7 @@ export interface Village {
 
 export function buildVillage(): Village {
 	const scene = new THREE.Scene();
-	scene.fog = new THREE.Fog(0xb9cfb0, 60, 320);
+	scene.fog = new THREE.Fog(0xc3d2d6, 45, 300);
 	const std = (color: number | string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
 	const add = <T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0): T => { o.position.set(x, y, z); scene.add(o); return o; };
 	const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, cast = true) => {
@@ -122,17 +123,17 @@ export function buildVillage(): Village {
 			g.fill();
 			return at;
 		};
-		ridge(300, 26, [2, 5, 9], '#9db7c4');
-		ridge(338, 22, [3, 7, 11], '#8fae8e');
-		const at = ridge(378, 20, [2, 6, 13], '#7fa45f');
+		ridge(300, 26, [2, 5, 9], '#a9bcc8');
+		ridge(338, 22, [3, 7, 11], '#9db2a6');
+		const at = ridge(378, 20, [2, 6, 13], '#8da57a');
 		for (let i = 0; i < 130; i++) {
 			const x = noise(i * 7.7) * W, y = at(x) + 8 + noise(i) * 60;
-			g.fillStyle = ['#4f7a3d', '#5f8c48', '#436b36'][i % 3];
+			g.fillStyle = ['#64815a', '#718f64', '#5a7753'][i % 3];
 			g.beginPath();
 			g.ellipse(x, y, 7 + noise(i + 0.2) * 11, 5 + noise(i + 0.7) * 7, 0, 0, 7);
 			g.fill();
 		}
-		ridge(446, 8, [4, 9], '#6f9a4c');
+		ridge(446, 8, [4, 9], '#7d9a62');
 	});
 	hills.wrapS = THREE.RepeatWrapping;
 	hills.repeat.x = 2;
@@ -221,18 +222,16 @@ export function buildVillage(): Village {
 		for (const [id, g] of built) g.visible = id === place.id;
 		(back.material as THREE.MeshBasicMaterial).color.set(place.hills);
 	};
-	const leaf = [std(0x5f8f3e, { flatShading: true }), std(0x4c7a35, { flatShading: true }), std(0x76a34a, { flatShading: true })], bark = std(0x6b5440);
-	const blob = new THREE.IcosahedronGeometry(1, 1);
+	const bark = std(0x7a6a55), crowns: [number, number, number, number][] = [];
 	[[-13, -7], [-14.5, 2], [-13.5, 11], [-15, 20], [13.5, -7], [14.5, 3], [13.8, 13], [15, 22], [-6, 32], [6, 33], [14, 30], [-15, 30]].forEach(([x, z], i) => {
-		const s = 1 + noise(i) * 0.35;
-		const t = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17 * s, 0.26 * s, 3, 9), bark), x, 1.5, z);
+		const s = 0.85 + noise(i) * 0.55;
+		const t = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15 * s, 0.25 * s, 3.4, 9), bark), x, 1.7, z);
 		t.castShadow = true;
-		for (let k = 0; k < 5; k++) {
-			const b = add(new THREE.Mesh(blob, leaf[(i + k) % 3]), x + Math.cos(k * 1.26) * (k ? 1.1 : 0) * s, 3.9 * s + (k ? 0 : 0.9) + noise(i + k) * 0.5, z + Math.sin(k * 1.26) * (k ? 1.1 : 0) * s);
-			b.scale.setScalar((1.25 + noise(i * 5 + k) * 0.45) * s);
-			b.castShadow = true;
-		}
+		for (let k = 0; k < 5; k++) crowns.push([x + Math.cos(k * 1.26) * (k ? 1.15 : 0) * s, 3.9 * s + (k ? 0 : 1) + noise(i + k) * 0.5, z + Math.sin(k * 1.26) * (k ? 1.15 : 0) * s, (1.25 + noise(i * 5 + k) * 0.45) * s]);
 	});
+	const trees = foliage(crowns, 18);
+	for (const o of trees.children) o.castShadow = true;
+	scene.add(trees);
 	// Bunting over the back of the field.
 	const flags = [0x1f4e8c, 0xffd24a, 0xb3262e, 0xffffff].map((c) => std(c, { side: THREE.DoubleSide })), tri = new THREE.BufferGeometry();
 	tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.13, 0, 0, 0.13, 0, 0, 0, -0.3, 0], 3));

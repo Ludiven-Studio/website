@@ -90,3 +90,5 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2027-01-01 · 0096 · départ retenu après une coupure (Codex, relecture) · correct, essais ajoutés
 - 2027-01-01 · 0098 · tournois publics, venu une fois puis parti, Supabase muet (Codex, relecture) · partie perdue après une coupure corrigée, attentes et délais ajoutés
 - 2027-01-01 · 0099 · corrections du ticket 0098 (Codex, deuxième relecture) · trois défauts corrigés, un écarté
+- 2027-01-01 · 0100 · quilles de huit, six matières pour les villages (Codex, images) · retenues, éclaircies et réduites
+- 2027-01-01 · 0101 · quilles de huit, villages comparés aux photos (Codex, critique) · tout retenu, valeurs ajustées à l'écran
