@@ -758,8 +758,9 @@ $$;
 
 -- The clock, every 10 s from the service (and safe from any number of them): a gap moves the deadlines on, the slots are
 -- planned, the due tournaments start, the pools whose wave came get their round, forfeits and late rounds are ruled,
--- a pool whose round is all ruled goes on or finishes.
-create or replace function public.t_tick() returns jsonb
+-- a pool whose round is all ruled goes on or finishes. `p_blind`: rated-match's rulings could not be read; a public game
+-- whose match was named then waits up to 15 minutes more before it counts for nobody.
+create or replace function public.t_tick(p_blind boolean) returns jsonb
 language plpgsql
 security definer
 set search_path = ''
@@ -815,7 +816,8 @@ begin
 	-- Past the round and rated-match's time to rule: nobody.
 	for gm in select g.id from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool
 		where g.ruled_at is null and g.round = p.round and p.done_at is null
-			and public.t_now() >= p.deadline + make_interval(secs => (public.t_rules(g.tournament)->>'ruling_s')::integer) loop
+			and public.t_now() >= p.deadline + make_interval(secs => (public.t_rules(g.tournament)->>'ruling_s')::integer
+				+ case when p_blind and g.session is not null and not (select t.trial from public.tournaments t where t.id = g.tournament) then 900 else 0 end) loop
 		perform public.t_rule(gm.id, null, 'none');
 	end loop;
 	-- In the finals, a game ruled gives its players their places and prizes at once (they are done).
@@ -845,6 +847,15 @@ begin
 	end loop;
 	return jsonb_build_object('moved', moved);
 end;
+$$;
+
+-- With no word of Supabase: as the service before called it, so that going back to it needs nothing dropped.
+create or replace function public.t_tick() returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+	select public.t_tick(false);
 $$;
 
 -- The games waiting for rated-match's ruling: those whose host named its Unity game.

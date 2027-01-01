@@ -1,5 +1,6 @@
 // A player who comes once to a public game then is gone, through the real service: the one still there wins after the 3
-// minutes, unless rated-match knows a match of the two; nothing ruled while Supabase fails, nor just after an outage.
+// minutes, unless rated-match knows a match of the two; not just after an outage. And Supabase silent: the clock goes on, the
+// matches played wait for their ruling.
 //   deno run --no-lock --node-modules-dir=none -A supabase/tests/tournament_seen_once.ts <pg port> <user>      (loopback only)
 import postgres from 'npm:postgres@3.4.11';
 const [pgPort, user] = Deno.args, PORT = 8815;
@@ -16,7 +17,7 @@ await sb.unsafe(`alter table public.rated_matches add column one_score smallint,
 	create table public.account_erasures (player text primary key); create table public.account_erased (id_hash text primary key)`).simple();
 await mm`update public.t_settings set slots = '[]', trial_until = null, open_from = null`;
 const service = new Deno.Command(Deno.execPath(), {
-	args: ['run', '--no-lock', '--node-modules-dir=none', '-A', new URL('../functions/tournament/index.ts', import.meta.url).href], stdin: 'null', stdout: 'null', stderr: 'inherit',
+	args: ['run', '--no-lock', '--node-modules-dir=none', '-A', new URL('../functions/tournament/index.ts', import.meta.url).href], stdin: 'null', stdout: 'null', stderr: 'null',
 	env: { T_DB_HOST: '127.0.0.1', T_DB_PORT: pgPort, T_DB_USER: user, T_DB_NAME: 'once_mm', T_DB_LOCAL: '1', GAME_DB_HOST: '127.0.0.1', GAME_DB_PORT: pgPort, GAME_DB_USER: user,
 		GAME_DB_NAME: 'once_sb', GAME_DB_LOCAL: '1', TOURNAMENT_TEST: '1', HOST: '127.0.0.1', PORT: String(PORT) },
 }).spawn();
@@ -26,7 +27,7 @@ const call = async (p: string, body: Record<string, unknown>) => {
 };
 let bad = 0;
 const is = (what: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok ? '' : `: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`); };
-const tick = async () => { const r = await call('admin', { action: 'test_tick' }); if (r.status !== 200) console.log('tick', r.status, JSON.stringify(r.body)); };
+const tick = async () => { const r = await call('admin', { action: 'test_tick' }); if (r.status !== 200 && !(r.status === 500 && (await sb`select to_regclass('public.away') is not null as off`)[0].off)) { bad++; console.log('WRONG tick', r.status, JSON.stringify(r.body)); } };
 const on = async (s: number) => { await call('admin', { action: 'test_clock', seconds: s }); };
 // Straight to the database: the service takes 10 calls a player in 10 s of real time.
 const seen = (p: string) => mm`select public.t_seen(p_player => ${p})`;
@@ -84,6 +85,32 @@ try {
 		is('just back from an outage: time to come back', await how(h), [null, null]);
 		await wait(20, [h.a]);
 		is('then ruled', [await how(h), await how(k)], [['forfeit', h.a], [null, null]]);
+	}
+	{
+		// Two matches named and played, one never named; Supabase fails from before the round's end.
+		const { slot, gs: [g, h, k] } = await round1();
+		await mm`update public.t_games set session = 'named-' || id where id in (${g.id}, ${h.id})`;
+		const late = Number((await mm`insert into public.tournaments (starts_at) values (public.t_now() + interval '1000 seconds') returning id`)[0].id);
+		for (let i = 0; i < 6; i++) { await mm`select public.t_enter(p_player => ${`r${i}`}, p_t => ${late}, p_nick => 'r', p_elo => ${1})`; await mm`select public.t_pay(p_player => ${`r${i}`}, p_t => ${late}, p_by => 'coins')`; }
+		await sb`alter table public.rated_matches rename to away`;
+		await wait(990, ['r0', 'r1', 'r2', 'r3', 'r4', 'r5']); await wait(20, []);
+		is('Supabase fails: the next tournament starts at its hour', (await mm`select status from public.tournaments where id = ${late}`)[0].status, 'running');
+		await wait(330, []);
+		is('past the cutoff: the match never named counts for nobody, the others wait', [await how(k), await how(g)], [['none', null], [null, null]]);
+		await sb`alter table public.away rename to rated_matches`;
+		await match('named-' + g.id, g.a, g.b); await sb`update public.rated_matches set winner = ${g.a}, ruled_at = now()`;
+		await wait(10, []);
+		is('back: the match ruled meanwhile counts', await how(g), ['rated', g.a]);
+		is('and the one never ruled counts for nobody', await how(h), ['none', null]);
+		is('round 2 opens', (await mm`select round from public.t_pools where tournament = ${slot}`)[0].round, 2);
+	}
+	{
+		const { gs: [g] } = await round1();
+		await mm`update public.t_games set session = 'lost-' || id`;
+		await sb`alter table public.rated_matches rename to away`;
+		await wait(2200, []); is('15 minutes more at most: still waiting', await how(g), [null, null]);
+		await wait(60, []); is('then nobody', await how(g), ['none', null]);
+		await sb`alter table public.away rename to rated_matches`;
 	}
 } finally {
 	service.kill('SIGKILL'); await service.status; await mm.end(); await sb.end();

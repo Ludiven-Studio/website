@@ -294,8 +294,15 @@ async function tick(): Promise<unknown> {
 	// Bots before the clock (present at the start) and after it (at their new games).
 	if (TEST) await rpc('t_test_bots');
 	// rated-match's rulings first: one given just before a round's cutoff counts, never « nobody » by the clock.
-	let ruled = await readRulings();
-	const t = await rpc('t_tick');
+	// Supabase silent: the starts, the forfeits and the trials go on all the same, and the matches played wait for it.
+	let ruled = 0, blind: unknown = null;
+	try {
+		ruled = await readRulings();
+	} catch (e) {
+		blind = e;
+	}
+	const t = await rpc('t_tick', { p_blind: blind !== null });
+	if (blind !== null) throw blind;
 	if (TEST) await rpc('t_test_bots');
 	ruled += await readRulings();
 	ruled += await ruleUnmet();
