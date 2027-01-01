@@ -278,7 +278,8 @@ async function submitScore(game: string, value: number, metric: Metric, day: str
 	}
 }
 
-const bestKey = (game: string, day: string): string => `ludiven-dailybest-${game}-${day}`;
+/** By pseudo: the board keeps one line a name, and two people may share a device. */
+const bestKey = (game: string, day: string): string => `ludiven-dailybest-${game}-${day}-${playerName().trim().toLowerCase()}`;
 
 /** Submit only when it beats the player's own best of the day (fewer rows). */
 export async function submitDaily(game: string, value: number, metric: Metric, day: string = todayKey()): Promise<boolean> {

@@ -201,7 +201,7 @@ describe('a broken daily run in storage', () => {
 
 /* The network is stubbed: no request leaves the test. */
 describe('the day of a daily score', () => {
-	const best = (day: string) => localStorage.getItem(`ludiven-dailybest-sudoku-${day}`);
+	const best = (day: string) => localStorage.getItem(`ludiven-dailybest-sudoku-${day}-raph`);
 
 	it('an answer that arrives after midnight in Paris records the best on the day it was sent', async () => {
 		localStorage.setItem('ludiven-player', 'Raph');
@@ -215,9 +215,19 @@ describe('the day of a daily score', () => {
 		expect(best('2026-10-25')).toBeNull();
 	});
 
+	it('sends the score of another person on the same device', async () => {
+		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true }) as Response));
+		localStorage.setItem('ludiven-player', 'Alice');
+		expect(await submitDaily('sudoku', 100, 'score')).toBe(true);
+		localStorage.setItem('ludiven-player', 'Bob');
+		expect(await submitDaily('sudoku', 90, 'score')).toBe(true);
+		localStorage.setItem('ludiven-player', ' ALICE ');
+		expect(await submitDaily('sudoku', 95, 'score')).toBe(false);
+	});
+
 	it('a stored best that is not a number does not block a real score', async () => {
 		localStorage.setItem('ludiven-player', 'Raph');
-		localStorage.setItem('ludiven-dailybest-sudoku-2026-03-10', 'NaN');
+		localStorage.setItem('ludiven-dailybest-sudoku-2026-03-10-raph', 'NaN');
 		vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true }) as Response));
 		expect(await submitDaily('sudoku', 500, 'time')).toBe(true);
 		expect(best('2026-03-10')).toBe('500');
