@@ -1,10 +1,10 @@
-// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover]
+// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover|places|placesphone|placesland]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { startServer } from './preview-server.mjs';
 
 const OUT = process.argv[2] ?? 'shots/quilles', what = process.argv[3] ?? 'desk';
-const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720] };
+const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720], places: [1280, 720], placesphone: [390, 844], placesland: [844, 390] };
 const [width, height] = VIEWS[what], touch = /phone|land/.test(what);
 mkdirSync(OUT, { recursive: true });
 // Always the built site: the dev server refuses to import the physics engine from public/.
@@ -24,6 +24,18 @@ try {
 		await page.waitForTimeout(1500);
 		await shot('end');
 		console.log('whole game', JSON.stringify(await cards()), await page.textContent('#q8-result-title'));
+	} else if (what.startsWith('places')) {
+		await page.addInitScript(() => localStorage.setItem('ludiven-quilles-guided', '1'));
+		for (const id of (process.argv[4] ?? 'espalion,saint-come,bozouls,laguiole,rodez').split(',')) {
+			await page.goto(`${url}?lieu=${id}&coup=4`);
+			await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
+			await page.waitForTimeout(1200);
+			await shot(`${id}-menu`);
+			await page.click('#q8-go:not([disabled])', { timeout: 60_000 });
+			await page.waitForSelector('#q8-controls:not([hidden])', { timeout: 30_000 });
+			await page.waitForTimeout(700);
+			await shot(id);
+		}
 	} else if (what === 'cover') {
 		await page.goto(url);
 		await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });

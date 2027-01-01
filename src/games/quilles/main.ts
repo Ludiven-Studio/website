@@ -5,6 +5,7 @@ import { swayAt } from '../petanque/sway';
 import { BEHIND, LEVELS, LOFT, flightOf, handAt, headingTo, loftFor, planThrow, pullToThrow, target, type Level } from './aim';
 import { lessonFor } from './coach';
 import { PLAYERS, Person, type Look } from './people';
+import { PLACES } from './places';
 import { BALL_R, BARRIER, DT, Field, LEFT, PIN_R, SPOTS, clampLine, closeThrow, lineX, lineZ, loadPhysics, type Kind, type Throw, type Vec } from './physics';
 import { BONNE, COUPS, aimText, ballNeeded, scoreCoup, total, type Distance } from './rules';
 import { buildVillage } from './scene';
@@ -14,10 +15,10 @@ type Mode = 'solo' | 'bot' | 'duo';
 type Phase = 'menu' | 'intro' | 'aim' | 'think' | 'swing' | 'fly' | 'told' | 'reset' | 'end';
 interface Side { look: Look; who: string; human: boolean; card: (number | null)[]; body: Person }
 
-// Test aids: ?auto lets the computer throw for everybody, ?x=4 runs the game four times faster, ?coup=7 starts at the 7th.
+// Test aids: ?auto lets the computer throw for everybody, ?x=4 runs the game four times faster, ?coup=7 starts at the 7th, ?lieu=rodez picks the place.
 const params = new URLSearchParams(location.search), AUTO = params.has('auto'), FAST = Math.max(0.25, Math.min(8, Number(params.get('x')) || 1));
 const FIRST = Math.max(1, Math.min(9, Math.floor(Number(params.get('coup')) || 1))) - 1;
-const BEST = 'ludiven-quilles-best', PICK = 'ludiven-quilles-player', GUIDED = 'ludiven-quilles-guided';
+const BEST = 'ludiven-quilles-best', PICK = 'ludiven-quilles-player', GUIDED = 'ludiven-quilles-guided', WHERE = 'ludiven-quilles-place';
 const SWAY = 0.009; // rad: a hand's width at 20 m
 const GOOD = 0x9be36b, PLAIN = 0xffffff, WEAK = 0xffb35c;
 
@@ -48,6 +49,7 @@ export async function start(): Promise<void> {
 
 	// ---------- State ----------
 	let phase: Phase = 'menu', mode: Mode = 'bot', level: Level = 'moyen', pick = clamp(readNum(PICK), 0, PLAYERS.length - 1);
+	let where = Math.max(0, PLACES.findIndex((p) => p.id === params.get('lieu')), params.has('lieu') ? 0 : clamp(readNum(WHERE), 0, PLACES.length - 1));
 	let sides: Side[] = [], coup = 0, turn = 0, kind: Kind = 'boule', clock = 0, paused = false;
 	let field: Field | null = null, before: number[] = [], got = { quille: [] as number[], boule: [] as number[] }, quilleCancelled = false;
 	let lineAt = 0, loft = 0.2, throwNow: Throw | null = null, released = false, acc = 0, lastCount = 0;
@@ -109,6 +111,12 @@ export async function start(): Promise<void> {
 		$('guide').setAttribute('aria-pressed', String(on));
 	}
 
+	function showPlace(): void {
+		$('place-name').textContent = PLACES[where].name;
+		$('place-note').textContent = PLACES[where].note;
+		village.setPlace(PLACES[where]);
+	}
+
 	function showPick(): void {
 		const l = PLAYERS[pick], p = personOf(l);
 		$('pick-name').textContent = l.name;
@@ -135,6 +143,7 @@ export async function start(): Promise<void> {
 		say('');
 		tell('');
 		showPick();
+		showPlace();
 		open('menu');
 		camNow = null;
 	}
@@ -393,6 +402,9 @@ export async function start(): Promise<void> {
 
 	const click = (id: string, fn: () => void) => $(id).addEventListener('click', fn);
 	const step = (by: number) => { pick = (pick + by + PLAYERS.length) % PLAYERS.length; keepNum(PICK, pick); sfx.unlock(); sfx.click(); showPick(); };
+	const travel = (by: number) => { where = (where + by + PLACES.length) % PLACES.length; keepNum(WHERE, where); sfx.unlock(); sfx.click(); showPlace(); };
+	click('place-prev', () => travel(-1));
+	click('place-next', () => travel(1));
 	click('prev', () => step(-1));
 	click('next', () => step(1));
 	click('go', begin);
@@ -437,7 +449,7 @@ export async function start(): Promise<void> {
 		if (phase === 'menu') {
 			const a = Math.sin(performance.now() / 5200) * 0.35;
 			wantAt.set((tall ? 1.3 : 0.5) + a, 1.55, tall ? 7.4 : 6.3);
-			wantTo.set(tall ? 1.1 : 0.35, tall ? 0.45 : 0.95, 0);
+			wantTo.set(tall ? 1.1 : 0.35, tall ? -0.55 : 0.95, 0);
 		} else if (phase === 'end') {
 			wantAt.set(0.35, 1.5, tall ? 7.6 : 7);
 			wantTo.set(0.35, tall ? 0.6 : 0.3, 3);

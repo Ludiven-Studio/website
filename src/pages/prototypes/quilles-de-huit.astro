@@ -38,10 +38,17 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<a class="q8-back" href="/prototypes/">← Prototypes</a>
 				<p class="q8-kicker">Prototype · le jeu de l’Aveyron</p>
 				<h1>Quilles de huit</h1>
-				<div class="q8-picker">
-					<button id="q8-prev" class="q8-round" aria-label="Joueur précédent">◀</button>
-					<p><b id="q8-pick-name"></b><small id="q8-pick-club"></small></p>
-					<button id="q8-next" class="q8-round" aria-label="Joueur suivant">▶</button>
+				<div class="q8-pair">
+					<div class="q8-picker">
+						<button id="q8-prev" class="q8-round" aria-label="Joueur précédent">◀</button>
+						<p><b id="q8-pick-name"></b><small id="q8-pick-club"></small></p>
+						<button id="q8-next" class="q8-round" aria-label="Joueur suivant">▶</button>
+					</div>
+					<div class="q8-picker">
+						<button id="q8-place-prev" class="q8-round" aria-label="Village précédent">◀</button>
+						<p><b id="q8-place-name"></b><small id="q8-place-note"></small></p>
+						<button id="q8-place-next" class="q8-round" aria-label="Village suivant">▶</button>
+					</div>
 				</div>
 				<div id="q8-mode" class="q8-choice" role="group" aria-label="Mode de jeu">
 					<button value="solo" aria-pressed="false">Seul</button>
@@ -497,6 +504,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		color: #6d5b48;
 		font-size: 15px;
 	}
+	.q8-pair {
+		display: grid;
+		gap: 8px;
+	}
 	.q8-picker {
 		display: flex;
 		align-items: center;
@@ -593,8 +604,23 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 			padding: 14px;
 		}
 		.q8-card {
-			padding: 14px 16px;
-			gap: 9px;
+			padding: 12px 16px;
+			gap: 8px;
+		}
+		#q8-menu .q8-kicker {
+			display: none;
+		}
+		.q8-pair {
+			gap: 4px;
+		}
+		#q8-menu .q8-back {
+			margin-bottom: -6px;
+		}
+		.q8-card h1 {
+			font-size: 28px;
+		}
+		.q8-root .q8-link {
+			min-height: 36px;
 		}
 	}
 	@media (max-height: 520px) {
@@ -610,6 +636,46 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		}
 		.q8-kicker {
 			display: none;
+		}
+		/* Lying phone: everything up to « Jouer » fits without scrolling. */
+		#q8-menu .q8-card {
+			position: relative;
+			width: 480px;
+		}
+		#q8-menu .q8-back {
+			position: absolute;
+			top: 12px;
+			left: 14px;
+		}
+		#q8-menu {
+			padding-left: 14px;
+		}
+		.q8-pair {
+			grid-template-columns: 1fr 1fr;
+		}
+		.q8-pair .q8-picker {
+			gap: 4px;
+		}
+		.q8-pair .q8-round {
+			width: 40px;
+			height: 40px;
+		}
+		.q8-pair b {
+			font-size: 16px;
+			white-space: nowrap;
+		}
+		.q8-pair small {
+			display: none;
+		}
+		.q8-choice button {
+			min-height: 40px;
+		}
+		.q8-root .q8-cta {
+			min-height: 46px;
+		}
+		.q8-root .q8-link,
+		.q8-root .q8-guide {
+			min-height: 36px;
 		}
 	}
 </style>

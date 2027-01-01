@@ -1,6 +1,7 @@
-// QUILLES DE HUIT — the village ground: beaten earth, chalk lines, straw bales, the crowd, and the Aubrac behind.
+// QUILLES DE HUIT — the ground: beaten earth, chalk lines, straw bales, the crowd, the hills; the village comes from places.ts.
 import * as THREE from 'three';
 import { BACK, BALL_R, BARRIER, GABARIT_D, GABARIT_L, LEFT, PIN_H, PIN_R, RIGHT, SPOTS, type Field, type Vec, type View } from './physics';
+import { buildPlace, type Place } from './places';
 import { CROWD, Person, REFEREE } from './people';
 
 /** Same picture at each load. */
@@ -54,6 +55,7 @@ function woodMap(base: string, line: string): THREE.CanvasTexture {
 }
 
 export interface Village {
+	setPlace(place: Place): void;
 	scene: THREE.Scene;
 	gabarit: THREE.Group;
 	quille: THREE.Object3D;
@@ -184,47 +186,13 @@ export function buildVillage(): Village {
 		for (let z = 0; z <= 10; z++) box(0.06, 1, 0.06, rail, x, 0.5, BARRIER + z * 3);
 	}
 
-	// ---------- The village: schist walls, steep grey roofs, a bell tower ----------
-	const stone = (tint: string) => {
-		const t = canvas(256, 256, (g) => {
-			g.fillStyle = tint;
-			g.fillRect(0, 0, 256, 256);
-			for (let r = 0; r < 16; r++) for (let c = 0; c < 9; c++) {
-				const n = noise(r * 9 + c);
-				g.fillStyle = `rgba(${n < 0.5 ? '60,48,38' : '255,244,224'},${0.08 + n * 0.16})`;
-				g.fillRect(c * 30 - (r % 2) * 14 + 1, r * 16 + 1, 27, 14);
-			}
-		});
-		t.wrapS = t.wrapT = THREE.RepeatWrapping;
-		t.repeat.set(2, 2);
-		return std(0xffffff, { map: t, roughness: 1 });
+	// ---------- The place behind, built when first chosen ----------
+	const built = new Map<string, THREE.Group>();
+	const setPlace = (place: Place): void => {
+		if (!built.has(place.id)) { const g = buildPlace(place); built.set(place.id, g); scene.add(g); }
+		for (const [id, g] of built) g.visible = id === place.id;
+		(back.material as THREE.MeshBasicMaterial).color.set(place.hills);
 	};
-	const walls = [stone('#b8a488'), stone('#a89378'), stone('#c9b698')], slate = std(0x59616b, { roughness: 0.75, flatShading: true });
-	const shutter = [std(0x6d8da3), std(0x8b3a34), std(0x55744f)], glass = std(0x2d3640, { roughness: 0.3 });
-	const house = (x: number, z: number, w: number, d: number, h: number, turn: number, i: number) => {
-		const g = add(new THREE.Group(), x, 0, z);
-		g.rotation.y = turn;
-		const part = (geo: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number) => {
-			const o = new THREE.Mesh(geo, m);
-			o.position.set(px, py, pz);
-			g.add(o);
-			return o;
-		};
-		part(new THREE.BoxGeometry(w, h, d), walls[i % 3], 0, h / 2, 0);
-		const top = w * 0.5, roof = new THREE.Shape([new THREE.Vector2(-w / 2 - 0.3, 0), new THREE.Vector2(0, top), new THREE.Vector2(w / 2 + 0.3, 0)]);
-		part(new THREE.ExtrudeGeometry(roof, { depth: d + 0.5, bevelEnabled: false }), slate, 0, h, -d / 2 - 0.25);
-		part(new THREE.BoxGeometry(0.5, 1.3, 0.5), walls[(i + 1) % 3], w * 0.22, h + top * 0.85, d * 0.2);
-		for (let f = 0; f < Math.floor(h / 2.6); f++) for (const wx of [-w * 0.25, w * 0.25]) {
-			if (f === 0 && wx < 0) { part(new THREE.BoxGeometry(0.95, 2, 0.08), shutter[(i + 1) % 3], wx, 1, d / 2); continue; }
-			part(new THREE.BoxGeometry(0.75, 1.1, 0.06), glass, wx, 1.6 + f * 2.6, d / 2);
-			for (const s of [-1, 1]) part(new THREE.BoxGeometry(0.36, 1.15, 0.07), shutter[i % 3], wx + s * 0.58, 1.6 + f * 2.6, d / 2 + 0.03);
-		}
-	};
-	[[-17, -14, 7, 7, 5.4, 0.2], [-9, -19, 6.4, 7, 7.4, 0.05], [9.5, -19, 7, 8, 5.6, -0.1], [17.5, -14, 6, 7, 7.6, -0.35], [25, -6, 7, 8, 5.2, -0.8], [-25, -5, 7, 7, 5.6, 0.9], [-29, 9, 7, 8, 5.2, 1.4], [29, 9, 7, 8, 7.2, -1.5]].forEach(([x, z, w, d, h, t], i) => house(x, z, w, d, h, t, i));
-	box(4.4, 13, 4.4, walls[1], 0.6, 6.5, -24, false);
-	const spire = add(new THREE.Mesh(new THREE.ConeGeometry(3.5, 7.5, 4), slate), 0.6, 16.7, -24);
-	spire.rotation.y = Math.PI / 4;
-	box(1, 2, 4.6, glass, 0.6, 10.6, -24, false);
 	const leaf = [std(0x5f8f3e, { flatShading: true }), std(0x4c7a35, { flatShading: true }), std(0x76a34a, { flatShading: true })], bark = std(0x6b5440);
 	const blob = new THREE.IcosahedronGeometry(1, 1);
 	[[-13, -7], [-14.5, 2], [-13.5, 11], [-15, 20], [13.5, -7], [14.5, 3], [13.8, 13], [15, 22], [-6, 32], [6, 33], [14, 30], [-15, 30]].forEach(([x, z], i) => {
@@ -242,10 +210,10 @@ export function buildVillage(): Village {
 	tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.13, 0, 0, 0.13, 0, 0, 0, -0.3, 0], 3));
 	tri.computeVertexNormals();
 	for (let i = 0; i < 40; i++) {
-		const k = i / 39, sag = Math.sin(((k * 2) % 1) * Math.PI) * 0.6;
-		add(new THREE.Mesh(tri, flags[i % 4]), xMid + (k - 0.5) * 19, 3.5 - sag, BARRIER - 1);
+		const k = i / 39, sag = Math.sin(k * Math.PI) * 0.9;
+		add(new THREE.Mesh(tri, flags[i % 4]), xMid + (k - 0.5) * 19, 4.3 - sag, BARRIER - 1);
 	}
-	for (const x of [-9.5, 0, 9.5]) box(0.09, 3.6, 0.09, plank, xMid + x, 1.8, BARRIER - 1);
+	for (const x of [-9.5, 9.5]) box(0.09, 4.4, 0.09, plank, xMid + x, 2.2, BARRIER - 1);
 
 	// ---------- People around ----------
 	const crowd = Array.from({ length: 14 }, (_, i) => {
@@ -321,7 +289,7 @@ export function buildVillage(): Village {
 		o.quaternion.set(v.q.x, v.q.y, v.q.z, v.q.w);
 	};
 	return {
-		scene, gabarit, quille, boule, referee, pointer, crowd,
+		setPlace, scene, gabarit, quille, boule, referee, pointer, crowd,
 		arc: {
 			show(pts, color) {
 				dot.visible = halo.visible = !!pts;
