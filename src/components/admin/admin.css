@@ -589,6 +589,9 @@
 .mo-app dd, .mo-lines dd { margin: 0; display: grid; gap: 0.1rem; font-variant-numeric: tabular-nums; }
 .mo-app dd small, .mo-lines dd small { color: var(--sc-muted); font-size: var(--text-sm); }
 .mo-app small b, .mo-lines small b, .ak-tile small b { color: var(--sc-ink-2); }
+/* « Agrandir » beside the title: over the chart, it hid the last days' bars. */
+.mo-chart header { padding-right: 5.5rem; }
+.mo-chart .ak-grow { top: auto; bottom: calc(100% + 0.9rem); }
 .mo-money { font-size: var(--text-base); }
 .mo-money.ak-table :is(td, thead th:not(:first-child)) { text-align: right; font-variant-numeric: tabular-nums; vertical-align: top; }
 .mo-money td small { display: block; color: var(--sc-muted); font-size: var(--text-sm); font-weight: 400; }

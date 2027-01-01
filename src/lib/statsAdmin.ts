@@ -223,9 +223,10 @@ export function retention(site: string, refresh = false): Promise<RetentionDays>
 	return call<RetentionDays>({ action: 'retention', site, refresh });
 }
 
-/** A month that is over (YYYY-MM), read once and kept (/admin/mois/). `peek`: what is kept so far, without reading anything. */
-export function monthFigures(month: string, peek = false): Promise<MonthFigures> {
-	return call<MonthFigures>({ action: 'month', month, ...(peek && { peek }) });
+/** A month that is over (YYYY-MM), read once and kept (/admin/mois/). `peek`: what is kept so far, without reading anything;
+ *  `stop`: the reading ends after its question, until `go`. */
+export function monthFigures(month: string, how?: 'peek' | 'stop' | 'go'): Promise<MonthFigures> {
+	return call<MonthFigures>({ action: 'month', month, ...(how && { [how]: true }) });
 }
 
 /** Pétanque Game's league levels over `days` (LEAGUE_PERIODS, 0: everything), cached an hour unless refresh. */

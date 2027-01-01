@@ -1870,9 +1870,10 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const age = at.getTime() - new Date(hit.fetchedAt).getTime();
 		return age < (refresh ? REFRESH_MIN_MINUTES : minutes) * 60_000 ? hit.body : null;
 	};
-	const MONTH_READING = 'month-reading';
+	const MONTH_READING = 'month-reading', MONTH_STOP = 'month-stop';
 	/** A month that is over (months.mjs): its kept figures, and the reading goes on for a while when it is not whole. One
-	 *  reading at a time, whoever asks. `peek`, and the page's question after a cut: what is kept, nothing read. */
+	 *  reading at a time, whoever asks. `peek`, and the page's question after a cut: what is kept, nothing read. `stop`: no more
+	 *  question after the one being answered, and none for anybody until `go`. */
 	const monthOf = async (body, at) => {
 		const r = monthRange(body.month);
 		if (!r || r.month < MONTHS_FROM) return json({ error: 'bad month' }, 400);
@@ -1902,9 +1903,16 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		if (m.state.complete) return say();
 		if (body.peek === true || body.last === true) return say({ pending: true });
 		if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
-		// Time for the last question to end before the worker does; else the next call, on another worker.
-		const time = Math.min(45_000, wallLeft() - QUESTION_MS - 10_000);
-		if (time <= 0) return say({ pending: true, reading: true });
+		const isStopped = async () => (await cache.get(MONTH_STOP))?.body?.on === true;
+		try {
+			if (body.stop === true) await cache.put(MONTH_STOP, { on: true });
+			else if (body.go === true) await cache.put(MONTH_STOP, { on: false });
+			if (await isStopped()) return say({ pending: true, stopped: true });
+		} catch {
+			return json({ error: 'months not readable' }, 502);
+		}
+		// Time for a question to end before the worker does; else the next call, on another worker.
+		if (wallLeft() < QUESTION_MS + 10_000) return say({ pending: true, reading: true });
 		let mine;
 		try {
 			mine = await cache.claim(MONTH_READING, WALL_MS);
@@ -1918,20 +1926,22 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 			m = monthState(r.month, at, (await cache.get(key))?.body ?? null);
 			if (m.state.complete) return say();
 			m.state.near = mergeNear(m.state.near, (await cache.get(`${MONTH_END_KEY}${r.month}`))?.body, nearEnough(r.month, at) ? await nearEnd(copyOf) : null);
-			const until = Date.now() + time;
+			const until = Date.now() + 45_000;
 			// A question out of time is hung up, or it would hold the next one's place.
-			const timed = (url, init) => fetchFn(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(QUESTION_MS) });
+			let given = QUESTION_MS;
+			const timed = (url, init) => fetchFn(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(given) });
 			const { u, sites } = await umamiSites(env, timed, { strict: true });
 			out = await readMonth({
 				state: m.state, range: r, detail: m.detail, sites, websiteId: SITE_WEBSITE_ID, apiOf: (s) => monthApi(u, s), reader: tables,
 				save: (state) => cache.put(key, state), now: at, until,
+				left: wallLeft, allow: (ms) => { given = ms; }, stopped: isStopped,
 			});
 		} catch (e) {
 			out = { pending: true, error: String(e?.message ?? e).slice(0, 200) };
 		} finally {
 			await Promise.resolve().then(() => cache.free(MONTH_READING, mine)).catch(() => undefined);
 		}
-		const res = say({ pending: out.pending, error: out.error });
+		const res = say({ pending: out.pending, error: out.error, stopped: !!out.stopped });
 		if (out.error) behind.set(res, failureCause('Umami did not answer', out.error));
 		return res;
 	};

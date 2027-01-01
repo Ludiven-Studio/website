@@ -16,8 +16,11 @@ export const UMAMI_FROM = '2026-11-02';
 export const MONTH_KEY = 'month-', MONTH_GIVEN_KEY = 'month-given-', MONTH_END_KEY = 'month-end-';
 /** How long Umami keeps a day's detail, and the app_open events (ops umami-history, kept_events). */
 export const DETAIL_DAYS = 35, OPENS_DAYS = 90;
-/** A question with no answer after that is a failure: the page says it and can start again. */
-export const QUESTION_MS = 60_000;
+/** A question with no answer after that is a failure. Asked again, it gets longer, on a worker young enough: on 27-12-2026
+ *  28 days took 45 to 120 s a question, ten at once. */
+export const QUESTION_MS = 60_000, AGAIN_MS = 100_000;
+/** Kept at a worker's end for saving and answering. */
+const SAVE_MS = 8_000;
 /** Ratings and limits read later than that after the month say nothing of it. */
 const SNAPSHOT_DAYS = 10;
 const DAY = 86_400_000, NOON = DAY / 2, SETTLE_MS = 3_600_000;
@@ -105,15 +108,16 @@ export function monthState(month, now, kept) {
 
 /**
  * Goes on with a month's reading until `until`, one question at a time, each answer saved before the next question.
+ * left(): what the worker still has to live; allow(ms): the time the next question gets; stopped(): asked from the page.
  * sites: [{ id, name, domain }]; apiOf(site) → { events, sessions, views, series, hosts, onHosts, versions };
  * reader: { count(table, where) } or nothing; save(state) must throw when nothing was written. A question refused or out of
  * time is never kept as a zero: it goes after all the others, also at the next call, and the second one ends this call.
  */
-export async function readMonth({ state, range: r, detail, sites, websiteId, apiOf, reader, save, now, until, clock = Date.now, questionMs = QUESTION_MS }) {
+export async function readMonth({ state, range: r, detail, sites, websiteId, apiOf, reader, save, now, until, left = () => Infinity, allow = () => undefined, stopped = async () => false, clock = Date.now }) {
 	const today = parisDay(now.getTime()), before = monthRange(monthBefore(r.month));
 	const since = (day) => daysSince(day, today) <= OPENS_DAYS;
 	const opensFrom = since(before.first) ? before.start : since(r.first) ? r.start : null;
-	const timed = (work) => {
+	const timed = (work, questionMs) => {
 		let timer;
 		const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error(`no answer in ${Math.round(questionMs / 1000)} s`)), questionMs); });
 		return Promise.race([work, late]).finally(() => clearTimeout(timer));
@@ -124,10 +128,13 @@ export async function readMonth({ state, range: r, detail, sites, websiteId, api
 	};
 	let asked = 0, error = null, fails = 0;
 	state.failed ??= [];
+	const timeOf = (id) => (state.failed.includes(id) ? AGAIN_MS : QUESTION_MS);
 	const one = async (id, what, run, into, key) => {
 		let value;
+		const ms = timeOf(id);
+		allow(ms);
 		try {
-			value = await timed(Promise.resolve().then(run));
+			value = await timed(Promise.resolve().then(run), ms);
 		} catch (e) {
 			error = `${what}: ${String(e?.message ?? e).slice(0, 160)}`;
 			fails++;
@@ -142,7 +149,7 @@ export async function readMonth({ state, range: r, detail, sites, websiteId, api
 	};
 	for (const s of reader ? DB_GAME_DAYS : []) {
 		if (state.db[s.app]) continue;
-		if (clock() >= until) return { asked, pending: true, error };
+		if (clock() >= until || left() < timeOf(s.app) + SAVE_MS) return { asked, pending: true, error };
 		const count = (x) => reader.count(s.table, [...s.where, ['gte', s.column, new Date(x.start).toISOString()], ['lt', s.column, new Date(x.end).toISOString()]]);
 		await one(s.app, s.table, async () => ({ count: await count(r), before: await count(before) }), state.db, s.app);
 	}
@@ -152,7 +159,8 @@ export async function readMonth({ state, range: r, detail, sites, websiteId, api
 		const api = apiOf(site), opts = { detail, opensFrom, website: String(site.id) === String(websiteId) };
 		const idOf = (q) => `${site.id} ${q.key}`;
 		for (let next; (next = questionsOf(app, app.done, r, opts).find((q) => !failedNow.has(idOf(q)) && (again || !failedBefore.has(idOf(q)))));) {
-			if (fails > 1 || clock() >= until) return { asked, pending: true, error };
+			if (fails > 1 || clock() >= until || left() < timeOf(idOf(next)) + SAVE_MS) return { asked, pending: true, error };
+			if (await stopped()) return { asked, pending: true, error, stopped: true };
 			await one(idOf(next), `${app.name}, ${next.key}`, () => next.run(api), app.done, next.key);
 			if (state.failed.includes(idOf(next))) failedNow.add(idOf(next));
 		}
@@ -244,13 +252,13 @@ function appMonth(id, a, month, websiteId) {
 }
 
 /** The answer for the page. before: the month before's kept state, for the games and the visitors over 28 days. */
-export function monthAnswer({ state, given, givenBefore, before, now, websiteId, pending = false, reading = false, error = null }) {
+export function monthAnswer({ state, given, givenBefore, before, now, websiteId, pending = false, reading = false, stopped = false, error = null }) {
 	const month = state.month, r = monthRange(month);
 	const apps = Object.entries(state.apps).map(([id, a]) => appMonth(id, a, month, websiteId)).filter((a) => a.visitors || a.fresh || a.games);
 	const old = before ? Object.entries(before.apps).map(([id, a]) => appMonth(id, a, before.month, websiteId)) : [];
 	return {
 		generatedAt: state.readAt ?? now.toISOString(), month, from: r.first, to: r.last, days: r.days, readUntil: readUntil(month),
-		complete: !!state.complete, late: !!state.late || (!state.complete && daysSince(r.first, parisDay(now.getTime())) > DETAIL_DAYS), pending, reading, error,
+		complete: !!state.complete, late: !!state.late || (!state.complete && daysSince(r.first, parisDay(now.getTime())) > DETAIL_DAYS), pending, reading, stopped, error,
 		apps: apps.map((a) => {
 			const o = old.find((x) => x.id === a.id);
 			return { ...a, before: o ? { visitors28: o.visitors28, games: o.games && o.games.unit === a.games?.unit ? o.games.total : null } : null };

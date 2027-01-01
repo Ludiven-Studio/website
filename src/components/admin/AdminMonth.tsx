@@ -12,7 +12,7 @@ import { projectHref } from '../../lib/adminProject';
 import { STORE_NAMES, starLabel } from '../../lib/reviews';
 import { quotaFull, quotaName, quotaSummary, quotaValue } from '../../lib/quotas';
 import {
-	FIRST_READ, bestDay, change, dayName, daysOf, finishedMonths, monthFrom, monthMoney, monthName, monthReviews, ofMonth, otherGiven, recapApps, recapTotals, shiftMonth, totalLines,
+	FIRST_READ, bestDay, change, dayName, daysOf, finishedMonths, monthFrom, monthMoney, monthName, monthReviews, ofMonth, otherGiven, recapApps, recapTotals, shiftMonth, totalLines, withoutFigures,
 	type Money, type MoneySources, type RecapApp,
 } from '../../lib/monthRecap';
 
@@ -69,7 +69,7 @@ function AppCard({ a, month, ratedAt }: { a: RecapApp; month: string; ratedAt: s
 				)}
 				{a.reviews && (
 					<Line label="Avis écrits" value={`${a.reviews.cut ? 'au moins ' : ''}${int.format(a.reviews.count)}`}>
-						{a.reviews.average !== null && <>★ {one.format(a.reviews.average)} en moyenne{a.reviews.low > 0 && `, dont ${a.reviews.low} à 1 ou 2 étoiles`}</>}
+						{a.reviews.average !== null && <>★ {one.format(a.reviews.average)} en moyenne{a.reviews.low > 0 && `, dont ${a.reviews.low} avis de 1 ou 2 étoiles`}</>}
 					</Line>
 				)}
 				{a.ratings.length > 0 && <Line label="Notes des stores" value={a.ratings.map((r) => starLabel(r)).join(' · ')}>{a.ratings.map((r) => STORE_NAMES[r.store]).join(' · ')}{ratedAt && `, relevé le ${on(ratedAt)}`}</Line>}
@@ -82,7 +82,7 @@ function AppCard({ a, month, ratedAt }: { a: RecapApp; month: string; ratedAt: s
 function Chart({ title, note, month, series, unit }: { title: string; note?: string; month: string; series: DaySeries[]; unit: (n: number) => string }) {
 	if (!series.length) return null;
 	return (
-		<section className="pa-card ak-card">
+		<section className="pa-card ak-card mo-chart">
 			<header><h2>{title} {note && <small>{note}</small>}</h2></header>
 			<DayStack days={daysOf(month)} series={series} unit={unit} />
 		</section>
@@ -131,24 +131,26 @@ function Limits({ q, at, kept }: { q: Quotas; at: Date; kept: boolean }) {
 	);
 }
 
-function State({ r, month, again }: { r: Reading; month: string; again: () => void }) {
+function State({ r, month, again, stop }: { r: Reading; month: string; again: () => void; stop: () => void }) {
 	if (month < FIRST_READ) return <p className="pa-card ak-note">{monthName(month)[0].toUpperCase() + monthName(month).slice(1)} : les revenus et les avis seulement. Le détail des visiteurs et des parties n'existe plus.</p>;
 	if (r.absent) return <p className="pa-card ak-note">Les visiteurs, les joueurs et les parties attendent le redéploiement de stats-admin. Les revenus et les avis sont là.</p>;
 	const d = r.data;
 	const until = d && !d.complete && !d.late ? <> À finir avant le <strong>{dayName(d.readUntil)} au soir</strong> : ensuite Umami efface les jours du mois, un par un.</> : null;
-	if (r.busy) return <div className="pa-card mo-state" role="status"><Loading>{d?.reading ? 'Une autre lecture est en cours…' : `Lecture ${ofMonth(month)}, une question à la fois : quelques minutes.`}</Loading>{d && d.apps.length > 0 && <p>{d.apps.length} appli{s(d.apps.length)} déjà lue{s(d.apps.length)} ; les chiffres arrivent au fur et à mesure.</p>}{until && <p>{until}</p>}</div>;
+	if (r.busy) return <div className="pa-card mo-state" role="status"><Loading>{d?.reading ? 'Une autre lecture est en cours…' : `Lecture ${ofMonth(month)}, une question à la fois : quelques minutes.`}</Loading>{d && d.apps.length > 0 && <p>{d.apps.length} appli{s(d.apps.length)} déjà lue{s(d.apps.length)} ; les chiffres arrivent au fur et à mesure.</p>}{until && <p>{until}</p>}<button type="button" className="pa-btn" onClick={stop}>Arrêter la lecture</button></div>;
+	if (d?.stopped) return <div className="pa-card mo-state" role="status"><p><strong>Lecture arrêtée.</strong> La question en cours finit, puis plus rien n'est demandé au serveur. Ce qui est lu est gardé.{until}</p><button type="button" className="pa-btn" onClick={again}>Reprendre la lecture</button></div>;
 	if (r.problem) return <div className="pa-card as-error mo-state" role="alert"><p><strong>La lecture {ofMonth(month)} n'est pas finie.</strong> {r.problem} Ce qui est lu est gardé.{until}</p><button type="button" className="pa-btn" onClick={again}>Reprendre la lecture</button></div>;
 	if (d?.late) return <p className="pa-card ak-note">Lu trop tard pour Umami : il manque des visiteurs et des parties, effacés avant la lecture.</p>;
 	return null;
 }
 
-function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again }: { month: string; r: Reading; money: MoneySources | null; moneyDone: boolean; rev: Reviews | null; revDone: boolean; limits: Quotas | null; now: Date; again: () => void }) {
+function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again, stop }: { month: string; r: Reading; money: MoneySources | null; moneyDone: boolean; rev: Reviews | null; revDone: boolean; limits: Quotas | null; now: Date; again: () => void; stop: () => void }) {
 	const f = r.data, near = f?.near ?? null;
 	const keptRates = near?.rates;
 	const m = useMemo(() => (money && (money.revenue || money.orders || money.apple) ? monthMoney(month, { ...money, rates: keptRates ?? money.rates }, now) : null), [money, keptRates, month, now]);
 	// Today's ratings say nothing of a month long over: shown with their date, and only while none were kept.
 	const ratings = near?.ratings?.apps ?? rev?.apps ?? null, ratedAt = near?.ratings?.at ?? rev?.generatedAt ?? null;
 	const apps = recapApps({ month, figures: f, money: m, reviews: rev, ratings });
+	const none = withoutFigures(apps), whole = !!f?.complete && !f.late && !!m && !m.partial && !!rev;
 	const t = recapTotals(apps), all = rev ? monthReviews(rev, month) : null;
 	const q = (near?.quotas?.body as Quotas | undefined) ?? limits;
 	const fresh = bestDay(apps.map((a) => a.stats?.fresh?.byDay)), games = bestDay(apps.map((a) => (a.games?.unit === 'game' ? a.stats?.games?.byDay : undefined)));
@@ -163,7 +165,7 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again }:
 	const adsSeries: DaySeries[] = m ? [...m.now.adsByDay].map(([key, byDay]) => ({ key, label: m.now.apps.get(key)?.name ?? key, color: appColor(m.now.apps.get(key)?.name ?? key), byDay })) : [];
 	return (
 		<>
-			<State r={r} month={month} again={again} />
+			<State r={r} month={month} again={again} stop={stop} />
 			<div className="ak-tiles">
 				<Tile label="Revenus nets" value={m?.now.total != null ? eur(m.now.total) : moneyDone ? '–' : '…'} sub={m ? m.partial ? 'incomplet : il manque une source' : <>{m.provisional.length > 0 && <>provisoire<br /></>}<Before month={month} value={m.before?.total} than={m.now.total} text={eur(m.before?.total ?? 0)} /></> : moneyDone ? 'pas lu' : 'en lecture'} />
 				<Tile label="Nouveaux joueurs" value={t.fresh !== null ? int.format(t.fresh) : '–'} sub={t.fresh === null ? unread : <>{one.format(t.fresh / daysOf(month).length)} par jour{t.freshPerDay && <><br />{t.freshPerDay.all ? '' : 'à applis égales, '}{monthName(shiftMonth(month, -1), false)} : {one.format(t.freshPerDay.before)} par jour{change(t.freshPerDay.now, t.freshPerDay.before, 1) && <> · <b>{change(t.freshPerDay.now, t.freshPerDay.before, 1)}</b></>}</>}</>} />
@@ -174,6 +176,7 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again }:
 			{m ? <MoneyCard m={m} month={month} /> : !moneyDone && <Loading card>Lecture des revenus…</Loading>}
 			{apps.length > 0 && <h2 className="mo-h2">Par projet</h2>}
 			<div className="mo-apps">{apps.map((a) => <AppCard key={a.key} a={a} month={month} ratedAt={ratedAt} />)}</div>
+			{none.length > 0 && apps.length > 0 && <p className="ak-note">{whole ? 'Aucun chiffre ce mois-ci' : 'Rien de lu pour le moment'} : {none.join(', ')}.</p>}
 			<Chart title="Nouveaux joueurs par jour" month={month} unit={(n) => int.format(n)} series={seriesOf(apps, (a) => a.stats?.fresh?.byDay)} />
 			<Chart title="Parties par jour" month={month} unit={(n) => int.format(n)} series={seriesOf(apps, (a) => (a.games?.unit === 'game' ? a.stats?.games?.byDay : undefined))} />
 			<Chart title="Publicité par jour" note="en euros, jours UTC" month={month} unit={eur} series={adsSeries} />
@@ -222,19 +225,20 @@ function Months({ session, ready, error }: ReturnType<typeof useAdminSession>) {
 	const signedIn = STATS_LOCAL || !!session;
 
 	/** One call after the other until the month is whole; two refusals in a row stop it, and the button goes on. */
-	async function read(m: string) {
+	async function read(m: string, go = false) {
 		const alive = turn();
 		if (m < FIRST_READ) return setR({ ...NOTHING, busy: false });
 		setR((old) => ({ ...NOTHING, data: old.data?.month === m ? old.data : null }));
 		let refusals = 0, problem: string | null = null;
 		for (let i = 0; i < CALLS_MAX; i++) {
 			try {
-				const data = await monthFigures(m);
+				const data = await monthFigures(m, go ? 'go' : undefined);
+				go = false;
 				if (!alive()) return;
 				refusals = data.error ? refusals + 1 : 0;
 				problem = data.error ? `Umami n'a pas répondu (${data.error}).` : null;
-				setR({ data, busy: data.pending, problem: null, absent: false });
-				if (!data.pending) return;
+				setR({ data, busy: data.pending && !data.stopped, problem: null, absent: false });
+				if (!data.pending || data.stopped) return;
 			} catch (e) {
 				if (!alive()) return;
 				if (e instanceof StatsError && e.status === 400) return setR({ ...NOTHING, busy: false, absent: true });
@@ -251,6 +255,17 @@ function Months({ session, ready, error }: ReturnType<typeof useAdminSession>) {
 			if (!alive()) return;
 		}
 		setR((old) => ({ ...old, busy: false, problem: problem ?? 'Elle dure plus longtemps que prévu.' }));
+	}
+
+	/** Ends this page's calls, and the function's questions after the one being answered. */
+	async function stop(m: string) {
+		const alive = turn();
+		try {
+			const data = await monthFigures(m, 'stop');
+			if (alive()) setR({ data, busy: false, problem: null, absent: false });
+		} catch (e) {
+			if (alive()) setR((old) => ({ ...old, busy: false, problem: `L'arrêt n'a pas été enregistré (${statsMessage(e)}).` }));
+		}
 	}
 
 	useEffect(() => {
@@ -294,7 +309,7 @@ function Months({ session, ready, error }: ReturnType<typeof useAdminSession>) {
 				<label className="mo-pick">Mois <select className="rt-select" value={month} onChange={(e) => pick(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select></label>
 			</div>
 			{refused && <p className="pa-card as-error" role="alert">{refused.text}</p>}
-			{(!refused || (!refused.out && (r.data || money?.revenue))) && <Recap month={month} r={r} money={money} moneyDone={moneyDone} rev={rev} revDone={revDone} limits={limits} now={now} again={() => void read(month)} />}
+			{(!refused || (!refused.out && (r.data || money?.revenue))) && <Recap month={month} r={r} money={money} moneyDone={moneyDone} rev={rev} revDone={revDone} limits={limits} now={now} again={() => void read(month, true)} stop={() => void stop(month)} />}
 		</div>
 	);
 }

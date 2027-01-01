@@ -127,8 +127,29 @@ describe('a month of the past', () => {
 	it('ends before its worker when Umami never answers, and never counts it as 0', async () => {
 		const f = made({ answer: () => null });
 		const m = await f.ask();
-		expect(m).toMatchObject({ status: 200, pending: true, error: expect.stringMatching(/no answer in 60 s/) });
+		expect(m).toMatchObject({ status: 200, pending: true, error: expect.stringMatching(/no answer in 60 s|aborted|timeout/i) });
 		expect(m!.apps).toEqual([]);
+	});
+
+	it('stops from the page after the question being answered, for everybody, until it is told to go on', async () => {
+		const f = made({ answer: async (p) => { await new Promise((r) => setTimeout(r, 5_000)); return reply(umami(p)); } });
+		const reading = f.ask();
+		await vi.advanceTimersByTimeAsync(12_000);
+		expect(await f.ask({ stop: true })).toMatchObject({ pending: true, stopped: true });
+		const asked = f.asked.length;
+		expect(await reading).toMatchObject({ pending: true, stopped: true, complete: false });
+		expect(f.asked.length).toBeLessThanOrEqual(asked + 1);
+		const n = f.asked.length;
+		expect(await f.ask()).toMatchObject({ stopped: true });
+		expect(f.asked.length).toBe(n);
+		expect(await f.ask({ go: true })).toMatchObject({ stopped: false });
+		expect(f.asked.length).toBeGreaterThan(n);
+	});
+
+	it('gives a question that took too long more time at the next call', async () => {
+		const f = made({ answer: async (p) => { await new Promise((r) => setTimeout(r, p.includes('event-data/values') ? 80_000 : 50)); return reply(umami(p)); } });
+		for (let i = 0; i < 14; i++) if ((await f.ask({}, 150))!.complete) break;
+		expect(pgOf(await f.ask()).versions).toHaveLength(2);
 	});
 
 	it('lets one reading run at a time, and a look reads nothing', async () => {

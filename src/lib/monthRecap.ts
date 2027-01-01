@@ -133,6 +133,10 @@ export interface RecapApp {
 	ratings: Rated[];
 }
 
+const hasFigures = (a: RecapApp) => !!(a.visitors || a.fresh || a.games || a.money || a.reviews?.count);
+/** The projects with nothing to show, by name. */
+export const withoutFigures = (apps: RecapApp[]): string[] => PROJECTS.filter((p) => !apps.some((a) => a.key === p.key)).map((p) => p.name);
+
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
 const lastDay = (month: string) => daysOf(month).at(-1)!;
 
@@ -159,7 +163,7 @@ export function recapApps({ month, figures, money, reviews, ratings }: { month: 
 			reviews: reviews && key !== 'site' ? monthReviews(reviews, month, key) : null,
 			ratings: ratings?.find((r) => projectKey(r.app, r.name) === key)?.stores.filter((s) => s.live) ?? [],
 		};
-	}).filter((a) => a.visitors || a.fresh || a.games || a.money || a.reviews?.count)
+	}).filter((a) => hasFigures(a))
 		.sort((a, b) => (b.money?.now ?? 0) - (a.money?.now ?? 0) || (b.visitors?.value ?? 0) - (a.visitors?.value ?? 0) || a.name.localeCompare(b.name));
 }
 

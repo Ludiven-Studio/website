@@ -138,7 +138,7 @@ function AdminHome({ testers }: { testers?: string }) {
 			}, alive).catch(() => undefined).finally(done('campaigns'));
 			// The month's reading is the recap page's: the home only looks at what is kept.
 			const [last] = finishedMonths(new Date());
-			(last >= FIRST_READ ? monthFigures(last, true).then(setRecap) : Promise.resolve()).catch(() => undefined).finally(done('month'));
+			(last >= FIRST_READ ? monthFigures(last, 'peek').then(setRecap) : Promise.resolve()).catch(() => undefined).finally(done('month'));
 			quotas().then(setLimits).catch(() => undefined).finally(done('quotas'));
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);

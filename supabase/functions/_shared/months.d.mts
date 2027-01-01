@@ -33,6 +33,8 @@ export interface MonthFigures {
 	late: boolean;
 	/** Questions are left: ask again. reading: another call is at it. */
 	pending: boolean; reading: boolean; error: string | null;
+	/** Stopped from the page: nothing is read until it says to go on. */
+	stopped?: boolean;
 	apps: MonthApp[];
 	db: { app: string; count: number; before: number }[];
 	near: NearEnd | null;
@@ -65,6 +67,7 @@ export const MONTH_END_KEY: string;
 export const DETAIL_DAYS: number;
 export const OPENS_DAYS: number;
 export const QUESTION_MS: number;
+export const AGAIN_MS: number;
 export function monthBefore(month: string): string;
 export function monthRange(month: unknown): MonthRange | null;
 export function readUntil(month: string): string;
@@ -72,13 +75,14 @@ export function newVersions(month: Count[], firstDay: Count[]): { version: strin
 export function monthState(month: string, now: Date, kept: MonthState | null): { range: MonthRange; over: boolean; detail: boolean; state: MonthState };
 export function readMonth(o: {
 	state: MonthState; range: MonthRange; detail: boolean; sites: { id: string; name?: string; domain?: string }[]; websiteId: string; apiOf: (site: { id: string }) => MonthApi;
-	reader?: { count(table: string, where: DbFilter[]): Promise<number> }; save: (state: MonthState) => Promise<unknown> | unknown; now: Date; until: number; clock?: () => number; questionMs?: number;
-}): Promise<{ asked: number; pending: boolean; error: string | null }>;
+	reader?: { count(table: string, where: DbFilter[]): Promise<number> }; save: (state: MonthState) => Promise<unknown> | unknown; now: Date; until: number; clock?: () => number;
+	left?: () => number; allow?: (ms: number) => void; stopped?: () => Promise<boolean>;
+}): Promise<{ asked: number; pending: boolean; error: string | null; stopped?: boolean }>;
 export function mergeNear(...copies: (Partial<NearEnd> | null | undefined)[]): NearEnd | null;
 export function nearEnd(get: (key: string) => Promise<{ body: unknown; fetchedAt: string } | null>): Promise<NearEnd>;
 export function endingMonth(now: Date): string | null;
 export function nearEnough(month: string, now: Date): boolean;
 export function readGiven(body: unknown): GivenTotal[];
 export function monthAnswer(o: {
-	state: MonthState; given: GivenTotal[]; givenBefore: GivenTotal[]; before: MonthState | null; now: Date; websiteId: string; pending?: boolean; reading?: boolean; error?: string | null;
+	state: MonthState; given: GivenTotal[]; givenBefore: GivenTotal[]; before: MonthState | null; now: Date; websiteId: string; pending?: boolean; reading?: boolean; stopped?: boolean; error?: string | null;
 }): MonthFigures;
