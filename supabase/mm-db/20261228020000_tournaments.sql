@@ -769,7 +769,7 @@ $$;
 -- a pool whose round is all ruled goes on or finishes. `p_blind`: rated-match's rulings could not be read; then, and for
 -- the 5 minutes after, while it catches up too, a public game whose match was named waits up to 15 minutes more before it
 -- counts for nobody.
-create or replace function public.t_tick(p_blind boolean) returns jsonb
+create or replace function public.t_tick_blind(p_blind boolean) returns jsonb
 language plpgsql
 security definer
 set search_path = ''
@@ -863,13 +863,14 @@ begin
 end;
 $$;
 
--- With no word of Supabase: as the service before called it, so that going back to it needs nothing dropped.
+-- As the service before calls it. Two names, never two functions of one name: gameDb refuses those, and going back to that
+-- service would stop its clock.
 create or replace function public.t_tick() returns jsonb
 language sql
 security definer
 set search_path = ''
 as $$
-	select public.t_tick(false);
+	select public.t_tick_blind(false);
 $$;
 
 -- The games waiting for rated-match's ruling: those whose host named its Unity game.

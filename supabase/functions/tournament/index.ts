@@ -315,7 +315,7 @@ async function tick(): Promise<unknown> {
 	} catch (e) {
 		blind = e;
 	}
-	const t = await rpc('t_tick', { p_blind: blind !== null });
+	const t = await rpc('t_tick_blind', { p_blind: blind !== null });
 	if (blind !== null) throw blind;
 	if (TEST) await rpc('t_test_bots');
 	ruled += await readRulings();
