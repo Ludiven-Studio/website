@@ -67,7 +67,7 @@ export async function start(): Promise<void> {
 	const model = new Map<Look, Person>();
 	const personOf = (l: Look) => {
 		let p = model.get(l);
-		if (!p) { p = new Person(l); model.set(l, p); village.scene.add(p.group); }
+		if (!p) { p = new Person(l); model.set(l, p); village.scene.add(p.group); p.dress().catch(() => undefined); }
 		return p;
 	};
 	const showOnly = (on: Person[]) => { for (const p of model.values()) p.group.visible = on.includes(p); };
@@ -594,11 +594,12 @@ export async function start(): Promise<void> {
 		gl.setScissorTest(false);
 	}
 
-	let last = performance.now();
+	let last = performance.now(), tick = 0;
 	function frame(now: number): void {
 		requestAnimationFrame(frame);
 		const real = Math.min(0.05, (now - last) / 1000);
 		last = now;
+		tick++;
 		if (document.hidden) return;
 		const dt = paused ? 0 : real * FAST;
 		if (!paused && phase !== 'menu' && phase !== 'end') update(dt);
@@ -610,7 +611,8 @@ export async function start(): Promise<void> {
 			if (cheer > 0 && Math.floor(hidden * 7 + i * 0.37) !== Math.floor((hidden - dt) * 7 + i * 0.37)) p.go(Math.floor(hidden * 7 + i * 0.37) % 2 ? 'clapA' : 'clapB', 0.1);
 			else if (cheer === 0 && p.group.userData.cheered) p.go(i % 3 ? 'watch' : 'idle', 0.4);
 			p.group.userData.cheered = cheer > 0;
-			p.update(dt);
+			// Half of the crowd a frame: lighter on a phone, and nobody sees it.
+			if ((i + tick) % 2) p.update(dt * 2);
 		});
 		camera(real);
 		village.scene.updateMatrixWorld();
@@ -627,6 +629,12 @@ export async function start(): Promise<void> {
 		$('load').textContent = 'Le jeu n’a pas pu se charger. Vérifie ta connexion, puis recharge la page.';
 		return;
 	}
+	// The first player's body, a moment; the others come as they are needed.
+	const first = new Person(PLAYERS[pick]);
+	model.set(PLAYERS[pick], first);
+	village.scene.add(first.group);
+	await Promise.race([first.dress().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
+	for (const p of [village.referee, ...village.crowd]) p.dress().catch(() => undefined);
 	$('load').hidden = true;
 	goBtn.disabled = false;
 	toMenu();

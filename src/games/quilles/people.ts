@@ -1,31 +1,34 @@
 /**
  * QUILLES DE HUIT — the people, built from simple shapes. A body is only a handful of points (pelvis, lean, hands, feet):
  * elbows and knees are solved from them, so a pose is a short line and any two poses blend into a clean move.
- * A person faces -z, with +x on their right.
+ * A person faces -z, with +x on their right. Each starts in simple shapes and takes its realistic body (body.ts) once loaded.
  */
 import * as THREE from 'three';
+import { Body, loadBody } from './body';
 
 export interface Look {
 	name: string; club: string; skin: number; hair: number; shirt: string; stripe: string; trousers: number;
 	hat?: 'beret' | 'cap'; hatColor?: number; long?: boolean; moustache?: boolean; grey?: boolean; girth?: number; height?: number;
+	/** The realistic body, in public/prototypes/quilles-de-huit/people. */
+	file: string;
 }
 type P3 = [number, number, number];
 export interface Pose { hips: P3; lean: number; twist: number; handL: P3; handR: P3; footL: P3; footR: P3; look: number }
 
 export const PLAYERS: Look[] = [
-	{ name: 'Firmin', club: 'Les Bérets du Lévézou', skin: 0xe0a882, hair: 0x8d8d8d, shirt: '#1f4e8c', stripe: '#f4f1e6', trousers: 0xf1eee4, hat: 'beret', hatColor: 0x23242a, moustache: true, girth: 1.18 },
-	{ name: 'Maëlle', club: 'Les Lentilles de l’Aubrac', skin: 0xf0c19c, hair: 0x8a3f1d, shirt: '#b3262e', stripe: '#ffd24a', trousers: 0x2b2f3a, long: true, girth: 0.88, height: 0.96 },
-	{ name: 'Bastien', club: 'Le Quillou Ruthénois', skin: 0xc98a62, hair: 0x2a1c14, shirt: '#e8b21c', stripe: '#7d1420', trousers: 0xf1eee4, girth: 1.02, height: 1.04 },
-	{ name: 'Odette', club: 'Les Dames du Lot', skin: 0xefc6a6, hair: 0xd9d6cf, shirt: '#2f7d4f', stripe: '#ffffff', trousers: 0x39424e, hat: 'cap', hatColor: 0xffffff, long: true, girth: 1.05, height: 0.94 },
+	{ file: 'firmin', name: 'Firmin', club: 'Les Bérets du Lévézou', skin: 0xe0a882, hair: 0x8d8d8d, shirt: '#1f4e8c', stripe: '#f4f1e6', trousers: 0xf1eee4, hat: 'beret', hatColor: 0x23242a, moustache: true, girth: 1.18 },
+	{ file: 'maelle', name: 'Maëlle', club: 'Les Lentilles de l’Aubrac', skin: 0xf0c19c, hair: 0x8a3f1d, shirt: '#b3262e', stripe: '#ffd24a', trousers: 0x2b2f3a, long: true, girth: 0.88, height: 0.96 },
+	{ file: 'bastien', name: 'Bastien', club: 'Le Quillou Ruthénois', skin: 0xc98a62, hair: 0x2a1c14, shirt: '#e8b21c', stripe: '#7d1420', trousers: 0xf1eee4, girth: 1.02, height: 1.04 },
+	{ file: 'odette', name: 'Odette', club: 'Les Dames du Lot', skin: 0xefc6a6, hair: 0xd9d6cf, shirt: '#2f7d4f', stripe: '#ffffff', trousers: 0x39424e, hat: 'cap', hatColor: 0xffffff, long: true, girth: 1.05, height: 0.94 },
 ];
-export const REFEREE: Look = { name: "L'arbitre", club: '', skin: 0xd9a27c, hair: 0x3a2a1e, shirt: '#f3f3f3', stripe: '#111111', trousers: 0x1e2230, hat: 'cap', hatColor: 0x1e2230 };
+export const REFEREE: Look = { file: 'arbitre', name: "L'arbitre", club: '', skin: 0xd9a27c, hair: 0x3a2a1e, shirt: '#f3f3f3', stripe: '#111111', trousers: 0x1e2230, hat: 'cap', hatColor: 0x1e2230 };
 export const CROWD: Look[] = [
-	{ name: '', club: '', skin: 0xe3b08c, hair: 0x4b3524, shirt: '#7a8f5a', stripe: '#7a8f5a', trousers: 0x4a4038, hat: 'beret', hatColor: 0x33251c, moustache: true },
-	{ name: '', club: '', skin: 0xf2c9a8, hair: 0xc99a3f, shirt: '#d98a4e', stripe: '#d98a4e', trousers: 0x5d6b82, long: true, girth: 0.9 },
-	{ name: '', club: '', skin: 0xa86d48, hair: 0x1b1512, shirt: '#4f9bb0', stripe: '#4f9bb0', trousers: 0x2f3440 },
-	{ name: '', club: '', skin: 0xecbd99, hair: 0xe5e2dc, shirt: '#8c6fa8', stripe: '#8c6fa8', trousers: 0x6a5c50, long: true, height: 0.92 },
-	{ name: '', club: '', skin: 0xd8a07a, hair: 0x5a3b22, shirt: '#c9c2a8', stripe: '#c9c2a8', trousers: 0x37414f, hat: 'cap', hatColor: 0x9c3b32, girth: 1.15 },
-	{ name: '', club: '', skin: 0xf0c5a2, hair: 0x7a4a26, shirt: '#e06b7a', stripe: '#e06b7a', trousers: 0x3c4a66, height: 0.72, girth: 0.8 },
+	{ file: 'public-1', name: '', club: '', skin: 0xe3b08c, hair: 0x4b3524, shirt: '#7a8f5a', stripe: '#7a8f5a', trousers: 0x4a4038, hat: 'beret', hatColor: 0x33251c, moustache: true },
+	{ file: 'public-2', name: '', club: '', skin: 0xf2c9a8, hair: 0xc99a3f, shirt: '#d98a4e', stripe: '#d98a4e', trousers: 0x5d6b82, long: true, girth: 0.9 },
+	{ file: 'public-3', name: '', club: '', skin: 0xa86d48, hair: 0x1b1512, shirt: '#4f9bb0', stripe: '#4f9bb0', trousers: 0x2f3440 },
+	{ file: 'public-4', name: '', club: '', skin: 0xecbd99, hair: 0xe5e2dc, shirt: '#8c6fa8', stripe: '#8c6fa8', trousers: 0x6a5c50, long: true, height: 0.92 },
+	{ file: 'public-5', name: '', club: '', skin: 0xd8a07a, hair: 0x5a3b22, shirt: '#c9c2a8', stripe: '#c9c2a8', trousers: 0x37414f, hat: 'cap', hatColor: 0x9c3b32, girth: 1.15 },
+	{ file: 'public-2', name: '', club: '', skin: 0xf0c5a2, hair: 0x7a4a26, shirt: '#e06b7a', stripe: '#e06b7a', trousers: 0x3c4a66, height: 0.72, girth: 0.8 },
 ];
 
 const FEET: Pick<Pose, 'footL' | 'footR'> = { footL: [-0.14, 0, 0], footR: [0.14, 0, 0.05] };
@@ -101,6 +104,7 @@ export class Person {
 	private k = 1;
 	private secs = 0.3;
 	private clock = Math.random() * 9;
+	private body: Body | null = null;
 
 	constructor(readonly look: Look) {
 		const girth = look.girth ?? 1, mat = (color: number, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
@@ -183,6 +187,26 @@ export class Person {
 		this.apply(POSES.idle);
 	}
 
+	/** Puts the realistic body on; the simple one stays if it does not come. */
+	async dress(): Promise<void> {
+		const model = await loadBody(this.look.file), body = new Body(model, this.gripL, this.gripR);
+		for (const o of [...this.group.children]) o.visible = false;
+		this.group.scale.setScalar(1);
+		this.group.add(body.root, this.gripL, this.gripR);
+		if (this.look.hat === 'beret') {
+			const felt = new THREE.MeshStandardMaterial({ color: this.look.hatColor, roughness: 0.95 });
+			const b = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 14), felt), tail = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.028, 8), felt);
+			b.scale.set(1, 0.34, 1.04);
+			b.position.set(0.02, -0.012, 0.01);
+			b.rotation.z = -0.14;
+			tail.position.set(0.024, 0.05, 0.01);
+			b.castShadow = true;
+			body.crown.add(b, tail);
+		}
+		this.body = body;
+		this.apply(this.now);
+	}
+
 	/** Moves to a pose in `secs`. */
 	go(id: PoseId, secs = 0.3): void {
 		this.from = this.now;
@@ -206,6 +230,7 @@ export class Person {
 
 	private apply(p: Pose): void {
 		this.now = p;
+		if (this.body) return this.body.pose(p);
 		this.pelvis.position.set(...p.hips);
 		this.torso.position.set(p.hips[0], p.hips[1] + 0.04, p.hips[2]);
 		this.torso.rotation.set(-p.lean, -p.twist, 0, 'YXZ');

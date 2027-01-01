@@ -42,6 +42,15 @@ try {
 	await page.keyboard.up('Space');
 	ok('the space bar throws', await gone());
 	await lesson('the guide tells what the ball must do', 'boule');
+	// Without the realistic bodies, the simple ones play.
+	const plain = await context.newPage();
+	await page.close();
+	plain.on('pageerror', (e) => ok(e.message, false));
+	await plain.route('**/*.glb', (r) => r.abort());
+	await plain.goto(`${server.base}/prototypes/quilles-de-huit/?x=3`);
+	await plain.waitForSelector('#q8-go:not([disabled])', { timeout: 30_000 });
+	await plain.tap('#q8-go');
+	ok('a game starts without the models', await plain.waitForSelector('#q8-coach:not([hidden])', { timeout: 20_000 }).then(() => true, () => false));
 } finally {
 	// The server first: a software-rendered browser can hang while closing.
 	server.stop();

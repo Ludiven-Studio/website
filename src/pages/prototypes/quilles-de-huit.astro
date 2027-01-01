@@ -83,6 +83,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<h2>Les commandes</h2>
 				<p><b>Doigt ou souris</b>&nbsp;: appuie, glisse vers le bas pour la force et sur le côté pour viser, puis lâche. Ta main bouge un peu&nbsp;: lâche au bon moment.</p>
 				<p><b>Clavier</b>&nbsp;: ← → viser, ↑ ↓ hauteur, Q et D gabarit, Espace maintenu puis lâché pour lancer.</p>
+				<p class="q8-credit">Personnages&nbsp;: Microsoft Rocketbox, © 2020 Microsoft, <a href="/prototypes/quilles-de-huit/people/LICENSE.md" target="_blank" rel="noopener">licence MIT</a>.</p>
 				<button id="q8-rules-ok" class="q8-cta">Compris</button>
 			</div>
 		</section>
@@ -581,6 +582,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	}
 	.q8-guide[aria-pressed='true'] i::before {
 		content: '✓';
+	}
+	.q8-credit {
+		font-size: 13px;
+	}
+	.q8-credit a {
+		color: inherit;
 	}
 	.q8-note {
 		font-size: 15px;
