@@ -225,6 +225,42 @@ async function states(browser, base) {
 			await ctx.close();
 		}
 	}
+	if (paths.includes('/admin/mois/')) {
+		// A month being read: a part at each call, stopped and gone on with from the page.
+		const whole = answersOf('/admin/mois/')('month'), part = { ...whole, complete: false, pending: true, apps: whole.apps.slice(0, 1) };
+		let how = 'part';
+		const say = { part, stopped: { ...part, stopped: true }, whole, failed: { ...part, error: "Dragon's Gems, visits: no answer in 60 s" } };
+		const { page, ctx, seen } = await open(browser, base, '/admin/mois/', { play: { answer: (a, q) => {
+			if (a !== 'month') return undefined;
+			if (how === 'refused') return { status: 403, body: { error: 'not allowed' } };
+			if (q.stop) how = 'stopped';
+			if (q.go) how = 'whole';
+			return { body: say[how] };
+		} } });
+		const text = () => main(page).innerText();
+		const button = (name) => page.getByRole('button', { name, exact: true });
+		const months = () => seen.calls.filter((q) => q.action === 'month').length;
+		await button('Arrêter la lecture').waitFor({ timeout: 15000 });
+		check((await text()).includes('pas encore complet'), 'states mois: a sum still being read says so', flat(await text()));
+		await button('Arrêter la lecture').click();
+		await button('Reprendre la lecture').waitFor({ timeout: 15000 }).catch(() => undefined);
+		const asked = months();
+		await sleep(5500);
+		check(/Lecture arrêtée/.test(await text()) && months() === asked && await rings(page) === 0, 'states mois: stopped, it asks nothing more', `${asked} then ${months()}`);
+		await button('Reprendre la lecture').click();
+		await settled(page, seen);
+		check(!/Lecture arrêtée|pas encore complet|Reprendre/.test(await text()) && seen.calls.some((q) => q.go), 'states mois: gone on with, it ends whole', flat(await text()));
+		how = 'failed';
+		await page.reload();
+		await button('Reprendre la lecture').waitFor({ timeout: 30000 }).catch(() => undefined);
+		check(/n'est pas finie/.test(await text()) && /no answer in 60 s/.test(await text()), 'states mois: two refusals in a row are said, with a way to go on', flat(await text()));
+		how = 'refused';
+		await page.reload();
+		await settled(page, seen, 1900);
+		check(/n'a pas accès/.test(await text()) && !/€/.test(await text()), 'states mois: refused on the way, no figure stays', flat(await text()));
+		check(seen.errors.length === 0, 'states mois: no script error', seen.errors[0]);
+		await ctx.close();
+	}
 	// Answers whose lists are gone (a function and a page of two different days): said, never an empty page.
 	for (const path of paths) {
 		const bare = (a, q) => {
