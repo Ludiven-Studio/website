@@ -42,6 +42,17 @@ describe('daily run rewards', () => {
 		expect(balance()).toBe(before + 10);
 	});
 
+	it('pays once a board finished in two tabs', () => {
+		const before = balance(), done = { startedAt: Date.now(), done: true, finalTime: 4300 };
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: false });
+		saveDailyRun('sudoku', done);
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: false }); // the other tab, a move later
+		checkpointDailyClock('sudoku', 9000);
+		saveDailyRun('sudoku', { startedAt: Date.now(), done: false });
+		saveDailyRun('sudoku', done);
+		expect(balance()).toBe(before + 10);
+	});
+
 	it('giving up spends the attempt but earns nothing', () => {
 		const before = balance();
 		saveDailyRun('sudoku', { startedAt: Date.now(), done: true, abandoned: true });

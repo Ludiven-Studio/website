@@ -94,6 +94,8 @@ export interface DailyRun {
 	// The player asked to see the solution instead of finishing. The attempt is spent
 	// (no replay today) but it earned nothing: no score, no streak, no cocoins.
 	abandoned?: boolean;
+	/** This board's reward was paid, by this tab or another: never twice. Written by saveDailyRun. */
+	paid?: boolean;
 }
 
 const keyFor = (game: string, day: string): string => `ludiven-dailyrun-${game}-${day}`;
@@ -185,13 +187,15 @@ export function saveDailyRun(game: string, run: DailyRun): void {
 	try {
 		// One-shot Umami events (first save of the day = daily played; first save with done = daily finished).
 		const prevRaw = localStorage.getItem(runKey(game));
-		const stamped = run.done ? run : { ...run, elapsedMs: Math.max(0, Date.now() - run.startedAt) };
+		const prev = decodeRun(prevRaw);
+		// Another tab may have finished this board already: its reward is not paid again when this one ends.
+		const paid = prev?.done === true || prev?.paid === true;
+		const stamped = { ...run, ...(run.done ? {} : { elapsedMs: Math.max(0, Date.now() - run.startedAt) }), ...(paid ? { paid } : {}) };
 		localStorage.setItem(runKey(game), JSON.stringify(stamped));
 		if (prevRaw === null) trackGame(game, 'daily_played');
 		if (run.done) {
 			// An unreadable previous run must not stop the reward: the new one is already written.
-			const prevDone = decodeRun(prevRaw)?.done === true;
-			if (!prevDone) {
+			if (!paid) {
 				if (run.abandoned) {
 					trackGame(game, 'daily_revealed');
 				} else {
