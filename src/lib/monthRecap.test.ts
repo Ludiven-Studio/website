@@ -50,6 +50,14 @@ describe('the money', () => {
 		expect(of('petanque-game', list).money!.before).toBeNull();
 		expect(monthMoney('2026-12', { ...sources(), revenue: null, orders: null, apple: null }, NOW).now.total).toBeNull();
 	});
+	it('names the days the App Store did not give, and keeps the others', () => {
+		const s = sources(), whole = monthMoney('2026-12', s, NOW);
+		s.apple!.errors = ['2026-12-31 : 500', '2026-11 : 500', '2026-09-02 : 500'];
+		const m = monthMoney('2026-12', s, NOW);
+		expect([m.missing, m.partial, m.now.total]).toEqual([["l'App Store (novembre, 31 déc.)"], true, whole.now.total]);
+		s.apple!.errors = ['2026-09-02 : 500'];
+		expect(monthMoney('2026-12', s, NOW).partial).toBe(false);
+	});
 	it('says a currency without a rate, and since when the ads are kept', () => {
 		const s = sources();
 		s.rates = null;

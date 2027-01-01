@@ -269,12 +269,13 @@ async function states(browser, base) {
 		let other = true;
 		const { page, ctx, seen } = await open(browser, base, '/admin/mois/', { play: { answer: (a) => {
 			if (a === 'month') return { body: other ? { ...whole, complete: false, pending: true, reading: true } : whole };
-			return down.has(a) ? { status: 502, body: { error: a === 'revenue' ? 'LevelPlay did not answer' : 'App Store Connect did not answer' } } : undefined;
+			return down.has(a) ? { status: 502, body: { error: a === 'revenue' ? 'LevelPlay did not answer' : 'App Store Connect did not answer', detail: 'App Store Connect: 401' } } : undefined;
 		} } });
 		const text = () => main(page).innerText(), count = (a) => seen.calls.filter((q) => q.action === a).length;
 		const again = (name) => page.getByRole('button', { name: `Relire cette source : ${name}`, exact: true });
 		await again('la publicité').waitFor({ timeout: 15000 }).catch(() => undefined);
 		check(/pas lu : la publicité, l'App Store/i.test(await text()), 'states mois: the sources not read are named', flat(await text()));
+		check(/Apple a refusé la clé de l'App Store \(401\)/.test(await text()), 'states mois: a refused key is said', flat(await text()));
 		down.delete('revenue');
 		await page.clock.fastForward(21_000);
 		await settled(page, seen);

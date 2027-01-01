@@ -58,6 +58,10 @@ describe('a call the platform cut', () => {
 		for (const status of [500, 503, 504, 546]) expect(p.statsMessage(new p.StatsError(status, `HTTP ${status}`))).toMatch(/lecture a été coupée/);
 		expect(p.statsMessage(new p.StatsError(503, 'busy, try again'))).toMatch(/occupé/);
 		expect(p.statsMessage(new p.StatsError(503, 'not configured'))).toMatch(/pas encore installé/);
+		expect(p.statsMessage(new p.StatsError(503, 'appstore not configured'))).toBe("La clé de l'App Store n'est pas posée sur le serveur.");
+		const silent = 'App Store Connect did not answer';
+		expect(p.statsMessage(new p.StatsError(502, silent, '', 'App Store Connect: 401'))).toMatch(/Apple a refusé la clé.*401/);
+		expect(p.statsMessage(new p.StatsError(502, silent))).toMatch(/pas répondu/);
 	});
 
 	it('ends on a refusal of the account or the session, even on the last copy', async () => {

@@ -34,8 +34,8 @@ export const STATS_URL = LOCAL || `${SUPABASE_URL}/functions/v1/stats-admin`;
 export const STATS_LOCAL = !!LOCAL;
 
 export class StatsError extends Error {
-	/** `who`: the account signed in, address and id. */
-	constructor(public status: number, message: string, public who = '') {
+	/** `who`: the account signed in, address and id; `detail`: the source's own refusal. */
+	constructor(public status: number, message: string, public who = '', public detail = '') {
 		super(message);
 	}
 }
@@ -302,7 +302,7 @@ async function ask<T>(payload: Record<string, unknown>): Promise<T> {
 	} finally {
 		clearTimeout(timer);
 	}
-	if (!res.ok) throw new StatsError(res.status, body.error ?? `HTTP ${res.status}`, session ? `${accountLabel(session)}, identifiant ${session.user.id}` : '');
+	if (!res.ok) throw new StatsError(res.status, body.error ?? `HTTP ${res.status}`, session ? `${accountLabel(session)}, identifiant ${session.user.id}` : '', String(body.detail ?? ''));
 	return body as T;
 }
 
@@ -326,6 +326,7 @@ export function unanswered(message: string): string {
 /** A studio account deleted from an app comes back under a new id, which the admin does not know. */
 export const REMADE = "Compte supprimé puis recréé ? Donne ce nouvel identifiant à la session du site : elle te rend l'accès.";
 
+const KEY_NAMES = [['appstore', "de l'App Store"], ['orders', 'de Google Play'], ['revenue', 'de LevelPlay']];
 /** The error in French for the page. */
 export function statsMessage(e: unknown): string {
 	const err = e instanceof StatsError ? e : new StatsError(0, String(e));
@@ -333,7 +334,11 @@ export function statsMessage(e: unknown): string {
 	if (err.status === 403) return `Ce compte n'a pas accès au tableau de bord${err.who ? ` (${err.who})` : ''}.${err.who ? ` ${REMADE}` : ''}`;
 	if (err.status >= 500 && /^HTTP \d+$/.test(err.message)) return 'La lecture a été coupée par le serveur : réessaie dans un moment.';
 	if (/^busy/.test(err.message)) return 'Le serveur est occupé : réessaie dans un moment.';
+	const unset = err.status === 503 && KEY_NAMES.find(([k]) => err.message === `${k} not configured`);
+	if (unset) return `La clé ${unset[1]} n'est pas posée sur le serveur.`;
 	if (err.status === 503) return "Le tableau de bord n'est pas encore installé (fonction stats-admin ou ses secrets).";
+	const refusedKey = /^App Store Connect: (40[13])\b/.exec(err.detail)?.[1];
+	if (err.status === 502 && refusedKey) return `Apple a refusé la clé de l'App Store (${refusedKey}).`;
 	if (err.status === 502) return unanswered(err.message);
 	if (err.status === 404) return "La fonction stats-admin n'est pas encore déployée.";
 	if (err.status === 0) return 'Le serveur ne répond pas.';

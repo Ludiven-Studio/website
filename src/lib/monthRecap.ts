@@ -101,11 +101,19 @@ export function monthMoney(month: string, s: MoneySources, now: Date): Money {
 	].filter(Boolean);
 	const prev = shiftMonth(month, -1);
 	const own = of(month), old = prev >= FIRST_MONTH ? of(prev) : null;
-	const missing = [!s.revenue && 'la publicité', !s.orders && 'Google Play', !s.apple && "l'App Store", !s.rates && 'les taux de change'].filter((x): x is string => !!x);
+	const holes = appleHoles(s.apple, old ? [prev, month] : [month]);
+	const missing = [!s.revenue && 'la publicité', !s.orders && 'Google Play', !s.apple && "l'App Store", holes, !s.rates && 'les taux de change'].filter((x): x is string => !!x);
 	return {
 		now: own, before: old, provisional, missing, partial: missing.length > 0 || unconverted.size > 0,
 		unconverted: [...unconverted].sort(),
 	};
+}
+
+/** The days or the month's report the App Store did not give (« 2026-12-31 : 500 »), or nothing. */
+function appleHoles(apple: AppStoreSales | null, months: string[]): string {
+	const lost = [...new Set((apple?.errors ?? []).map((e) => e.split(' : ')[0]))].filter((d) => months.includes(d.slice(0, 7))).sort();
+	if (!lost.length) return '';
+	return `l'App Store (${lost.length > 3 ? `${lost.length} relevés` : lost.map((d) => (d.length > 7 ? dayName(d) : monthName(d, false))).join(', ')})`;
 }
 
 /** What the sums lack, by name: a source not read, or a currency the ECB gives no rate for. */
