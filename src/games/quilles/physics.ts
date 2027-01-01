@@ -186,7 +186,8 @@ export class Field {
 		if (b && !this.touched) {
 			const p = b.translation();
 			if (p.x < LEFT || p.x > RIGHT) this.cancelled = true;
-			if (this.pins.some((x) => len(x.body.linvel()) > 0.3)) this.touched = true;
+			// Wood left lying may stir when the throw wakes it up: only what the piece is next to counts as reached.
+			if (this.pins.some((x) => { const o = x.body.translation(); return len(x.body.linvel()) > 0.3 && Math.hypot(o.x - p.x, o.z - p.z) < 1; })) this.touched = true;
 		}
 		this.calm = moving ? 0 : this.calm + dt;
 	}

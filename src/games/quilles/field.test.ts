@@ -61,6 +61,15 @@ describe('the field', () => {
 		f.free();
 	});
 
+	it('cancels a throw that leaves the field although a skittle far away stirs', () => {
+		const f = Field.create(), pin = (f as unknown as { pins: { body: { setLinvel(v: object, wake: boolean): void } }[] }).pins[0].body;
+		f.launch('boule', { yaw: -0.5, speed: 9, loft: 0.05 }, { x: LEFT + 0.5, y: 0.4, z: 8 });
+		pin.setLinvel({ x: 0, y: 0, z: -0.6 }, true);
+		f.settle();
+		expect(f.cancelled).toBe(true);
+		f.free();
+	});
+
 	it('leaves the fallen skittles lying for the ball', () => {
 		const f = Field.create(), th = pullToThrow('quille', 5, 0, 0, 0.6, loftFor('quille', 5));
 		const { felled } = playOut(f, 'quille', th, handAt('quille', 5, 0, th.yaw));
