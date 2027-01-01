@@ -213,6 +213,16 @@ async function handle(player: string, b: Record<string, unknown>): Promise<Respo
 
 const SELECT = 'session, one_player, two_player, one_word, two_word, winner, ruled_at, started_at, one_score, two_score';
 
+/** Supabase's answer within 5 s, else a failure: the clock never waits longer for it. */
+async function soon<T>(query: PromiseLike<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([query, new Promise<never>((_, no) => timer = setTimeout(() => no(new DbFailed('supabase', 'slow')), 5000))]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 /** The games whose host named their Unity game, ruled as rated-match ruled their match. */
 async function readRulings(): Promise<number> {
 	const waiting = await rpc<{ id: number; session: string }[]>('t_waiting');
@@ -220,7 +230,7 @@ async function readRulings(): Promise<number> {
 	let n = 0;
 	for (let i = 0; i < waiting.length; i += 100) {
 		const part = waiting.slice(i, i + 100);
-		const rows = must(await sdb.from('rated_matches').select(SELECT).in('session', part.map((w) => w.session)).not('ruled_at', 'is', null), 'rulings') as RatedRow[];
+		const rows = must(await soon(sdb.from('rated_matches').select(SELECT).in('session', part.map((w) => w.session)).not('ruled_at', 'is', null)), 'rulings') as RatedRow[];
 		for (const row of rows) {
 			const w = part.find((x) => x.session === row.session);
 			const r = w && ratedRuling(row);
@@ -229,6 +239,26 @@ async function readRulings(): Promise<number> {
 				p_one_score: r.oneScore, p_two_score: r.twoScore,
 			})) n++;
 		}
+	}
+	return n;
+}
+
+/** Games one side came to, then left without playing: the other wins, unless rated-match knows of any match of these two
+ *  begun in the round, whatever its name. Supabase silent: nothing ruled. */
+async function ruleUnmet(): Promise<number> {
+	const unmet = await rpc<{ id: number; session: string | null; a: string; b: string; since: string }[]>('t_unmet');
+	let n = 0;
+	// At most 50 a run, asked at once: the next run takes the others.
+	const some = unmet.slice(0, 50);
+	if (!some.length) return 0;
+	const rows = must(await soon(sdb.from('rated_matches').select('session, one_player, two_player, started_at').in('one_player', some.flatMap((u) => [u.a, u.b]))
+		.gte('started_at', some.map((u) => u.since).sort()[0])), 'unmet') as { session: string; one_player: string; two_player: string | null; started_at: string }[];
+	for (const u of some) {
+		const pair = [u.a, u.b];
+		// Told by one phone only, the second side is not known yet: this game's then by its name.
+		if (rows.some((r) => pair.includes(r.one_player) && Date.parse(r.started_at) >= Date.parse(u.since) &&
+			(r.two_player === null ? r.session === u.session : pair.includes(r.two_player)))) continue;
+		if (await rpc<boolean>('t_absent', { p_game: u.id })) n++;
 	}
 	return n;
 }
@@ -278,10 +308,18 @@ async function tick(): Promise<unknown> {
 	// Bots before the clock (present at the start) and after it (at their new games).
 	if (TEST) await rpc('t_test_bots');
 	// rated-match's rulings first: one given just before a round's cutoff counts, never « nobody » by the clock.
-	let ruled = await readRulings();
-	const t = await rpc('t_tick');
+	// Supabase silent: the starts, the forfeits and the trials go on all the same, and the matches played wait for it.
+	let ruled = 0, blind: unknown = null;
+	try {
+		ruled = await readRulings();
+	} catch (e) {
+		blind = e;
+	}
+	const t = await rpc('t_tick_blind', { p_blind: blind !== null });
+	if (blind !== null) throw blind;
 	if (TEST) await rpc('t_test_bots');
 	ruled += await readRulings();
+	ruled += await ruleUnmet();
 	if (ticks % 6 === 0 || TEST) await countLate();
 	if (ticks % 60 === 0) await forgetErased();
 	if (ticks % 360 === 0) await rpc('t_purge');
