@@ -54,7 +54,7 @@ export function change(now: number | null | undefined, before: number | null | u
 
 export interface MoneySources { revenue: Revenue | null; orders: PlayOrders | null; apple: AppStoreSales | null; rates: Pick<Rates, 'perEur'> | null }
 export interface MoneyMonth { month: string; ads: number | null; /** The ads' first kept day when the month began before it. */ adsFrom: string | null; buys: number | null; paid: number; total: number | null; apps: Map<string, { name: string; ads: number; buys: number }>; adsByDay: Map<string, Map<string, number>> }
-export interface Money { now: MoneyMonth; before: MoneyMonth | null; /** Why the total may still move. */ provisional: string[]; missing: string[]; unconverted: string[] }
+export interface Money { now: MoneyMonth; before: MoneyMonth | null; /** A source is missing: the sums are of the others, and compare with nothing. */ partial: boolean; /** Why the total may still move. */ provisional: string[]; missing: string[]; unconverted: string[] }
 
 /** The month's net income in euros and the month before's, both at the same rates, so a dollar that moves is no growth. */
 export function monthMoney(month: string, s: MoneySources, now: Date): Money {
@@ -100,9 +100,10 @@ export function monthMoney(month: string, s: MoneySources, now: Date): Money {
 		s.apple && now.getTime() < end + SETTLED_AFTER_DAYS * 86_400_000 ? "Apple publie son relevé du mois quelques jours après" : '',
 	].filter(Boolean);
 	const prev = shiftMonth(month, -1);
+	const own = of(month), old = prev >= FIRST_MONTH ? of(prev) : null;
+	const missing = [!s.revenue && 'la publicité', !s.orders && 'Google Play', !s.apple && "l'App Store", !s.rates && 'les taux de change'].filter((x): x is string => !!x);
 	return {
-		now: of(month), before: prev >= FIRST_MONTH ? of(prev) : null, provisional,
-		missing: [!s.revenue && 'la publicité', !s.orders && 'Google Play', !s.apple && "l'App Store", !s.rates && 'les taux de change'].filter((x): x is string => !!x),
+		now: own, before: old, provisional, missing, partial: missing.length > 0 || unconverted.size > 0,
 		unconverted: [...unconverted].sort(),
 	};
 }
@@ -154,7 +155,7 @@ export function recapApps({ month, figures, money, reviews, ratings }: { month: 
 			fresh: fresh ? { total: fresh.total, perDay: fresh.total / days, before: old ? { total: old.total, from: old.from, perDay: old.total / daysBetween(old.from, lastDay(prev)) } : null } : null,
 			games: stats?.games ? { total: stats.games.total, unit: stats.games.unit, parts: stats.games.parts, before: stats.before?.games ?? null }
 				: db && (db.count || db.before) ? { total: db.count, unit: 'game', parts: [], before: db.before } : null,
-			money: mine || was ? { now: earned(mine), before: money?.before ? earned(was) : null } : null,
+			money: mine || was ? { now: earned(mine), before: money?.before && !money.partial && !money.before.adsFrom ? earned(was) : null } : null,
 			reviews: reviews && key !== 'site' ? monthReviews(reviews, month, key) : null,
 			ratings: ratings?.find((r) => projectKey(r.app, r.name) === key)?.stores.filter((s) => s.live) ?? [],
 		};

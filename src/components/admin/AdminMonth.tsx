@@ -30,9 +30,9 @@ interface Reading { data: MonthFigures | null; busy: boolean; problem: string | 
 const NOTHING: Reading = { data: null, busy: true, problem: null, absent: false };
 
 /** « novembre : 1 234 · +12 % ». */
-function Before({ month, value, text, than }: { month: string; value: number | null | undefined; text: string; than: number | null | undefined }) {
+function Before({ month, value, text, than, least }: { month: string; value: number | null | undefined; text: string; than: number | null | undefined; least?: number }) {
 	if (value == null) return null;
-	const c = change(than, value);
+	const c = change(than, value, least);
 	return <>{monthName(shiftMonth(month, -1), false)} : {text}{c && <> · <b>{c}</b></>}</>;
 }
 
@@ -57,7 +57,7 @@ function AppCard({ a, month, ratedAt }: { a: RecapApp; month: string; ratedAt: s
 				{a.stats?.views != null && <Line label="Pages vues" value={int.format(a.stats.views)} />}
 				{a.fresh && (
 					<Line label="Nouveaux joueurs" value={int.format(a.fresh.total)}>
-						{one.format(a.fresh.perDay)} par jour{a.fresh.before && <> ; <Before month={month} value={a.fresh.before.perDay} than={a.fresh.perDay} text={`${one.format(a.fresh.before.perDay)} par jour`} />{!a.fresh.before.from.endsWith('-01') && ` (compté depuis le ${dayName(a.fresh.before.from)})`}</>}
+						{one.format(a.fresh.perDay)} par jour{a.fresh.before && <> ; <Before month={month} value={a.fresh.before.perDay} than={a.fresh.perDay} least={a.fresh.before.total < 20 ? Infinity : 0} text={`${one.format(a.fresh.before.perDay)} par jour`} />{!a.fresh.before.from.endsWith('-01') && ` (depuis le ${dayName(a.fresh.before.from)})`}</>}
 					</Line>
 				)}
 				{a.games && (
@@ -92,11 +92,13 @@ const seriesOf = (apps: RecapApp[], of: (a: RecapApp) => Record<string, number> 
 	apps.flatMap((a) => (of(a) ? [{ key: a.key, label: a.name, color: appColor(a.name), byDay: new Map(Object.entries(of(a)!)) }] : []));
 
 function MoneyCard({ m, month }: { m: Money; month: string }) {
+	// Sums without one of their sources, or from two spans that differ, are no growth.
+	const fair = !m.partial && !m.before?.adsFrom && !m.now.adsFrom;
 	const rows: [string, number | null, number | null][] = [['Publicité', m.now.ads, m.before?.ads ?? null], ['Achats dans les applis', m.now.buys, m.before?.buys ?? null], ['Total net', m.now.total, m.before?.total ?? null]];
 	const prev = shiftMonth(month, -1);
 	return (
 		<section className="pa-card ak-card">
-			<header><h2>Revenus <small>nets, en euros</small></h2>{m.provisional.length > 0 ? <Pill tone="warn">Provisoire</Pill> : <Pill tone="ok">Définitif</Pill>}</header>
+			<header><h2>Revenus <small>nets, en euros</small></h2>{m.partial ? <Pill tone="bad">Incomplet</Pill> : m.provisional.length > 0 ? <Pill tone="warn">Provisoire</Pill> : <Pill tone="ok">Définitif</Pill>}</header>
 			<table className="ak-table mo-money">
 				<thead><tr><th scope="col"><span className="qu-sr">Source</span></th>{m.before && <th scope="col">{monthName(prev, false)}</th>}<th scope="col">{monthName(month, false)}</th></tr></thead>
 				<tbody>
@@ -104,14 +106,14 @@ function MoneyCard({ m, month }: { m: Money; month: string }) {
 						<tr key={label} className={i === 2 ? 'ak-total' : undefined}>
 							<th scope="row">{label}</th>
 							{m.before && <td>{before === null ? 'pas lu' : eur(before)}</td>}
-							<td>{now === null ? 'pas lu' : eur(now)}{change(now, before) && <small>{change(now, before)}</small>}</td>
+							<td>{now === null ? 'pas lu' : eur(now)}{fair && change(now, before) && <small>{change(now, before)}</small>}</td>
 						</tr>
 					))}
 				</tbody>
 			</table>
 			{m.provisional.length > 0 && <ul className="mo-list">{m.provisional.map((p) => <li key={p}>{p}</li>)}</ul>}
 			{[m.before, m.now].map((x) => x?.adsFrom && <p key={x.month} className="ak-note">Publicité {ofMonth(x.month, false)} : comptée depuis le {dayName(x.adsFrom)}.</p>)}
-			{m.missing.length > 0 && <p className="ak-note">Pas lu : {m.missing.join(', ')}.</p>}
+			{m.missing.length > 0 && <p className="ak-note">Pas lu : {m.missing.join(', ')}. Les sommes sont celles du reste.</p>}
 			{m.unconverted.length > 0 && <p className="ak-note">Monnaies sans taux, laissées de côté : {m.unconverted.join(', ')}.</p>}
 		</section>
 	);
@@ -163,7 +165,7 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again }:
 		<>
 			<State r={r} month={month} again={again} />
 			<div className="ak-tiles">
-				<Tile label="Revenus nets" value={m?.now.total != null ? eur(m.now.total) : moneyDone ? '–' : '…'} sub={m ? <>{m.provisional.length > 0 && <>provisoire<br /></>}<Before month={month} value={m.before?.total} than={m.now.total} text={eur(m.before?.total ?? 0)} /></> : moneyDone ? 'pas lu' : 'en lecture'} />
+				<Tile label="Revenus nets" value={m?.now.total != null ? eur(m.now.total) : moneyDone ? '–' : '…'} sub={m ? m.partial ? 'incomplet : il manque une source' : <>{m.provisional.length > 0 && <>provisoire<br /></>}<Before month={month} value={m.before?.total} than={m.now.total} text={eur(m.before?.total ?? 0)} /></> : moneyDone ? 'pas lu' : 'en lecture'} />
 				<Tile label="Nouveaux joueurs" value={t.fresh !== null ? int.format(t.fresh) : '–'} sub={t.fresh === null ? unread : <>{one.format(t.fresh / daysOf(month).length)} par jour{t.freshPerDay && <><br />{t.freshPerDay.all ? '' : 'à applis égales, '}{monthName(shiftMonth(month, -1), false)} : {one.format(t.freshPerDay.before)} par jour{change(t.freshPerDay.now, t.freshPerDay.before, 1) && <> · <b>{change(t.freshPerDay.now, t.freshPerDay.before, 1)}</b></>}</>}</>} />
 				<Tile label="Parties" value={t.games !== null ? int.format(t.games) : '–'} sub={t.games === null ? unread : t.gamesBefore !== null ? <Before month={month} value={t.gamesBefore} than={t.games} text={int.format(t.gamesBefore)} /> : `pas de chiffre pour ${monthName(shiftMonth(month, -1), false)}`} />
 				<Tile label="Avis écrits" value={all ? `${all.cut ? '≥ ' : ''}${int.format(all.count)}` : revDone ? '–' : '…'} sub={all ? all.average !== null && `★ ${one.format(all.average)} en moyenne` : revDone ? 'pas lu' : 'en lecture'} />
@@ -197,8 +199,13 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again }:
 	);
 }
 
+/** Another account starts afresh: nothing read by the one before stays on the page. */
 function AdminMonth() {
-	const { session, ready, error } = useAdminSession(STATS_LOCAL);
+	const signIn = useAdminSession(STATS_LOCAL);
+	return <Months key={signIn.session?.user.id ?? ''} {...signIn} />;
+}
+
+function Months({ session, ready, error }: ReturnType<typeof useAdminSession>) {
 	const [now] = useState(() => new Date());
 	const months = finishedMonths(now);
 	const [month, setMonth] = useState<string | undefined>(() => monthFrom(location.search, now));
@@ -208,7 +215,8 @@ function AdminMonth() {
 	const [rev, setRev] = useState<Reviews | null>(null);
 	const [revDone, setRevDone] = useState(false);
 	const [limits, setLimits] = useState<Quotas | null>(null);
-	const [refused, setRefused] = useState<string | null>(null);
+	/** out: the function does not know this account as the admin's, so no figure stays. */
+	const [refused, setRefused] = useState<{ text: string; out: boolean } | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
 	const turn = useTurn();
 	const signedIn = STATS_LOCAL || !!session;
@@ -231,7 +239,7 @@ function AdminMonth() {
 				if (!alive()) return;
 				if (e instanceof StatsError && e.status === 400) return setR({ ...NOTHING, busy: false, absent: true });
 				if (e instanceof StatsError && (e.status === 401 || e.status === 403)) {
-					setRefused(statsMessage(e));
+					setRefused({ text: statsMessage(e), out: true });
 					return setR({ ...NOTHING, busy: false });
 				}
 				refusals++;
@@ -253,7 +261,7 @@ function AdminMonth() {
 		if (!signedIn || !months.length) return;
 		let here = true;
 		const problem = (e: unknown) => {
-			if (here && e instanceof StatsError && (e.status === 401 || e.status === 403 || e.status === 0 || /auth/.test(e.message))) setRefused(statsMessage(e));
+			if (here && e instanceof StatsError && (e.status === 401 || e.status === 403 || e.status === 0 || /auth/.test(e.message))) setRefused((old) => (old?.out ? old : { text: statsMessage(e), out: e.status === 401 || e.status === 403 }));
 			return null;
 		};
 		void Promise.all([revenue().catch(problem), playOrders().catch(problem), appStore().catch(problem), rates().catch(problem)]).then(([ads, orders, apple, perEur]) => {
@@ -285,8 +293,8 @@ function AdminMonth() {
 			<div className="pa-bar">
 				<label className="mo-pick">Mois <select className="rt-select" value={month} onChange={(e) => pick(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select></label>
 			</div>
-			{refused && <p className="pa-card as-error" role="alert">{refused}</p>}
-			{(!refused || r.data || money?.revenue) && <Recap month={month} r={r} money={money} moneyDone={moneyDone} rev={rev} revDone={revDone} limits={limits} now={now} again={() => void read(month)} />}
+			{refused && <p className="pa-card as-error" role="alert">{refused.text}</p>}
+			{(!refused || (!refused.out && (r.data || money?.revenue))) && <Recap month={month} r={r} money={money} moneyDone={moneyDone} rev={rev} revDone={revDone} limits={limits} now={now} again={() => void read(month)} />}
 		</div>
 	);
 }

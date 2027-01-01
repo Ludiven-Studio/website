@@ -10,7 +10,7 @@ const days = (month, n) => Array.from({ length: n }, (_, i) => `${month}-${Strin
 const DEC = days('2026-12', 31), NOV = days('2026-11', 30);
 const over = (list, f) => Object.fromEntries(list.map((d, i) => [d, Math.round(f(i))]).filter(([, n]) => n > 0));
 const wave = (base, grow = 0) => (i) => base * (1 + grow * i) * (0.75 + ((i * 7) % 9) / 16);
-const site = (name, domain, done) => ({ name, domain, done });
+const site = (name, domain, done) => ({ name, domain, done: { events: [], ...done } });
 const apps = (k) => ({
 	pg: site('Pétanque Game', 'com.ludivenstudio.petanquegame', {
 		visits: { visitors: 1480, visits: 5210 }, visits28: { visitors: Math.round(1390 * k), visits: 4900 },

@@ -45,7 +45,9 @@ describe('the money', () => {
 	it('gives no amount for a source that did not answer, never 0', () => {
 		const m = monthMoney('2026-12', { ...sources(), revenue: null }, NOW);
 		expect(m.now.ads).toBeNull();
-		expect(m.missing).toEqual(['la publicité']);
+		expect(m).toMatchObject({ missing: ['la publicité'], partial: true });
+		const list = recapApps({ month: '2026-12', figures: F, money: m, reviews: REV, ratings: null });
+		expect(of('petanque-game', list).money!.before).toBeNull();
 		expect(monthMoney('2026-12', { ...sources(), revenue: null, orders: null, apple: null }, NOW).now.total).toBeNull();
 	});
 	it('says a currency without a rate, and since when the ads are kept', () => {
@@ -74,7 +76,7 @@ describe('each app', () => {
 	it('compares new players by day, from the first day counted', () => {
 		expect(of('petanque-game').fresh!.before).toMatchObject({ from: '2026-11-02' });
 		expect(of('petanque-game').fresh!.before!.perDay).toBeCloseTo(of('petanque-game').fresh!.before!.total / 29);
-		expect(of('petanque-meet').fresh!.before).toBeNull();
+		for (const late of ['petanque-meet', 'dragon-gems']) expect(of(late).fresh!.before).toBeNull();
 	});
 	it('keeps the site, and shows the money without the month’s reading', () => {
 		expect(of('site').stats).toMatchObject({ website: true, views: 4870 });

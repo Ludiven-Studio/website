@@ -276,21 +276,31 @@ function wasCut(e: unknown): boolean {
 	return e.status === 0 || (e.status >= 500 && /^(HTTP \d+$|auth not reachable|busy)/.test(e.message));
 }
 
+/** A function's worker ends at 150 s: past that, nothing will come on this line. */
+const NO_ANSWER_MS = 170_000;
+
 async function ask<T>(payload: Record<string, unknown>): Promise<T> {
 	const session = STATS_LOCAL ? null : await currentSession();
 	const token = STATS_LOCAL ? 'local-dev' : session?.access_token;
 	if (!token) throw new StatsError(401, 'not signed in');
-	let res: Response;
+	let res: Response, body;
+	const line = new AbortController(), timer = setTimeout(() => line.abort(), NO_ANSWER_MS);
 	try {
 		res = await fetch(STATS_URL, {
 			method: 'POST',
+			signal: line.signal,
 			headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
 			body: JSON.stringify(payload),
 		});
+		body = await res.json().catch((e) => {
+			if (line.signal.aborted) throw e;
+			return {};
+		});
 	} catch {
 		throw new StatsError(0, 'network error');
+	} finally {
+		clearTimeout(timer);
 	}
-	const body = await res.json().catch(() => ({}));
 	if (!res.ok) throw new StatsError(res.status, body.error ?? `HTTP ${res.status}`, session ? `${accountLabel(session)}, identifiant ${session.user.id}` : '');
 	return body as T;
 }
