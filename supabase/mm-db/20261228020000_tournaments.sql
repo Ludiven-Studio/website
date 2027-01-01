@@ -153,6 +153,9 @@ create table if not exists public.t_pools (
 	done_at timestamptz,
 	primary key (tournament, pool)
 );
+-- When the round opened, never moved: an outage moves round_at on, and a match begun before it is still of this round.
+alter table public.t_pools add column if not exists opened_at timestamptz;
+update public.t_pools set opened_at = round_at where opened_at is null and round > 0 and done_at is null;
 
 create table if not exists public.t_games (
 	id bigserial primary key,
@@ -178,6 +181,12 @@ create table if not exists public.t_games (
 	foreign key (tournament, pool) references public.t_pools (tournament, pool) on delete cascade
 );
 alter table public.t_games add column if not exists late_at timestamptz;
+-- Each side's last call in the round (a_seen_at, b_seen_at: its first).
+alter table public.t_games add column if not exists a_last_at timestamptz;
+alter table public.t_games add column if not exists b_last_at timestamptz;
+-- Since when each side calls without a gap of 45 s.
+alter table public.t_games add column if not exists a_from_at timestamptz;
+alter table public.t_games add column if not exists b_from_at timestamptz;
 alter table public.t_games add column if not exists session_changes smallint not null default 0;
 alter table public.t_games add column if not exists a_word text check (a_word in ('won', 'lost'));
 alter table public.t_games add column if not exists b_word text check (b_word in ('won', 'lost'));
@@ -270,6 +279,10 @@ create table if not exists public.t_clock (
 insert into public.t_clock (id) values (true) on conflict (id) do nothing;
 -- A copy laid before these columns came.
 alter table public.t_clock add column if not exists offset_s integer not null default 0;
+-- When the clock last came back after such a gap: no tournament starts in the 30 s after it.
+alter table public.t_clock add column if not exists back_at timestamptz;
+-- When rated-match's rulings last could not be read.
+alter table public.t_clock add column if not exists blind_at timestamptz;
 alter table public.r_links add column if not exists played smallint not null default 0;
 alter table public.r_codes add column if not exists uses integer not null default 0;
 alter table public.r_codes drop constraint if exists r_codes_code_check;
@@ -444,7 +457,7 @@ create or replace function public.t_round_on(p_t bigint, p_pool smallint, p_roun
 language sql
 set search_path = ''
 as $$
-	update public.t_pools set round = p_round, round_at = greatest(round_at, public.t_now()), deadline = greatest(round_at, public.t_now()) + make_interval(secs => (public.t_rules(p_t)->>'round_s')::integer)
+	update public.t_pools set round = p_round, opened_at = public.t_now(), round_at = greatest(round_at, public.t_now()), deadline = greatest(round_at, public.t_now()) + make_interval(secs => (public.t_rules(p_t)->>'round_s')::integer)
 	where tournament = p_t and pool = p_pool;
 $$;
 
@@ -753,8 +766,10 @@ $$;
 
 -- The clock, every 10 s from the service (and safe from any number of them): a gap moves the deadlines on, the slots are
 -- planned, the due tournaments start, the pools whose wave came get their round, forfeits and late rounds are ruled,
--- a pool whose round is all ruled goes on or finishes.
-create or replace function public.t_tick() returns jsonb
+-- a pool whose round is all ruled goes on or finishes. `p_blind`: rated-match's rulings could not be read; then, and for
+-- the 5 minutes after, while it catches up too, a public game whose match was named waits up to 15 minutes more before it
+-- counts for nobody.
+create or replace function public.t_tick_blind(p_blind boolean) returns jsonb
 language plpgsql
 security definer
 set search_path = ''
@@ -765,6 +780,7 @@ declare
 	r record;
 	gm record;
 	moved integer := 0;
+	blind boolean;
 begin
 	set local synchronous_commit = on;
 	perform public.t_lock();
@@ -775,9 +791,16 @@ begin
 		where done_at is null and deadline is not null;
 		get diagnostics moved = row_count;
 	end if;
-	update public.t_clock set beat_at = now();
+	update public.t_clock set beat_at = now(), back_at = case when gap > interval '60 seconds' then public.t_now() else back_at end;
+	if p_blind then
+		update public.t_clock set blind_at = public.t_now();
+	end if;
+	select coalesce(blind_at between public.t_now() - interval '5 minutes' and public.t_now(), false) into blind from public.t_clock;
 	perform public.t_plan();
-	for r in select id from public.tournaments where status = 'planned' and starts_at <= public.t_now() order by starts_at loop
+	-- Not in the 30 s after a gap: nobody could be seen meanwhile, and a phone asks again within 15 s. 29, so that the
+	-- third run, 30 s on give or take, starts it; a clock set back starts it at once rather than never.
+	for r in select id from public.tournaments where status = 'planned' and starts_at <= public.t_now()
+		and not coalesce((select back_at between public.t_now() - interval '29 seconds' and public.t_now() from public.t_clock), false) order by starts_at loop
 		perform public.t_start(r.id);
 	end loop;
 	-- Pools waiting for their wave.
@@ -807,7 +830,8 @@ begin
 	-- Past the round and rated-match's time to rule: nobody.
 	for gm in select g.id from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool
 		where g.ruled_at is null and g.round = p.round and p.done_at is null
-			and public.t_now() >= p.deadline + make_interval(secs => (public.t_rules(g.tournament)->>'ruling_s')::integer) loop
+			and public.t_now() >= p.deadline + make_interval(secs => (public.t_rules(g.tournament)->>'ruling_s')::integer
+				+ case when blind and g.session is not null and not (select t.trial from public.tournaments t where t.id = g.tournament) then 900 else 0 end) loop
 		perform public.t_rule(gm.id, null, 'none');
 	end loop;
 	-- In the finals, a game ruled gives its players their places and prizes at once (they are done).
@@ -839,6 +863,16 @@ begin
 end;
 $$;
 
+-- As the service before calls it. Two names, never two functions of one name: gameDb refuses those, and going back to that
+-- service would stop its clock.
+create or replace function public.t_tick() returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+	select public.t_tick_blind(false);
+$$;
+
 -- The games waiting for rated-match's ruling: those whose host named its Unity game.
 create or replace function public.t_waiting() returns jsonb
 language sql
@@ -850,6 +884,46 @@ as $$
 	from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool
 	where g.ruled_at is null and g.session is not null and g.round = p.round and p.done_at is null
 		and not (select t.trial from public.tournaments t where t.id = g.tournament);
+$$;
+
+-- Public games one side left without playing: both came, past the 3 minutes one has called without a gap for 90 s and the
+-- other not at all for 120 s. The phones of a match under way call no more, neither of them; a phone back from one sends
+-- what rated-match missed well within the 90 s (Pétanque Game, 1/01). Not in the 2 minutes after the service was down.
+-- The service asks rated-match whether the match began: t_absent rules only those that did not.
+create or replace function public.t_unmet() returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+	select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'session', g.session, 'a', g.a, 'b', g.b, 'here', case when g.a_last_at > g.b_last_at then g.a else g.b end,
+		-- In real time, as rated-match says a match's start, a few minutes of clocks' drift allowed.
+		'since', coalesce(p.opened_at, p.round_at) - (public.t_now() - now()) - interval '5 minutes')), '[]'::jsonb)
+	from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool join public.tournaments t on t.id = g.tournament
+	where not t.trial and g.ruled_at is null and g.round = p.round and p.done_at is null
+		and public.t_now() >= p.round_at + make_interval(secs => (public.t_rules(g.tournament)->>'forfeit_s')::integer)
+		and g.a_last_at is not null and g.b_last_at is not null and least(g.a_last_at, g.b_last_at) < public.t_now() - interval '120 seconds'
+		and greatest(g.a_last_at, g.b_last_at) between public.t_now() - interval '20 seconds' and public.t_now()
+		and case when g.a_last_at > g.b_last_at then g.a_from_at else g.b_from_at end <= public.t_now() - interval '90 seconds'
+		and not coalesce((select back_at between public.t_now() - interval '120 seconds' and public.t_now() from public.t_clock), false);
+$$;
+
+-- Game `p_game`, of which rated-match knows no match: the side still there wins as against one who never came, if that
+-- still holds.
+create or replace function public.t_absent(p_game bigint) returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+	w text;
+begin
+	set local synchronous_commit = on;
+	perform public.t_lock();
+	perform 1 from public.t_games where id = p_game for update;
+	select u->>'here' into w from jsonb_array_elements(public.t_unmet()) u where (u->>'id')::bigint = p_game;
+	return w is not null and public.t_rule(p_game, w, 'forfeit');
+end;
 $$;
 
 -- Games ruled « nobody » at the cutoff whose host had named the match, three hours back: the service looks whether
@@ -899,7 +973,7 @@ begin
 		return false;
 	end if;
 	-- The round's start in real time (t_now() runs ahead only in local tests), a few minutes of clocks' drift allowed.
-	if p_started is null or p_started < (select round_at from public.t_pools where tournament = g.tournament and pool = g.pool)
+	if p_started is null or p_started < (select coalesce(opened_at, round_at) from public.t_pools where tournament = g.tournament and pool = g.pool)
 		- (public.t_now() - now()) - interval '5 minutes' then
 		return false;
 	end if;
@@ -1120,7 +1194,10 @@ begin
 	where e.player = p_player and t.id = e.tournament and t.status = 'planned' and e.paid_at is not null and not e.out
 		and public.t_now() >= t.starts_at - interval '30 minutes';
 	update public.t_games g set a_seen_at = coalesce(a_seen_at, case when g.a = p_player then public.t_now() end),
-		b_seen_at = coalesce(b_seen_at, case when g.b = p_player then public.t_now() end)
+		b_seen_at = coalesce(b_seen_at, case when g.b = p_player then public.t_now() end),
+		a_from_at = case when g.a <> p_player or a_last_at between public.t_now() - interval '45 seconds' and public.t_now() then a_from_at else public.t_now() end,
+		b_from_at = case when g.b <> p_player or b_last_at between public.t_now() - interval '45 seconds' and public.t_now() then b_from_at else public.t_now() end,
+		a_last_at = case when g.a = p_player then public.t_now() else a_last_at end, b_last_at = case when g.b = p_player then public.t_now() else b_last_at end
 	from public.t_pools p
 	where p.tournament = g.tournament and p.pool = g.pool and g.round = p.round and g.ruled_at is null and (g.a = p_player or g.b = p_player);
 end;

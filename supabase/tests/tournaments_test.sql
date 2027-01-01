@@ -206,6 +206,20 @@ begin
 	update public.t_clock set beat_at = now() - interval '5 minutes';
 	update public.t_pools set deadline = now() + interval '10 minutes' where tournament = t2;
 	perform public.t_tick();
+	-- Back from it, no start in the 30 s after: the phones ask again first.
+	declare
+		tb bigint := pg_temp.t(6);
+	begin
+		perform public.t_tick();
+		if (select status from public.tournaments where id = tb) <> 'planned' then raise exception 'started right after a gap'; end if;
+		update public.t_clock set back_at = back_at - interval '20 seconds';
+		perform public.t_tick();
+		if (select status from public.tournaments where id = tb) <> 'planned' then raise exception 'started 20 s after a gap'; end if;
+		update public.t_clock set back_at = back_at - interval '10 seconds';
+		perform public.t_tick();
+		if (select status from public.tournaments where id = tb) <> 'running' then raise exception 'not started 30 s after a gap'; end if;
+		delete from public.tournaments where id = tb;
+	end;
 	if (select deadline from public.t_pools where tournament = t2) < now() + interval '14 minutes' then raise exception 'deadline moved by the gap'; end if;
 
 	-- A host names its game once; the guest sees it, the host does not need it.
