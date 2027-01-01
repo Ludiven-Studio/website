@@ -89,3 +89,4 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2026-12-30 Back : ticket 0094, revue Codex de la règle du mot seul en essai (adopter avec changements, corrigés).
 - 2027-01-01 · 0096 · départ retenu après une coupure (Codex, relecture) · correct, essais ajoutés
 - 2027-01-01 · 0098 · tournois publics, venu une fois puis parti, Supabase muet (Codex, relecture) · partie perdue après une coupure corrigée, attentes et délais ajoutés
+- 2027-01-01 · 0099 · corrections du ticket 0098 (Codex, deuxième relecture) · trois défauts corrigés, un écarté

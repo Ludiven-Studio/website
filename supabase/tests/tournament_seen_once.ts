@@ -107,6 +107,12 @@ try {
 		await held`rollback`; held.release();
 	}
 	{
+		// The server's clock set back 90 s once both are gone: a call « to come » is no presence.
+		const { gs: [g] } = await round1();
+		await wait(150, [g.a]); await wait(100, []); await on(-90); await tick();
+		is('the clock set back: nobody is there', await how(g), [null, null]);
+	}
+	{
 		// Two matches named and played, one never named; Supabase fails from before the round's end.
 		const { slot, gs: [g, h, k] } = await round1();
 		await mm`update public.t_games set session = 'named-' || id where id in (${g.id}, ${h.id})`;
@@ -121,6 +127,9 @@ try {
 		await match('named-' + g.id, g.a, g.b); await sb`update public.rated_matches set winner = ${g.a}, ruled_at = now()`;
 		await wait(10, []);
 		is('back: the match ruled meanwhile counts', await how(g), ['rated', g.a]);
+		await wait(280, []);
+		is('the other waits while rated-match catches up', await how(h), [null, null]);
+		await wait(20, []);
 		is('and the one never ruled counts for nobody', await how(h), ['none', null]);
 		is('round 2 opens', (await mm`select round from public.t_pools where tournament = ${slot}`)[0].round, 2);
 	}
