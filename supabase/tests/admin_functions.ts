@@ -132,7 +132,7 @@ const call = async (name: string, body: unknown, token: string | null = jwt(ADMI
 
 // --- 1. who gets in ---
 const ACTIONS: Record<string, string[]> = {
-	'stats-admin': ['overview', 'purchases', 'campaigns', 'live', 'revenue', 'orders', 'appstore', 'rates', 'reviews', 'ranks', 'board', 'db', 'project', 'versions', 'retention', 'leagues', 'installs-probe', 'quotas', 'nothing'],
+	'stats-admin': ['overview', 'purchases', 'campaigns', 'live', 'revenue', 'orders', 'appstore', 'rates', 'reviews', 'ranks', 'board', 'db', 'project', 'versions', 'retention', 'leagues', 'installs-probe', 'quotas', 'month', 'nothing'],
 	'promo-admin': ['get', 'history', 'version', 'upload', 'publish', 'revert', 'nothing'],
 };
 await fresh();

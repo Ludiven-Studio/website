@@ -8,6 +8,7 @@
 
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './playSales.mjs';
 import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
+import { MONTHS_FROM, MONTH_END_KEY, MONTH_GIVEN_KEY, MONTH_KEY, QUESTION_MS, endingMonth, monthAnswer, monthBefore, monthRange, monthState, nearEnd, nearEnough, readGiven, readMonth } from './months.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, LANDINGS, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, readPosts, umamiValues } from './campaigns.mjs';
@@ -892,6 +893,38 @@ export async function retentionFigures(env, fetchFn, now, siteId, store, opts) {
 	}, site, now, store, opts);
 }
 
+/** The month's questions about one website (months.mjs), each a single one to Umami but for the versions, one a store host. */
+function monthApi(u, site) {
+	const id = encodeURIComponent(site.id), api = projectApi(u, site.id);
+	const metrics = (type, startAt, endAt) => u.get(`/websites/${id}/metrics?${query({ startAt, endAt, type })}`).then(readCounts);
+	// An answer that stops before the month's end is not the month's.
+	const whole = (r) => {
+		if (r.until) throw new Error(`figures stop on ${r.until}`);
+		return r;
+	};
+	const onHosts = async (hosts, read) => {
+		const sums = new Map();
+		for (const h of hosts) for (const [k, n] of await read({ host: h, hostname: h })) sums.set(k, (sums.get(k) ?? 0) + n);
+		return sums;
+	};
+	return {
+		series: api.series,
+		events: (startAt, endAt) => metrics('event', startAt, endAt),
+		sessions: async (startAt, endAt) => {
+			const { visitors, visits } = whole(await api.sessions(startAt, endAt));
+			return { visitors, visits };
+		},
+		views: async (startAt, endAt) => whole(await api.stats(startAt, endAt)).pageviews,
+		hosts: async (startAt, endAt) => storeHostsOf(await metrics('hostname', startAt, endAt).catch(() => metrics('host', startAt, endAt)), site.domain),
+		onHosts,
+		versions: async (hosts, startAt, endAt) => {
+			const values = umamiValues(u, readCounts, site.id);
+			const sums = await onHosts(hosts, async (f) => (await values('app_open', 'app_version', startAt, endAt, f)).map((c) => [c.key, c.count]));
+			return storeVersions([...sums].map(([key, count]) => ({ key, count })));
+		},
+	};
+}
+
 /** Pétanque Game's league levels over `days` (leagues.mjs); null for a website the Umami user does not see, or another app's. */
 export async function leaguesOf(env, fetchFn, now, siteId, days, opts) {
 	const { u, sites } = await umamiSites(env, fetchFn);
@@ -1725,7 +1758,7 @@ function lastKey({ action, site, days }) {
 	return action === 'versions' && VERSION_DAYS.includes(days) ? `${VERSIONS_KEY}${id}:${days}` : null;
 }
 
-const ACTIONS = new Set([...Object.keys(LAST_KEYS), 'live', 'project', 'versions', 'retention', 'leagues', 'board', 'quotas', 'installs-probe']);
+const ACTIONS = new Set([...Object.keys(LAST_KEYS), 'live', 'project', 'versions', 'retention', 'leagues', 'board', 'quotas', 'month', 'installs-probe']);
 const PARTIAL = 'partial reading';
 /** A failure in one word for the log, from the function's own error text: which kind, never what was asked. `source-504`: the
  *  service answered that; `source`: it did not answer, or not in its usual shape. */
@@ -1750,13 +1783,14 @@ export function failureCause(error, detail) {
  * - board: { list() → studio_board rows } for /admin/versions/;
  * - presence: { counts() → [{ app, online }] } for the live action;
  * - tables: { count(table, where), sum(table, column, where) } for the db action (read only);
+ * - totals(from, to) → { rows: [{ day, what, n }], since: { what: day } } from day_totals, or nothing before that table exists;
  * - ranks: { save(rows), since(day) → rows } on store_ranks, the ranks action's history;
  * - defer(promise): keeps work running after the answer (EdgeRuntime.waitUntil), for the overview's late apps;
  *   overviewBudgetMs for the tests;
  * - log(line): each overview part's time, and each failure's cause (console.log in the function);
  * - fetch, now() for the tests.
  */
-export function statsHandler({ env, isAdmin, cache: store, board, presence, tables, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
+export function statsHandler({ env, isAdmin, cache: store, board, presence, tables, totals, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
 	const cache = {
 		get: (key) => store.get(cacheSlot(key)),
 		put: async (key, body) => {
@@ -1795,6 +1829,61 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const age = at.getTime() - new Date(hit.fetchedAt).getTime();
 		return age < (refresh ? REFRESH_MIN_MINUTES : minutes) * 60_000 ? hit.body : null;
 	};
+	const MONTH_READING = 'month-reading';
+	/** A month that is over (months.mjs): its kept figures, and the reading goes on for a while when it is not whole. One
+	 *  reading at a time, whoever asks. `peek`, and the page's question after a cut: what is kept, nothing read. */
+	const monthOf = async (body, at) => {
+		const r = monthRange(body.month);
+		if (!r || r.month < MONTHS_FROM) return json({ error: 'bad month' }, 400);
+		const copyOf = (key) => cache.get({ reviews: REVIEWS_KEY, quotas: QUOTAS_KEY, rates: RATES_KEY }[key]).then((hit) => (key === 'quotas' && hit ? { ...hit, body: readQuotas(hit.body) } : hit));
+		const ending = endingMonth(at);
+		// No source keeps the ratings nor the limits: the last look of a month's last two days is the month's.
+		if (ending) await Promise.resolve().then(async () => cache.put(`${MONTH_END_KEY}${ending}`, await nearEnd(copyOf))).catch(() => undefined);
+		const prev = monthBefore(r.month), key = `${MONTH_KEY}${r.month}`;
+		let hit, before, givenRow, givenBefore;
+		try {
+			// A month that could not be read is not a month never read: it would be written over.
+			[hit, before, givenRow, givenBefore] = await Promise.all([key, `${MONTH_KEY}${prev}`, `${MONTH_GIVEN_KEY}${r.month}`, `${MONTH_GIVEN_KEY}${prev}`].map((k) => cache.get(k)));
+		} catch {
+			return json({ error: 'months not readable' }, 502);
+		}
+		const m = monthState(r.month, at, hit?.body ?? null);
+		const days = totals ? await Promise.resolve().then(() => totals(monthRange(prev).first, r.last)).catch(() => null) : null;
+		const say = (more = {}) => json({
+			...monthAnswer({ state: m.state, given: readGiven(givenRow?.body), givenBefore: readGiven(givenBefore?.body), before: before?.body ?? null, now: at, websiteId: SITE_WEBSITE_ID, ...more }),
+			totals: days,
+		});
+		if (!m.over) return json({ error: 'month not over' }, 400);
+		if (m.state.complete) return say();
+		if (body.peek === true || body.last === true) return say({ pending: true });
+		if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
+		// Time for the last question to end before the worker does; else the next call, on another worker.
+		const time = Math.min(45_000, wallLeft() - QUESTION_MS - 10_000);
+		const going = await Promise.resolve().then(() => cache.get(MONTH_READING)).catch(() => null);
+		if (time <= 0 || (going?.body?.on && at.getTime() - new Date(going.fetchedAt).getTime() < WALL_MS)) return say({ pending: true, reading: true });
+		try {
+			await cache.put(MONTH_READING, { on: true });
+		} catch {
+			return json({ error: 'months not readable' }, 502);
+		}
+		let out;
+		try {
+			m.state.near ??= (await Promise.resolve().then(() => cache.get(`${MONTH_END_KEY}${r.month}`)).catch(() => null))?.body ?? (nearEnough(r.month, at) ? await nearEnd(copyOf) : null);
+			const until = Date.now() + time;
+			const { u, sites } = await umamiSites(env, fetchFn);
+			out = await readMonth({
+				state: m.state, range: r, detail: m.detail, sites, websiteId: SITE_WEBSITE_ID, apiOf: (s) => monthApi(u, s), reader: tables,
+				save: (state) => cache.put(key, state), now: at, until,
+			});
+		} catch (e) {
+			out = { pending: true, error: String(e?.message ?? e).slice(0, 200) };
+		} finally {
+			await Promise.resolve().then(() => cache.put(MONTH_READING, { on: false })).catch(() => undefined);
+		}
+		const res = say({ pending: out.pending, error: out.error });
+		if (out.error) behind.set(res, failureCause('Umami did not answer', out.error));
+		return res;
+	};
 	const running = new Set();
 	// `ask.action` and `ask.key` (its copy) are known once the account is: a request out of time before that gets no figure.
 	const answerTo = async (req, ask) => {
@@ -1816,6 +1905,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		}
 		if (ACTIONS.has(body?.action)) ask.action = body.action;
 		ask.key = lastKey(body ?? {}) ?? (body?.action === 'live' ? LIVE_KEY : null);
+		if (body?.action === 'month') return monthOf(body, now());
 		// The platform cut the reading (a worker out of memory or time): the page asks for the last copy, whatever its age.
 		if (body?.last === true) {
 			const key = lastKey(body);

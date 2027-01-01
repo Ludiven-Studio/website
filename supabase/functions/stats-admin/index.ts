@@ -22,6 +22,7 @@
 // The « live » action also reads app_presence (read only), counted as app-presence does: heard in the last 6 minutes,
 // from the second beat. The « db » action counts rows of the apps' own tables (read only, never a row's content):
 // cloud saves, Pétanque Meet's games (also per day, gameDays.mjs), contests and partner searches, Pétanque Game's shooting prizes; _shared's DB_FIGURES lists them.
+// The « month » action (months.mjs, /admin/mois/): a month that is over, read once from Umami and kept in admin_stats_cache.
 // Deploy: supabase functions deploy stats-admin --project-ref mzrdfahmzllgbpudpsdi
 
 import { createClient } from 'jsr:@supabase/supabase-js@2.117.0';
@@ -100,6 +101,19 @@ const tables = {
 	},
 };
 
+// day_totals (the night's counts a day, kept for good): two months' lines and each count's first day.
+const WHATS = ['accounts_new', 'accounts_deleted', 'rated_won', 'rated_void', 'async_begun', 'async_done'];
+async function totals(from: string, to: string) {
+	const { data, error } = await db.from('day_totals').select('day, what, n').gte('day', from).lte('day', to);
+	if (error) throw new Error(error.message);
+	const firsts = await Promise.all(WHATS.map(async (what) => {
+		const first = await db.from('day_totals').select('day').eq('what', what).order('day').limit(1).maybeSingle();
+		if (first.error) throw new Error(first.error.message);
+		return [what, first.data?.day ?? null] as const;
+	}));
+	return { rows: (data ?? []) as { day: string; what: string; n: number }[], since: Object.fromEntries(firsts.filter(([, d]) => d)) as Record<string, string> };
+}
+
 // The ranks' history: a reading of the day replaces that day's rows (upsert), and rows older than 400 days go.
 const ranks = {
 	async save(rows: RankRow[]) {
@@ -126,7 +140,7 @@ const ranks = {
 const runtime = (globalThis as { EdgeRuntime?: { waitUntil(work: Promise<unknown>): void } }).EdgeRuntime;
 const defer = (work: Promise<unknown>) => runtime?.waitUntil(work);
 
-const handle = statsHandler({ env, isAdmin, cache, board, presence, tables, ranks, defer, log: (line: string) => console.log(line) });
+const handle = statsHandler({ env, isAdmin, cache, board, presence, tables, totals, ranks, defer, log: (line: string) => console.log(line) });
 // A worker the platform stops (time, processor, memory) says which actions it took with it: names only.
 addEventListener('beforeunload', (e) => {
 	const lost = handle.running();

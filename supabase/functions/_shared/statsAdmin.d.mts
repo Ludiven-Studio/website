@@ -344,6 +344,7 @@ export function statsHandler(deps: {
 	board?: { list(): Promise<BoardRow[]> };
 	presence?: { counts(): Promise<{ app: string; online: number }[]> };
 	tables?: DbReader;
+	totals?: (from: string, to: string) => Promise<import('./months.d.mts').DayTotals>;
 	ranks?: { save(rows: RankRow[]): Promise<void>; since(day: string): Promise<RankRow[]> };
 	fetch?: typeof fetch;
 	now?: () => Date;
