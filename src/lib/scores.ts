@@ -10,17 +10,19 @@ import { playerName, leaderboardEnabled, type Metric, type ScoreRow } from './le
 
 const PLAYER_ID_KEY = 'ludiven-player-id';
 
+let visitId = '';
 /** Anonymous stable device id — quota identity, survives pseudo changes. */
 export function playerId(): string {
 	try {
 		let id = localStorage.getItem(PLAYER_ID_KEY);
 		if (!id) {
-			id = crypto.randomUUID();
+			id = visitId || crypto.randomUUID();
+			visitId = id; // a full storage refuses the next line
 			localStorage.setItem(PLAYER_ID_KEY, id);
 		}
 		return id;
 	} catch {
-		return crypto.randomUUID(); // storage unavailable → per-session id
+		return (visitId ||= crypto.randomUUID()); // storage unavailable: one id for the visit, or nothing sent is found again
 	}
 }
 
