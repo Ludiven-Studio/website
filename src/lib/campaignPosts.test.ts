@@ -25,6 +25,11 @@ describe("the posts' clicks", () => {
 		expect(postRows({ all, week: all, today: all }, paid).map((r) => r.campaign)).toEqual(['pg-page']);
 	});
 
+	it('puts the names nobody of ours wrote in one line, whatever a link says', () => {
+		const all = { visits: [{ key: 'facebook|pg-page|', count: 1 }, { key: 'facebook|ring 06 12 34 56 78|', count: 2 }, { key: 'facebook|jean.dupont@mail.fr|', count: 3 }, { key: 'facebook||', count: 4 }], taps: [{ key: `play|facebook|${'x'.repeat(200)}|`, count: 5 }] };
+		expect(postRows({ all, week: all, today: all }).map((r) => [r.campaign, r.all])).toEqual([['', { visits: 9, play: 5, appstore: 0 }], ['pg-page', { visits: 1, play: 0, appstore: 0 }]]);
+	});
+
 	it('reads the whole time, 7 Paris days and today, and says which one Umami refused', async () => {
 		const calls: [string, number, number][] = [];
 		const now = Date.parse('2026-12-28T10:00:00Z');
@@ -63,7 +68,7 @@ describe("the posts' clicks", () => {
 		expect(postName('un-autre')).toEqual({ name: 'un-autre', when: '' });
 		expect(postName('pg-2026-13-x')).toEqual({ name: 'pg-2026-13-x', when: '' });
 		for (const odd of ['__proto__', 'constructor', 'toString', 'constructor-2026-12-x']) expect(postName(odd)).toEqual({ name: odd, when: '' });
-		expect(postName('')).toEqual({ name: 'Lien sans nom de post', when: '' });
+		expect(postName('')).toEqual({ name: 'Liens sans nom de post connu', when: '' });
 	});
 
 	it('always shows LinkedIn and Facebook, another network once it brought a click', () => {

@@ -267,6 +267,8 @@ export async function readCampaigns(values, now, campaigns = CAMPAIGNS, appReade
 export const POST_NETWORKS = ['linkedin', 'facebook', 'instagram', 'tiktok', 'youtube'];
 export const POSTS_SINCE = '2026-12-04';
 const NETWORK_ALIASES = { fb: 'facebook', ig: 'instagram' };
+/** Our links' names (pg-2026-12-1040, 1028). Anybody can write another in a link: those share one row, without a name. */
+const OUR_POST = /^(\d{4}|[a-z]{2,6}(-[a-z0-9]{1,24}){1,5})$/;
 const POST_SPANS = ['all', 'week', 'today'];
 
 /** One row per post (network and utm_campaign), the most clicked first: its visits (campaign_visit.ad) and store taps
@@ -274,9 +276,9 @@ const POST_SPANS = ['all', 'week', 'today'];
 export function postRows(spans, campaigns = CAMPAIGNS) {
 	const posts = new Map();
 	const cellOf = (parts, span) => {
-		const [source = '', campaign = ''] = parts;
+		const [source = '', written = ''] = parts, campaign = OUR_POST.test(written) ? written : '';
 		const network = NETWORK_ALIASES[source.toLowerCase()] ?? source.toLowerCase();
-		if (!POST_NETWORKS.includes(network) || campaigns.some((c) => c.source === source && c.campaign === campaign)) return null;
+		if (!POST_NETWORKS.includes(network) || campaigns.some((c) => c.source === source && c.campaign === written)) return null;
 		const id = `${network}|${campaign}`;
 		if (!posts.has(id)) posts.set(id, { network, campaign, ...Object.fromEntries(POST_SPANS.map((s) => [s, spans[s] && { visits: 0, play: 0, appstore: 0 }])) });
 		return posts.get(id)[span];

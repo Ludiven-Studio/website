@@ -24,7 +24,7 @@ const theme = (s: string): string => (/^\d{4}$/.test(s) ? `version ${s[0]}.${s[1
 
 /** « pg-2026-12-chiffres » (docs/campagnes.md's rule) as « Pétanque Game, chiffres », « déc. 2026 »; any other name as it is. */
 export function postName(campaign: string): { name: string; when: string } {
-	if (!campaign) return { name: 'Lien sans nom de post', when: '' };
+	if (!campaign) return { name: 'Liens sans nom de post connu', when: '' };
 	if (Object.hasOwn(TAG_NAMES, campaign)) return { name: TAG_NAMES[campaign], when: '' };
 	const [, app, year, m, about] = /^([a-z]+)-(\d{4})-(0[1-9]|1[0-2])-(.+)$/.exec(campaign) ?? [];
 	if (app && Object.hasOwn(APPS, app)) return { name: `${APPS[app]}, ${theme(about)}`, when: month.format(Date.UTC(Number(year), Number(m) - 1, 15)) };
