@@ -155,10 +155,12 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again, s
 	const q = (near?.quotas?.body as Quotas | undefined) ?? limits;
 	const fresh = bestDay(apps.map((a) => a.stats?.fresh?.byDay)), games = bestDay(apps.map((a) => (a.games?.unit === 'game' ? a.stats?.games?.byDay : undefined)));
 	const top = apps.find((a) => (a.money?.now ?? 0) > 0), share = top && m?.now.total ? Math.round((top.money!.now / m.now.total) * 100) : 0;
+	// Some apps are still to read: their sum is not the month's.
+	const part = !!f && !f.complete;
 	const brief = [
 		top && share > 0 && share <= 100 ? <><AppName name={top.name} /> fait {share} % des revenus.</> : null,
-		fresh && <>Meilleur jour pour les nouveaux joueurs : le {dayName(fresh.day)} ({int.format(fresh.count)}).</>,
-		games && <>Le jour où l'on a le plus joué : le {dayName(games.day)} ({int.format(games.count)} parties).</>,
+		!part && fresh && <>Meilleur jour pour les nouveaux joueurs : le {dayName(fresh.day)} ({int.format(fresh.count)}).</>,
+		!part && games && <>Le jour où l'on a le plus joué : le {dayName(games.day)} ({int.format(games.count)} parties).</>,
 	].filter(Boolean);
 	const unread = month < FIRST_READ ? 'plus disponible' : r.absent ? 'attend le déploiement' : r.busy ? 'en lecture' : 'pas lu';
 	const lines = f ? totalLines(f) : [], given = f ? otherGiven(f) : [];
@@ -168,8 +170,8 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again, s
 			<State r={r} month={month} again={again} stop={stop} />
 			<div className="ak-tiles">
 				<Tile label="Revenus nets" value={m?.now.total != null ? eur(m.now.total) : moneyDone ? '–' : '…'} sub={m ? m.partial ? 'incomplet : il manque une source' : <>{m.provisional.length > 0 && <>provisoire<br /></>}<Before month={month} value={m.before?.total} than={m.now.total} text={eur(m.before?.total ?? 0)} /></> : moneyDone ? 'pas lu' : 'en lecture'} />
-				<Tile label="Nouveaux joueurs" value={t.fresh !== null ? int.format(t.fresh) : '–'} sub={t.fresh === null ? unread : <>{one.format(t.fresh / daysOf(month).length)} par jour{t.freshPerDay && <><br />{t.freshPerDay.all ? '' : 'à applis égales, '}{monthName(shiftMonth(month, -1), false)} : {one.format(t.freshPerDay.before)} par jour{change(t.freshPerDay.now, t.freshPerDay.before, 1) && <> · <b>{change(t.freshPerDay.now, t.freshPerDay.before, 1)}</b></>}</>}</>} />
-				<Tile label="Parties" value={t.games !== null ? int.format(t.games) : '–'} sub={t.games === null ? unread : t.gamesBefore !== null ? <Before month={month} value={t.gamesBefore} than={t.games} text={int.format(t.gamesBefore)} /> : `pas de chiffre pour ${monthName(shiftMonth(month, -1), false)}`} />
+				<Tile label="Nouveaux joueurs" value={t.fresh !== null ? int.format(t.fresh) : '–'} sub={t.fresh === null ? unread : part ? 'pas encore complet' : <>{one.format(t.fresh / daysOf(month).length)} par jour{t.freshPerDay && <><br />{t.freshPerDay.all ? '' : 'à applis égales, '}{monthName(shiftMonth(month, -1), false)} : {one.format(t.freshPerDay.before)} par jour{change(t.freshPerDay.now, t.freshPerDay.before, 1) && <> · <b>{change(t.freshPerDay.now, t.freshPerDay.before, 1)}</b></>}</>}</>} />
+				<Tile label="Parties" value={t.games !== null ? int.format(t.games) : '–'} sub={t.games === null ? unread : part ? 'pas encore complet' : t.gamesBefore !== null ? <Before month={month} value={t.gamesBefore} than={t.games} text={int.format(t.gamesBefore)} /> : `pas de chiffre pour ${monthName(shiftMonth(month, -1), false)}`} />
 				<Tile label="Avis écrits" value={all ? `${all.cut ? '≥ ' : ''}${int.format(all.count)}` : revDone ? '–' : '…'} sub={all ? all.average !== null && `★ ${one.format(all.average)} en moyenne` : revDone ? 'pas lu' : 'en lecture'} />
 			</div>
 			{brief.length > 0 && <section className="pa-card ak-card"><header><h2>En bref</h2></header><ul className="mo-list">{brief.map((b, i) => <li key={i}>{b}</li>)}</ul></section>}
