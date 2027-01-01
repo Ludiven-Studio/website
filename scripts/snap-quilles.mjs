@@ -32,6 +32,7 @@ try {
 		await shot('menu');
 	} else {
 		const far = what.startsWith('far');
+		await page.addInitScript(() => localStorage.setItem('ludiven-quilles-guided', '1'));
 		await page.goto(far ? `${url}?coup=6` : url);
 		await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
 		await page.waitForTimeout(2500);

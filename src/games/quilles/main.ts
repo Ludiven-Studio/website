@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { isTypingTarget } from '../../lib/keyboard';
 import { swayAt } from '../petanque/sway';
 import { BEHIND, LEVELS, LOFT, flightOf, handAt, headingTo, loftFor, planThrow, pullToThrow, target, type Level } from './aim';
+import { lessonFor } from './coach';
 import { PLAYERS, Person, type Look } from './people';
 import { BALL_R, BARRIER, DT, Field, LEFT, PIN_R, SPOTS, clampLine, closeThrow, lineX, lineZ, loadPhysics, type Kind, type Throw, type Vec } from './physics';
-import { COUPS, aimText, ballNeeded, scoreCoup, total, type Distance } from './rules';
+import { BONNE, COUPS, aimText, ballNeeded, scoreCoup, total, type Distance } from './rules';
 import { buildVillage } from './scene';
 import { Sfx } from './sfx';
 
@@ -16,7 +17,7 @@ interface Side { look: Look; who: string; human: boolean; card: (number | null)[
 // Test aids: ?auto lets the computer throw for everybody, ?x=4 runs the game four times faster, ?coup=7 starts at the 7th.
 const params = new URLSearchParams(location.search), AUTO = params.has('auto'), FAST = Math.max(0.25, Math.min(8, Number(params.get('x')) || 1));
 const FIRST = Math.max(1, Math.min(9, Math.floor(Number(params.get('coup')) || 1))) - 1;
-const BEST = 'ludiven-quilles-best', PICK = 'ludiven-quilles-player';
+const BEST = 'ludiven-quilles-best', PICK = 'ludiven-quilles-player', GUIDED = 'ludiven-quilles-guided';
 const SWAY = 0.009; // rad: a hand's width at 20 m
 const GOOD = 0x9be36b, PLAIN = 0xffffff, WEAK = 0xffb35c;
 
@@ -54,6 +55,9 @@ export async function start(): Promise<void> {
 	let held: { x: number; y: number; side: number; power: number; secs: number; phase: number; turn: number; key: boolean } | null = null;
 	let keySide = 0, cheer = 0, hidden = 0;
 	const keys = new Set<string>();
+	// On until a whole game has been played with it.
+	let guide = !readNum(GUIDED);
+	const learnt = new Set<string>();
 	const d = (): Distance => COUPS[Math.min(coup, COUPS.length - 1)];
 	const side = (): Side => sides[turn];
 	const human = () => side().human && !AUTO;
@@ -67,7 +71,7 @@ export async function start(): Promise<void> {
 	const showOnly = (on: Person[]) => { for (const p of model.values()) p.group.visible = on.includes(p); };
 
 	// ---------- Screens ----------
-	const screens = ['menu', 'rules', 'pausemenu', 'results'] as const;
+	const screens = ['menu', 'rules', 'pausemenu', 'results', 'coach'] as const;
 	const open = (id: (typeof screens)[number] | null) => {
 		for (const s of screens) $(s).hidden = s !== id;
 		$('hud').hidden = id === 'menu' || id === 'results' || phase === 'menu';
@@ -99,6 +103,12 @@ export async function start(): Promise<void> {
 		if (!head.childElementCount) head.append(document.createElement('span'), ...COUPS.map((m) => Object.assign(document.createElement('span'), { textContent: `${m}` })), Object.assign(document.createElement('span'), { textContent: 'Total' }));
 	}
 
+	function setGuide(on: boolean): void {
+		guide = on;
+		keepNum(GUIDED, on ? 0 : 1);
+		$('guide').setAttribute('aria-pressed', String(on));
+	}
+
 	function showPick(): void {
 		const l = PLAYERS[pick], p = personOf(l);
 		$('pick-name').textContent = l.name;
@@ -114,6 +124,7 @@ export async function start(): Promise<void> {
 
 	function toMenu(): void {
 		phase = 'menu';
+		village.pointer.visible = false;
 		paused = false;
 		field?.free();
 		field = Field.create();
@@ -138,6 +149,7 @@ export async function start(): Promise<void> {
 		showOnly(sides.map((s) => s.body));
 		village.referee.group.visible = true;
 		coup = FIRST;
+		learnt.clear();
 		turn = 0;
 		startCoup();
 		open(null);
@@ -192,11 +204,25 @@ export async function start(): Promise<void> {
 		stand();
 		syncControls();
 		tell(human() ? aimText(d(), kind === 'boule' && d() !== 1 ? got.quille : null) : `${side().who} vise…`);
+		village.pointer.visible = guide && human() && d() !== 1 && !before.includes(BONNE);
+		teach();
 		$('step').textContent = d() === 1 ? 'La boule' : kind === 'quille' ? '1 · La quille joueuse' : '2 · La boule';
 		if (!human()) {
 			planned = null;
 			plan = planThrow(field!, kind, d(), got.quille, side().human ? 'fort' : level, Math.random);
 		}
+	}
+
+	/** The game waits while a new rule is read. */
+	function teach(): void {
+		const l = guide && human() && !paused ? lessonFor(d(), kind, got.quille, learnt) : null;
+		if (!l) return;
+		learnt.add(l.id);
+		paused = true;
+		$('coach-title').textContent = l.title;
+		$('coach-text').textContent = l.text;
+		open('coach');
+		$('coach-ok').focus({ preventScroll: true });
 	}
 
 	function syncControls(): void {
@@ -227,6 +253,7 @@ export async function start(): Promise<void> {
 
 	function swing(th: Throw): void {
 		throwNow = th;
+		village.pointer.visible = false;
 		held = null;
 		released = false;
 		phase = 'swing';
@@ -256,7 +283,7 @@ export async function start(): Promise<void> {
 		const s = scoreCoup({ d: d(), byQuille: got.quille, byBoule: got.boule, quilleCancelled });
 		side().card[coup] = s.points;
 		const top = d() === 1 ? 8 : 9, full = s.points === top;
-		say(full ? `${s.points} : tout est tombé !` : many(s.points), !s.valid ? 'La bonne est restée debout : coup nul' : d() === 1 ? 'au rabat' : `dont la quille joueuse${quilleCancelled ? ' : annulée' : ''}`, s.points >= 5 ? 'good' : s.points ? '' : 'bad');
+		say(full ? `${s.points} : tout est tombé !` : many(s.points), !s.valid ? 'La bonne est restée debout : coup nul' : d() === 1 ? 'au rabat' : `${s.points - 1} tombée${s.points > 2 ? 's' : ''} + la quille joueuse`, s.points >= 5 ? 'good' : s.points ? '' : 'bad');
 		if (!s.valid || (quilleCancelled && s.points)) $('msg').lastElementChild!.textContent = !s.valid ? 'La bonne est restée debout : coup nul' : 'La quille joueuse, sortie du terrain, ne compte pas';
 		side().body.go(s.points >= 5 ? 'joy' : s.points < 3 ? 'sad' : 'idle', 0.3);
 		if (s.points >= 5) { sfx.good(); sfx.clap(s.points / 9); cheer = 2.2; } else if (!s.points) sfx.bad();
@@ -285,6 +312,7 @@ export async function start(): Promise<void> {
 
 	function finish(): void {
 		phase = 'end';
+		if (guide && human()) setGuide(false);
 		drawCards();
 		const [a, b] = sides, ta = total(a.card), tb = b ? total(b.card) : 0, old = readNum(BEST);
 		if (!AUTO && mode !== 'duo' && ta > old) keepNum(BEST, ta);
@@ -371,6 +399,9 @@ export async function start(): Promise<void> {
 	click('again', begin);
 	click('restart', () => { paused = false; begin(); });
 	click('resume', () => pause(false));
+	click('coach-ok', () => pause(false));
+	click('guide', () => { setGuide(!guide); sfx.unlock(); sfx.click(); });
+	setGuide(guide);
 	click('pause', () => pause(true));
 	click('home', toMenu);
 	click('quit', toMenu);
@@ -568,6 +599,7 @@ export async function start(): Promise<void> {
 		village.scene.updateMatrixWorld();
 		carry();
 		village.update(dt);
+		village.pointer.position.y = 0.98 + Math.sin(now / 220) * 0.06;
 		draw();
 	}
 

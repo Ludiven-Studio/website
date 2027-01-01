@@ -18,11 +18,20 @@ try {
 	const gone = () => page.waitForSelector('#q8-controls', { state: 'hidden', timeout: 5000 }).then(() => true, () => false);
 	const cdp = await context.newCDPSession(page);
 	const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 195, y }] : [] });
+	const lesson = async (name, words) => {
+		await page.waitForSelector('#q8-coach:not([hidden])', { timeout: 30_000 });
+		ok(name, (await page.textContent('#q8-coach')).includes(words));
+		await page.waitForTimeout(900);
+		if (process.argv[2]) await page.screenshot({ path: `${process.argv[2]}/guide-${words.length}.png` });
+		await page.tap('#q8-coach-ok');
+	};
+	await lesson('the guide starts with the first throw', 'vaut 1 point');
 	await ready();
 	await touch('touchStart', 340);
 	for (let y = 360; y <= 440; y += 20) await touch('touchMove', y);
 	await touch('touchEnd');
 	ok('a finger throws', await gone());
+	await lesson('the guide tells the bonne at 5 m', 'sous la flèche');
 	await ready();
 	ok('the first score is written', (await page.textContent('#q8-cards .q8-cell')) !== '');
 	await page.keyboard.press('KeyP');
@@ -32,6 +41,7 @@ try {
 	await page.waitForTimeout(400);
 	await page.keyboard.up('Space');
 	ok('the space bar throws', await gone());
+	await lesson('the guide tells what the ball must do', 'boule');
 } finally {
 	await browser.close();
 	server.stop();

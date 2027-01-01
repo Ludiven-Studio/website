@@ -59,6 +59,8 @@ export interface Village {
 	quille: THREE.Object3D;
 	boule: THREE.Object3D;
 	referee: Person;
+	/** The guide's arrow over the bonne. */
+	pointer: THREE.Mesh;
 	crowd: Person[];
 	arc: { show(pts: Vec[] | null, color: number): void };
 	draw(f: Field | null): void;
@@ -294,6 +296,10 @@ export function buildVillage(): Village {
 		gabarit.add(b);
 	}
 
+	const pointer = add(new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 20), new THREE.MeshBasicMaterial({ color: 0xffd83d })));
+	pointer.rotation.x = Math.PI;
+	pointer.visible = false;
+
 	// ---------- Aim and dust ----------
 	const DOTS = 30, dot = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthTest: true }), DOTS);
 	dot.frustumCulled = false;
@@ -315,7 +321,7 @@ export function buildVillage(): Village {
 		o.quaternion.set(v.q.x, v.q.y, v.q.z, v.q.w);
 	};
 	return {
-		scene, gabarit, quille, boule, referee, crowd,
+		scene, gabarit, quille, boule, referee, pointer, crowd,
 		arc: {
 			show(pts, color) {
 				dot.visible = halo.visible = !!pts;

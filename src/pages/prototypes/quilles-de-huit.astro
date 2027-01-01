@@ -53,6 +53,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 					<button value="moyen" aria-pressed="true"></button>
 					<button value="fort" aria-pressed="false"></button>
 				</div>
+				<button id="q8-guide" class="q8-guide" aria-pressed="true"><i aria-hidden="true"></i>Expliquer les règles en jouant</button>
 				<button id="q8-go" class="q8-cta" disabled>Jouer</button>
 				<p id="q8-load" class="q8-note">Chargement du jeu…</p>
 				<p id="q8-best" class="q8-note q8-gold"></p>
@@ -76,6 +77,14 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<p><b>Doigt ou souris</b>&nbsp;: appuie, glisse vers le bas pour la force et sur le côté pour viser, puis lâche. Ta main bouge un peu&nbsp;: lâche au bon moment.</p>
 				<p><b>Clavier</b>&nbsp;: ← → viser, ↑ ↓ hauteur, Q et D gabarit, Espace maintenu puis lâché pour lancer.</p>
 				<button id="q8-rules-ok" class="q8-cta">Compris</button>
+			</div>
+		</section>
+
+		<section id="q8-coach" class="q8-screen" aria-live="polite" hidden>
+			<div class="q8-card">
+				<h2 id="q8-coach-title"></h2>
+				<p id="q8-coach-text"></p>
+				<button id="q8-coach-ok" class="q8-cta">Compris</button>
 			</div>
 		</section>
 
@@ -437,6 +446,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		padding-left: max(14px, 6vw);
 		background: none;
 	}
+	/* The skittles stay in sight above the words. */
+	#q8-coach,
 	#q8-results {
 		place-items: end center;
 		background: none;
@@ -532,6 +543,31 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	}
 	.q8-cta:disabled {
 		opacity: 0.5;
+	}
+	.q8-root .q8-guide {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		min-height: 44px;
+		border: 0;
+		background: none;
+		font-size: 15px;
+	}
+	.q8-guide i {
+		width: 24px;
+		height: 24px;
+		border: 2px solid var(--red);
+		border-radius: 6px;
+		font-style: normal;
+		line-height: 20px;
+		color: #fff;
+	}
+	.q8-guide[aria-pressed='true'] i {
+		background: var(--red);
+	}
+	.q8-guide[aria-pressed='true'] i::before {
+		content: '✓';
 	}
 	.q8-note {
 		font-size: 15px;
