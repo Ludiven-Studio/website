@@ -1,7 +1,7 @@
 // The recap's sums on the made-up December of the admin mock: what is compared, what is provisional, what has no figure.
 import { describe, expect, it } from 'vitest';
 import { RECAP_NOW, MONTH, recapAnswer } from '../../scripts/admin-mock-month.mjs';
-import { bestDay, change, dayName, daysOf, finishedMonths, monthFrom, monthMoney, monthReviews, monthTile, ofMonth, otherGiven, recapApps, recapTotals, shiftMonth, totalLines } from './monthRecap';
+import { incompleteLine, bestDay, change, dayName, daysOf, finishedMonths, monthFrom, monthMoney, monthReviews, monthTile, ofMonth, otherGiven, recapApps, recapTotals, shiftMonth, totalLines } from './monthRecap';
 import type { MonthFigures, Reviews } from './statsAdmin';
 
 const NOW = new Date(RECAP_NOW), F = MONTH() as MonthFigures, REV = recapAnswer('reviews') as Reviews;
@@ -57,6 +57,10 @@ describe('the money', () => {
 		const late = sources();
 		late.revenue!.historyFrom = '2026-11-10';
 		expect(monthMoney('2026-12', late, NOW)).toMatchObject({ now: { adsFrom: null }, before: { adsFrom: '2026-11-10' } });
+	});
+	it('names what the sums lack: a source, or a currency without a rate', () => {
+		expect(incompleteLine({ missing: ['la publicité', "l'App Store"], unconverted: [] })).toBe("pas lu : la publicité, l'App Store");
+		expect(incompleteLine({ missing: [], unconverted: ['DZD'] })).toBe('sans taux de change : DZD');
 	});
 	it('compares November 2026 with nothing', () => expect(monthMoney('2026-11', sources(), NOW).before).toBeNull());
 });

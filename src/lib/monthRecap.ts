@@ -108,6 +108,12 @@ export function monthMoney(month: string, s: MoneySources, now: Date): Money {
 	};
 }
 
+/** What the sums lack, by name: a source not read, or a currency the ECB gives no rate for. */
+export const incompleteLine = (m: Pick<Money, 'missing' | 'unconverted'>): string => [
+	m.missing.length > 0 && `pas lu : ${m.missing.join(', ')}`,
+	m.unconverted.length > 0 && `sans taux de change : ${m.unconverted.join(', ')}`,
+].filter(Boolean).join(' ; ');
+
 export interface ReviewMonth { count: number; average: number | null; low: number; /** The list stops before the month's start: there may be more. */ cut: boolean }
 /** The reviews players wrote during the month (Paris days), for one app or all. */
 export function monthReviews(r: Reviews, month: string, key: string | null = null): ReviewMonth {

@@ -263,6 +263,42 @@ async function states(browser, base) {
 		check(seen.errors.length === 0, 'states mois: no script error', seen.errors[0]);
 		await ctx.close();
 	}
+	if (paths.includes('/admin/mois/')) {
+		// A source that fails is named, asked again by itself, then by its button; another page's reading is waited for.
+		const down = new Set(['revenue', 'appstore']), whole = answersOf('/admin/mois/')('month');
+		let other = true;
+		const { page, ctx, seen } = await open(browser, base, '/admin/mois/', { play: { answer: (a) => {
+			if (a === 'month') return { body: other ? { ...whole, complete: false, pending: true, reading: true } : whole };
+			return down.has(a) ? { status: 502, body: { error: a === 'revenue' ? 'LevelPlay did not answer' : 'App Store Connect did not answer' } } : undefined;
+		} } });
+		const text = () => main(page).innerText(), count = (a) => seen.calls.filter((q) => q.action === a).length;
+		const again = (name) => page.getByRole('button', { name: `Relire cette source : ${name}`, exact: true });
+		await again('la publicité').waitFor({ timeout: 15000 }).catch(() => undefined);
+		check(/pas lu : la publicité, l'App Store/i.test(await text()), 'states mois: the sources not read are named', flat(await text()));
+		down.delete('revenue');
+		await page.clock.fastForward(21_000);
+		await settled(page, seen);
+		check(count('revenue') === 2 && count('orders') === 1 && await again('la publicité').count() === 0 && /pas lu : l'App Store/i.test(await text()), 'states mois: a failed source is asked again by itself, and it alone', `${count('revenue')} revenue, ${count('orders')} orders`);
+		for (const ms of [61_000, 181_000, 600_000]) {
+			await page.clock.fastForward(ms);
+			await settled(page, seen);
+		}
+		check(count('appstore') === 4, 'states mois: a source that keeps failing is left after four times', String(count('appstore')));
+		for (let i = 0; i < 45; i++) {
+			const before = count('month');
+			if (i === 38) other = false;
+			await page.clock.fastForward(16_000);
+			for (let t = 0; t < 20 && count('month') === before && !(i > 38); t++) await sleep(50);
+		}
+		await settled(page, seen);
+		check(/, complet\./.test(await main(page).evaluate((el) => el.textContent)) && !/Reprendre la lecture/.test(await text()), "states mois: another page's reading is waited for, then the month is whole", `${count('month')} calls`);
+		down.clear();
+		await again("l'App Store").click({ timeout: 5000 }).catch(() => undefined);
+		await settled(page, seen);
+		check(count('appstore') === 5 && !/pas lu|Pas encore lu/.test(await text()), 'states mois: its button reads it again', flat(await text()));
+		check(seen.errors.length === 0, 'states mois: sources asked again, no script error', seen.errors[0]);
+		await ctx.close();
+	}
 	// Answers whose lists are gone (a function and a page of two different days): said, never an empty page.
 	for (const path of paths) {
 		const bare = (a, q) => {
