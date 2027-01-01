@@ -189,11 +189,11 @@ export function buildVillage(): Village {
 
 	// ---------- The place behind, built when first chosen ----------
 	const built = new Map<string, THREE.Group>();
-	const signFace = new THREE.MeshBasicMaterial({ toneMapped: false }), signBoard = add(new THREE.Group(), LEFT - 0.75, 0, BARRIER + 0.35);
+	const signFace = new THREE.MeshBasicMaterial({ toneMapped: false }), signBoard = add(new THREE.Group(), LEFT - 0.3, 0.35, BARRIER - 2);
 	const face = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.7), signFace), tin = std(0x9aa1a6, { metalness: 0.5, roughness: 0.5 });
 	face.position.set(0, 1.5, 0.03);
 	signBoard.add(face);
-	for (const [w, h, d, x, y] of [[2.1, 0.7, 0.04, 0, 1.5], [0.06, 1.85, 0.06, -0.7, 0.925], [0.06, 1.85, 0.06, 0.7, 0.925]]) {
+	for (const [w, h, d, x, y] of [[2.1, 0.7, 0.04, 0, 1.5], [0.06, 2.2, 0.06, -0.7, 0.75], [0.06, 2.2, 0.06, 0.7, 0.75]]) {
 		const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), tin);
 		m.position.set(x, y, y === 1.5 ? 0 : -0.05);
 		m.castShadow = true;
