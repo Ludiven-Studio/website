@@ -511,12 +511,12 @@ export async function start(): Promise<void> {
 			// Ride behind the piece until it gets there.
 			const v = phase === 'fly' && throwNow && field?.views()[kind];
 			if (v && v.z > 4.5) { wantAt.set(v.x + 0.5, Math.max(1.5, v.y + 0.7), v.z + 2.8); wantTo.set(v.x * 0.5, 0.4, Math.min(0, v.z - 6)); }
-		} else if (d() === 1) {
-			wantAt.set(x + 1.75, tall ? 2.8 : 2.35, z + 3.2);
-			wantTo.set(-0.45, 0.35, -0.35);
 		} else {
-			wantAt.set(x + 0.85, tall ? 2.35 : 2.05, z + BEHIND + (tall ? 2.9 : 2.5));
-			wantTo.set(x * 0.3 + 0.1, 0.55, Math.min(0, z - 9));
+			// Far enough back for the whole thrower, above the board on a phone held upright.
+			const close = d() === 1, back = BEHIND + (tall ? 4.5 : 4.3), drop = tall ? 0.34 : 0.23;
+			wantAt.set(x + (tall ? 0.95 : close ? 1.6 : 1.25), tall ? 2.6 : close ? 2.4 : 2.15, z + back);
+			wantTo.set(close ? x + (tall ? 0.3 : 0.45) : x * 0.3 + 0.1, 0, Math.min(0, z - 9));
+			wantTo.y = wantAt.y - drop * Math.hypot(wantTo.x - wantAt.x, wantTo.z - wantAt.z);
 		}
 		if (!camNow) camNow = { at: wantAt.clone(), to: wantTo.clone() };
 		const k = 1 - Math.exp(-dt * (phase === 'fly' ? 5.5 : 3.6));

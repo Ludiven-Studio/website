@@ -511,12 +511,18 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 			top: 66px;
 			width: 190px;
 		}
-		/* Lying phone: the words go to the left, clear of the skittles. */
-		.q8-step,
-		.q8-tip {
+		/* Lying phone: the words to the left and the board to the right, clear of the thrower. */
+		.q8-low {
+			justify-items: end;
+		}
+		.q8-controls {
+			width: min(500px, 62vw);
+		}
+		.q8-root .q8-step,
+		.q8-root .q8-tip {
 			position: fixed;
 			left: max(10px, env(safe-area-inset-left));
-			max-width: 32vw;
+			max-width: 28vw;
 			font-size: 14px;
 		}
 		.q8-step {
