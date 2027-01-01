@@ -7,6 +7,8 @@ class MemStorage {
 	setItem(k: string, v: string): void { this.m.set(k, v); }
 	removeItem(k: string): void { this.m.delete(k); }
 	clear(): void { this.m.clear(); }
+	get length(): number { return this.m.size; }
+	key(i: number): string | null { return [...this.m.keys()][i] ?? null; }
 }
 
 // What an old version, a full disk or a hand edit can leave in storage. The network is stubbed to fail,
@@ -94,13 +96,42 @@ describe('a win and the network', () => {
 		await open();
 		expect(sent).toHaveLength(1);
 	});
-	it.each(['{', '[]', 'null', '{"x":1,"y":{"game_id":"z","level":1}}'])('a broken waiting list %j sends nothing and breaks nothing', async (raw) => {
-		localStorage.setItem('ludiven-levels-waiting', raw);
+	it.each(['{', '[]', 'null', '{"game_id":"z","level":4}', '{"game_id":"sudoku","level":4,"stars":99,"score":1}'])(
+		'a broken waiting win %j is never sent and hides no real one',
+		async (raw) => {
+			localStorage.setItem('ludiven-level-waiting:sudoku:4', raw);
+			const { sent } = wire(() => new Response('{}'));
+			await open();
+			expect(sent).toEqual([]);
+			localStorage.setItem('ludiven-level-waiting:sudoku:4', raw);
+			await win(4);
+			expect(sent.map((s) => s.stars)).toEqual([3]);
+		},
+	);
+	it('a win refused for now does not hold back the others', async () => {
+		wire(() => { throw new TypeError('offline'); });
+		await win(4);
+		await win(5);
+		const { sent } = wire((b) => new Response('{}', { status: b.level === 4 ? 403 : 200 }));
+		await open();
+		await open();
+		expect(sent.map((s) => s.level)).toEqual([4, 5, 4]);
+	});
+	it('a win another tab adds while one is sent stays', async () => {
+		const other = JSON.stringify({ game_id: 'sudoku', level: 9, stars: 2, score: 5, raw_data: null });
+		wire(() => { localStorage.setItem('ludiven-level-waiting:sudoku:9', other); return new Response('{}'); });
+		await win(4);
+		expect(localStorage.getItem('ludiven-level-waiting:sudoku:9')).toBe(other);
+		expect(localStorage.getItem('ludiven-level-waiting:sudoku:4')).toBeNull();
+	});
+	it('sixty wins without a network all arrive, ten a visit', async () => {
+		wire(() => { throw new TypeError('offline'); });
+		for (let l = 1; l <= 60; l++) await win(l);
 		const { sent } = wire(() => new Response('{}'));
 		await open();
-		expect(sent).toEqual([]);
-		await win(4);
-		expect(sent).toHaveLength(1);
+		expect(sent).toHaveLength(10);
+		for (let v = 0; v < 6; v++) await open();
+		expect(new Set(sent.map((s) => s.level)).size).toBe(60);
 	});
 	it('stars another tab has just won are not new', async () => {
 		wire(() => new Response('{}'));
