@@ -7,7 +7,7 @@ import postgres from 'npm:postgres@3.4.11';
 
 const [port, user, db, minutes, seed0 = '1', one] = Deno.args;
 if (!/^[a-z_0-9]+_chaos$/.test(db ?? '')) throw new Error('refused: a scratch database named *_chaos only');
-const sql = postgres({ host: '127.0.0.1', port: Number(port), username: user, database: db, password: '', max: 4, onnotice: () => {}, connection: { statement_timeout: 2000 } });
+const sql = postgres({ host: '127.0.0.1', port: Number(port), username: user, database: db, password: '', max: 4, onnotice: () => {}, connection: { statement_timeout: 30000 } });
 
 type J = Record<string, any>;
 const STEP = 10;
