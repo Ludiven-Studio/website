@@ -76,8 +76,9 @@ try {
 		console.log(what, JSON.stringify(await cards()));
 	}
 } finally {
-	await browser.close();
+	// The server first: a software-rendered browser can hang while closing.
 	server.stop();
+	await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
 }
 console.log(bad ? `${bad} problem(s)` : 'ok');
 process.exit(bad ? 1 : 0);

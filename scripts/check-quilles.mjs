@@ -43,8 +43,9 @@ try {
 	ok('the space bar throws', await gone());
 	await lesson('the guide tells what the ball must do', 'boule');
 } finally {
-	await browser.close();
+	// The server first: a software-rendered browser can hang while closing.
 	server.stop();
+	await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 5000))]);
 }
 console.log(bad ? `${bad} problem(s)` : 'all good');
 process.exit(bad ? 1 : 0);
