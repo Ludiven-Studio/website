@@ -233,6 +233,22 @@ async function readRulings(): Promise<number> {
 	return n;
 }
 
+/** Games one side came to, then left without playing: the other wins, unless rated-match knows of any match of these two
+ *  begun in the round, whatever its name. Supabase silent: nothing ruled. */
+async function ruleUnmet(): Promise<number> {
+	const unmet = await rpc<{ id: number; a: string; b: string; since: string }[]>('t_unmet');
+	let n = 0;
+	for (const u of unmet) {
+		const pair = [u.a, u.b];
+		const rows = must(await sdb.from('rated_matches').select('one_player, two_player').in('one_player', pair).gte('started_at', u.since), 'unmet') as
+			{ one_player: string; two_player: string | null }[];
+		// The second side unknown yet: begun all the same, as far as anyone can tell.
+		if (rows.some((r) => r.two_player === null || pair.includes(r.two_player))) continue;
+		if (await rpc<boolean>('t_absent', { p_game: u.id })) n++;
+	}
+	return n;
+}
+
 /** Games the tournament ruled « nobody » at the cutoff that rated-match ruled later: counted (t_days.late), never changed. */
 async function countLate(): Promise<void> {
 	const named = await rpc<{ id: number; session: string }[]>('t_unruled_named');
@@ -282,6 +298,7 @@ async function tick(): Promise<unknown> {
 	const t = await rpc('t_tick');
 	if (TEST) await rpc('t_test_bots');
 	ruled += await readRulings();
+	ruled += await ruleUnmet();
 	if (ticks % 6 === 0 || TEST) await countLate();
 	if (ticks % 60 === 0) await forgetErased();
 	if (ticks % 360 === 0) await rpc('t_purge');

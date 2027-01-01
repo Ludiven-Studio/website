@@ -154,6 +154,10 @@ async function play(seed: number): Promise<string[]> {
 				if (m?.ruling && t >= m.rulingAt && w.session === m.session) await send('t_rated', { p_game: w.id, p_session: w.session, p_started: new Date().toISOString(), ...m.ruling });
 			}
 			await send('t_tick', {});
+			if (!trial) for (const u of (await send('t_unmet', {})) ?? []) if (!matches.has(u.id)) {
+				if (level === 0) fail(`game ${u.id}: a side said gone with no fault drawn`);
+				if (await send('t_absent', { p_game: u.id })) count('came once, then gone');
+			}
 		};
 		const work = here.sort(() => rnd() - 0.5).map((p) => () => poll(p, t));
 		work.splice(int(0, work.length), 0, ticking);

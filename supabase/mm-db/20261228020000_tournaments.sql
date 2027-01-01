@@ -178,6 +178,9 @@ create table if not exists public.t_games (
 	foreign key (tournament, pool) references public.t_pools (tournament, pool) on delete cascade
 );
 alter table public.t_games add column if not exists late_at timestamptz;
+-- Each side's last call in the round (a_seen_at, b_seen_at: its first).
+alter table public.t_games add column if not exists a_last_at timestamptz;
+alter table public.t_games add column if not exists b_last_at timestamptz;
 alter table public.t_games add column if not exists session_changes smallint not null default 0;
 alter table public.t_games add column if not exists a_word text check (a_word in ('won', 'lost'));
 alter table public.t_games add column if not exists b_word text check (b_word in ('won', 'lost'));
@@ -857,6 +860,44 @@ as $$
 		and not (select t.trial from public.tournaments t where t.id = g.tournament);
 $$;
 
+-- Public games one side left without playing: both came, past the 3 minutes one still calls (20 s) and the other has not
+-- for 90 s. The phones of a match under way call no more, neither of them. Not in the 90 s after the service was down. The
+-- service asks rated-match whether the match began: t_absent rules only those that did not.
+create or replace function public.t_unmet() returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+	select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'a', g.a, 'b', g.b, 'here', case when g.a_last_at > g.b_last_at then g.a else g.b end,
+		-- In real time, as rated-match says a match's start, a few minutes of clocks' drift allowed.
+		'since', p.round_at - (public.t_now() - now()) - interval '5 minutes')), '[]'::jsonb)
+	from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool join public.tournaments t on t.id = g.tournament
+	where not t.trial and g.ruled_at is null and g.round = p.round and p.done_at is null
+		and public.t_now() >= p.round_at + make_interval(secs => (public.t_rules(g.tournament)->>'forfeit_s')::integer)
+		and least(g.a_last_at, g.b_last_at) < public.t_now() - interval '90 seconds' and greatest(g.a_last_at, g.b_last_at) >= public.t_now() - interval '20 seconds'
+		and g.a_last_at is not null and g.b_last_at is not null
+		and not coalesce((select back_at between public.t_now() - interval '90 seconds' and public.t_now() from public.t_clock), false);
+$$;
+
+-- Game `p_game`, of which rated-match knows no match: the side still there wins as against one who never came, if that
+-- still holds.
+create or replace function public.t_absent(p_game bigint) returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+	w text;
+begin
+	set local synchronous_commit = on;
+	perform public.t_lock();
+	perform 1 from public.t_games where id = p_game for update;
+	select u->>'here' into w from jsonb_array_elements(public.t_unmet()) u where (u->>'id')::bigint = p_game;
+	return w is not null and public.t_rule(p_game, w, 'forfeit');
+end;
+$$;
+
 -- Games ruled « nobody » at the cutoff whose host had named the match, three hours back: the service looks whether
 -- rated-match ruled them since (t_late counts it once).
 create or replace function public.t_unruled_named() returns jsonb
@@ -1125,7 +1166,8 @@ begin
 	where e.player = p_player and t.id = e.tournament and t.status = 'planned' and e.paid_at is not null and not e.out
 		and public.t_now() >= t.starts_at - interval '30 minutes';
 	update public.t_games g set a_seen_at = coalesce(a_seen_at, case when g.a = p_player then public.t_now() end),
-		b_seen_at = coalesce(b_seen_at, case when g.b = p_player then public.t_now() end)
+		b_seen_at = coalesce(b_seen_at, case when g.b = p_player then public.t_now() end),
+		a_last_at = case when g.a = p_player then public.t_now() else a_last_at end, b_last_at = case when g.b = p_player then public.t_now() else b_last_at end
 	from public.t_pools p
 	where p.tournament = g.tournament and p.pool = g.pool and g.round = p.round and g.ruled_at is null and (g.a = p_player or g.b = p_player);
 end;
