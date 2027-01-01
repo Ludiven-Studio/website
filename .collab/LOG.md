@@ -92,3 +92,4 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2027-01-01 · 0099 · corrections du ticket 0098 (Codex, deuxième relecture) · trois défauts corrigés, un écarté
 - 2027-01-01 · 0100 · quilles de huit, six matières pour les villages (Codex, images) · retenues, éclaircies et réduites
 - 2027-01-01 · 0101 · quilles de huit, villages comparés aux photos (Codex, critique) · tout retenu, valeurs ajustées à l'écran
+- 2027-01-01 · 0104 · prototype quilles de huit (Codex, relecture) · cinq défauts corrigés avec leurs essais
