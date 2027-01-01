@@ -68,6 +68,8 @@ async function robot(path) {
 	const view = VIEWS[rnd() < 0.5 ? 0 : 1];
 	const { context, page, name } = await open(path, view);
 	// Links would only leave the page; what stays on it is tested.
+	// A link dragged starts the browser's own drag and drop, which a browser without a screen never ends.
+	await page.evaluate(() => addEventListener('dragstart', (e) => e.preventDefault(), true)).catch(() => undefined);
 	await page.evaluate(() => addEventListener('click', (e) => { if (e.target.closest?.('a[href]:not([href^="#"])')) e.preventDefault(); }, true)).catch(() => undefined);
 	await page.waitForTimeout(600);
 	for (let i = 0; i < ACTS; i++) {
