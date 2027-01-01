@@ -508,18 +508,20 @@ export async function start(): Promise<void> {
 			wantAt.set(0.35, 1.5, tall ? 7.6 : 7);
 			wantTo.set(0.35, tall ? 0.6 : 0.3, 3);
 		} else if ((phase === 'fly' && clock > 0.12) || phase === 'told' || phase === 'reset') {
-			wantAt.set(d() === 1 ? 1.7 : 0.7, tall ? 2.9 : 2.25, d() === 1 ? 3.9 : tall ? 5 : 3.9);
+			wantAt.set(d() === 1 ? 1.4 : 0.6, tall ? 2.5 : 2, d() === 1 ? 3.3 : tall ? 4.1 : 3.2);
 			wantTo.set(-0.4, 0.25, -0.9);
 			// Ride behind the piece, stop before the skittles so as not to run over them, and keep looking at it.
 			const v = phase === 'fly' && throwNow && field?.views()[kind];
 			if (v) {
-				wantAt.set(clamp(v.x, LEFT, RIGHT) * 0.7 + 0.7, Math.max(tall ? 1.9 : 1.6, v.y + 0.8), softMax(v.z + 3, tall ? 3.6 : 2.9));
-				wantTo.set(clamp(v.x, LEFT - 1, RIGHT + 1) * 0.6, v.y * 0.7 + 0.1, Math.max(v.z - 0.6, BARRIER));
+				// Less and less sideways as it arrives: the skittles stay in the picture.
+				const aside = clamp(0.2 + v.z / 8, 0.2, 0.7), home = -0.25 * (1 - aside);
+				wantAt.set(clamp(v.x, LEFT, RIGHT) * aside + 0.55 + home, Math.max(tall ? 1.7 : 1.45, v.y + 0.65), softMax(v.z + 2.1, tall ? 2.7 : 2.1));
+				wantTo.set(clamp(v.x, LEFT - 1, RIGHT + 1) * aside + home, v.y * 0.7 + 0.1, Math.max(v.z - 0.6, BARRIER));
 			}
 		} else {
 			// Far enough back for the whole thrower, above the board on a phone held upright.
-			const close = d() === 1, back = BEHIND + (tall ? 4.5 : 4.3), drop = tall ? 0.34 : 0.23;
-			wantAt.set(x + (tall ? 0.95 : close ? 1.6 : 1.25), tall ? 2.6 : close ? 2.4 : 2.15, z + back);
+			const close = d() === 1, back = BEHIND + (tall ? 3.5 : 3.3), drop = tall ? 0.4 : 0.28;
+			wantAt.set(x + (tall ? 0.68 : close ? 1.3 : 1.05), tall ? 2.3 : close ? 2.15 : 2, z + back);
 			wantTo.set(close ? x + (tall ? 0.3 : 0.45) : x * 0.3 + 0.1, 0, Math.min(0, z - 9));
 			wantTo.y = wantAt.y - drop * Math.hypot(wantTo.x - wantAt.x, wantTo.z - wantAt.z);
 		}
