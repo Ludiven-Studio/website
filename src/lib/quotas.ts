@@ -104,9 +104,9 @@ export function quotaMark(c: QuotaCounter): { icon: string; word: string } {
 	return { icon: ICONS[tone], word: isCopy(c) && tone === 'bad' ? 'trop vieille' : isBilled(c) && c.fullBy === 'passed' ? 'facturé' : TONE_WORDS[tone] };
 }
 
-/** « 27,8 sur 32 Go », « 8 866 par jour, limite 500 000 par mois », « faite il y a 2 h », « jamais lu ». */
+/** « 27,8 sur 32 Go », « 8 866 par jour, limite 500 000 par mois », « faite il y a 2 h », « pas de mesure » (never read, or a new month not read yet). */
 export function quotaValue(c: QuotaCounter): string {
-	if (c.value === null) return 'jamais lu';
+	if (c.value === null) return 'pas de mesure';
 	if (isCopy(c)) return `faite il y a ${amount(c.value)} h`;
 	if (isDaily(c)) return `${size(c.value, c.unit, 1) || '0'} par jour${c.limit === null ? '' : `, limite ${size(c.limit, c.unit, 1)} par mois`}`;
 	// A small base in GB reads « 8 Mo », not « 0 Go ».

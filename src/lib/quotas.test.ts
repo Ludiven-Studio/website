@@ -30,7 +30,7 @@ describe('what each line says', () => {
 		expect(quotaValue(c())).toBe('27,8 sur 32 Go');
 		expect(quotaValue(c({ key: 'unity.cloudsave_writes', value: 620_000, limit: 1_000_000, unit: '' })).replace(/\s/g, ' ')).toBe('620 000 sur 1 000 000');
 		expect(quotaValue(c({ key: 'copy.umami_age_h', value: 2, limit: 30, unit: 'h' }))).toBe('faite il y a 2 h');
-		expect(quotaValue(c({ value: null }))).toBe('jamais lu');
+		expect(quotaValue(c({ value: null }))).toBe('pas de mesure');
 		expect(quotaValue(c({ key: 'db.mm_gb', value: 0.008, limit: null }))).toBe('8 Mo');
 		expect([quotaMark(c({ value: null })).icon, quotaMark(c({ limit: null, usedPct: null, fullBy: null })).icon, quotaMark(c()).icon]).toEqual(['?', '·', '✕']);
 		expect(quotaFull(c(), NOW)).toBe('plein vers le 6 janv.');
