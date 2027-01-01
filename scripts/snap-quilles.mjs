@@ -1,10 +1,10 @@
-// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover|places|placesphone|placesland|people|post]
+// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover|places|placesphone|placesland|people|post|flight|flightphone]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { startServer } from './preview-server.mjs';
 
 const OUT = process.argv[2] ?? 'shots/quilles', what = process.argv[3] ?? 'desk';
-const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720], places: [1280, 720], placesphone: [390, 844], placesland: [844, 390], people: [900, 720], post: [1080, 1080] };
+const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720], places: [1280, 720], placesphone: [390, 844], placesland: [844, 390], people: [900, 720], post: [1080, 1080], flight: [1280, 720], flightphone: [390, 844] };
 const [width, height] = VIEWS[what], touch = /phone|land/.test(what);
 mkdirSync(OUT, { recursive: true });
 // Always the built site: the dev server refuses to import the physics engine from public/.
@@ -36,6 +36,19 @@ try {
 			await page.waitForTimeout(700);
 			await shot(id);
 		}
+	} else if (what.startsWith('flight')) {
+		// A throw in slow motion, one shot after the other: what the camera shows of the piece.
+		await page.addInitScript(() => localStorage.setItem('ludiven-quilles-guided', '1'));
+		await page.goto(`${url}?coup=${process.env.Q8_COUP ?? 7}&x=0.25`);
+		await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
+		await page.click('#q8-mode button[value=solo]');
+		await page.click('#q8-go');
+		await page.waitForSelector('#q8-controls:not([hidden])', { timeout: 40_000 });
+		const b = await (await page.$('#q8-pad')).boundingBox(), x = b.x + b.width / 2;
+		await page.mouse.move(x, b.y + b.height * 0.36); await page.mouse.down(); await page.mouse.move(x, b.y - Math.min(190, Math.min(width, height) * 0.42) * 0.6, { steps: 4 });
+		await page.waitForTimeout(500);
+		await page.mouse.up();
+		for (let i = 0; i < 8; i++) { await page.waitForTimeout(700); await shot(i); }
 	} else if (what === 'people') {
 		for (const who of (process.argv[4] ?? '0,1,2,3').split(',')) {
 			await page.addInitScript((n) => { localStorage.setItem('ludiven-quilles-guided', '1'); localStorage.setItem('ludiven-quilles-player', n); }, who);

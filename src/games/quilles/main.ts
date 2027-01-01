@@ -6,7 +6,7 @@ import { BEHIND, LEVELS, LOFT, flightOf, handAt, headingTo, loftAt, loftFor, pla
 import { lessonFor } from './coach';
 import { PLAYERS, Person, type Look } from './people';
 import { PLACES } from './places';
-import { BALL_R, BARRIER, DT, Field, LEFT, PIN_R, SPOTS, clampLine, closeThrow, lineX, lineZ, loadPhysics, type Kind, type Throw, type Vec } from './physics';
+import { BALL_R, BARRIER, DT, Field, LEFT, PIN_R, RIGHT, SPOTS, clampLine, closeThrow, lineX, lineZ, loadPhysics, type Kind, type Throw, type Vec } from './physics';
 import { BONNE, COUPS, aimText, ballNeeded, scoreCoup, total, type Distance } from './rules';
 import { buildVillage } from './scene';
 import { Sfx } from './sfx';
@@ -27,6 +27,8 @@ const readNum = (k: string): number => { try { return Number(localStorage.getIte
 const keepNum = (k: string, v: number): void => { try { localStorage.setItem(k, String(v)); } catch { /* storage blocked */ } };
 const many = (n: number, word = 'quille') => `${n} ${word}${n > 1 ? 's' : ''}`;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** The larger of the two, eased where they cross: the camera brakes instead of stopping dead. */
+const softMax = (a: number, b: number) => Math.max(a, b) + Math.log1p(Math.exp(-Math.abs(a - b)));
 
 export async function start(): Promise<void> {
 	const root = $('root'), canvas = $<HTMLCanvasElement>('view'), goBtn = $<HTMLButtonElement>('go');
@@ -508,9 +510,12 @@ export async function start(): Promise<void> {
 		} else if ((phase === 'fly' && clock > 0.12) || phase === 'told' || phase === 'reset') {
 			wantAt.set(d() === 1 ? 1.7 : 0.7, tall ? 2.9 : 2.25, d() === 1 ? 3.9 : tall ? 5 : 3.9);
 			wantTo.set(-0.4, 0.25, -0.9);
-			// Ride behind the piece until it gets there.
+			// Ride behind the piece, stop before the skittles so as not to run over them, and keep looking at it.
 			const v = phase === 'fly' && throwNow && field?.views()[kind];
-			if (v && v.z > 4.5) { wantAt.set(v.x + 0.5, Math.max(1.5, v.y + 0.7), v.z + 2.8); wantTo.set(v.x * 0.5, 0.4, Math.min(0, v.z - 6)); }
+			if (v) {
+				wantAt.set(clamp(v.x, LEFT, RIGHT) * 0.7 + 0.7, Math.max(tall ? 1.9 : 1.6, v.y + 0.8), softMax(v.z + 3, tall ? 3.6 : 2.9));
+				wantTo.set(clamp(v.x, LEFT - 1, RIGHT + 1) * 0.6, v.y * 0.7 + 0.1, Math.max(v.z - 0.6, BARRIER));
+			}
 		} else {
 			// Far enough back for the whole thrower, above the board on a phone held upright.
 			const close = d() === 1, back = BEHIND + (tall ? 4.5 : 4.3), drop = tall ? 0.34 : 0.23;
@@ -519,7 +524,7 @@ export async function start(): Promise<void> {
 			wantTo.y = wantAt.y - drop * Math.hypot(wantTo.x - wantAt.x, wantTo.z - wantAt.z);
 		}
 		if (!camNow) camNow = { at: wantAt.clone(), to: wantTo.clone() };
-		const k = 1 - Math.exp(-dt * (phase === 'fly' ? 5.5 : 3.6));
+		const k = 1 - Math.exp(-dt * (phase === 'fly' ? 6 + 24 * Math.min(1, clock / 0.5) : 3.6));
 		camNow.at.lerp(wantAt, k);
 		camNow.to.lerp(wantTo, k);
 		// The finger's turn goes round the thrower, on top of the camera's own moves.
@@ -669,7 +674,7 @@ export async function start(): Promise<void> {
 			// Half of the crowd a frame: lighter on a phone, and nobody sees it.
 			if ((i + tick) % 2) p.update(dt * 2);
 		});
-		camera(real);
+		camera(paused ? real : real * FAST);
 		village.scene.updateMatrixWorld();
 		carry();
 		village.update(dt);
