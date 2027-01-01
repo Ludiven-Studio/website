@@ -129,6 +129,70 @@ function saveLocal(gameId: string, p: GameProgress): void {
 	}
 }
 
+/** The stars a win adds to the best already had. `shown`: what the page knows, older than the storage once another tab has
+ *  cleared the level, or a replay ended before the server answered. */
+export const starsGained = (gameId: string, level: number, stars: number, shown: number): number =>
+	Math.max(0, stars - Math.max(shown, loadLocal(gameId).stars[level] ?? 0));
+
+/** A cleared level the server has not confirmed: kept before it is sent, so a lost network or a closed page sends it later.
+ *  The server keeps the best: sent twice, it changes nothing. */
+interface Waiting { game_id: string; level: number; stars: number; score: number; raw_data: Record<string, unknown> | null }
+const WAITING_KEY = 'ludiven-levels-waiting', WAITING_MAX = 50, RESEND_MAX = 10;
+
+function readWaiting(): Record<string, Waiting> {
+	try {
+		const v: unknown = JSON.parse(localStorage.getItem(WAITING_KEY) || '{}');
+		return Object.fromEntries(Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, Waiting> : {})
+			.filter(([k, w]) => !!w && typeof w === 'object' && k === `${w.game_id}:${w.level}`));
+	} catch {
+		return {};
+	}
+}
+function writeWaiting(all: Record<string, Waiting>): void {
+	try {
+		localStorage.setItem(WAITING_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-WAITING_MAX))));
+	} catch {
+		/* sent this once only */
+	}
+}
+/** True when it is over with: kept by the server, or refused for good. */
+async function postLevel(w: Waiting): Promise<boolean> {
+	try {
+		const res = await fetch(`${SUPABASE_URL}/functions/v1/submit-level`, {
+			method: 'POST',
+			headers: {
+				apikey: SUPABASE_ANON_KEY,
+				Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({ ...w, player_id: playerId() }),
+		});
+		return res.ok || (res.status >= 400 && res.status < 500 && ![401, 403, 408, 429].includes(res.status));
+	} catch {
+		return false; // offline
+	}
+}
+async function sendWaiting(key: string, w: Waiting): Promise<boolean> {
+	if (!await postLevel(w)) return false;
+	const all = readWaiting();
+	// A better run of the same level may have come meanwhile: it stays.
+	if (JSON.stringify(all[key]) === JSON.stringify(w)) {
+		delete all[key];
+		writeWaiting(all);
+	}
+	return true;
+}
+let resending = false;
+async function resendWaiting(): Promise<void> {
+	if (resending) return;
+	resending = true;
+	try {
+		for (const [key, w] of Object.entries(readWaiting()).slice(0, RESEND_MAX)) if (!await sendWaiting(key, w)) return;
+	} finally {
+		resending = false;
+	}
+}
+
 /** Highest playable level: one past the highest cleared level (min 1). */
 export function unlockedUpTo(p: GameProgress): number {
 	let max = 0;
@@ -162,6 +226,7 @@ export async function getProgression(gameId: string, metricIsTime?: boolean): Pr
 		// Read the local copy again: a level cleared (here or in another tab) during the fetch must stay.
 		const merged = mergeIntoLocal(loadLocal(gameId), rows, metricIsTime);
 		saveLocal(gameId, merged);
+		void resendWaiting(); // the server answers
 		return merged;
 	} catch {
 		return local;
@@ -218,26 +283,12 @@ export async function submitLevel(args: SubmitLevelArgs): Promise<GameProgress> 
 	saveLocal(gameId, local);
 
 	if (leaderboardEnabled()) {
-		try {
-			await fetch(`${SUPABASE_URL}/functions/v1/submit-level`, {
-				method: 'POST',
-				headers: {
-					apikey: SUPABASE_ANON_KEY,
-					Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-					'Content-Type': 'application/json',
-				},
-				body: JSON.stringify({
-					game_id: gameId,
-					player_id: playerId(),
-					level,
-					stars,
-					score: Math.round(score),
-					raw_data: args.rawData ?? null,
-				}),
-			});
-		} catch {
-			/* offline — the local mirror already reflects the result */
-		}
+		const key = `${gameId}:${level}`, all = readWaiting(), old = all[key];
+		const now: Waiting = { game_id: gameId, level, stars, score: Math.round(score), raw_data: args.rawData ?? null };
+		const keepOld = old && (old.stars > stars || (old.stars === stars && (metricIsTime ? old.score <= now.score : old.score >= now.score)));
+		const w = keepOld ? old : now;
+		if (!keepOld) writeWaiting({ ...all, [key]: w });
+		await sendWaiting(key, w); // offline, the local mirror already has the result
 	}
 	return local;
 }

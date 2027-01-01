@@ -8,7 +8,7 @@
 //   when lv.done: <LevelOutcome ... /> (next/retry/menu)
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getProgression, submitLevel, type GameProgress, type LevelPlan, type LevelResult } from './progression';
+import { getProgression, starsGained, submitLevel, type GameProgress, type LevelPlan, type LevelResult } from './progression';
 import { earn } from './wallet';
 
 export type LevelPhase = 'off' | 'menu' | 'playing' | 'done';
@@ -121,7 +121,7 @@ export function useLevels<Cfg>(gameId: string, plan: LevelPlan<Cfg>): UseLevels<
 		setStars(s);
 		setPhase('done');
 		if (s >= 1) {
-			const gained = Math.max(0, s - (progress.stars[level] ?? 0));
+			const gained = starsGained(gameId, level, s, progress.stars[level] ?? 0);
 			if (gained > 0) earn(gained * 3); // cocoins for newly-earned stars
 			void submitLevel({
 				gameId, level, stars: s as 1 | 2 | 3, score: Math.round(r.score),
