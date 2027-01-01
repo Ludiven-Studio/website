@@ -32,6 +32,28 @@ export function makeClockPauser(
 	};
 }
 
+/** Pauses on hide, resumes on show; a game started while already hidden starts paused. Returns the way to stop watching. */
+export function watchClock(
+	clock: ReturnType<typeof makeClockPauser>,
+	doc: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>,
+	win: Pick<Window, 'addEventListener' | 'removeEventListener'>,
+): () => void {
+	const onVisibility = () =>
+		doc.hidden ? clock.pause(Date.now()) : clock.resume(Date.now());
+	const onHide = () => clock.pause(Date.now());
+
+	if (doc.hidden) onHide();
+	doc.addEventListener('visibilitychange', onVisibility);
+	// Safari/iOS can skip visibilitychange when the tab is closed or swiped away.
+	win.addEventListener('pagehide', onHide);
+
+	return () => {
+		doc.removeEventListener('visibilitychange', onVisibility);
+		win.removeEventListener('pagehide', onHide);
+		clock.resume(Date.now()); // unmounting while hidden must not bill the pause
+	};
+}
+
 export function usePlayClock(
 	startRef: RefObject<number>,
 	running: boolean,
@@ -44,19 +66,6 @@ export function usePlayClock(
 			startRef,
 			dailyId ? (elapsedMs) => checkpointDailyClock(dailyId, elapsedMs) : undefined,
 		);
-
-		const onVisibility = () =>
-			document.hidden ? clock.pause(Date.now()) : clock.resume(Date.now());
-		const onHide = () => clock.pause(Date.now());
-
-		document.addEventListener('visibilitychange', onVisibility);
-		// Safari/iOS can skip visibilitychange when the tab is closed or swiped away.
-		window.addEventListener('pagehide', onHide);
-
-		return () => {
-			document.removeEventListener('visibilitychange', onVisibility);
-			window.removeEventListener('pagehide', onHide);
-			clock.resume(Date.now()); // unmounting while hidden must not bill the pause
-		};
+		return watchClock(clock, document, window);
 	}, [startRef, running, dailyId]);
 }

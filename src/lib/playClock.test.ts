@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { makeClockPauser } from './usePlayClock';
+import { makeClockPauser, watchClock } from './usePlayClock';
 
 /* The chrono epoch drifts forward by however long the game was off screen, so
    `Date.now() - startRef.current` only ever counts time spent actually playing. */
@@ -60,5 +60,21 @@ describe('play clock pauser', () => {
 		clock.pause(70_000);
 
 		expect(onPause.mock.calls).toEqual([[4_000], [10_000]]);
+	});
+});
+
+describe('watching the page', () => {
+	it('a game that starts in a hidden tab starts paused', () => {
+		vi.useFakeTimers({ now: 1000 });
+		const doc = Object.assign(new EventTarget(), { hidden: true }), win = new EventTarget(), ref = { current: 1000 };
+		const stop = watchClock(makeClockPauser(ref), doc as unknown as Document, win as unknown as Window);
+		vi.setSystemTime(301_000);
+		doc.hidden = false;
+		doc.dispatchEvent(new Event('visibilitychange'));
+		expect(Date.now() - ref.current).toBe(0);
+		vi.setSystemTime(304_000);
+		expect(Date.now() - ref.current).toBe(3000);
+		stop();
+		vi.useRealTimers();
 	});
 });
