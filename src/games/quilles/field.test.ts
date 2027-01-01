@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Field, LEFT, SPOTS, closeThrow, lineZ, loadPhysics, playOut } from './physics';
+import { BARRIER, Field, LEFT, SPOTS, closeThrow, lineZ, loadPhysics, playOut } from './physics';
 import { LEVELS, handAt, loftFor, planThrow, pullToThrow, type Level } from './aim';
 import { COUPS, ballNeeded, scoreCoup, type Distance } from './rules';
 
@@ -40,6 +40,24 @@ describe('the field', () => {
 		f.settle();
 		expect(closeThrow(f, [])).toEqual({ felled: [], cancelled: true });
 		expect(f.fallen()).toEqual([]);
+		f.free();
+	});
+
+	it('ends the throw as soon as the ball has hit the straw', () => {
+		const f = Field.create(), th = pullToThrow('boule', 5, 0, 2, 0.6, loftFor('boule', 5));
+		f.launch('boule', th, handAt('boule', 5, 0, th.yaw));
+		while (f.views().boule!.z > BARRIER + 0.3 && f.t < 6) f.step();
+		const hit = f.t;
+		f.settle();
+		expect(hit).toBeLessThan(2);
+		expect(f.t - hit).toBeLessThan(0.8);
+		f.free();
+	});
+
+	// Thrown back by the straw, a skittle can stand a moment on its end before it falls.
+	it.each([[0, 0.7, 2], [0.6, 0.7, 8]])('still counts a skittle that topples after the ball has stopped (%f, %f)', (side, power, n) => {
+		const f = Field.create(), th = pullToThrow('boule', 20, 0, side, power, loftFor('boule', 20));
+		expect(playOut(f, 'boule', th, handAt('boule', 20, 0, th.yaw)).felled).toContain(n);
 		f.free();
 	});
 

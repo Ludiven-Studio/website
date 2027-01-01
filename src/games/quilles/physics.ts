@@ -80,6 +80,8 @@ export class Field {
 	private touched = false;
 	private flying: Kind | null = null;
 	private speeds = new Map<number, Vec>();
+	/** The thrown piece hit a wall or left the field: it stops at once. */
+	private spent = false;
 
 	private constructor(private world: RapierNS.World, private pins: { n: number; body: RapierNS.RigidBody }[], private thrown: Record<Kind, RapierNS.RigidBody | null>) {}
 
@@ -136,9 +138,16 @@ export class Field {
 		}
 		this.flying = kind;
 		this.t = this.calm = 0;
-		this.touched = this.cancelled = false;
+		this.touched = this.cancelled = this.spent = false;
 		this.speeds.clear();
 		for (const p of this.pins) p.body.wakeUp();
+	}
+
+	/** Against the straw or a side board with a knock, or out of the field for good. */
+	private static ended(at: Vec, knock: number): boolean {
+		if (at.x < LEFT - 0.4 || at.x > RIGHT + 0.4) return true;
+		const wall = at.z < BARRIER + 0.35 || (at.z < BARRIER + 4.5 && at.y < 0.45 && (at.x < LEFT + 0.35 || at.x > RIGHT - 0.35));
+		return wall && knock > 0.3;
 	}
 
 	private bodies(): RapierNS.RigidBody[] {
@@ -153,13 +162,22 @@ export class Field {
 		for (const b of this.bodies()) {
 			const v = b.linvel(), before = this.speeds.get(b.handle), at = b.translation();
 			this.speeds.set(b.handle, { x: v.x, y: v.y, z: v.z });
-			if (!b.isSleeping() && (len(v) > 0.06 || len(b.angvel()) > 1)) moving = true;
+			const played = this.flying !== null && b === this.thrown[this.flying], spent = played && this.spent;
+			// Wood lying down may still turn a little: it fells nothing more.
+			const flat = spent || (b !== this.thrown.boule && at.y < PIN_R + 0.03 && Math.abs(up(b.rotation())) < 0.2);
+			if (!b.isSleeping() && (len(v) > (flat ? 0.2 : 0.04) || (!flat && len(b.angvel()) > 0.15))) moving = true;
 			if (!before) continue;
 			const side = Math.hypot(v.x - before.x, v.z - before.z), rise = Math.abs(v.y - before.y);
+			if (played && !spent && Field.ended(at, side)) {
+				this.spent = true;
+				b.setLinearDamping(5);
+				b.setAngularDamping(8);
+				continue;
+			}
 			if (side > 0.7) this.knocks.push({ kind: 'wood', power: side });
 			else if (rise > 0.9 && at.y < 0.4) this.knocks.push({ kind: 'ground', power: rise });
 			// Wood lying on the earth stops: Rapier has no rolling resistance.
-			if (b !== this.thrown.boule && at.y < PIN_R + 0.03) {
+			if (!spent && b !== this.thrown.boule && at.y < PIN_R + 0.03) {
 				b.setLinearDamping(1.1);
 				b.setAngularDamping(2.5);
 			}
@@ -174,7 +192,7 @@ export class Field {
 	}
 
 	atRest(): boolean {
-		return this.t >= REST_CAP_S || (this.t > 0.5 && this.calm > 0.3);
+		return this.t >= REST_CAP_S || (this.t > 0.5 && this.calm > (this.spent ? 0.15 : 0.3));
 	}
 
 	settle(cap = REST_CAP_S): void {
