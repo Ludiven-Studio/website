@@ -190,7 +190,7 @@ export function bestDay(lists: (Record<string, number> | undefined)[]): { day: s
 }
 
 export const TOTAL_LABELS: [string, string][] = [
-	['accounts_new', 'Comptes créés, toutes applis ensemble'], ['accounts_deleted', 'Comptes supprimés, toutes applis ensemble'],
+	['accounts_new', 'Comptes créés, toutes applis ensemble, sans ceux supprimés depuis'], ['accounts_deleted', 'Comptes supprimés, toutes applis ensemble'],
 	['rated_won', 'Parties classées finies'], ['rated_void', 'Parties classées sans vainqueur'],
 	['async_begun', 'Parties en différé commencées'], ['async_done', 'Parties en différé finies'],
 ];
