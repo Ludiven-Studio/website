@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountLabel, signOut } from '../../lib/meetupAuth';
 import GoogleSignIn from './GoogleSignIn';
-import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, overview, playOrders, purchases, dbFigures, quotas, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Quotas, type Ranks, type Reviews } from '../../lib/statsAdmin';
+import { STATS_LOCAL, StatsError, appStore, board, campaigns, follow, forgetFigures, live, monthFigures, overview, playOrders, purchases, dbFigures, quotas, rates, ranks, ranksPeek, revenue, reviews, statsMessage, totals, type DbFigures, type Quotas, type Ranks, type Reviews } from '../../lib/statsAdmin';
 import { reviewTile } from '../../lib/reviews';
 import { ranksTile } from '../../lib/ranks';
 import { isDue } from '../../lib/freshness';
@@ -18,7 +18,7 @@ import { copyNote, ADS_RELOAD_MS, LIVE_RELOAD_MS, NO_TRACK, dbSizeLine, deltaLab
 import { readBetaBuild } from '../../lib/betaBuild';
 import { TEST_APPS } from '../../data/testBuilds';
 import { readTesterCode } from '../../lib/testerCode';
-import type { Live, Overview } from '../../lib/statsAdmin';
+import type { Live, MonthFigures, Overview } from '../../lib/statsAdmin';
 import pgVersion from '../../../public/jeux/petanque/version.json';
 import type { Catalog } from '../../../supabase/functions/_shared/promoRules.mjs';
 import { useAdminSession } from './useAdminSession';
@@ -26,6 +26,7 @@ import { campaignTile } from './AdminCampaigns';
 import { AppName, Fresh, Help, Loading, Spin, guarded } from './AdminParts';
 import { shownAppName } from '../../lib/appColors';
 import { quotaTile } from '../../lib/quotas';
+import { FIRST_READ, finishedMonths, monthTile } from '../../lib/monthRecap';
 import { projectHref, projectKey, topProjects, type TopBy, type TopRow as Ranked } from '../../lib/adminProject';
 
 const int = new Intl.NumberFormat('fr-FR');
@@ -74,6 +75,7 @@ function AdminHome({ testers }: { testers?: string }) {
 	const [rated, setRated] = useState<Reviews | null>(null);
 	const [ranked, setRanked] = useState<Ranks | null>(null);
 	const [limits, setLimits] = useState<Quotas | null>(null);
+	const [recap, setRecap] = useState<MonthFigures | null>(null);
 	const [signInError, setSignInError] = useState<string | null>(null);
 	// Every money source at once, so a figure never switches source as the answers come in.
 	const [money, setMoney] = useState<Money | null>(null);
@@ -134,6 +136,9 @@ function AdminHome({ testers }: { testers?: string }) {
 				setAdCopy(r);
 				if (tile) note('taps', tile.taps);
 			}, alive).catch(() => undefined).finally(done('campaigns'));
+			// The month's reading is the recap page's: the home only looks at what is kept.
+			const [last] = finishedMonths(new Date());
+			(last >= FIRST_READ ? monthFigures(last, true).then(setRecap) : Promise.resolve()).catch(() => undefined).finally(done('month'));
 			quotas().then(setLimits).catch(() => undefined).finally(done('quotas'));
 			board().then((b) => {
 				const n = b.apps.reduce((k, a) => k + a.waits.length, 0);
@@ -200,6 +205,8 @@ function AdminHome({ testers }: { testers?: string }) {
 	const tests = testLines(builds);
 	const stars = rated ? reviewTile(rated, new Date()) : null;
 	const charts = ranked ? ranksTile(ranked) : null;
+	const [overMonth] = finishedMonths(new Date());
+	const monthOver = overMonth ? monthTile(overMonth, recap, new Date()) : null;
 	const quota = limits ? quotaTile(limits, new Date()) : null;
 	const badge = (key: string, unit?: string): Pick<Tile, 'delta' | 'up'> => {
 		const d = moved.delta[key];
@@ -238,6 +245,10 @@ function AdminHome({ testers }: { testers?: string }) {
 			href: '/admin/revenus/', title: 'Revenus', text: 'La publicité et les achats intégrés, en euros.', wait: wait('money'),
 			figure: month.figure, ...(counted ? badge(`revenue:${counted.monthStart}`, '€') : {}), lines: month.lines, more: month.more,
 			fresh: money?.money && <Fresh at={money.money.generatedAt} source="revenue" brief />,
+		},
+		{
+			href: '/admin/mois/', title: 'Récap du mois', text: 'Le mois terminé sur une page : joueurs, parties, revenus, avis et versions.', wait: wait('month'),
+			figure: monthOver?.figure, lines: monthOver?.lines ?? [],
 		},
 		{
 			href: '/admin/campagnes/', title: 'Campagnes', text: 'Les pubs payantes, jour par jour : visites, appuis sur les stores, dépense.', wait: wait('campaigns'),

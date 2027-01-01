@@ -20,7 +20,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { EMPTY, FAKE_SESSION, NOW, answerOf } from './admin-mock.mjs';
+import { EMPTY, FAKE_SESSION, NOW, answerOf, answersOf, nowOf } from './admin-mock.mjs';
 import { startServer } from './preview-server.mjs';
 
 const args = process.argv.slice(2);
@@ -30,7 +30,7 @@ const only = opt('only', '') ? opt('only', '').split(',') : PARTS;
 const LONG = args.includes('--long');
 const SEED = Number(opt('seed', 1227));
 const PORT = Number(opt('port', 4744));
-const PAGES = ['/admin/', '/admin/stats/', '/admin/revenus/', '/admin/projet/', '/admin/projet/?app=petanque-game', '/admin/projet/?app=site', '/admin/versions/', '/admin/avis/', '/admin/classements/', '/admin/campagnes/', '/admin/quotas/', '/admin/pubs/'];
+const PAGES = ['/admin/', '/admin/stats/', '/admin/revenus/', '/admin/projet/', '/admin/projet/?app=petanque-game', '/admin/projet/?app=site', '/admin/versions/', '/admin/avis/', '/admin/classements/', '/admin/campagnes/', '/admin/quotas/', '/admin/mois/', '/admin/pubs/'];
 // Git Bash turns /admin/x/ into C:/Program Files/Git/admin/x/.
 const paths = opt('path', '') ? [opt('path', '').replace(/^[A-Z]:.*?\/Git(?=\/)/, '')] : PAGES;
 const SESSION = 'ludiven-meetup-auth';
@@ -103,7 +103,7 @@ async function open(browser, base, path, { signedIn = true, view = {}, play = {}
 			if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
 			const q = JSON.parse(req.postData() || '{}');
 			seen.calls.push(q);
-			const got = (await seen.play.answer?.(q.action, q)) ?? { body: answerOf(q.action, q.site, q.days) };
+			const got = (await seen.play.answer?.(q.action, q)) ?? { body: answersOf(path)(q.action, q.site, q.days) };
 			if (got === 'never') return undefined;
 			if (got === 'cut') return route.abort().catch(() => undefined);
 			const status = got.status ?? (got.body ? 200 : 400);
@@ -122,7 +122,8 @@ async function open(browser, base, path, { signedIn = true, view = {}, play = {}
 		seen.dialogs.push(d.message());
 		return ((seen.play.dialog?.(d) ?? true) ? d.accept() : d.dismiss()).catch(() => undefined);
 	});
-	if (clock) await page.clock.install({ time: new Date(NOW + 4 * 60_000) });
+	// The recap is of the last month over: its figures go with their own day.
+	if (clock || path === '/admin/mois/') await page.clock.install({ time: new Date(nowOf(path) + 4 * 60_000) });
 	await page.goto(base + path, { waitUntil: 'load' });
 	await page.waitForFunction(() => document.querySelector('.as-root, .pa-root, .as-signin, .pa-signin'), null, { timeout: 15000 });
 	return { page, ctx, seen };
@@ -209,7 +210,7 @@ async function states(browser, base) {
 			const { page, ctx, seen } = await open(browser, base, path, { play: { answer: (a, q) => {
 				const key = JSON.stringify([a, q.site, q.days]), n = count[key] = (count[key] ?? 0) + 1;
 				// A question the made-up figures do not know has no copy either.
-				if (answers(n, q, a) || !answerOf(a, q.site, q.days)) return undefined;
+				if (answers(n, q, a) || !answersOf(path)(a, q.site, q.days)) return undefined;
 				cutOnes.push(a);
 				return { status: 546, body: { code: 'WORKER_LIMIT', message: 'cut' } };
 			} } });
@@ -225,7 +226,7 @@ async function states(browser, base) {
 	// Answers whose lists are gone (a function and a page of two different days): said, never an empty page.
 	for (const path of paths) {
 		const bare = (a, q) => {
-			const body = answerOf(a, q.site, q.days);
+			const body = answersOf(path)(a, q.site, q.days);
 			return body && { body: Object.fromEntries(Object.entries(body).filter(([, v]) => v === null || typeof v !== 'object')) };
 		};
 		const { page, ctx, seen } = await open(browser, base, path, { play: { answer: bare } });

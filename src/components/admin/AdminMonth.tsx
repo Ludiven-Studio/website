@@ -1,0 +1,294 @@
+// /admin/mois/: a month that is over on one page. Visitors, new players, games and versions come from stats-admin's « month »
+// action: Umami read once, a little at a time, then kept for good. Without it (an older function) the income and the reviews
+// still show. A figure not read says so; it is never 0.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import GoogleSignIn from './GoogleSignIn';
+import { useAdminSession } from './useAdminSession';
+import { useTurn } from './useTurn';
+import { AppName, DayStack, Help, Loading, Pill, Tile, appStyle, guarded, type DaySeries } from './AdminParts';
+import { STATS_LOCAL, StatsError, appStore, monthFigures, playOrders, quotas, rates, revenue, reviews, statsMessage, tabShown, type MonthFigures, type Quotas, type Reviews } from '../../lib/statsAdmin';
+import { appColor } from '../../lib/appColors';
+import { projectHref } from '../../lib/adminProject';
+import { STORE_NAMES, starLabel } from '../../lib/reviews';
+import { quotaFull, quotaName, quotaSummary, quotaValue } from '../../lib/quotas';
+import {
+	FIRST_READ, bestDay, change, dayName, daysOf, finishedMonths, monthFrom, monthMoney, monthName, monthReviews, ofMonth, otherGiven, recapApps, recapTotals, shiftMonth, totalLines,
+	type Money, type MoneySources, type RecapApp,
+} from '../../lib/monthRecap';
+
+const int = new Intl.NumberFormat('fr-FR');
+const one = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const eur = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const s = (n: number) => (n > 1 ? 's' : '');
+const on = (iso: string) => dayName(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }));
+/** Between two calls of a reading that goes on; a call lasts a minute at most. */
+const PAUSE_MS = 4_000;
+/** Ends a reading that never would: some seventy questions, several a call. */
+const CALLS_MAX = 40;
+
+interface Reading { data: MonthFigures | null; busy: boolean; problem: string | null; /** The function online has no « month » yet. */ absent: boolean }
+const NOTHING: Reading = { data: null, busy: true, problem: null, absent: false };
+
+/** « novembre : 1 234 · +12 % ». */
+function Before({ month, value, text, than }: { month: string; value: number | null | undefined; text: string; than: number | null | undefined }) {
+	if (value == null) return null;
+	const c = change(than, value);
+	return <>{monthName(shiftMonth(month, -1), false)} : {text}{c && <> · <b>{c}</b></>}</>;
+}
+
+function Line({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
+	return <div><dt>{label}</dt><dd><strong>{value}</strong>{children && <small>{children}</small>}</dd></div>;
+}
+
+function AppCard({ a, month, ratedAt }: { a: RecapApp; month: string; ratedAt: string | null }) {
+	const unit = a.games?.unit === 'scan' ? 'Scans' : 'Parties';
+	const versions = a.stats?.versions;
+	return (
+		<section className="pa-card ak-appcard mo-app" style={appStyle(a.name)}>
+			<header><h2><AppName name={a.name} /></h2><a className="as-out" href={projectHref(a.key)}>Sa page</a></header>
+			<dl>
+				{a.money && <Line label="Revenus nets" value={eur(a.money.now)}><Before month={month} value={a.money.before} than={a.money.now} text={eur(a.money.before ?? 0)} /></Line>}
+				{a.visitors && (
+					<Line label="Visiteurs (Umami)" value={int.format(a.visitors.value)}>
+						{a.visitors.given && <>{a.visitors.given.source}, le {dayName(a.visitors.given.readAt)}<br /></>}
+						{a.visitors28 ? <>28 derniers jours : {int.format(a.visitors28.value)} ; <Before month={month} value={a.visitors28.before} than={a.visitors28.value} text={int.format(a.visitors28.before)} /></> : null}
+					</Line>
+				)}
+				{a.stats?.views != null && <Line label="Pages vues" value={int.format(a.stats.views)} />}
+				{a.fresh && (
+					<Line label="Nouveaux joueurs" value={int.format(a.fresh.total)}>
+						{one.format(a.fresh.perDay)} par jour{a.fresh.before && <> ; <Before month={month} value={a.fresh.before.perDay} than={a.fresh.perDay} text={`${one.format(a.fresh.before.perDay)} par jour`} />{!a.fresh.before.from.endsWith('-01') && ` (compté depuis le ${dayName(a.fresh.before.from)})`}</>}
+					</Line>
+				)}
+				{a.games && (
+					<Line label={unit} value={int.format(a.games.total)}>
+						{a.games.parts.length > 1 && a.games.parts.map((p) => `${p.label} : ${int.format(p.count)}`).join(' · ')}
+						{a.games.parts.length > 1 && a.games.before !== null && <br />}
+						<Before month={month} value={a.games.before} than={a.games.total} text={int.format(a.games.before ?? 0)} />
+					</Line>
+				)}
+				{a.reviews && (
+					<Line label="Avis écrits" value={`${a.reviews.cut ? 'au moins ' : ''}${int.format(a.reviews.count)}`}>
+						{a.reviews.average !== null && <>★ {one.format(a.reviews.average)} en moyenne{a.reviews.low > 0 && `, dont ${a.reviews.low} à 1 ou 2 étoiles`}</>}
+					</Line>
+				)}
+				{a.ratings.length > 0 && <Line label="Notes des stores" value={a.ratings.map((r) => starLabel(r)).join(' · ')}>{a.ratings.map((r) => STORE_NAMES[r.store]).join(' · ')}{ratedAt && `, relevé le ${on(ratedAt)}`}</Line>}
+				{versions && <Line label="Nouvelles versions" value={versions.length ? versions.map((v) => v.version).join(', ') : 'aucune'}>{versions.length > 0 && 'vues sur les téléphones des joueurs'}</Line>}
+			</dl>
+		</section>
+	);
+}
+
+function Chart({ title, note, month, series, unit }: { title: string; note?: string; month: string; series: DaySeries[]; unit: (n: number) => string }) {
+	if (!series.length) return null;
+	return (
+		<section className="pa-card ak-card">
+			<header><h2>{title} {note && <small>{note}</small>}</h2></header>
+			<DayStack days={daysOf(month)} series={series} unit={unit} />
+		</section>
+	);
+}
+const seriesOf = (apps: RecapApp[], of: (a: RecapApp) => Record<string, number> | undefined): DaySeries[] =>
+	apps.flatMap((a) => (of(a) ? [{ key: a.key, label: a.name, color: appColor(a.name), byDay: new Map(Object.entries(of(a)!)) }] : []));
+
+function MoneyCard({ m, month }: { m: Money; month: string }) {
+	const rows: [string, number | null, number | null][] = [['Publicité', m.now.ads, m.before?.ads ?? null], ['Achats dans les applis', m.now.buys, m.before?.buys ?? null], ['Total net', m.now.total, m.before?.total ?? null]];
+	const prev = shiftMonth(month, -1);
+	return (
+		<section className="pa-card ak-card">
+			<header><h2>Revenus <small>nets, en euros</small></h2>{m.provisional.length > 0 ? <Pill tone="warn">Provisoire</Pill> : <Pill tone="ok">Définitif</Pill>}</header>
+			<table className="ak-table mo-money">
+				<thead><tr><th scope="col"><span className="qu-sr">Source</span></th>{m.before && <th scope="col">{monthName(prev, false)}</th>}<th scope="col">{monthName(month, false)}</th></tr></thead>
+				<tbody>
+					{rows.map(([label, now, before], i) => (
+						<tr key={label} className={i === 2 ? 'ak-total' : undefined}>
+							<th scope="row">{label}</th>
+							{m.before && <td>{before === null ? 'pas lu' : eur(before)}</td>}
+							<td>{now === null ? 'pas lu' : eur(now)}{change(now, before) && <small>{change(now, before)}</small>}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			{m.provisional.length > 0 && <ul className="mo-list">{m.provisional.map((p) => <li key={p}>{p}</li>)}</ul>}
+			{[m.before, m.now].map((x) => x?.adsFrom && <p key={x.month} className="ak-note">Publicité {ofMonth(x.month, false)} : comptée depuis le {dayName(x.adsFrom)}.</p>)}
+			{m.missing.length > 0 && <p className="ak-note">Pas lu : {m.missing.join(', ')}.</p>}
+			{m.unconverted.length > 0 && <p className="ak-note">Monnaies sans taux, laissées de côté : {m.unconverted.join(', ')}.</p>}
+		</section>
+	);
+}
+
+function Limits({ q, at, kept }: { q: Quotas; at: Date; kept: boolean }) {
+	const sum = quotaSummary(q, at);
+	return (
+		<section className="pa-card ak-card">
+			<header><h2>Limites des services <small>{kept ? 'relevé gardé' : 'relevé'} du {on(at.toISOString())}</small></h2><a className="as-out" href="/admin/quotas/">Toutes</a></header>
+			{sum.watch.length === 0 ? <p className="as-muted">Rien à surveiller, sur {sum.limits} limites.</p> : (
+				<ul className="mo-list">{sum.watch.map((c) => <li key={c.key}><strong>{quotaName(c)}</strong> : {quotaValue(c)}{quotaFull(c, at) && `, ${quotaFull(c, at)}`}</li>)}</ul>
+			)}
+		</section>
+	);
+}
+
+function State({ r, month, again }: { r: Reading; month: string; again: () => void }) {
+	if (month < FIRST_READ) return <p className="pa-card ak-note">{monthName(month)[0].toUpperCase() + monthName(month).slice(1)} : les revenus et les avis seulement. Le détail des visiteurs et des parties n'existe plus.</p>;
+	if (r.absent) return <p className="pa-card ak-note">Les visiteurs, les joueurs et les parties attendent le redéploiement de stats-admin. Les revenus et les avis sont là.</p>;
+	const d = r.data;
+	const until = d && !d.complete && !d.late ? <> À finir avant le <strong>{dayName(d.readUntil)} au soir</strong> : ensuite Umami efface les jours du mois, un par un.</> : null;
+	if (r.busy) return <div className="pa-card mo-state" role="status"><Loading>{d?.reading ? 'Une autre lecture est en cours…' : `Lecture ${ofMonth(month)}, une question à la fois : quelques minutes.`}</Loading>{d && d.apps.length > 0 && <p>{d.apps.length} appli{s(d.apps.length)} déjà lue{s(d.apps.length)} ; les chiffres arrivent au fur et à mesure.</p>}{until && <p>{until}</p>}</div>;
+	if (r.problem) return <div className="pa-card as-error mo-state" role="alert"><p><strong>La lecture {ofMonth(month)} n'est pas finie.</strong> {r.problem} Ce qui est lu est gardé.{until}</p><button type="button" className="pa-btn" onClick={again}>Reprendre la lecture</button></div>;
+	if (d?.late) return <p className="pa-card ak-note">Lu trop tard pour Umami : il manque des visiteurs et des parties, effacés avant la lecture.</p>;
+	return null;
+}
+
+function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again }: { month: string; r: Reading; money: MoneySources | null; moneyDone: boolean; rev: Reviews | null; revDone: boolean; limits: Quotas | null; now: Date; again: () => void }) {
+	const f = r.data, near = f?.near ?? null;
+	const keptRates = near?.rates;
+	const m = useMemo(() => (money && (money.revenue || money.orders || money.apple) ? monthMoney(month, { ...money, rates: keptRates ?? money.rates }, now) : null), [money, keptRates, month, now]);
+	// Today's ratings say nothing of a month long over: shown with their date, and only while none were kept.
+	const ratings = near?.ratings?.apps ?? rev?.apps ?? null, ratedAt = near?.ratings?.at ?? rev?.generatedAt ?? null;
+	const apps = recapApps({ month, figures: f, money: m, reviews: rev, ratings });
+	const t = recapTotals(apps), all = rev ? monthReviews(rev, month) : null;
+	const q = (near?.quotas?.body as Quotas | undefined) ?? limits;
+	const fresh = bestDay(apps.map((a) => a.stats?.fresh?.byDay)), games = bestDay(apps.map((a) => (a.games?.unit === 'game' ? a.stats?.games?.byDay : undefined)));
+	const top = apps.find((a) => (a.money?.now ?? 0) > 0), share = top && m?.now.total ? Math.round((top.money!.now / m.now.total) * 100) : 0;
+	const brief = [
+		top && share > 0 && share <= 100 ? <><AppName name={top.name} /> fait {share} % des revenus.</> : null,
+		fresh && <>Meilleur jour pour les nouveaux joueurs : le {dayName(fresh.day)} ({int.format(fresh.count)}).</>,
+		games && <>Le jour où l'on a le plus joué : le {dayName(games.day)} ({int.format(games.count)} parties).</>,
+	].filter(Boolean);
+	const unread = month < FIRST_READ ? 'plus disponible' : r.absent ? 'attend le déploiement' : r.busy ? 'en lecture' : 'pas lu';
+	const lines = f ? totalLines(f) : [], given = f ? otherGiven(f) : [];
+	const adsSeries: DaySeries[] = m ? [...m.now.adsByDay].map(([key, byDay]) => ({ key, label: m.now.apps.get(key)?.name ?? key, color: appColor(m.now.apps.get(key)?.name ?? key), byDay })) : [];
+	return (
+		<>
+			<State r={r} month={month} again={again} />
+			<div className="ak-tiles">
+				<Tile label="Revenus nets" value={m?.now.total != null ? eur(m.now.total) : moneyDone ? '–' : '…'} sub={m ? <>{m.provisional.length > 0 && <>provisoire<br /></>}<Before month={month} value={m.before?.total} than={m.now.total} text={eur(m.before?.total ?? 0)} /></> : moneyDone ? 'pas lu' : 'en lecture'} />
+				<Tile label="Nouveaux joueurs" value={t.fresh !== null ? int.format(t.fresh) : '–'} sub={t.fresh === null ? unread : <>{one.format(t.fresh / daysOf(month).length)} par jour{t.freshPerDay && <><br />{t.freshPerDay.all ? '' : 'à applis égales, '}{monthName(shiftMonth(month, -1), false)} : {one.format(t.freshPerDay.before)} par jour{change(t.freshPerDay.now, t.freshPerDay.before, 1) && <> · <b>{change(t.freshPerDay.now, t.freshPerDay.before, 1)}</b></>}</>}</>} />
+				<Tile label="Parties" value={t.games !== null ? int.format(t.games) : '–'} sub={t.games === null ? unread : t.gamesBefore !== null ? <Before month={month} value={t.gamesBefore} than={t.games} text={int.format(t.gamesBefore)} /> : `pas de chiffre pour ${monthName(shiftMonth(month, -1), false)}`} />
+				<Tile label="Avis écrits" value={all ? `${all.cut ? '≥ ' : ''}${int.format(all.count)}` : revDone ? '–' : '…'} sub={all ? all.average !== null && `★ ${one.format(all.average)} en moyenne` : revDone ? 'pas lu' : 'en lecture'} />
+			</div>
+			{brief.length > 0 && <section className="pa-card ak-card"><header><h2>En bref</h2></header><ul className="mo-list">{brief.map((b, i) => <li key={i}>{b}</li>)}</ul></section>}
+			{m ? <MoneyCard m={m} month={month} /> : !moneyDone && <Loading card>Lecture des revenus…</Loading>}
+			{apps.length > 0 && <h2 className="mo-h2">Par projet</h2>}
+			<div className="mo-apps">{apps.map((a) => <AppCard key={a.key} a={a} month={month} ratedAt={ratedAt} />)}</div>
+			<Chart title="Nouveaux joueurs par jour" month={month} unit={(n) => int.format(n)} series={seriesOf(apps, (a) => a.stats?.fresh?.byDay)} />
+			<Chart title="Parties par jour" month={month} unit={(n) => int.format(n)} series={seriesOf(apps, (a) => (a.games?.unit === 'game' ? a.stats?.games?.byDay : undefined))} />
+			<Chart title="Publicité par jour" note="en euros, jours UTC" month={month} unit={eur} series={adsSeries} />
+			{(lines.length > 0 || given.length > 0) && (
+				<section className="pa-card ak-card">
+					<header><h2>Comptes et jeu en ligne</h2></header>
+					<dl className="mo-lines">
+						{lines.map((l) => <Line key={l.what} label={l.label} value={int.format(l.now)}>{l.from && `depuis le ${dayName(l.from)} · `}{l.before !== null ? <Before month={month} value={l.before} than={l.now} text={int.format(l.before)} /> : `${monthName(shiftMonth(month, -1), false)} : pas de chiffre complet`}</Line>)}
+						{given.map((g) => <Line key={`${g.app} ${g.key} ${g.from}`} label={g.label || g.key} value={int.format(g.value)}>du {dayName(g.from)} au {dayName(g.to)}, {g.source}, lu le {dayName(g.readAt)}</Line>)}
+					</dl>
+				</section>
+			)}
+			{q && <Limits q={q} at={new Date(near?.quotas?.at ?? q.takenAt ?? now)} kept={!!near?.quotas} />}
+			<Help label="D'où viennent ces chiffres">
+				<p><strong>Visiteurs, nouveaux joueurs, parties, versions</strong> : Umami, lu une seule fois puis gardé pour de bon. Un visiteur n'est pas une personne : le même joueur compte deux fois s'il change de réseau. Un nouveau joueur est un premier lancement de l'appli ; il revient si l'appli est réinstallée.</p>
+				<p><strong>Comparer les visiteurs</strong> : toujours 28 jours contre 28 jours. Les nouveaux joueurs se comparent par jour, car les mois n'ont pas la même longueur.</p>
+				<p><strong>Publicité</strong> : LevelPlay, gardée jour par jour depuis le 1er novembre 2026. <strong>Achats</strong> : les relevés de Google et d'Apple, relus sur les derniers mois.</p>
+				<p><strong>Taux de change</strong> : {keptRates ? `ceux du ${on(keptRates.at)}, gardés avec le mois` : "ceux d'aujourd'hui"}, les mêmes pour les deux mois.</p>
+				<p><strong>Notes des stores et limites</strong> : aucun service n'en garde l'historique. La page garde le dernier relevé fait pendant les deux derniers jours du mois si l'admin est ouvert ces jours-là, sinon celui du jour de la première lecture.</p>
+				{f && f.month === month && <p>Relevé du {new Date(f.generatedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })}{f.complete ? ', complet.' : ', pas encore complet.'}</p>}
+			</Help>
+		</>
+	);
+}
+
+function AdminMonth() {
+	const { session, ready, error } = useAdminSession(STATS_LOCAL);
+	const [now] = useState(() => new Date());
+	const months = finishedMonths(now);
+	const [month, setMonth] = useState<string | undefined>(() => monthFrom(location.search, now));
+	const [r, setR] = useState<Reading>(NOTHING);
+	const [money, setMoney] = useState<MoneySources | null>(null);
+	const [moneyDone, setMoneyDone] = useState(false);
+	const [rev, setRev] = useState<Reviews | null>(null);
+	const [revDone, setRevDone] = useState(false);
+	const [limits, setLimits] = useState<Quotas | null>(null);
+	const [refused, setRefused] = useState<string | null>(null);
+	const [signInError, setSignInError] = useState<string | null>(null);
+	const turn = useTurn();
+	const signedIn = STATS_LOCAL || !!session;
+
+	/** One call after the other until the month is whole; two refusals in a row stop it, and the button goes on. */
+	async function read(m: string) {
+		const alive = turn();
+		if (m < FIRST_READ) return setR({ ...NOTHING, busy: false });
+		setR((old) => ({ ...NOTHING, data: old.data?.month === m ? old.data : null }));
+		let refusals = 0, problem: string | null = null;
+		for (let i = 0; i < CALLS_MAX; i++) {
+			try {
+				const data = await monthFigures(m);
+				if (!alive()) return;
+				refusals = data.error ? refusals + 1 : 0;
+				problem = data.error ? `Umami n'a pas répondu (${data.error}).` : null;
+				setR({ data, busy: data.pending, problem: null, absent: false });
+				if (!data.pending) return;
+			} catch (e) {
+				if (!alive()) return;
+				if (e instanceof StatsError && e.status === 400) return setR({ ...NOTHING, busy: false, absent: true });
+				if (e instanceof StatsError && (e.status === 401 || e.status === 403)) {
+					setRefused(statsMessage(e));
+					return setR({ ...NOTHING, busy: false });
+				}
+				refusals++;
+				problem = statsMessage(e);
+			}
+			if (refusals > 1) break;
+			await new Promise((go) => setTimeout(go, PAUSE_MS));
+			await tabShown();
+			if (!alive()) return;
+		}
+		setR((old) => ({ ...old, busy: false, problem: problem ?? 'Elle dure plus longtemps que prévu.' }));
+	}
+
+	useEffect(() => {
+		if (signedIn && month) void read(month);
+	}, [signedIn, month]);
+
+	useEffect(() => {
+		if (!signedIn || !months.length) return;
+		let here = true;
+		const problem = (e: unknown) => {
+			if (here && e instanceof StatsError && (e.status === 401 || e.status === 403 || e.status === 0 || /auth/.test(e.message))) setRefused(statsMessage(e));
+			return null;
+		};
+		void Promise.all([revenue().catch(problem), playOrders().catch(problem), appStore().catch(problem), rates().catch(problem)]).then(([ads, orders, apple, perEur]) => {
+			if (!here) return;
+			setMoney({ revenue: ads, orders, apple, rates: perEur });
+			setMoneyDone(true);
+		});
+		void reviews().catch(problem).then((v) => { if (here) { setRev(v); setRevDone(true); } });
+		void quotas().catch(() => null).then((v) => { if (here) setLimits(v); });
+		return () => { here = false; };
+	}, [signedIn]);
+
+	if (!ready) return <Loading />;
+	if (!signedIn)
+		return (
+			<div className="pa-card as-signin">
+				<p>Le récap du mois est réservé à l'administration du studio.</p>
+				<GoogleSignIn onError={setSignInError} />
+				{(signInError || error) && <p className="as-error">{signInError ?? error}</p>}
+			</div>
+		);
+	if (!month) return <div className="as-root"><p className="pa-card">Le premier récap viendra à la fin du mois.</p></div>;
+	function pick(m: string) {
+		setMonth(m);
+		history.replaceState(null, '', `${location.pathname}?mois=${m}`);
+	}
+	return (
+		<div className="as-root">
+			<div className="pa-bar">
+				<label className="mo-pick">Mois <select className="rt-select" value={month} onChange={(e) => pick(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select></label>
+			</div>
+			{refused && <p className="pa-card as-error" role="alert">{refused}</p>}
+			{(!refused || r.data || money?.revenue) && <Recap month={month} r={r} money={money} moneyDone={moneyDone} rev={rev} revDone={revDone} limits={limits} now={now} again={() => void read(month)} />}
+		</div>
+	);
+}
+
+export default guarded(AdminMonth);

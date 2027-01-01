@@ -572,3 +572,28 @@
 	.rt-table td.rt-wait { white-space: normal; font-size: 0.68rem; line-height: 1.2; }
 	.rt-tiles .ak-tile strong { font-size: 1.35rem; }
 }
+
+/* /admin/mois/ (AdminMonth.tsx): a card a project, each figure with its comparison under it. */
+.mo-pick { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+.mo-pick .rt-select { min-height: 2.5rem; padding-inline: 0.9rem; font-size: var(--text-base); }
+.mo-state { display: grid; gap: 0.6rem; justify-items: start; }
+.mo-state p { margin: 0; }
+.mo-h2 { margin: 0.75rem 0 0; font-size: var(--text-xl); }
+.mo-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.45rem; color: var(--sc-ink-2); }
+.mo-apps { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); }
+.mo-app dl, .mo-lines { margin: 0; display: grid; }
+.mo-app dl > div, .mo-lines > div { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: 0.2rem 0.8rem; align-items: baseline; padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--sc-line) 55%, transparent); }
+.mo-lines > div { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); }
+.mo-app dl > div:first-child, .mo-lines > div:first-child { border-top: none; }
+.mo-app dt, .mo-lines dt { color: var(--sc-muted); font-size: var(--text-sm); }
+.mo-app dd, .mo-lines dd { margin: 0; display: grid; gap: 0.1rem; font-variant-numeric: tabular-nums; }
+.mo-app dd small, .mo-lines dd small { color: var(--sc-muted); font-size: var(--text-sm); }
+.mo-app small b, .mo-lines small b, .ak-tile small b { color: var(--sc-ink-2); }
+.mo-money { font-size: var(--text-base); }
+.mo-money.ak-table :is(td, thead th:not(:first-child)) { text-align: right; font-variant-numeric: tabular-nums; vertical-align: top; }
+.mo-money td small { display: block; color: var(--sc-muted); font-size: var(--text-sm); font-weight: 400; }
+@media (max-width: 40em) {
+	.mo-lines > div { grid-template-columns: minmax(0, 1fr); }
+	.mo-money.ak-table :is(th, td) { padding-inline: 0.3rem; }
+	.mo-money.ak-table tbody th { white-space: normal; }
+}

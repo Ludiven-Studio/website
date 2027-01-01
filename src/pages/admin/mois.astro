@@ -1,0 +1,14 @@
+---
+// One month of the studio once it is over: players, games, income, reviews, versions, limits (his account only).
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdminMonth from '../../components/admin/AdminMonth';
+import '../../components/admin/admin.css';
+---
+
+<BaseLayout title="Récap du mois — admin | Ludiven Studio" description="Le mois du studio." noindex>
+	<div class="wrapper stack gap-6">
+		<p class="pa-note"><a href="/admin/">← Admin du studio</a></p>
+		<h1 class="pa-h1">Récap du mois</h1>
+		<AdminMonth client:only="react" />
+	</div>
+</BaseLayout>

@@ -6,6 +6,7 @@ import { lastParisDays } from '../supabase/functions/_shared/gameDays.mjs';
 import { CUPS, LEAGUE_PERIODS, leagueFigures } from '../supabase/functions/_shared/leagues.mjs';
 import { projectStats } from '../supabase/functions/_shared/projectStats.mjs';
 import { ordersByMonth } from '../supabase/functions/_shared/playSales.mjs';
+import { MONTH, RECAP_NOW, recapAnswer } from './admin-mock-month.mjs';
 import { CHART_COUNTRIES, GENRE_NAMES, RANK_APPS, RANK_WORDS } from '../supabase/functions/_shared/storeRanks.mjs';
 
 export const NOW = Date.parse('2026-11-23T10:00:00Z');
@@ -495,7 +496,7 @@ export const EMPTY = {
 	orders: { generatedAt: NOW_ISO, orders: [], totals: [], errors: [] }, board: { generatedAt: NOW_ISO, apps: [] },
 	revenue: { ...REVENUE, apps: [], total: { ...REVENUE.total, month: 0, last30: 0, days: REVENUE.total.days.map((d) => ({ ...d, revenue: 0 })), networks: [] } },
 	reviews: { generatedAt: NOW_ISO, play: 'ok', apps: [], reviews: [], errors: [] }, db: { generatedAt: NOW_ISO, apps: [], errors: [] },
-	appstore: { ...APPSTORE, sales: [] },
+	appstore: { ...APPSTORE, sales: [] }, month: { ...MONTH(), apps: [], db: [], near: null, given: [], totals: null },
 };
 // The « Versions en usage » card's periods: Pétanque Game's 28 days scaled to the period asked, 24 h on the newest build mostly.
 const versionsOf = (site, days) => {
@@ -504,8 +505,12 @@ const versionsOf = (site, days) => {
 	const scale = (list) => list.map((c, i) => ({ key: c.key, count: Math.round(c.count * (days / 28) * (days <= 3 ? (i === 0 ? 1.4 : 0.35) : 1)) })).filter((c) => c.count > 0);
 	return { generatedAt: NOW_ISO, days, errors: [], versions: { ...v, days, total: scale(v.total), platforms: v.platforms?.map((p) => ({ ...p, versions: scale(p.versions) })) ?? null } };
 };
+/** The day the page is opened on: /admin/mois/ shows a month that is over, the others November's. */
+export const nowOf = (path) => (path.includes('/admin/mois/') ? RECAP_NOW : NOW);
+/** The same for its answers: (action, site, days). */
+export const answersOf = (path) => (path.includes('/admin/mois/') ? (action) => (process.env.SNAP_EMPTY && EMPTY[action]) || recapAnswer(action) : answerOf);
 /** The answer to a question, undefined when the function would not know it. */
-export const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'leagues' ? !process.env.SNAP_OLD_FUNCTION && LEAGUES[days] : action === 'retention' ? RETENTION[site] : action === 'project' ? PROJECT[site] : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
+export const answerOf = (action, site, days) => (action === 'versions' ? versionsOf(site, days) : action === 'leagues' ? !process.env.SNAP_OLD_FUNCTION && LEAGUES[days] : action === 'retention' ? RETENTION[site] : action === 'project' ? PROJECT[site] : action === 'month' ? recapAnswer(action) : process.env.SNAP_EMPTY && Object.hasOwn(EMPTY, action) ? EMPTY[action] : (bumped && BUMPED[action]) || ANSWERS[action]);
 
 /** A signed-in admin, for the real bundle: the functions are played, so nobody checks its signature. */
 export const FAKE_SESSION = (() => {

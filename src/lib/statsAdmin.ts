@@ -11,7 +11,9 @@ import type { Ranks } from '../../supabase/functions/_shared/storeRanks.mjs';
 import type { Campaigns } from '../../supabase/functions/_shared/campaigns.mjs';
 import type { ProjectStats } from '../../supabase/functions/_shared/projectStats.mjs';
 import type { LeagueFigures } from '../../supabase/functions/_shared/leagues.mjs';
+import type { MonthFigures } from '../../supabase/functions/_shared/months.mjs';
 import type { RetentionDays } from '../../supabase/functions/_shared/retention.mjs';
+export type { GivenTotal, MonthApp, MonthFigures } from '../../supabase/functions/_shared/months.mjs';
 export type { LeagueFigures, LeagueFormat, LeagueLadder } from '../../supabase/functions/_shared/leagues.mjs';
 export type { RetentionDays, RetentionPlatform } from '../../supabase/functions/_shared/retention.mjs';
 export type { ProjectStats, RewardedFunnel } from '../../supabase/functions/_shared/projectStats.mjs';
@@ -219,6 +221,11 @@ export function versionsInUse(site: string, days: number, refresh = false): Prom
 /** One app's `active` events per day and platform (its Umami website id), cached 10 minutes unless refresh. */
 export function retention(site: string, refresh = false): Promise<RetentionDays> {
 	return call<RetentionDays>({ action: 'retention', site, refresh });
+}
+
+/** A month that is over (YYYY-MM), read once and kept (/admin/mois/). `peek`: what is kept so far, without reading anything. */
+export function monthFigures(month: string, peek = false): Promise<MonthFigures> {
+	return call<MonthFigures>({ action: 'month', month, ...(peek && { peek }) });
 }
 
 /** Pétanque Game's league levels over `days` (LEAGUE_PERIODS, 0: everything), cached an hour unless refresh. */

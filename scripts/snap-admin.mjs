@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { startServer } from './preview-server.mjs';
-import { FAKE_SESSION, NOW, answerOf, setBumped } from './admin-mock.mjs';
+import { FAKE_SESSION, answersOf, nowOf, setBumped } from './admin-mock.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -20,6 +20,7 @@ const views = opt('views', 'desk,desk-dark,phone,phone-dark').split(',');
 
 
 // SNAP_WAIT=<action,action> or all: those questions stay without an answer, for the shots of a page that waits.
+let answerOf = answersOf('');
 const WAITS = new Set((process.env.SNAP_WAIT ?? '').split(',').filter(Boolean));
 const mock = createServer((req, res) => {
 	res.setHeader('Access-Control-Allow-Origin', '*');
@@ -58,6 +59,7 @@ async function answerFunctions(page) {
 try {
 	const browser = await chromium.launch();
 	for (const path of paths) {
+		answerOf = answersOf(path);
 		for (const view of views) {
 			const [kind, theme] = view.split('-');
 			// The page's CSP has no room for a localhost function.
@@ -70,7 +72,7 @@ try {
 			setBumped(false);
 			if (reload) await page.clock.install();
 			// The mocks are read at NOW: the page's clock a few minutes later gives the « Relevé à » lines a real age.
-			else await page.clock.setFixedTime(new Date(NOW + 4 * 60_000));
+			else await page.clock.setFixedTime(new Date(nowOf(path) + 4 * 60_000));
 			await page.goto(server.base + path, { waitUntil: WAITS.size ? 'load' : 'networkidle' });
 			if (reload) {
 				await page.waitForSelector('.ah-tile strong');
