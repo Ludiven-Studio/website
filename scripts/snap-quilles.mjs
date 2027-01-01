@@ -1,0 +1,70 @@
+// Plays and shoots the quilles de huit prototype, desktop and phone: node scripts/snap-quilles.mjs <out dir> [desk|phone|land|auto|far|farphone|cover]
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { startServer } from './preview-server.mjs';
+
+const OUT = process.argv[2] ?? 'shots/quilles', what = process.argv[3] ?? 'desk';
+const VIEWS = { desk: [1280, 720], auto: [1280, 720], phone: [390, 844], land: [844, 390], far: [1280, 720], farphone: [390, 844], cover: [720, 720] };
+const [width, height] = VIEWS[what], touch = /phone|land/.test(what);
+mkdirSync(OUT, { recursive: true });
+// Always the built site: the dev server refuses to import the physics engine from public/.
+const port = 4610 + Object.keys(VIEWS).indexOf(what), server = await startServer(port);
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-gl=angle'] });
+let bad = 0;
+try {
+	const page = await (await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: 'fr-FR', serviceWorkers: 'block' })).newPage();
+	page.on('pageerror', (e) => { bad++; console.log('THROW', e.message); });
+	page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) console.log('console', m.text().slice(0, 200)); });
+	const shot = (n) => page.screenshot({ path: `${OUT}/${what}-${n}.png` });
+	const cards = () => page.evaluate(() => [...document.querySelectorAll('#q8-cards .q8-row')].map((r) => [...r.children].map((c) => c.textContent).join('|')));
+	const url = `${server.base}/prototypes/quilles-de-huit/`;
+	if (what === 'auto') {
+		await page.goto(`${url}?auto&x=8&coup=${process.env.Q8_COUP ?? 1}`);
+		await page.waitForSelector('#q8-results:not([hidden])', { timeout: 540_000 });
+		await page.waitForTimeout(1500);
+		await shot('end');
+		console.log('whole game', JSON.stringify(await cards()), await page.textContent('#q8-result-title'));
+	} else if (what === 'cover') {
+		await page.goto(url);
+		await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
+		await page.addStyleTag({ content: '#q8-menu, #cw { display: none !important }' });
+		await page.waitForTimeout(3000);
+		await shot('menu');
+	} else {
+		const far = what.startsWith('far');
+		await page.goto(far ? `${url}?coup=6` : url);
+		await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
+		await page.waitForTimeout(2500);
+		await shot('1-menu');
+		await page.click('#q8-help');
+		await shot('2-rules');
+		await page.click('#q8-rules-ok');
+		await page.click('#q8-mode button[value=solo]');
+		await page.click('#q8-go');
+		const x = width / 2, y = height * 0.4, reach = Math.min(width, height) * 0.42 * 0.62;
+		const ready = () => page.waitForSelector('#q8-controls:not([hidden])', { timeout: 60_000 });
+		// A short pull is no throw.
+		await ready();
+		await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 5); await page.mouse.up();
+		if (!(await page.isVisible('#q8-controls'))) { bad++; console.log('BAD a short pull threw'); }
+		for (let i = 0; i < 4; i++) {
+			if (far) { const c = await cards(); console.log(JSON.stringify(c)); }
+			await ready();
+			await page.waitForTimeout(900);
+			await shot(`${3 + i}a-aim`);
+			await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + reach, { steps: 6 });
+			await page.waitForTimeout(700);
+			await shot(`${3 + i}b-pull`);
+			await page.mouse.up();
+			await page.waitForTimeout(1500);
+			await shot(`${3 + i}c-after`);
+		}
+		await ready();
+		console.log(what, JSON.stringify(await cards()));
+	}
+} finally {
+	await browser.close();
+	server.stop();
+}
+console.log(bad ? `${bad} problem(s)` : 'ok');
+process.exit(bad ? 1 : 0);

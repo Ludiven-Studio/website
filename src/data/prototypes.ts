@@ -4,6 +4,15 @@ export interface Prototype { name: string; tag: string; href: string; cover: str
 
 export const PROTOTYPES: Prototype[] = [
 	{
+		name: 'Quilles de huit',
+		tag: 'Jeu de l’Aveyron en 3D',
+		href: '/prototypes/quilles-de-huit/',
+		cover: '/prototypes/quilles-de-huit/cover.webp',
+		date: '1er janvier 2027',
+		text: 'Le jeu de quilles de l’Aveyron, aux règles officielles. Tu tiens une quille d’une main et tu la frappes avec la boule pour l’envoyer dans le jeu, puis tu lances la boule. La « bonne » doit tomber, sinon le coup est nul. Neuf coups, de 1 à 20 mètres, sur un terrain de village devant l’Aubrac. Quatre joueurs à choisir : seul, contre l’ordinateur ou à deux sur le même appareil.',
+		tip: 'À la souris, au clavier ou au doigt sur téléphone.',
+	},
+	{
 		name: 'Kart Galactique',
 		tag: 'Course de karts en 3D',
 		href: '/prototypes/kart-galactique/',

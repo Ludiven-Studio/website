@@ -1,0 +1,579 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+	title="Quilles de huit | Prototypes Ludiven Studio"
+	description="Les quilles de huit, le jeu de l’Aveyron, en 3D et aux règles officielles : frappe la quille joueuse avec la boule, fais tomber la bonne, de 1 à 20 mètres. Prototype à essayer."
+	noindex
+>
+	<div id="q8-root" class="q8-root">
+		<canvas id="q8-view"></canvas>
+
+		<div id="q8-hud" class="q8-hud" hidden>
+			<div class="q8-board">
+				<div id="q8-heads" class="q8-heads"></div>
+				<div id="q8-cards"></div>
+			</div>
+			<button id="q8-pause" class="q8-round" aria-label="Pause">❚❚</button>
+			<div id="q8-lens" class="q8-lens" hidden><span>Le jeu, de près</span></div>
+			<p id="q8-msg" class="q8-msg" aria-live="polite" hidden></p>
+			<div class="q8-low">
+				<p id="q8-step" class="q8-step" hidden></p>
+				<p id="q8-tip" class="q8-tip" hidden></p>
+				<div id="q8-controls" class="q8-controls" hidden>
+					<div id="q8-gab" class="q8-gab">
+						<button id="q8-left" class="q8-round" aria-label="Glisser le gabarit à gauche">◀</button>
+						<span>Gabarit</span>
+						<button id="q8-right" class="q8-round" aria-label="Glisser le gabarit à droite">▶</button>
+					</div>
+					<div id="q8-power" class="q8-power"><i></i><span>Glisse vers le bas, puis lâche</span></div>
+					<label class="q8-loft"><span>Tendu</span><input id="q8-loft" type="range" min="0" max="100" aria-label="Hauteur du lancer" /><span>Haut</span></label>
+				</div>
+			</div>
+		</div>
+
+		<section id="q8-menu" class="q8-screen">
+			<div class="q8-card">
+				<a class="q8-back" href="/prototypes/">← Prototypes</a>
+				<p class="q8-kicker">Prototype · le jeu de l’Aveyron</p>
+				<h1>Quilles de huit</h1>
+				<div class="q8-picker">
+					<button id="q8-prev" class="q8-round" aria-label="Joueur précédent">◀</button>
+					<p><b id="q8-pick-name"></b><small id="q8-pick-club"></small></p>
+					<button id="q8-next" class="q8-round" aria-label="Joueur suivant">▶</button>
+				</div>
+				<div id="q8-mode" class="q8-choice" role="group" aria-label="Mode de jeu">
+					<button value="solo" aria-pressed="false">Seul</button>
+					<button value="bot" aria-pressed="true">Contre l’ordinateur</button>
+					<button value="duo" aria-pressed="false">À deux</button>
+				</div>
+				<div id="q8-level" class="q8-choice" role="group" aria-label="Niveau de l’adversaire">
+					<button value="facile" aria-pressed="false"></button>
+					<button value="moyen" aria-pressed="true"></button>
+					<button value="fort" aria-pressed="false"></button>
+				</div>
+				<button id="q8-go" class="q8-cta" disabled>Jouer</button>
+				<p id="q8-load" class="q8-note">Chargement du jeu…</p>
+				<p id="q8-best" class="q8-note q8-gold"></p>
+				<button id="q8-help" class="q8-link">Les règles et les commandes</button>
+			</div>
+		</section>
+
+		<section id="q8-rules" class="q8-screen" hidden>
+			<div class="q8-card q8-long">
+				<h2>Les règles</h2>
+				<p>Huit quilles sont debout, à un mètre l’une de l’autre. La neuvième est dans ta main&nbsp;: la <b>quille joueuse</b>.</p>
+				<ol>
+					<li><b>À 1 mètre, le rabat.</b> La boule seule. Toutes les quilles comptent&nbsp;: 8 au plus.</li>
+					<li><b>Ensuite, deux lancers par coup.</b> Tu frappes la quille joueuse avec la boule pour l’envoyer dans le jeu, puis tu lances la boule.</li>
+					<li><b>La «&nbsp;bonne&nbsp;»</b>, marquée ici d’un anneau rouge, doit tomber. Sinon le coup vaut&nbsp;0.</li>
+					<li><b>Dispense.</b> À 10&nbsp;m, deux quilles tombées avec la quille joueuse remplacent la bonne. À 15 et 20&nbsp;m, une seule suffit.</li>
+					<li>Chaque quille vaut 1, la quille joueuse aussi&nbsp;: 9 au plus par coup.</li>
+				</ol>
+				<p>Une partie fait neuf coups&nbsp;: 1 fois à 1&nbsp;m, 2 à 5&nbsp;m, 3 à 10&nbsp;m, 2 à 15&nbsp;m, 1 à 20&nbsp;m. Le maximum est de 80.</p>
+				<h2>Les commandes</h2>
+				<p><b>Doigt ou souris</b>&nbsp;: appuie, glisse vers le bas pour la force et sur le côté pour viser, puis lâche. Ta main bouge un peu&nbsp;: lâche au bon moment.</p>
+				<p><b>Clavier</b>&nbsp;: ← → viser, ↑ ↓ hauteur, Q et D gabarit, Espace maintenu puis lâché pour lancer.</p>
+				<button id="q8-rules-ok" class="q8-cta">Compris</button>
+			</div>
+		</section>
+
+		<section id="q8-pausemenu" class="q8-screen" hidden>
+			<div class="q8-card q8-col">
+				<h2>Pause</h2>
+				<button id="q8-resume" class="q8-cta">Reprendre</button>
+				<button id="q8-restart">Recommencer</button>
+				<button id="q8-help2">Les règles et les commandes</button>
+				<button id="q8-sound"></button>
+				<button id="q8-quit">Retour au menu</button>
+			</div>
+		</section>
+
+		<section id="q8-results" class="q8-screen" hidden>
+			<div class="q8-card">
+				<h2 id="q8-result-title"></h2>
+				<div id="q8-result-cards" class="q8-board q8-static"></div>
+				<p id="q8-result-note"></p>
+				<button id="q8-again" class="q8-cta">Rejouer</button>
+				<button id="q8-home" class="q8-link">Changer de joueur ou de mode</button>
+			</div>
+		</section>
+	</div>
+
+	<script>
+		import { start } from '../../games/quilles/main';
+		void start();
+	</script>
+</BaseLayout>
+
+<style is:global>
+	html:has(#q8-root),
+	body:has(#q8-root) {
+		overflow: hidden;
+		overscroll-behavior: none;
+	}
+	/* The game takes the whole screen: the site's menus would sit on top of it. */
+	body:has(#q8-root) nav.sn,
+	body:has(#q8-root) nav.tb,
+	body:has(#q8-root) footer.sf {
+		display: none !important;
+	}
+	.q8-root {
+		--ink: #2b2118;
+		--paper: #fff8e9;
+		--red: #b3262e;
+		position: fixed;
+		inset: 0;
+		z-index: 10000;
+		background: #a9c9dd;
+		color: var(--ink);
+		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+		font-size: 16px;
+		line-height: 1.4;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+		overflow: hidden;
+	}
+	.q8-root [hidden] {
+		display: none !important;
+	}
+	.q8-root p,
+	.q8-root h1,
+	.q8-root h2 {
+		margin: 0;
+		color: inherit;
+		max-width: none;
+	}
+	#q8-view {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+		touch-action: none;
+	}
+	.q8-root button {
+		font: inherit;
+		font-weight: 700;
+		color: var(--ink);
+		cursor: pointer;
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.q8-root button:focus-visible,
+	.q8-root input:focus-visible {
+		outline: 3px solid #1f6fd1;
+		outline-offset: 2px;
+	}
+	.q8-round {
+		width: 48px;
+		height: 48px;
+		flex: none;
+		padding: 0;
+		border-radius: 50%;
+		border: 2px solid rgba(43, 33, 24, 0.25);
+		background: var(--paper);
+	}
+	.q8-round:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+
+	/* In play */
+	.q8-hud {
+		position: absolute;
+		inset: 0;
+		padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+		pointer-events: none;
+	}
+	.q8-hud button,
+	.q8-hud input {
+		pointer-events: auto;
+	}
+	.q8-board {
+		width: min(520px, calc(100% - 58px));
+		padding: 6px 8px;
+		border-radius: 12px;
+		background: rgba(255, 248, 233, 0.94);
+		box-shadow: 0 3px 14px rgba(43, 33, 24, 0.25);
+		font-variant-numeric: tabular-nums;
+	}
+	.q8-static {
+		width: 100%;
+		box-shadow: none;
+		background: #f3e8d0;
+	}
+	.q8-heads,
+	.q8-row {
+		display: grid;
+		grid-template-columns: minmax(52px, 1.9fr) repeat(9, 1fr) minmax(36px, 1.3fr);
+		gap: 3px;
+		align-items: center;
+		text-align: center;
+	}
+	.q8-heads {
+		font-size: 12px;
+		color: #6d5b48;
+	}
+	.q8-row {
+		margin-top: 3px;
+		font-weight: 700;
+		border-radius: 7px;
+	}
+	.q8-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-align: left;
+		font-size: 14px;
+		padding-left: 7px;
+		border-left: 5px solid var(--c);
+	}
+	.q8-on .q8-name {
+		color: var(--red);
+	}
+	.q8-cell {
+		height: 24px;
+		line-height: 24px;
+		border-radius: 5px;
+		background: rgba(43, 33, 24, 0.08);
+		font-size: 15px;
+	}
+	.q8-now {
+		box-shadow: inset 0 0 0 2px var(--red);
+	}
+	.q8-zero {
+		color: var(--red);
+	}
+	.q8-total {
+		font-size: 18px;
+		font-weight: 900;
+	}
+	#q8-pause {
+		position: absolute;
+		top: max(10px, env(safe-area-inset-top));
+		right: max(10px, env(safe-area-inset-right));
+		font-size: 14px;
+	}
+	.q8-lens {
+		position: absolute;
+		top: calc(max(10px, env(safe-area-inset-top)) + 104px);
+		right: max(10px, env(safe-area-inset-right));
+		width: min(42vw, 280px);
+		aspect-ratio: 1.3;
+		border: 4px solid var(--paper);
+		border-radius: 4px;
+		box-shadow: 0 3px 14px rgba(43, 33, 24, 0.35);
+	}
+	.q8-lens span {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		padding: 2px 6px;
+		font-size: 12px;
+		font-weight: 700;
+		text-align: center;
+		background: var(--paper);
+	}
+	.q8-root .q8-msg {
+		position: absolute;
+		left: 50%;
+		top: 30%;
+		transform: translate(-50%, -50%);
+		width: max-content;
+		max-width: 92%;
+		text-align: center;
+		color: #fff;
+		text-shadow: 0 2px 0 rgba(43, 33, 24, 0.75), 0 0 16px rgba(43, 33, 24, 0.7);
+	}
+	.q8-msg b {
+		display: block;
+		font-size: clamp(34px, 9vmin, 66px);
+		font-weight: 900;
+		line-height: 1.1;
+	}
+	.q8-msg span {
+		font-size: clamp(17px, 3.4vmin, 24px);
+		font-weight: 700;
+	}
+	.q8-msg.q8-good b {
+		color: #ffe06b;
+	}
+	.q8-msg.q8-bad b {
+		color: #ffb1a3;
+	}
+	.q8-low {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: max(12px, env(safe-area-inset-bottom));
+		padding: 0 10px;
+		display: grid;
+		justify-items: center;
+		gap: 8px;
+		text-align: center;
+	}
+	.q8-step {
+		padding: 4px 14px;
+		border-radius: 999px;
+		background: var(--red);
+		color: #fff !important;
+		font-weight: 800;
+	}
+	.q8-tip {
+		padding: 6px 14px;
+		border-radius: 10px;
+		background: rgba(255, 248, 233, 0.94);
+		font-weight: 600;
+	}
+	.q8-controls {
+		width: min(760px, 100%);
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		gap: 10px;
+		align-items: center;
+	}
+	.q8-gab,
+	.q8-loft {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 5px 8px;
+		min-height: 58px;
+		border-radius: 14px;
+		background: rgba(255, 248, 233, 0.94);
+		font-size: 14px;
+		font-weight: 700;
+	}
+	.q8-loft input {
+		width: 120px;
+		height: 40px;
+		margin: 0;
+		accent-color: var(--red);
+	}
+	.q8-power {
+		--p: 0;
+		position: relative;
+		height: 34px;
+		border-radius: 17px;
+		overflow: hidden;
+		background: rgba(43, 33, 24, 0.55);
+		color: #fff;
+		font-size: 14px;
+		font-weight: 700;
+		line-height: 34px;
+	}
+	.q8-power i {
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(90deg, #ffb35c, #7fc24e 55%, #7fc24e 68%, #d8452e);
+		clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0);
+	}
+	.q8-power span {
+		position: relative;
+		text-shadow: 0 1px 3px rgba(43, 33, 24, 0.8);
+	}
+	@media (max-width: 620px) {
+		.q8-controls {
+			grid-template-columns: 1fr 1fr;
+		}
+		.q8-power {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		.q8-gab,
+		.q8-loft {
+			justify-content: center;
+		}
+		.q8-loft input {
+			width: 100%;
+			min-width: 0;
+			flex: 1;
+		}
+		.q8-gab {
+			font-size: 13px;
+			gap: 5px;
+		}
+	}
+	@media (max-height: 480px) {
+		.q8-lens {
+			top: 66px;
+			width: 190px;
+		}
+		/* Lying phone: the words go to the left, clear of the skittles. */
+		.q8-step,
+		.q8-tip {
+			position: fixed;
+			left: max(10px, env(safe-area-inset-left));
+			max-width: 32vw;
+			font-size: 14px;
+		}
+		.q8-step {
+			top: 104px;
+			padding: 2px 10px;
+		}
+		.q8-tip {
+			top: 136px;
+			padding: 4px 10px;
+			text-align: left;
+		}
+	}
+
+	/* Screens */
+	.q8-screen {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		padding: 14px;
+		overflow: auto;
+		background: rgba(43, 33, 24, 0.35);
+	}
+	#q8-menu {
+		place-items: center start;
+		padding-left: max(14px, 6vw);
+		background: none;
+	}
+	#q8-results {
+		place-items: end center;
+		background: none;
+	}
+	.q8-card {
+		width: min(430px, 100%);
+		padding: 18px 20px;
+		display: grid;
+		gap: 12px;
+		text-align: center;
+		border-radius: 18px;
+		background: var(--paper);
+		box-shadow: 0 10px 40px rgba(43, 33, 24, 0.35);
+	}
+	#q8-results .q8-card {
+		width: min(560px, 100%);
+	}
+	.q8-long {
+		width: min(620px, 100%);
+		text-align: left;
+		gap: 10px;
+	}
+	.q8-long ol {
+		margin: 0;
+		padding-left: 1.3em;
+		display: grid;
+		gap: 6px;
+		color: inherit;
+	}
+	.q8-card h1 {
+		font-size: clamp(32px, 6vmin, 44px);
+		font-weight: 900;
+		line-height: 1.05;
+		color: var(--red);
+	}
+	.q8-card h2 {
+		font-size: 24px;
+		font-weight: 900;
+	}
+	.q8-kicker {
+		font-size: 14px;
+		font-weight: 700;
+		color: #6d5b48 !important;
+	}
+	.q8-back {
+		justify-self: start;
+		color: #6d5b48;
+		font-size: 15px;
+	}
+	.q8-picker {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.q8-picker p {
+		flex: 1;
+	}
+	.q8-picker b {
+		display: block;
+		font-size: 22px;
+	}
+	.q8-picker small {
+		font-size: 14px;
+		color: #6d5b48;
+	}
+	.q8-choice {
+		display: flex;
+		gap: 6px;
+	}
+	.q8-choice button,
+	.q8-col > button {
+		flex: 1 1 auto;
+		min-height: 46px;
+		padding: 6px 8px;
+		font-size: 15px;
+		border-radius: 12px;
+		border: 2px solid rgba(43, 33, 24, 0.2);
+		background: transparent;
+	}
+	.q8-choice button[aria-pressed='true'] {
+		border-color: var(--red);
+		background: #fbe3d6;
+	}
+	.q8-root .q8-cta {
+		min-height: 54px;
+		padding: 8px 18px;
+		border: 0;
+		border-radius: 14px;
+		background: var(--red);
+		color: #fff;
+		font-size: 20px;
+		font-weight: 900;
+	}
+	.q8-cta:disabled {
+		opacity: 0.5;
+	}
+	.q8-note {
+		font-size: 15px;
+	}
+	.q8-note:empty {
+		display: none;
+	}
+	.q8-root .q8-gold {
+		font-weight: 800;
+		color: #8a5a00;
+	}
+	.q8-root .q8-link {
+		min-height: 40px;
+		border: 0;
+		background: none;
+		text-decoration: underline;
+		color: #6d5b48;
+		font-size: 15px;
+	}
+	@media (max-width: 700px) and (orientation: portrait) {
+		#q8-menu {
+			place-items: end center;
+			padding: 14px;
+		}
+		.q8-card {
+			padding: 14px 16px;
+			gap: 9px;
+		}
+	}
+	@media (max-height: 520px) {
+		.q8-screen {
+			padding: 8px;
+		}
+		.q8-card {
+			padding: 10px 16px;
+			gap: 7px;
+		}
+		.q8-card h1 {
+			font-size: 26px;
+		}
+		.q8-kicker {
+			display: none;
+		}
+	}
+</style>
