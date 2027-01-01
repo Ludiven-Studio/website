@@ -190,6 +190,7 @@ export async function start(): Promise<void> {
 		camNow = null;
 		phase = 'intro';
 		clock = 0;
+		syncControls();
 		drawCards();
 		say(d() === 1 ? 'Le rabat : 1 mètre' : `${d()} mètres`, `${sides.length > 1 ? `${side().who} · ` : ''}coup ${coup + 1} sur 9`);
 		tell('');
