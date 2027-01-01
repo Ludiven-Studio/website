@@ -27,7 +27,8 @@ const call = async (p: string, body: Record<string, unknown>) => {
 };
 let bad = 0;
 const is = (what: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok ? '' : `: ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`); };
-const tick = async () => { const r = await call('admin', { action: 'test_tick' }); if (r.status !== 200 && !(r.status === 500 && (await sb`select to_regclass('public.away') is not null as off`)[0].off)) { bad++; console.log('WRONG tick', r.status, JSON.stringify(r.body)); } };
+const tick = async () => { const r = await call('admin', { action: 'test_tick' }); if (r.status !== 200 && !(r.status === 500 && (silent || (await sb`select to_regclass('public.away') is not null as off`)[0].off))) { bad++; console.log('WRONG tick', r.status, JSON.stringify(r.body)); } };
+let silent = false;
 const on = async (s: number) => { await call('admin', { action: 'test_clock', seconds: s }); };
 // Straight to the database: the service takes 10 calls a player in 10 s of real time.
 const seen = (p: string) => mm`select public.t_seen(p_player => ${p})`;
@@ -66,7 +67,7 @@ try {
 		await match('m-old', g.a, g.b, '20 minutes'); await match('m-half', h.a, null); await match('m-other', k.a, 'someone');
 		await wait(200, [g.a, h.a, k.a]);
 		is('an older match of the same two does not count', await how(g), ['forfeit', g.a]);
-		is('a match only one phone told of: left to rated-match', await how(h), [null, null]);
+		is('a match of another name only one phone told of does not count', await how(h), ['forfeit', h.a]);
 		is("a match with someone else does not count", await how(k), ['forfeit', k.a]);
 	}
 	{
@@ -77,14 +78,33 @@ try {
 		await sb`alter table public.rated_matches rename to away`;
 		await wait(30, [g.a]);
 		is('Supabase fails: nothing ruled', await how(g), [null, null]);
+		await wait(90, [g.a]);
 		await sb`alter table public.away rename to rated_matches`;
 		await wait(10, [g.a]);
 		is('and ruled once it answers', await how(g), ['forfeit', g.a]);
 		await mm`update public.t_clock set offset_s = offset_s + 130, beat_at = beat_at - interval '130 seconds'`;
-		await wait(80, [h.a]);
+		await wait(110, [h.a]);
 		is('just back from an outage: time to come back', await how(h), [null, null]);
 		await wait(20, [h.a]);
 		is('then ruled', [await how(h), await how(k)], [['forfeit', h.a], [null, null]]);
+	}
+	{
+		const { gs: [g, h, k] } = await round1();
+		await mm`update public.t_games set session = 'half-' || id where id = ${h.id}`; await match('half-' + h.id, h.a, null);
+		await wait(200, [h.a]);
+		is('this game told by one phone only: left to rated-match', await how(h), [null, null]);
+		await wait(60, [g.a, k.a]); await wait(20, [g.a]);
+		is('both asleep, one back first: time for the other', await how(g), [null, null]);
+		await wait(10, [g.a, g.b]); await wait(30, [g.a, g.b]); await wait(60, [g.a, g.b, k.a]);
+		is('back in time: open; a gap in the calls starts the 90 s again', [await how(g), await how(k)], [[null, null], [null, null]]);
+		// Supabase takes the query and never answers: the clock goes on.
+		await mm`update public.t_games set session = 'hang-' || id where id = ${g.id}`;
+		const held = await sb.reserve(); await held`begin`; await held`lock table public.rated_matches in access exclusive mode`;
+		silent = true; const from = Date.now(); await wait(20, [g.a, g.b]); silent = false;
+		const took = (Date.now() - from) / 1000;
+		is('Supabase silent: two runs of the clock in under 20 s', took < 20, true);
+		is('and the clock ran', (await mm`select now() - beat_at < interval '15 seconds' as ran from public.t_clock`)[0].ran, true);
+		await held`rollback`; held.release();
 	}
 	{
 		// Two matches named and played, one never named; Supabase fails from before the round's end.

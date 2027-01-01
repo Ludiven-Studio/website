@@ -183,6 +183,9 @@ alter table public.t_games add column if not exists late_at timestamptz;
 -- Each side's last call in the round (a_seen_at, b_seen_at: its first).
 alter table public.t_games add column if not exists a_last_at timestamptz;
 alter table public.t_games add column if not exists b_last_at timestamptz;
+-- Since when each side calls without a gap of 45 s.
+alter table public.t_games add column if not exists a_from_at timestamptz;
+alter table public.t_games add column if not exists b_from_at timestamptz;
 alter table public.t_games add column if not exists session_changes smallint not null default 0;
 alter table public.t_games add column if not exists a_word text check (a_word in ('won', 'lost'));
 alter table public.t_games add column if not exists b_word text check (b_word in ('won', 'lost'));
@@ -873,24 +876,26 @@ as $$
 		and not (select t.trial from public.tournaments t where t.id = g.tournament);
 $$;
 
--- Public games one side left without playing: both came, past the 3 minutes one still calls (20 s) and the other has not
--- for 90 s. The phones of a match under way call no more, neither of them. Not in the 90 s after the service was down. The
--- service asks rated-match whether the match began: t_absent rules only those that did not.
+-- Public games one side left without playing: both came, past the 3 minutes one has called without a gap for 90 s and the
+-- other not at all for 120 s. The phones of a match under way call no more, neither of them; a phone back from one sends
+-- what rated-match missed well within the 90 s (Pétanque Game, 1/01). Not in the 2 minutes after the service was down.
+-- The service asks rated-match whether the match began: t_absent rules only those that did not.
 create or replace function public.t_unmet() returns jsonb
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-	select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'a', g.a, 'b', g.b, 'here', case when g.a_last_at > g.b_last_at then g.a else g.b end,
+	select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'session', g.session, 'a', g.a, 'b', g.b, 'here', case when g.a_last_at > g.b_last_at then g.a else g.b end,
 		-- In real time, as rated-match says a match's start, a few minutes of clocks' drift allowed.
 		'since', coalesce(p.opened_at, p.round_at) - (public.t_now() - now()) - interval '5 minutes')), '[]'::jsonb)
 	from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool join public.tournaments t on t.id = g.tournament
 	where not t.trial and g.ruled_at is null and g.round = p.round and p.done_at is null
 		and public.t_now() >= p.round_at + make_interval(secs => (public.t_rules(g.tournament)->>'forfeit_s')::integer)
-		and least(g.a_last_at, g.b_last_at) < public.t_now() - interval '90 seconds' and greatest(g.a_last_at, g.b_last_at) >= public.t_now() - interval '20 seconds'
-		and g.a_last_at is not null and g.b_last_at is not null
-		and not coalesce((select back_at between public.t_now() - interval '90 seconds' and public.t_now() from public.t_clock), false);
+		and g.a_last_at is not null and g.b_last_at is not null and least(g.a_last_at, g.b_last_at) < public.t_now() - interval '120 seconds'
+		and greatest(g.a_last_at, g.b_last_at) >= public.t_now() - interval '20 seconds'
+		and case when g.a_last_at > g.b_last_at then g.a_from_at else g.b_from_at end <= public.t_now() - interval '90 seconds'
+		and not coalesce((select back_at between public.t_now() - interval '120 seconds' and public.t_now() from public.t_clock), false);
 $$;
 
 -- Game `p_game`, of which rated-match knows no match: the side still there wins as against one who never came, if that
@@ -1180,6 +1185,8 @@ begin
 		and public.t_now() >= t.starts_at - interval '30 minutes';
 	update public.t_games g set a_seen_at = coalesce(a_seen_at, case when g.a = p_player then public.t_now() end),
 		b_seen_at = coalesce(b_seen_at, case when g.b = p_player then public.t_now() end),
+		a_from_at = case when g.a <> p_player or a_last_at >= public.t_now() - interval '45 seconds' then a_from_at else public.t_now() end,
+		b_from_at = case when g.b <> p_player or b_last_at >= public.t_now() - interval '45 seconds' then b_from_at else public.t_now() end,
 		a_last_at = case when g.a = p_player then public.t_now() else a_last_at end, b_last_at = case when g.b = p_player then public.t_now() else b_last_at end
 	from public.t_pools p
 	where p.tournament = g.tournament and p.pool = g.pool and g.round = p.round and g.ruled_at is null and (g.a = p_player or g.b = p_player);
