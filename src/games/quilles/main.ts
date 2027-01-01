@@ -115,6 +115,11 @@ export async function start(): Promise<void> {
 		$('place-name').textContent = PLACES[where].name;
 		$('place-note').textContent = PLACES[where].note;
 		village.setPlace(PLACES[where]);
+		const name = PLACES[where].name;
+		for (const id of ['tell', 'tell2']) {
+			$(id).textContent = `Tu connais ${name}\u00a0? Dis-nous ce qui manque`;
+			$<HTMLAnchorElement>(id).href = `mailto:contact@ludiven-studio.fr?subject=${encodeURIComponent(`Quilles de huit\u00a0: le décor de ${name}`)}`;
+		}
 	}
 
 	function showPick(): void {

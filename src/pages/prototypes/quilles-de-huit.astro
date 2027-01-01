@@ -103,6 +103,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<button id="q8-help2">Les règles et les commandes</button>
 				<button id="q8-sound"></button>
 				<button id="q8-quit">Retour au menu</button>
+				<a id="q8-tell2" class="q8-link" href="mailto:contact@ludiven-studio.fr"></a>
 			</div>
 		</section>
 
@@ -112,6 +113,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<div id="q8-result-cards" class="q8-board q8-static"></div>
 				<p id="q8-result-note"></p>
 				<button id="q8-again" class="q8-cta">Rejouer</button>
+				<a id="q8-tell" class="q8-link" href="mailto:contact@ludiven-studio.fr"></a>
 				<button id="q8-home" class="q8-link">Changer de joueur ou de mode</button>
 			</div>
 		</section>
@@ -592,6 +594,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	}
 	.q8-root .q8-link {
 		min-height: 40px;
+		display: grid;
+		place-items: center;
 		border: 0;
 		background: none;
 		text-decoration: underline;

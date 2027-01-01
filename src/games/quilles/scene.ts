@@ -188,7 +188,35 @@ export function buildVillage(): Village {
 
 	// ---------- The place behind, built when first chosen ----------
 	const built = new Map<string, THREE.Group>();
+	const signFace = new THREE.MeshBasicMaterial({ toneMapped: false }), signBoard = add(new THREE.Group(), LEFT - 0.75, 0, BARRIER + 0.35);
+	const face = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.7), signFace), tin = std(0x9aa1a6, { metalness: 0.5, roughness: 0.5 });
+	face.position.set(0, 1.5, 0.03);
+	signBoard.add(face);
+	for (const [w, h, d, x, y] of [[2.1, 0.7, 0.04, 0, 1.5], [0.06, 1.85, 0.06, -0.7, 0.925], [0.06, 1.85, 0.06, 0.7, 0.925]]) {
+		const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), tin);
+		m.position.set(x, y, y === 1.5 ? 0 : -0.05);
+		m.castShadow = true;
+		signBoard.add(m);
+	}
+	/** The sign at the entrance of a French town: black on white, red border. */
+	const signMap = (name: string) => canvas(768, 256, (g) => {
+		g.fillStyle = '#c8202b';
+		g.fillRect(0, 0, 768, 256);
+		g.fillStyle = '#ffffff';
+		g.beginPath();
+		g.roundRect(24, 24, 720, 208, 22);
+		g.fill();
+		g.fillStyle = '#111111';
+		g.textAlign = 'center';
+		g.textBaseline = 'middle';
+		let size = 132;
+		do g.font = `700 ${(size -= 4)}px Arial, Helvetica, sans-serif`; while (g.measureText(name).width > 670);
+		g.fillText(name, 384, 134);
+	});
 	const setPlace = (place: Place): void => {
+		signFace.map?.dispose();
+		signFace.map = signMap(place.name);
+		signFace.needsUpdate = true;
 		if (!built.has(place.id)) { const g = buildPlace(place); built.set(place.id, g); scene.add(g); }
 		for (const [id, g] of built) g.visible = id === place.id;
 		(back.material as THREE.MeshBasicMaterial).color.set(place.hills);
