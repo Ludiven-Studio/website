@@ -1,8 +1,8 @@
-// QUILLES DE HUIT — menus, the pull, the cameras and the running of a game around the rules and the field.
+// QUILLES DE HUIT — menus, the throwing board, the cameras and the running of a game around the rules and the field.
 import * as THREE from 'three';
 import { isTypingTarget } from '../../lib/keyboard';
 import { swayAt } from '../petanque/sway';
-import { BEHIND, LEVELS, LOFT, flightOf, handAt, headingTo, loftFor, planThrow, pullToThrow, target, type Level } from './aim';
+import { BEHIND, LEVELS, LOFT, flightOf, handAt, headingTo, loftAt, loftFor, planThrow, powerAt, pullToThrow, target, turnMax, type Level } from './aim';
 import { lessonFor } from './coach';
 import { PLAYERS, Person, type Look } from './people';
 import { PLACES } from './places';
@@ -54,7 +54,10 @@ export async function start(): Promise<void> {
 	let field: Field | null = null, before: number[] = [], got = { quille: [] as number[], boule: [] as number[] }, quilleCancelled = false;
 	let lineAt = 0, loft = 0.2, throwNow: Throw | null = null, released = false, acc = 0, lastCount = 0;
 	let plan: ReturnType<typeof planThrow> | null = null, planned: { x: number; th: Throw } | null = null;
-	let held: { x: number; y: number; side: number; power: number; secs: number; phase: number; turn: number; key: boolean } | null = null;
+	let held: { x: number; top: number; aim: number; from: number; side: number; power: number; secs: number; phase: number; turn: number; key: boolean } | null = null;
+	// The eye, turned by a finger anywhere but on the board; the throw follows it.
+	const look = { yaw: 0, pitch: 0, home: false };
+	let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
 	let keySide = 0, cheer = 0, hidden = 0;
 	const keys = new Set<string>();
 	// On until a whole game has been played with it.
@@ -178,6 +181,7 @@ export async function start(): Promise<void> {
 		lineAt = lineX(d());
 		loft = loftFor(kind, d());
 		keySide = 0;
+		look.home = true;
 		village.draw(field);
 		stand();
 		camNow = null;
@@ -211,9 +215,10 @@ export async function start(): Promise<void> {
 	function startAim(): void {
 		phase = human() ? 'aim' : 'think';
 		clock = 0;
+		look.home = true;
 		say('');
 		before = field!.fallen();
-		$('power').style.setProperty('--p', '0');
+		hint();
 		loft = loftFor(kind, d());
 		stand();
 		syncControls();
@@ -243,8 +248,9 @@ export async function start(): Promise<void> {
 		const on = phase === 'aim';
 		$('controls').hidden = !on;
 		$('step').hidden = phase !== 'aim' && phase !== 'think';
-		const [a, b] = LOFT[kind];
-		$<HTMLInputElement>('loft').value = String(Math.round(((loft - a) / (b - a)) * 100));
+		const [a, b] = LOFT[kind], at = (v: number) => String((v - a) / (b - a));
+		$('pad').style.setProperty('--t', at(loft));
+		$('pad').style.setProperty('--good', at(loftFor(kind, d())));
 		// Once the skittle is played the gabarit stays where it is.
 		const locked = kind === 'boule' && d() !== 1;
 		for (const id of ['left', 'right']) $<HTMLButtonElement>(id).disabled = locked;
@@ -258,11 +264,15 @@ export async function start(): Promise<void> {
 		sfx.click();
 	}
 
+	/** What the camera adds to the heading: nothing once it is turned away to look at the village. */
+	const eyeAim = (): number => (Math.abs(look.yaw) <= turnMax(d()) && !look.home ? look.yaw : 0);
+	const heading = (): number => headingTo(kind, d(), lineAt, { x: target(d()).x + keySide, z: target(d()).z }) + eyeAim();
+
 	/** The throw as the hand holds it now, sway included. */
 	function aimed(): Throw {
 		const h = held!, sway = swayAt(h.secs, SWAY, h.phase, h.turn);
 		const th = pullToThrow(kind, d(), lineAt, h.side, h.power, loft);
-		return { ...th, yaw: th.yaw + sway.yaw, speed: th.speed * (1 + sway.speed) };
+		return { ...th, yaw: th.yaw + h.aim + sway.yaw, speed: th.speed * (1 + sway.speed) };
 	}
 
 	function swing(th: Throw): void {
@@ -347,42 +357,80 @@ export async function start(): Promise<void> {
 	}
 
 	// ---------- Input ----------
-	const size = () => Math.min(root.clientWidth, root.clientHeight);
+	const pad = $('pad'), STEER = 8; // px of slack before the finger steers
+	const reach = () => Math.min(190, Math.min(root.clientWidth, root.clientHeight) * 0.42);
+	const hint = () => {
+		const p = held?.power ?? 0;
+		$('power-text').textContent = !held ? '▲ Pose le doigt ici, puis monte' : p < 0.08 ? 'Monte pour donner la force' : '◀ ▶ vise, puis lâche';
+		$('power').style.setProperty('--p', String(p));
+	};
 	const press = (x: number, y: number, key = false) => {
 		if (phase !== 'aim' || held || paused) return;
-		held = { x, y, side: key ? keySide : 0, power: 0, secs: 0, phase: Math.random() * 6.3, turn: Math.random() * 6.3, key };
+		const box = pad.getBoundingClientRect(), aim = eyeAim();
+		if (!key) { loft = loftAt(kind, y, box.top, box.height); pad.classList.remove('q8-call'); }
+		// Turned away to the village: the eye comes back to the game.
+		if (!aim) look.home = true;
+		held = { x, top: box.top, aim, from: keySide, side: keySide, power: 0, secs: 0, phase: Math.random() * 6.3, turn: Math.random() * 6.3, key };
 		side().body.go(kind === 'quille' ? 'back' : 'ballBack', 0.45);
+		syncControls();
+		hint();
 	};
 	const pull = (x: number, y: number) => {
 		if (!held || held.key) return;
-		held.side = clamp(((x - held.x) / size()) * 4.2, -3, 3);
-		held.power = clamp((y - held.y) / (size() * 0.42), 0, 1);
+		const dx = x - held.x, off = Math.abs(dx) <= STEER ? 0 : dx - Math.sign(dx) * STEER;
+		held.side = clamp(held.from + (off / Math.min(root.clientWidth, root.clientHeight)) * 4.2, -3, 3);
+		held.power = powerAt(y, held.top, reach());
+		hint();
 	};
 	const letGo = (drop = false) => {
 		if (!held) return;
-		if (drop || held.power < 0.12) {
+		// Still on the board, or back on it: nothing leaves.
+		if (drop || held.power < 0.08) {
 			held = null;
 			village.arc.show(null, 0);
 			side().body.go(kind === 'quille' ? 'ready' : 'ball', 0.25);
+			hint();
 			return;
 		}
 		if (held.key) keySide = held.side;
 		swing(aimed());
+		hint();
+	};
+	/** Once the piece has left, the camera follows it. */
+	const free = () => phase === 'intro' || phase === 'aim' || phase === 'think' || phase === 'swing';
+	const turnFrom = (x: number, y: number) => {
+		if (paused || !free()) return;
+		look.home = false;
+		drag = { x, y, yaw: look.yaw, pitch: look.pitch };
+	};
+	const turnTo = (x: number, y: number) => {
+		if (!drag || held || !free()) return;
+		// The finger pulls the scenery along, as in the pétanque game.
+		look.yaw = clamp(drag.yaw - (x - drag.x) * 0.0045, -Math.PI, Math.PI);
+		look.pitch = clamp(drag.pitch - (y - drag.y) * 0.002, -0.22, 0.45);
 	};
 	// iOS: native touch events; the mouse goes through pointer events.
-	canvas.addEventListener('touchstart', (e) => { e.preventDefault(); press(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
-	canvas.addEventListener('touchmove', (e) => { e.preventDefault(); pull(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
-	canvas.addEventListener('touchend', (e) => { e.preventDefault(); letGo(); }, { passive: false });
-	canvas.addEventListener('touchcancel', () => letGo(true));
-	canvas.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.button === 0) press(e.clientX, e.clientY); });
-	window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') pull(e.clientX, e.clientY); });
-	window.addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch' && !held?.key) letGo(); });
-	canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+	const finger = (on: HTMLElement, down: (x: number, y: number) => void, move: (x: number, y: number) => void, up: (drop: boolean) => void) => {
+		let id: number | null = null;
+		const mine = (e: TouchEvent) => [...e.changedTouches].find((t) => t.identifier === id);
+		on.addEventListener('touchstart', (e) => { e.preventDefault(); if (id !== null && [...e.touches].some((t) => t.identifier === id)) return; const t = e.changedTouches[0]; id = t.identifier; down(t.clientX, t.clientY); }, { passive: false });
+		on.addEventListener('touchmove', (e) => { e.preventDefault(); const t = mine(e); if (t) move(t.clientX, t.clientY); }, { passive: false });
+		on.addEventListener('touchend', (e) => { e.preventDefault(); if (mine(e)) { id = null; up(false); } }, { passive: false });
+		on.addEventListener('touchcancel', (e) => { if (mine(e)) { id = null; up(true); } });
+		let mouse = false;
+		on.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.button === 0) { mouse = true; down(e.clientX, e.clientY); } });
+		window.addEventListener('pointermove', (e) => { if (mouse && e.pointerType !== 'touch') move(e.clientX, e.clientY); });
+		window.addEventListener('pointerup', (e) => { if (mouse && e.pointerType !== 'touch') { mouse = false; up(false); } });
+		on.addEventListener('contextmenu', (e) => e.preventDefault());
+	};
+	finger(pad, press, pull, (drop) => { if (!held?.key) letGo(drop); });
+	finger(canvas, turnFrom, turnTo, () => { drag = null; });
 
 	const pause = (on = !paused) => {
 		if (phase === 'menu' || phase === 'end') return;
 		paused = on;
 		letGo(true);
+		drag = null;
 		keys.clear();
 		open(on ? 'pausemenu' : null);
 	};
@@ -390,11 +438,10 @@ export async function start(): Promise<void> {
 		if (isTypingTarget(e.target) || phase === 'menu' || phase === 'end') return;
 		if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { e.preventDefault(); return pause(); }
 		if (paused || phase !== 'aim') return;
-		const range = (e.target as HTMLElement).id === 'q8-loft';
 		if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(0, 0, true); return; }
 		if (e.code === 'KeyA' || e.code === 'KeyQ') return slide(-0.1);
 		if (e.code === 'KeyD') return slide(0.1);
-		if (!/^Arrow/.test(e.code) || range) return;
+		if (!/^Arrow/.test(e.code)) return;
 		e.preventDefault();
 		keys.add(e.code);
 	});
@@ -427,7 +474,7 @@ export async function start(): Promise<void> {
 	click('help', () => open('rules'));
 	click('help2', () => open('rules'));
 	click('rules-ok', () => open(phase === 'menu' ? 'menu' : 'pausemenu'));
-	$<HTMLInputElement>('loft').addEventListener('input', (e) => { const [a, b] = LOFT[kind]; loft = a + ((b - a) * Number((e.target as HTMLInputElement).value)) / 100; });
+	click('recenter', () => { look.home = true; });
 	const choose = (group: string, set: (v: string) => void) => {
 		const all = [...$(group).querySelectorAll('button')];
 		for (const b of all) b.addEventListener('click', () => {
@@ -475,8 +522,16 @@ export async function start(): Promise<void> {
 		const k = 1 - Math.exp(-dt * (phase === 'fly' ? 5.5 : 3.6));
 		camNow.at.lerp(wantAt, k);
 		camNow.to.lerp(wantTo, k);
-		cam.position.copy(camNow.at);
-		cam.lookAt(camNow.to);
+		// The finger's turn goes round the thrower, on top of the camera's own moves.
+		if (look.home || !free()) { const e = Math.exp(-dt * 5); look.yaw *= e; look.pitch *= e; if (Math.abs(look.yaw) + Math.abs(look.pitch) < 0.004) { look.yaw = look.pitch = 0; look.home = false; } }
+		const px = x, pz = z + BEHIND, cs = Math.cos(look.yaw), sn = Math.sin(look.yaw);
+		const round = (v: THREE.Vector3) => v.set(px + (v.x - px) * cs - (v.z - pz) * sn, v.y, pz + (v.x - px) * sn + (v.z - pz) * cs);
+		const eye = round(tmp.copy(camNow.at)), to = round(dir.copy(camNow.to)), away = Math.hypot(to.x - eye.x, to.z - eye.z);
+		eye.y = Math.max(0.5, eye.y - look.pitch * 1.6);
+		to.y += look.pitch * away;
+		cam.position.copy(eye);
+		cam.lookAt(to);
+		$('recenter').hidden = look.home || phase !== 'aim' || Math.abs(look.yaw) + Math.abs(look.pitch) < 0.12;
 		cam.updateProjectionMatrix();
 	}
 
@@ -517,7 +572,6 @@ export async function start(): Promise<void> {
 		}
 		village.arc.show(pts, meets(pts) || (kind === 'boule' && meets([...Array(10)].map((_, i) => ({ x: pts[pts.length - 1].x - i * 0.3 * -Math.tan(th.yaw), y: 0.1, z: pts[pts.length - 1].z - i * 0.3 })))) ? GOOD : held!.power < 0.3 ? WEAK : PLAIN);
 		side().body.group.rotation.y = -th.yaw;
-		$('power').style.setProperty('--p', String(held!.power));
 	}
 
 	// ---------- Loop ----------
@@ -526,12 +580,13 @@ export async function start(): Promise<void> {
 		if (phase === 'intro' && clock > 1.5) startAim();
 		else if (phase === 'aim') {
 			const turnBy = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), rise = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
-			if (turnBy) { keySide = clamp(keySide + turnBy * dt * 0.8, -3, 3); if (held?.key) held.side = keySide; else side().body.group.rotation.y = -headingTo(kind, d(), lineAt, { x: target(d()).x + keySide, z: target(d()).z }); }
+			if (turnBy) { keySide = clamp(keySide + turnBy * dt * 0.8, -3, 3); if (held?.key) held.side = keySide; }
+			if (!held) side().body.group.rotation.y = -heading();
 			if (rise) { const [a, b] = LOFT[kind]; loft = clamp(loft + rise * dt * 0.25, a, b); syncControls(); }
 			if (held) {
 				held.secs += dt;
 				// The bar goes up and comes back while the key is held.
-				if (held.key) { const t = (held.secs * 0.62) % 2; held.power = t < 1 ? t : 2 - t; }
+				if (held.key) { const t = (held.secs * 0.62) % 2; held.power = t < 1 ? t : 2 - t; hint(); }
 				preview();
 			}
 		} else if (phase === 'think') {

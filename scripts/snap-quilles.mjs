@@ -41,12 +41,12 @@ try {
 			await page.addInitScript((n) => { localStorage.setItem('ludiven-quilles-guided', '1'); localStorage.setItem('ludiven-quilles-player', n); }, who);
 			await page.goto(`${url}?coup=2&x=0.5`);
 			await page.waitForSelector('#q8-go:not([disabled])', { timeout: 60_000 });
-			await page.addStyleTag({ content: '.q8-low { opacity: 0 }' });
 			await page.click('#q8-go');
 			await page.waitForSelector('#q8-controls:not([hidden])', { timeout: 30_000 });
 			await page.waitForTimeout(900);
 			await shot(`${who}-ready`);
-			await page.mouse.move(450, 200); await page.mouse.down(); await page.mouse.move(450, 390, { steps: 4 });
+			const b = await (await page.$('#q8-pad')).boundingBox();
+			await page.mouse.move(b.x + 80, b.y + 50); await page.mouse.down(); await page.mouse.move(b.x + 80, b.y - 118, { steps: 4 });
 			await page.waitForTimeout(1300);
 			await shot(`${who}-back`);
 			await page.mouse.up();
@@ -73,18 +73,19 @@ try {
 		await page.click('#q8-rules-ok');
 		await page.click('#q8-mode button[value=solo]');
 		await page.click('#q8-go');
-		const x = width / 2, y = height * 0.4, reach = Math.min(width, height) * 0.42 * 0.62;
+		const reach = Math.min(190, Math.min(width, height) * 0.42) * 0.62;
 		const ready = () => page.waitForSelector('#q8-controls:not([hidden])', { timeout: 60_000 });
-		// A short pull is no throw.
+		// Let go on the board: no throw.
 		await ready();
-		await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 5); await page.mouse.up();
-		if (!(await page.isVisible('#q8-controls'))) { bad++; console.log('BAD a short pull threw'); }
+		const b = await (await page.$('#q8-pad')).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height * 0.4;
+		await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 15); await page.mouse.up();
+		if (!(await page.isVisible('#q8-controls'))) { bad++; console.log('BAD a finger still on the board threw'); }
 		for (let i = 0; i < 4; i++) {
 			if (far) { const c = await cards(); console.log(JSON.stringify(c)); }
 			await ready();
 			await page.waitForTimeout(900);
 			await shot(`${3 + i}a-aim`);
-			await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + reach, { steps: 6 });
+			await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, b.y - reach, { steps: 6 });
 			await page.waitForTimeout(700);
 			await shot(`${3 + i}b-pull`);
 			await page.mouse.up();
@@ -92,6 +93,10 @@ try {
 			await shot(`${3 + i}c-after`);
 		}
 		await ready();
+		await page.waitForTimeout(600);
+		await page.mouse.move(width * 0.7, height * 0.4); await page.mouse.down(); await page.mouse.move(width * 0.7 - 250, height * 0.4, { steps: 6 }); await page.mouse.up();
+		await page.waitForTimeout(500);
+		await shot('7-turned');
 		console.log(what, JSON.stringify(await cards()));
 	}
 } finally {

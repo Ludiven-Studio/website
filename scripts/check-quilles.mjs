@@ -17,7 +17,8 @@ try {
 	const ready = () => page.waitForSelector('#q8-controls:not([hidden])', { timeout: 30_000 });
 	const gone = () => page.waitForSelector('#q8-controls', { state: 'hidden', timeout: 5000 }).then(() => true, () => false);
 	const cdp = await context.newCDPSession(page);
-	const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 195, y }] : [] });
+	const touch = (type, y, x = 195) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x, y }] : [] });
+	const aiming = () => page.isVisible('#q8-controls');
 	const lesson = async (name, words) => {
 		await page.waitForSelector('#q8-coach:not([hidden])', { timeout: 30_000 });
 		ok(name, (await page.textContent('#q8-coach')).includes(words));
@@ -27,10 +28,26 @@ try {
 	};
 	await lesson('the guide starts with the first throw', 'vaut 1 point');
 	await ready();
-	await touch('touchStart', 340);
-	for (let y = 360; y <= 440; y += 20) await touch('touchMove', y);
+	// Anywhere but on the board, the finger turns the camera and nothing leaves.
+	await touch('touchStart', 340, 300);
+	for (let x = 280; x >= 100; x -= 20) await touch('touchMove', 340, x);
 	await touch('touchEnd');
-	ok('a finger throws', await gone());
+	await page.waitForTimeout(300);
+	ok('a finger on the field turns the camera', (await page.isVisible('#q8-recenter')) && (await aiming()));
+	await page.tap('#q8-recenter');
+	await page.waitForTimeout(1200);
+	ok('the camera comes back', !(await page.isVisible('#q8-recenter')));
+	const b = await (await page.$('#q8-pad')).boundingBox(), px = b.x + b.width / 2;
+	await touch('touchStart', b.y + b.height * 0.8, px);
+	await touch('touchMove', b.y - 80, px);
+	await touch('touchMove', b.y + 20, px);
+	await touch('touchEnd');
+	await page.waitForTimeout(300);
+	ok('back on the board, nothing leaves', await aiming());
+	await touch('touchStart', b.y + b.height * 0.3, px);
+	for (let y = b.y; y >= b.y - 100; y -= 20) await touch('touchMove', y, px);
+	await touch('touchEnd');
+	ok('up from the board, a finger throws', await gone());
 	await lesson('the guide tells the bonne at 5 m', 'sous la flèche');
 	await ready();
 	ok('the first score is written', (await page.textContent('#q8-cards .q8-cell')) !== '');
