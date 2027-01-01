@@ -241,6 +241,8 @@ async function states(browser, base) {
 		const button = (name) => page.getByRole('button', { name, exact: true });
 		const months = () => seen.calls.filter((q) => q.action === 'month').length;
 		await button('Arrêter la lecture').waitFor({ timeout: 15000 });
+		const seers = await main(page).locator('dt', { hasText: 'Visiteurs (Umami)' }).first().locator('xpath=following-sibling::dd').innerText();
+		check(/Sous-compté/.test(seers) && !/%/.test(seers), 'states mois: visitors are said undercounted, without a growth', flat(seers));
 		check((await text()).includes('pas encore complet'), 'states mois: a sum still being read says so', flat(await text()));
 		await button('Arrêter la lecture').click();
 		await button('Reprendre la lecture').waitFor({ timeout: 15000 }).catch(() => undefined);

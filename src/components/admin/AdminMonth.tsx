@@ -51,7 +51,8 @@ function AppCard({ a, month, ratedAt }: { a: RecapApp; month: string; ratedAt: s
 				{a.visitors && (
 					<Line label="Visiteurs (Umami)" value={int.format(a.visitors.value)}>
 						{a.visitors.given && <>{a.visitors.given.source}, le {dayName(a.visitors.given.readAt)}<br /></>}
-						{a.visitors28 ? <>28 derniers jours : {int.format(a.visitors28.value)} ; <Before month={month} value={a.visitors28.before} than={a.visitors28.value} text={int.format(a.visitors28.before)} /></> : null}
+						{a.visitors28 ? <>28 derniers jours : {int.format(a.visitors28.value)} ; <Before month={month} value={a.visitors28.before} than={a.visitors28.value} least={Infinity} text={int.format(a.visitors28.before)} /></> : null}
+						{a.key === 'petanque-game' && <><br /><b>Sous-compté</b> : Umami confond une partie des appareils.</>}
 					</Line>
 				)}
 				{a.stats?.views != null && <Line label="Pages vues" value={int.format(a.stats.views)} />}
@@ -193,8 +194,8 @@ function Recap({ month, r, money, moneyDone, rev, revDone, limits, now, again, s
 			)}
 			{q && <Limits q={q} at={new Date(near?.quotas?.at ?? q.takenAt ?? now)} kept={!!near?.quotas} />}
 			<Help label="D'où viennent ces chiffres">
-				<p><strong>Visiteurs, nouveaux joueurs, parties, versions</strong> : Umami, lu une seule fois puis gardé pour de bon. Un visiteur n'est pas une personne : le même joueur compte deux fois s'il change de réseau. Un nouveau joueur est un premier lancement de l'appli ; il revient si l'appli est réinstallée.</p>
-				<p><strong>Comparer les visiteurs</strong> : toujours 28 jours contre 28 jours. Les nouveaux joueurs se comparent par jour, car les mois n'ont pas la même longueur.</p>
+				<p><strong>Visiteurs, nouveaux joueurs, parties, versions</strong> : Umami, lu une seule fois puis gardé pour de bon. Un visiteur n'est pas une personne : le même joueur compte deux fois s'il change de réseau, et beaucoup d'appareils dont le pays n'arrive pas sont comptés comme un seul. Le nombre de visiteurs est donc trop bas, surtout pour Pétanque Game. Les nouveaux joueurs et les parties se comptent un par un : ce défaut ne les touche pas. Un nouveau joueur est un premier lancement de l'appli ; il revient si l'appli est réinstallée.</p>
+				<p><strong>Comparer les visiteurs</strong> : toujours 28 jours contre 28 jours, sans pourcentage, car ils sont mal comptés. Les nouveaux joueurs se comparent par jour, car les mois n'ont pas la même longueur.</p>
 				<p><strong>Publicité</strong> : LevelPlay, gardée jour par jour depuis le 1er novembre 2026. <strong>Achats</strong> : les relevés de Google et d'Apple, relus sur les derniers mois.</p>
 				<p><strong>Taux de change</strong> : {keptRates ? `ceux du ${on(keptRates.at)}, gardés avec le mois` : "ceux d'aujourd'hui"}, les mêmes pour les deux mois.</p>
 				<p><strong>Notes des stores et limites</strong> : aucun service n'en garde l'historique. La page garde le dernier relevé fait pendant les deux derniers jours du mois si l'admin est ouvert ces jours-là, sinon celui du jour de la première lecture.</p>
