@@ -104,3 +104,18 @@ Points numérotés : constat, gravité, enchaînement exact, proposition, confia
 Le test de panne par renommage de table démontre le traitement d’une erreur immédiate. Il ne valide pas le comportement temporel d’un Supabase muet ou très lent.
 
 **Limites de la revue.** Analyse statique du diff et des passages pertinents des trois fichiers cités. Aucun essai exécuté, aucune écriture. Les délais réels du client Supabase et les possibilités de déclaration frauduleuse côté `rated-match` restent à confirmer hors de ce périmètre.
+
+## Suite
+- 1 : en partie. Il faut maintenant 90 s d'appels sans trou pour l'un et 120 s de silence pour l'autre (avis de Pétanque
+  Game) ; un téléphone revenu de sa partie envoie son début bien avant. Reste : aucun des deux débuts arrivé et un
+  deuxième téléphone du même compte. La 1.0.42 renverra le début pendant la partie.
+- 2 : vrai, prouvé par un essai, déjà là avant dans la version en ligne (tournois publics seulement). Corrigé à part :
+  `opened_at`, 6fcac796.
+- 3 : vrai, corrigé : 5 s au plus par lecture, une seule demande pour tous les joueurs, 50 parties au plus par passage.
+  Essai avec une table verrouillée, qui ne répond jamais.
+- 4 : vrai, non changé : quelques millisecondes, 6 min après la fin du tour ; comptées par `t_late`.
+- 5 : vrai, corrigé : une ligne dite par un seul téléphone ne protège que la partie de ce nom.
+- 6 : vrai, corrigé par les 90 s sans trou ; essai des deux téléphones en veille.
+- 7 : rien à faire.
+- 8 : aller et retour entre les deux versions essayé. Deux versions à la fois pendant une panne : pas notre pose.
+- 9 : ajoutés 2, 3 (muet), 4 ; 1 et 5 acceptés ; deux services à la fois essayés au départ (`tournament_start_cut.ts`).

@@ -87,3 +87,5 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2026-12-19 · 0091 · Renversant : images, niveaux experts (101 à 200), lot E16 (Codex, images) · 6 retenues sur 10, dans le jeu (images-expert.json)
 - 2026-12-19 · 0092 · Renversant : images, niveaux experts (101 à 200), lot E17 (Codex, images) · 7 retenues sur 10, dans le jeu (images-expert.json)
 - 2026-12-30 Back : ticket 0094, revue Codex de la règle du mot seul en essai (adopter avec changements, corrigés).
+- 2027-01-01 · 0096 · départ retenu après une coupure (Codex, relecture) · correct, essais ajoutés
+- 2027-01-01 · 0098 · tournois publics, venu une fois puis parti, Supabase muet (Codex, relecture) · partie perdue après une coupure corrigée, attentes et délais ajoutés
