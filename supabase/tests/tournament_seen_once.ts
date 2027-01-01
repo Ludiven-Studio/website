@@ -105,6 +105,19 @@ try {
 		is('round 2 opens', (await mm`select round from public.t_pools where tournament = ${slot}`)[0].round, 2);
 	}
 	{
+		// A match begun in the round, then the service down 10 min: its deadlines move on, the match is still of this round.
+		const { gs: [g, h] } = await round1();
+		await mm`update public.t_games set session = 'cut-' || id`;
+		await match('cut-' + g.id, g.a, g.b, '9 minutes'); await match('cut-' + h.id, h.a, h.b, '30 minutes');
+		await mm`update public.t_clock set beat_at = beat_at - interval '10 minutes'`;
+		await mm`update public.t_pools set round_at = round_at - interval '10 minutes', opened_at = opened_at - interval '10 minutes'`.catch(() => mm`update public.t_pools set round_at = round_at - interval '10 minutes'`);
+		await tick();
+		await sb`update public.rated_matches set winner = one_player, ruled_at = now()`;
+		await tick();
+		is('a match begun before a 10 min outage counts', await how(g), ['rated', g.a]);
+		is('one begun well before the round does not', await how(h), [null, null]);
+	}
+	{
 		const { gs: [g] } = await round1();
 		await mm`update public.t_games set session = 'lost-' || id`;
 		await sb`alter table public.rated_matches rename to away`;

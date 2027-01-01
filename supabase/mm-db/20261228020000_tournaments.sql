@@ -153,6 +153,8 @@ create table if not exists public.t_pools (
 	done_at timestamptz,
 	primary key (tournament, pool)
 );
+-- When the round opened, never moved: an outage moves round_at on, and a match begun before it is still of this round.
+alter table public.t_pools add column if not exists opened_at timestamptz;
 
 create table if not exists public.t_games (
 	id bigserial primary key,
@@ -449,7 +451,7 @@ create or replace function public.t_round_on(p_t bigint, p_pool smallint, p_roun
 language sql
 set search_path = ''
 as $$
-	update public.t_pools set round = p_round, round_at = greatest(round_at, public.t_now()), deadline = greatest(round_at, public.t_now()) + make_interval(secs => (public.t_rules(p_t)->>'round_s')::integer)
+	update public.t_pools set round = p_round, opened_at = public.t_now(), round_at = greatest(round_at, public.t_now()), deadline = greatest(round_at, public.t_now()) + make_interval(secs => (public.t_rules(p_t)->>'round_s')::integer)
 	where tournament = p_t and pool = p_pool;
 $$;
 
@@ -882,7 +884,7 @@ set search_path = ''
 as $$
 	select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'a', g.a, 'b', g.b, 'here', case when g.a_last_at > g.b_last_at then g.a else g.b end,
 		-- In real time, as rated-match says a match's start, a few minutes of clocks' drift allowed.
-		'since', p.round_at - (public.t_now() - now()) - interval '5 minutes')), '[]'::jsonb)
+		'since', coalesce(p.opened_at, p.round_at) - (public.t_now() - now()) - interval '5 minutes')), '[]'::jsonb)
 	from public.t_games g join public.t_pools p on p.tournament = g.tournament and p.pool = g.pool join public.tournaments t on t.id = g.tournament
 	where not t.trial and g.ruled_at is null and g.round = p.round and p.done_at is null
 		and public.t_now() >= p.round_at + make_interval(secs => (public.t_rules(g.tournament)->>'forfeit_s')::integer)
@@ -956,7 +958,7 @@ begin
 		return false;
 	end if;
 	-- The round's start in real time (t_now() runs ahead only in local tests), a few minutes of clocks' drift allowed.
-	if p_started is null or p_started < (select round_at from public.t_pools where tournament = g.tournament and pool = g.pool)
+	if p_started is null or p_started < (select coalesce(opened_at, round_at) from public.t_pools where tournament = g.tournament and pool = g.pool)
 		- (public.t_now() - now()) - interval '5 minutes' then
 		return false;
 	end if;
