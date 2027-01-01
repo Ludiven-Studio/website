@@ -138,6 +138,15 @@ describe('streak', () => {
 		expect(gameStreak('sudoku').count).toBeGreaterThanOrEqual(3);
 	});
 
+	it('a first streak whose two days end in the wrong order counts both', () => {
+		setDay('2026-03-10');
+		recordDailyDone('sudoku');
+		recordDailyDone('chemin', '2026-03-09'); // begun before midnight, ended after the new day's
+		expect(globalStreak()).toEqual({ count: 2, playedToday: true, atRisk: false });
+		recordDailyDone('chemin', '2026-03-09');
+		expect(globalStreak().count).toBe(2);
+	});
+
 	it('a date years ahead does not freeze the streak', () => {
 		setDay('2030-01-01');
 		recordDailyDone('sudoku');

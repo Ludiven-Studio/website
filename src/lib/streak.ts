@@ -49,9 +49,9 @@ const write = (key: string, s: Streak): void => {
 /** Advance one streak for "completed today". Idempotent within a challenge day. */
 const bump = (key: string, today: string): void => {
 	const s = read(key);
-	if (s.before && s.count === 1 && today === dayBefore(s.lastDate)) {
+	if (s.count === 1 && today === dayBefore(s.lastDate)) {
 		// The missing day, ended after the next one: it joins the two.
-		write(key, { count: (s.before.lastDate === dayBefore(today) ? s.before.count : 0) + 2, lastDate: s.lastDate });
+		write(key, { count: (s.before?.lastDate === dayBefore(today) ? s.before.count : 0) + 2, lastDate: s.lastDate });
 		return;
 	}
 	if (s.lastDate >= today) return; // already counted, or a later day is
