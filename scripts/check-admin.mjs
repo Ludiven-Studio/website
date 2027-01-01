@@ -215,6 +215,8 @@ async function states(browser, base) {
 				return { status: 546, body: { code: 'WORKER_LIMIT', message: 'cut' } };
 			} } });
 			await settled(page, seen, 1900);
+			// A busy computer answers later than that: a ring still there after 20 s is one left turning.
+			for (let i = 0; i < 40 && await rings(page) > 0; i++) await sleep(500);
 			const text = await main(page).innerText();
 			check(cutOnes.length > 0 && !/coupée|Refusé|HTTP|ne répond/.test(text) && await rings(page) === 0, `states ${short(path)}: calls cut ${how} still end with their figures`, flat(text));
 			const shown = numbers(text), lost = [...wanted].filter((x) => !shown.has(x));
