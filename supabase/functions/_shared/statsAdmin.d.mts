@@ -137,6 +137,9 @@ export interface Purchases { generatedAt: string; from: string; purchases: Purch
 export interface Cache {
 	get(key: string): Promise<{ body: unknown; fetchedAt: string } | null> | { body: unknown; fetchedAt: string } | null;
 	put(key: string, body: unknown): Promise<unknown> | unknown;
+	/** A mark one caller at a time holds (the month's reading). */
+	claim?(key: string, ms: number): Promise<string | null>;
+	free?(key: string, mine: string): Promise<unknown>;
 }
 
 /** admin_stats_cache through a Supabase client; a failed read throws. */

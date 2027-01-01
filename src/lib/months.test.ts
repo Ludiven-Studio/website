@@ -31,7 +31,7 @@ function umami(url: string): unknown {
 
 function made({ answer = (p: string): Promise<Response> | Response | null => reply(umami(p)), totals = undefined as undefined | (() => Promise<{ rows: { day: string; what: string; n: number }[]; since: Record<string, string> }>) } = {}) {
 	const rows = new Map<string, { body: unknown; fetchedAt: string }>(), asked: string[] = [], lines: string[] = [];
-	const state = { answer, now: 0, most: 0, unreadable: '' };
+	const state = { answer, now: 0, most: 0, unreadable: '', teams: () => reply({ data: [] }) };
 	const deps: Parameters<typeof statsHandler>[0] = {
 		env: ENV, isAdmin: async () => true, now: () => new Date(), log: (l) => void lines.push(l), totals,
 		tables: { count: async (_t, where) => (String(where.find((w) => w[0] === 'gte')?.[2]).startsWith('2026-11-30') ? 12 : 5), sum: async () => 0 },
@@ -41,12 +41,19 @@ function made({ answer = (p: string): Promise<Response> | Response | null => rep
 				return rows.get(k) ?? null;
 			},
 			put: async (k: string, body: unknown) => void rows.set(k, { body: structuredClone(body), fetchedAt: new Date().toISOString() }),
+			claim: async (k: string, ms: number) => {
+				const held = rows.get(k);
+				if (held && Date.now() - Date.parse(held.fetchedAt) <= ms) return null;
+				rows.set(k, { body: { mine: 'x' }, fetchedAt: new Date().toISOString() });
+				return 'x';
+			},
+			free: async (k: string) => void rows.set(k, { body: {}, fetchedAt: new Date(0).toISOString() }),
 		},
 		fetch: (async (url: string) => {
 			const p = String(url);
 			if (p.includes('/auth/login')) return reply({ token: 't' });
 			if (/\/api\/websites\?/.test(p)) return reply({ data: [{ id: PG, name: 'Pétanque Game', domain: 'com.ludivenstudio.petanquegame' }, { id: SCAN, name: 'Pétanque Scan', domain: 'com.ludivenstudio.petanquescan' }] });
-			if (/teams/.test(p)) return reply({ data: [] });
+			if (/teams/.test(p)) return state.teams();
 			if (p.endsWith(`/websites/${SITE_WEBSITE_ID}`)) return reply({ id: SITE_WEBSITE_ID, name: 'Ludiven Studio', domain: 'www.ludiven-studio.fr' });
 			asked.push(p);
 			state.most = Math.max(state.most, ++state.now);
@@ -127,7 +134,7 @@ describe('a month of the past', () => {
 	it('lets one reading run at a time, and a look reads nothing', async () => {
 		const f = made();
 		expect(await f.ask({ peek: true })).toMatchObject({ status: 200, pending: true, apps: [] });
-		f.rows.set('month-reading', { body: { on: true }, fetchedAt: new Date().toISOString() });
+		f.rows.set('month-reading', { body: { mine: 'other' }, fetchedAt: new Date().toISOString() });
 		expect(await f.ask()).toMatchObject({ pending: true, reading: true });
 		expect(f.asked).toEqual([]);
 		// A reading cut with its worker does not hold the next one for ever.
@@ -161,6 +168,48 @@ describe('a month of the past', () => {
 	});
 });
 
+describe('what must not be kept for good', () => {
+	it('a list of websites refused or cut short: the month stays open', async () => {
+		const f = made();
+		for (const teams of [() => reply({}, 500), () => reply({ data: [], count: 3 }), () => reply({ error: 'x' })]) {
+			f.state.teams = teams;
+			expect(await f.ask()).toMatchObject({ complete: false, pending: true, error: expect.any(String) });
+		}
+		f.state.teams = () => reply({ data: [] });
+		expect(await f.ask()).toMatchObject({ complete: true });
+	});
+	it.each([['sessions/stats', {}], ['sessions/stats', { visitors: null, visits: 2 }], ['type=event', { error: 'x' }], ['events/series', { error: 'x' }], ['event-data/values', [{ value: '1.0.40' }]], ['type=host', {}]])('an answer of another shape to %s: %j', async (part, body) => {
+		const f = made({ answer: (p) => reply(p.includes(PG) && p.includes(part) ? body : umami(p)) });
+		for (let i = 0; i < 3; i++) expect(await f.ask()).toMatchObject({ complete: false, error: expect.any(String) });
+		f.state.answer = (p) => reply(umami(p));
+		for (let i = 0; i < 3; i++) await f.ask();
+		expect(pgOf(await f.ask())).toMatchObject({ visitors: 900, games: { total: 35 } });
+	});
+	it('a month another call has ended since is not read again', async () => {
+		const f = made();
+		const [a, b] = await Promise.all([f.ask(), f.ask()]);
+		expect([a!.complete, b!.complete].filter(Boolean)).toHaveLength(1);
+		expect(f.rows.get('month-2026-12')!.body).toMatchObject({ complete: true });
+		expect(new Set(f.asked).size).toBe(f.asked.length);
+	});
+	it('a part of the games does not pass for all of them, this month nor the next', async () => {
+		const f = made({ answer: (p) => (p.includes('match_start') ? reply({}, 504) : reply(umami(p))) });
+		expect(pgOf(await f.ask())).toMatchObject({ visitors: 900, games: null });
+		vi.setSystemTime(new Date('2027-01-07T10:00:00Z'));
+		const late = await f.ask();
+		expect(late).toMatchObject({ complete: true, late: true });
+		expect(pgOf(late).games).toBeNull();
+	});
+	it('new players counted from late in the month before are not compared', async () => {
+		const f = made({ answer: (p) => reply(p.includes('event=app_open') && p.includes('series') && p.includes(PG) ? [day('2026-11-12', 200, 'app_open'), day('2026-12-01', 40, 'app_open')] : umami(p)) });
+		expect(pgOf(await f.ask()).fresh).toMatchObject({ total: 40, before: null });
+	});
+	it('counts 28 days of the calendar across a clock change', () => {
+		expect(new Date(monthRange('2027-03')!.start28).toISOString()).toBe('2027-03-03T23:00:00.000Z');
+		expect(new Date(monthRange('2027-10')!.start28).toISOString()).toBe('2027-10-03T22:00:00.000Z');
+	});
+});
+
 describe('what no source keeps', () => {
 	const reviews = { apps: [{ app: 'petanque-game', name: 'Pétanque Game', last30: {}, stores: [{ app: 'petanque-game', store: 'play', live: true, average: 4.5, count: 10, url: 'u' }] }], reviews: [{ text: 'a player wrote this' }] };
 	it('keeps the ratings of the last two days, without any review, rather than those of the day it is read', async () => {
@@ -173,6 +222,16 @@ describe('what no source keeps', () => {
 		const m = await f.ask();
 		expect(m!.near!.ratings).toEqual({ at: '2026-12-31T19:00:00Z', apps: [{ app: 'petanque-game', name: 'Pétanque Game', stores: [{ app: 'petanque-game', store: 'play', live: true, average: 4.5, count: 10 }] }] });
 		expect(JSON.stringify([...f.rows].filter(([k]) => k.startsWith('month')))).not.toContain('a player wrote');
+	});
+	it('keeps a copy of the day before when the last one cannot be read again', async () => {
+		vi.setSystemTime(new Date('2026-12-30T20:00:00Z'));
+		const f = made();
+		f.rows.set('reviews', { body: reviews, fetchedAt: '2026-12-30T19:00:00Z' });
+		await f.ask({ peek: true });
+		vi.setSystemTime(new Date('2026-12-31T20:00:00Z'));
+		f.state.unreadable = 'reviews';
+		await f.ask({ peek: true });
+		expect(f.rows.get('month-end-2026-12')!.body).toMatchObject({ ratings: { at: '2026-12-30T19:00:00Z' } });
 	});
 	it('takes the day’s ratings up to ten days after the month, none later', async () => {
 		const f = made();

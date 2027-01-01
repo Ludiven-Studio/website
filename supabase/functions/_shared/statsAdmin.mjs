@@ -8,7 +8,7 @@
 
 import { ORDERS_CACHE_MINUTES, ORDERS_KEY, playOrders, probeInstalls } from './playSales.mjs';
 import { QUOTAS_KEY, readQuotas } from './quotas.mjs';
-import { MONTHS_FROM, MONTH_END_KEY, MONTH_GIVEN_KEY, MONTH_KEY, QUESTION_MS, endingMonth, monthAnswer, monthBefore, monthRange, monthState, nearEnd, nearEnough, readGiven, readMonth } from './months.mjs';
+import { MONTHS_FROM, MONTH_END_KEY, MONTH_GIVEN_KEY, MONTH_KEY, QUESTION_MS, endingMonth, monthAnswer, monthBefore, monthRange, mergeNear, monthState, nearEnd, nearEnough, readGiven, readMonth } from './months.mjs';
 import { REVIEWS_CACHE_MINUTES, REVIEWS_KEY, storeReviews } from './storeReviews.mjs';
 import { APPSTORE_CACHE_MINUTES, APPSTORE_KEY, RATES_CACHE_MINUTES, RATES_KEY, appStoreSales, ecbRates } from './appStoreSales.mjs';
 import { CAMPAIGNS_CACHE_MINUTES, CAMPAIGNS_KEY, LANDINGS, PLAYERS_BEFORE_DAYS, SITE_WEBSITE_ID, parisMidnight, readCampaigns, readPosts, umamiValues } from './campaigns.mjs';
@@ -30,6 +30,21 @@ export function tableCache(db) {
 		},
 		async put(key, body) {
 			const { error } = await db.from('admin_stats_cache').upsert({ key, body, fetched_at: new Date().toISOString() });
+			if (error) throw new Error(error.message);
+		},
+		/** Takes the mark `key` for `ms`, in one statement so two callers never both have it; null when another holds it. */
+		async claim(key, ms) {
+			const mine = crypto.randomUUID(), now = Date.now(), row = { body: { mine }, fetched_at: new Date(now).toISOString() };
+			const old = await db.from('admin_stats_cache').update(row).eq('key', key).lt('fetched_at', new Date(now - ms).toISOString()).select('key');
+			if (old.error) throw new Error(old.error.message);
+			if (old.data?.length) return mine;
+			const made = await db.from('admin_stats_cache').upsert({ key, ...row }, { onConflict: 'key', ignoreDuplicates: true }).select('key');
+			if (made.error) throw new Error(made.error.message);
+			return made.data?.length ? mine : null;
+		},
+		/** Gives the mark back, unless another has taken it since. */
+		async free(key, mine) {
+			const { error } = await db.from('admin_stats_cache').update({ fetched_at: new Date(0).toISOString() }).eq('key', key).eq('body->>mine', mine);
 			if (error) throw new Error(error.message);
 		},
 	};
@@ -820,24 +835,34 @@ export async function campaignStats(env, fetchFn, now, cache) {
 	return { ...read, posts, errors: [...read.errors, ...errors] };
 }
 
-/** A logged-in Umami client and every website its user sees. */
-export async function umamiSites(env, fetchFn) {
+/** A logged-in Umami client and every website its user sees. strict: a list refused, unreadable or cut short throws,
+ *  for figures kept for good: an app missing from it would be missing for good too. */
+export async function umamiSites(env, fetchFn, { strict = false } = {}) {
 	const umamiOnly = umami(env.UMAMI_URL, fetchFn);
 	await umamiOnly.login(env.UMAMI_USER, env.UMAMI_PASSWORD);
 	const u = withTotals(umamiOnly, env, fetchFn, (line) => console.log(line));
 	// The user's own websites, then each of its teams' websites: this Umami does not mix team websites into
 	// /websites, and the studio's sites belong to a team the dashboard user only views (2026-11-20).
+	const or = (value) => (e) => {
+		if (strict) throw e;
+		return value;
+	};
+	const rows = (r) => {
+		const list = Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : null;
+		if (strict && (!list || num(r.count) > list.length)) throw new Error('Umami: a list of websites is not whole');
+		return list ?? [];
+	};
 	const own = rows(await u.get(`/websites?${query({ includeTeams: 'true', pageSize: 200 })}`));
-	const teams = rows(await u.get(`/me/teams?${query({ pageSize: 100 })}`).catch(() => u.get(`/teams?${query({ pageSize: 100 })}`)).catch(() => []));
+	const teams = rows(await u.get(`/me/teams?${query({ pageSize: 100 })}`).catch(() => u.get(`/teams?${query({ pageSize: 100 })}`)).catch(or([])));
 	const teamSites = await Promise.all(teams.filter((t) => t && t.id != null)
-		.map((t) => u.get(`/teams/${encodeURIComponent(t.id)}/websites?${query({ pageSize: 200 })}`).then(rows).catch(() => [])));
+		.map((t) => u.get(`/teams/${encodeURIComponent(t.id)}/websites?${query({ pageSize: 200 })}`).then(rows).catch(or([]))));
 	const seen = new Set();
 	const sites = [...own, ...teamSites.flat()]
 		.filter((s) => s && (typeof s.id === 'string' || typeof s.id === 'number'))
 		.filter((s) => !seen.has(s.id) && seen.add(s.id));
 	// The website itself, when it sits outside the user's lists but the user may read it.
 	if (!seen.has(SITE_WEBSITE_ID)) {
-		const site = await u.get(`/websites/${encodeURIComponent(SITE_WEBSITE_ID)}`).catch(() => null);
+		const site = await u.get(`/websites/${encodeURIComponent(SITE_WEBSITE_ID)}`).catch(or(null));
 		if (site && site.id != null) sites.push(site);
 	}
 	return { u, sites };
@@ -893,8 +918,22 @@ export async function retentionFigures(env, fetchFn, now, siteId, store, opts) {
 	}, site, now, store, opts);
 }
 
+/** Whether Umami answered what was asked: an unknown shape would be read as nothing, and kept as 0. */
+function readable(path, r) {
+	const count = (v) => typeof v === 'number' && Number.isFinite(v) || (!!v && typeof v === 'object' && count(v.value));
+	if (/\/stats\?/.test(path)) return !!r && typeof r === 'object' && ['visitors', 'visits', ...(path.includes('/sessions/') ? [] : ['pageviews'])].every((k) => count(r[k]));
+	const series = path.includes('/series?');
+	const list = Array.isArray(r) ? r : !series && Array.isArray(r?.data) ? r.data : null;
+	return !!list && list.every((x) => !!x && typeof x === 'object' && count(series ? Number(x.y) : x.y ?? x.total ?? x.count));
+}
+
 /** The month's questions about one website (months.mjs), each a single one to Umami but for the versions, one a store host. */
-function monthApi(u, site) {
+function monthApi(umamiClient, site) {
+	const u = { get: async (path) => {
+		const r = await umamiClient.get(path);
+		if (!readable(path, r)) throw new Error(`Umami answered something else to ${path.split('?')[0].split('/').slice(3).join('/')}`);
+		return r;
+	} };
 	const id = encodeURIComponent(site.id), api = projectApi(u, site.id);
 	const metrics = (type, startAt, endAt) => u.get(`/websites/${id}/metrics?${query({ startAt, endAt, type })}`).then(readCounts);
 	// An answer that stops before the month's end is not the month's.
@@ -1793,6 +1832,8 @@ export function failureCause(error, detail) {
 export function statsHandler({ env, isAdmin, cache: store, board, presence, tables, totals, ranks, fetch: fetchFn = fetch, now = () => new Date(), ranksOptions, defer, overviewBudgetMs, log }) {
 	const cache = {
 		get: (key) => store.get(cacheSlot(key)),
+		claim: (key, ms) => store.claim(cacheSlot(key), ms),
+		free: (key, mine) => store.free(cacheSlot(key), mine),
 		put: async (key, body) => {
 			try {
 				await store.put(cacheSlot(key), body);
@@ -1838,7 +1879,11 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		const copyOf = (key) => cache.get({ reviews: REVIEWS_KEY, quotas: QUOTAS_KEY, rates: RATES_KEY }[key]).then((hit) => (key === 'quotas' && hit ? { ...hit, body: readQuotas(hit.body) } : hit));
 		const ending = endingMonth(at);
 		// No source keeps the ratings nor the limits: the last look of a month's last two days is the month's.
-		if (ending) await Promise.resolve().then(async () => cache.put(`${MONTH_END_KEY}${ending}`, await nearEnd(copyOf))).catch(() => undefined);
+		if (ending) await Promise.resolve().then(async () => {
+			// A copy that cannot be read throws: nothing is written over it.
+			const old = await cache.get(`${MONTH_END_KEY}${ending}`), near = mergeNear(await nearEnd(copyOf), old?.body);
+			if (near) await cache.put(`${MONTH_END_KEY}${ending}`, near);
+		}).catch(() => undefined);
 		const prev = monthBefore(r.month), key = `${MONTH_KEY}${r.month}`;
 		let hit, before, givenRow, givenBefore;
 		try {
@@ -1847,7 +1892,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		} catch {
 			return json({ error: 'months not readable' }, 502);
 		}
-		const m = monthState(r.month, at, hit?.body ?? null);
+		let m = monthState(r.month, at, hit?.body ?? null);
 		const days = totals ? await Promise.resolve().then(() => totals(monthRange(prev).first, r.last)).catch(() => null) : null;
 		const say = (more = {}) => json({
 			...monthAnswer({ state: m.state, given: readGiven(givenRow?.body), givenBefore: readGiven(givenBefore?.body), before: before?.body ?? null, now: at, websiteId: SITE_WEBSITE_ID, ...more }),
@@ -1859,18 +1904,24 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		if (!(env.UMAMI_URL && env.UMAMI_USER && env.UMAMI_PASSWORD)) return json({ error: 'not configured' }, 503);
 		// Time for the last question to end before the worker does; else the next call, on another worker.
 		const time = Math.min(45_000, wallLeft() - QUESTION_MS - 10_000);
-		const going = await Promise.resolve().then(() => cache.get(MONTH_READING)).catch(() => null);
-		if (time <= 0 || (going?.body?.on && at.getTime() - new Date(going.fetchedAt).getTime() < WALL_MS)) return say({ pending: true, reading: true });
+		if (time <= 0) return say({ pending: true, reading: true });
+		let mine;
 		try {
-			await cache.put(MONTH_READING, { on: true });
+			mine = await cache.claim(MONTH_READING, WALL_MS);
 		} catch {
 			return json({ error: 'months not readable' }, 502);
 		}
+		if (!mine) return say({ pending: true, reading: true });
 		let out;
 		try {
-			m.state.near ??= (await Promise.resolve().then(() => cache.get(`${MONTH_END_KEY}${r.month}`)).catch(() => null))?.body ?? (nearEnough(r.month, at) ? await nearEnd(copyOf) : null);
+			// Read again now that nobody else writes: another call may have gone on, or ended it, since.
+			m = monthState(r.month, at, (await cache.get(key))?.body ?? null);
+			if (m.state.complete) return say();
+			m.state.near = mergeNear(m.state.near, (await cache.get(`${MONTH_END_KEY}${r.month}`))?.body, nearEnough(r.month, at) ? await nearEnd(copyOf) : null);
 			const until = Date.now() + time;
-			const { u, sites } = await umamiSites(env, fetchFn);
+			// A question out of time is hung up, or it would hold the next one's place.
+			const timed = (url, init) => fetchFn(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(QUESTION_MS) });
+			const { u, sites } = await umamiSites(env, timed, { strict: true });
 			out = await readMonth({
 				state: m.state, range: r, detail: m.detail, sites, websiteId: SITE_WEBSITE_ID, apiOf: (s) => monthApi(u, s), reader: tables,
 				save: (state) => cache.put(key, state), now: at, until,
@@ -1878,7 +1929,7 @@ export function statsHandler({ env, isAdmin, cache: store, board, presence, tabl
 		} catch (e) {
 			out = { pending: true, error: String(e?.message ?? e).slice(0, 200) };
 		} finally {
-			await Promise.resolve().then(() => cache.put(MONTH_READING, { on: false })).catch(() => undefined);
+			await Promise.resolve().then(() => cache.free(MONTH_READING, mine)).catch(() => undefined);
 		}
 		const res = say({ pending: out.pending, error: out.error });
 		if (out.error) behind.set(res, failureCause('Umami did not answer', out.error));

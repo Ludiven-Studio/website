@@ -9,6 +9,8 @@ import { seriesByDay, soloSpec } from './projectStats.mjs';
 
 /** The first month with figures of its own here; November 2026 has the income only. */
 export const MONTHS_FROM = '2026-12';
+/** Umami's first day here: a month before it was not counted from its 1st. */
+export const UMAMI_FROM = '2026-11-02';
 /** One row a month in admin_stats_cache; GIVEN: totals read elsewhere (the server, the database) and written by hand;
  *  END: the ratings, limits and rates seen on the month's last days. */
 export const MONTH_KEY = 'month-', MONTH_GIVEN_KEY = 'month-given-', MONTH_END_KEY = 'month-end-';
@@ -30,7 +32,9 @@ export const monthBefore = (month) => shift(month, -1);
 export function monthRange(month) {
 	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month ?? ''))) return null;
 	const start = parisMidnight(`${month}-01`), end = parisMidnight(`${shift(month, 1)}-01`);
-	return { month, start, end, first: `${month}-01`, last: parisDay(end - NOON), days: Math.round((end - start) / DAY) };
+	return { month, start, end, first: `${month}-01`, last: parisDay(end - NOON), days: Math.round((end - start) / DAY),
+		// By the calendar: 28 times 24 hours start an hour off across a clock change.
+		start28: parisMidnight(new Date(Date.parse(parisDay(end - NOON)) - 27 * DAY).toISOString().slice(0, 10)) };
 }
 const daysSince = (day, today) => Math.round((Date.parse(today) - Date.parse(day)) / DAY);
 /** The last Paris day the whole month's detail can still be read. */
@@ -65,7 +69,7 @@ function questionsOf(site, done, r, { detail, opensFrom, website }) {
 		if (done.events.length || website) {
 			ask('visits', (api) => api.sessions(r.start, to));
 			// The one fair comparison with a month of which only the last 28 days were counted.
-			ask('visits28', (api) => api.sessions(r.end - 28 * DAY, to));
+			ask('visits28', (api) => api.sessions(r.start28, to));
 		}
 		if (website) ask('views', (api) => api.views(r.start, to));
 	}
@@ -138,6 +142,7 @@ export async function readMonth({ state, range: r, detail, sites, websiteId, api
 	};
 	for (const s of reader ? DB_GAME_DAYS : []) {
 		if (state.db[s.app]) continue;
+		if (clock() >= until) return { asked, pending: true, error };
 		const count = (x) => reader.count(s.table, [...s.where, ['gte', s.column, new Date(x.start).toISOString()], ['lt', s.column, new Date(x.end).toISOString()]]);
 		await one(s.app, s.table, async () => ({ count: await count(r), before: await count(before) }), state.db, s.app);
 	}
@@ -159,6 +164,12 @@ export async function readMonth({ state, range: r, detail, sites, websiteId, api
 	return { asked, pending: false, error: null };
 }
 
+/** Each part from the first copy that has it; null without any. */
+export function mergeNear(...copies) {
+	const part = (k) => copies.find((c) => c?.[k])?.[k] ?? null;
+	const near = { ratings: part('ratings'), quotas: part('quotas'), rates: part('rates') };
+	return near.ratings || near.quotas || near.rates ? near : null;
+}
 /** The ratings, the limits and the rates from their last copies (no source is asked), each with the time it was read. */
 export async function nearEnd(get) {
 	const of = async (key) => Promise.resolve().then(() => get(key)).catch(() => null);
@@ -192,10 +203,16 @@ export function readGiven(body) {
 	});
 }
 
+/** A first launch in the count's first week: later, an app that had none cannot be told from one that did not count yet. */
+const wasCounted = (byDay, from) => Object.keys(byDay).some((d) => daysSince(from, d) < 7);
+
 /** One app's month for the page; a figure not read is null, never 0. */
 function appMonth(id, a, month, websiteId) {
 	const d = a.done, before = monthBefore(month);
 	const website = id === String(websiteId);
+	// Games with a question left are no total: the part read would pass for the whole, for good when the detail is gone.
+	const left = questionsOf(a, d, monthRange(month), { detail: true, opensFrom: null, website }).map((q) => q.key);
+	const counted = !left.some((k) => /^(events|hosts|scans|solo |duel )/.test(k));
 	const parts = [];
 	let byDay = {};
 	const add = (label, days, per = 1) => {
@@ -215,12 +232,13 @@ function appMonth(id, a, month, websiteId) {
 		parts.push({ label: 'scans', count: sumOf(scans) });
 		byDay = scans;
 	}
+	const covered = `${before}-01` > UMAMI_FROM ? `${before}-01` : UMAMI_FROM;
 	const fresh = d.first ? inMonth(d.first, month) : null, old = d.first ? inMonth(d.first, before) : null;
 	return {
 		id, name: a.name, domain: a.domain, ...(website ? { website: true } : {}),
 		visitors: d.visits?.visitors ?? null, visits: d.visits?.visits ?? null, visitors28: d.visits28?.visitors ?? null, views: d.views ?? null,
-		fresh: fresh && sumOf(fresh) ? { total: sumOf(fresh), byDay: fresh, before: sumOf(old) ? { total: sumOf(old), from: Object.keys(old).sort()[0] } : null } : null,
-		games: parts.length ? { total: parts.reduce((n, p) => n + p.count, 0), unit: scans ? 'scan' : 'game', parts, byDay: Object.fromEntries(Object.entries(byDay).sort(([x], [y]) => x.localeCompare(y)).map(([k, n]) => [k, Math.round(n)])) } : null,
+		fresh: fresh && sumOf(fresh) ? { total: sumOf(fresh), byDay: fresh, before: wasCounted(old, covered) ? { total: sumOf(old), from: covered } : null } : null,
+		games: counted && parts.length ? { total: parts.reduce((n, p) => n + p.count, 0), unit: scans ? 'scan' : 'game', parts, byDay: Object.fromEntries(Object.entries(byDay).sort(([x], [y]) => x.localeCompare(y)).map(([k, n]) => [k, Math.round(n)])) } : null,
 		versions: d.versions && d.versions1 ? newVersions(d.versions, d.versions1) : null,
 	};
 }
@@ -235,7 +253,7 @@ export function monthAnswer({ state, given, givenBefore, before, now, websiteId,
 		complete: !!state.complete, late: !!state.late || (!state.complete && daysSince(r.first, parisDay(now.getTime())) > DETAIL_DAYS), pending, reading, error,
 		apps: apps.map((a) => {
 			const o = old.find((x) => x.id === a.id);
-			return { ...a, before: o ? { visitors28: o.visitors28, games: o.games?.total ?? null } : null };
+			return { ...a, before: o ? { visitors28: o.visitors28, games: o.games && o.games.unit === a.games?.unit ? o.games.total : null } : null };
 		}),
 		db: Object.entries(state.db).map(([app, v]) => ({ app, ...v })),
 		near: state.near ?? null,

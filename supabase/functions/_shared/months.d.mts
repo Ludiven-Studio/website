@@ -47,7 +47,7 @@ export interface MonthState {
 	/** The questions refused the last time they were asked: after the others. */
 	failed?: string[];
 }
-export interface MonthRange { month: string; start: number; end: number; first: string; last: string; days: number }
+export interface MonthRange { month: string; start: number; end: number; first: string; last: string; days: number; /** The first of its last 28 days. */ start28: number }
 export interface MonthApi {
 	events(startAt: number, endAt: number): Promise<Count[]>;
 	sessions(startAt: number, endAt: number): Promise<{ visitors: number; visits: number }>;
@@ -58,6 +58,7 @@ export interface MonthApi {
 	versions(hosts: string[], startAt: number, endAt: number): Promise<Count[]>;
 }
 export const MONTHS_FROM: string;
+export const UMAMI_FROM: string;
 export const MONTH_KEY: string;
 export const MONTH_GIVEN_KEY: string;
 export const MONTH_END_KEY: string;
@@ -73,6 +74,7 @@ export function readMonth(o: {
 	state: MonthState; range: MonthRange; detail: boolean; sites: { id: string; name?: string; domain?: string }[]; websiteId: string; apiOf: (site: { id: string }) => MonthApi;
 	reader?: { count(table: string, where: DbFilter[]): Promise<number> }; save: (state: MonthState) => Promise<unknown> | unknown; now: Date; until: number; clock?: () => number; questionMs?: number;
 }): Promise<{ asked: number; pending: boolean; error: string | null }>;
+export function mergeNear(...copies: (Partial<NearEnd> | null | undefined)[]): NearEnd | null;
 export function nearEnd(get: (key: string) => Promise<{ body: unknown; fetchedAt: string } | null>): Promise<NearEnd>;
 export function endingMonth(now: Date): string | null;
 export function nearEnough(month: string, now: Date): boolean;
