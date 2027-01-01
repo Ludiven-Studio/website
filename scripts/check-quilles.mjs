@@ -26,6 +26,10 @@ try {
 		if (process.argv[2]) await page.screenshot({ path: `${process.argv[2]}/guide-${words.length}.png` });
 		await page.tap('#q8-coach-ok');
 	};
+	// Hidden by another tab before it is read, a lesson comes back.
+	await page.waitForSelector('#q8-coach:not([hidden])', { timeout: 30_000 });
+	await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+	await page.tap('#q8-resume');
 	await lesson('the guide starts with the first throw', 'vaut 1 point');
 	await ready();
 	// Anywhere but on the board, the finger turns the camera and nothing leaves.
@@ -59,6 +63,21 @@ try {
 	await page.keyboard.up('Space');
 	ok('the space bar throws', await gone());
 	await lesson('the guide tells what the ball must do', 'boule');
+	await ready();
+	await page.tap('#q8-pause');
+	await page.tap('#q8-restart');
+	ok('a game begun again hides the board at once', !(await aiming()));
+	// A mouse let go outside the window: the next move comes without its button.
+	await lesson('the guide starts again', 'vaut 1 point');
+	await ready();
+	const m = await (await page.$('#q8-pad')).boundingBox(), mx = m.x + m.width / 2;
+	await page.mouse.move(mx, m.y + m.height * 0.3);
+	await page.mouse.down();
+	for (let y = m.y; y >= m.y - 100; y -= 20) await page.mouse.move(mx, y);
+	await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', buttons: 0 })));
+	await page.mouse.up();
+	await page.waitForTimeout(500);
+	ok('let go outside the window, a mouse throws nothing', await aiming());
 	// Without the realistic bodies, the simple ones play.
 	const plain = await context.newPage();
 	await page.close();

@@ -423,7 +423,12 @@ export async function start(): Promise<void> {
 		on.addEventListener('touchcancel', (e) => { if (mine(e)) { id = null; up(true); } });
 		let mouse = false;
 		on.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.button === 0) { mouse = true; down(e.clientX, e.clientY); } });
-		window.addEventListener('pointermove', (e) => { if (mouse && e.pointerType !== 'touch') move(e.clientX, e.clientY); });
+		window.addEventListener('pointermove', (e) => {
+			if (!mouse || e.pointerType === 'touch') return;
+			// Let go outside the window: nobody told us, and nothing must leave.
+			if (!e.buttons) { mouse = false; up(true); } else move(e.clientX, e.clientY);
+		});
+		window.addEventListener('pointercancel', (e) => { if (mouse && e.pointerType !== 'touch') { mouse = false; up(true); } });
 		window.addEventListener('pointerup', (e) => { if (mouse && e.pointerType !== 'touch') { mouse = false; up(false); } });
 		on.addEventListener('contextmenu', (e) => e.preventDefault());
 	};
