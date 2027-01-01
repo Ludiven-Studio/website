@@ -173,12 +173,13 @@ try {
 			const c = dirs.map((d) => window.__eclats.previewCount(d));
 			return { dir: dirs[c.indexOf(Math.max(...c))], boom: Math.max(...c) };
 		}, DIRS);
-		// Since the shape rule (shapes_from 2026-12-16) free play deals strict: about one deal in four is lost before the
-		// gauge fills, so a deal lost early, or with no swipe that explodes, is dealt again, 5 tries at most.
+		// Since the shape rule (shapes_from 2026-12-16) free play deals strict: this player loses half the
+		// deals or more before the gauge fills (measured 2027-01-02), so a deal lost early, or with no swipe that explodes, is dealt
+		// again, 20 tries at most.
 		let s = await state(page);
 		let counted = null;
 		let dealt = 1;
-		for (let deals = 0; deals < 5; deals++) {
+		for (let deals = 0; deals < 20; deals++) {
 			if (deals > 0 || s.phase === 'over') {
 				if (s.phase === 'over') await page.click('.ec-card .ec-start');
 				else await page.click('.ec-pills[aria-label="Difficulté"] .ec-pill.active');
