@@ -750,6 +750,7 @@ export default function AccordsGame({ gameId = 'accords' }: { gameId?: string } 
 
 			<ModeToggle
 				daily={false}
+				showDaily={false}
 				onFree={() => { if (lv.active) { exitLevels(); startGame(); } }}
 				onDaily={() => { if (lv.active) { exitLevels(); startGame(); } }}
 				showLevels
