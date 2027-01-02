@@ -8,6 +8,29 @@
 
 import { useCallback, useRef } from 'react';
 
+/** The listeners themselves. Returns how to take them off: a button that leaves the screen still held is let go. */
+export function holdButton(el: HTMLElement, onDown: () => void, onUp: () => void): () => void {
+	let held = false;
+	const down = (): void => { held = true; onDown(); };
+	const start = (e: Event): void => { e.preventDefault(); down(); };
+	const end = (): void => { held = false; onUp(); };
+	el.addEventListener('touchstart', start, { passive: false });
+	el.addEventListener('touchend', end);
+	el.addEventListener('touchcancel', end);
+	el.addEventListener('mousedown', down);
+	el.addEventListener('mouseup', end);
+	el.addEventListener('mouseleave', end);
+	return () => {
+		el.removeEventListener('touchstart', start);
+		el.removeEventListener('touchend', end);
+		el.removeEventListener('touchcancel', end);
+		el.removeEventListener('mousedown', down);
+		el.removeEventListener('mouseup', end);
+		el.removeEventListener('mouseleave', end);
+		if (held) end();
+	};
+}
+
 export function useHoldButton(
 	onDown: () => void,
 	onUp: () => void,
@@ -19,23 +42,6 @@ export function useHoldButton(
 	return useCallback((el: HTMLElement | null) => {
 		detach.current?.();
 		detach.current = null;
-		if (!el) return;
-		const start = (e: Event): void => { e.preventDefault(); d.current(); };
-		const end = (): void => u.current();
-		const mdown = (): void => d.current();
-		el.addEventListener('touchstart', start, { passive: false });
-		el.addEventListener('touchend', end);
-		el.addEventListener('touchcancel', end);
-		el.addEventListener('mousedown', mdown);
-		el.addEventListener('mouseup', end);
-		el.addEventListener('mouseleave', end);
-		detach.current = () => {
-			el.removeEventListener('touchstart', start);
-			el.removeEventListener('touchend', end);
-			el.removeEventListener('touchcancel', end);
-			el.removeEventListener('mousedown', mdown);
-			el.removeEventListener('mouseup', end);
-			el.removeEventListener('mouseleave', end);
-		};
+		if (el) detach.current = holdButton(el, () => d.current(), () => u.current());
 	}, []);
 }
