@@ -4,6 +4,8 @@
      node scripts/check-public.mjs                    both parts, after a build
      node scripts/check-public.mjs --only robot --seed 7 --path /jeux/2048/
      node scripts/check-public.mjs --part 1/4         a quarter of the pages
+     node scripts/check-public.mjs --storage blocked  the browser refuses storage (or `full`, or `broken`: what it kept is damaged)
+     node scripts/check-public.mjs --net hang         the outside addresses never answer (by default they are cut)
 
    sweep  the page answers, no error thrown, no sideways scroll, a title, a description and one h1
    robot  random taps, keys and typing, from a seed: no error thrown, the page still answers */
@@ -13,6 +15,7 @@ import { startServer } from './preview-server.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
+const storage = opt('storage', ''), hang = opt('net', '') === 'hang';
 const only = opt('only', 'sweep,robot').split(','), SEED = Number(opt('seed', 101)), ACTS = Number(opt('acts', 40));
 const [part, parts] = opt('part', '1/1').split('/').map(Number);
 const all = readdirSync('dist', { recursive: true }).map((f) => `/${String(f).replaceAll('\\', '/')}`)
@@ -32,7 +35,16 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 async function open(path, view) {
 	const { name, ...device } = view;
 	const context = await browser.newContext({ ...device, locale: 'fr-FR', serviceWorkers: 'block' });
-	await context.route((u) => u.origin !== new URL(server.base).origin && !/^(data|blob):/.test(u.protocol), (r) => r.abort());
+	await context.route((u) => u.origin !== new URL(server.base).origin && !/^(data|blob):/.test(u.protocol), (r) => (hang ? undefined : r.abort()));
+	if (storage) await context.addInitScript((mode) => {
+		if (mode === 'blocked') for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); } });
+		if (mode === 'full') Storage.prototype.setItem = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+		if (mode === 'broken') {
+			const get = Storage.prototype.getItem, remove = Storage.prototype.removeItem, gone = new Set(), junk = ['null', '{', '[]', '{"a":1}', '3', '"x"', '[null]', '{"state":null,"done":false}'];
+			Storage.prototype.getItem = function (k) { return get.call(this, k) ?? (gone.has(k) ? null : junk[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % junk.length]); };
+			Storage.prototype.removeItem = function (k) { gone.add(k); remove.call(this, k); };
+		}
+	}, storage);
 	const page = await context.newPage();
 	page.on('pageerror', (e) => note(path, name, `throws: ${e.message.slice(0, 160)}`));
 	page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_|WebSocket|CORS/.test(m.text())) note(path, name, `console: ${m.text().slice(0, 160)}`); });
