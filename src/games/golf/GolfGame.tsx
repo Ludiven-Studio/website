@@ -26,6 +26,7 @@ import {
 	surfaceY,
 } from './render3d';
 import { mulberry32 } from '../prng';
+import { useLastAsk } from '../lastAsk';
 import { useSingleFlight } from '../useSingleFlight';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
@@ -178,6 +179,7 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 	const sendAccRef = useRef(0);
 	const runningRef = useRef(false);
 	const pausedLevelRef = useRef(false); // the level grid froze a hole in play: resume it on close
+	const asking = useLastAsk();
 	const lobbyRef = useRef<Lobby | null>(null);
 	const selfColorRef = useRef(BALL_COLORS[0]);
 	const ghostsRef = useRef<Map<string, Ghost>>(new Map());
@@ -1004,7 +1006,8 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 		if (m === 'defi') {
 			setStatus('');
 			setDailyLoading(true);
-			const d = await getDaily(gameId);
+			const d = await asking.wait(getDaily(gameId));
+			if (!d) { setDailyLoading(false); return; }
 			dk = DIFF_ORDER[d.diffIndex] ?? 'moyen';
 			fixedSeed = d.seed;
 			setDiffKey(dk);
@@ -1027,11 +1030,13 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 		let lobby: Lobby | null = null;
 		if (m === 'defi' && multiplayerAvailable()) {
 			setStatus('Recherche de joueurs…');
-			lobby = await joinGolf(nm, selfColorRef.current, { prefix: 'golf-d-' + dk, fixedSeed });
+			const got = await asking.wait(joinGolf(nm, selfColorRef.current, { prefix: 'golf-d-' + dk, fixedSeed }));
 			setStatus('');
+			if (got === undefined) return;
+			lobby = got;
 		}
 		beginHole(fixedSeed ?? randomSeed(), lobby, m, dk);
-	}, [name, initScene, diffKey, gameId, beginHole]));
+	}, [name, initScene, diffKey, gameId, beginHole, asking]));
 
 	const quit = useCallback(() => {
 		stop();
@@ -1094,11 +1099,11 @@ export default function GolfGame({ gameId }: { gameId: string }) {
 
 			<ModeToggle
 				daily={mode === 'defi' && !lv.active}
-				onFree={() => { lv.exit(); setMode('libre'); if (phase === 'playing') quit(); }}
-				onDaily={() => { lv.exit(); setMode('defi'); if (phase === 'playing') quit(); }}
+				onFree={() => { asking.drop(); lv.exit(); setMode('libre'); if (phase === 'playing') quit(); }}
+				onDaily={() => { asking.drop(); lv.exit(); setMode('defi'); if (phase === 'playing') quit(); }}
 				showLevels
 				levelsActive={lv.active}
-				onLevels={armLevels}
+				onLevels={() => { asking.drop(); armLevels(); }}
 			/>
 
 			{lv.active && (

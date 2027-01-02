@@ -18,6 +18,7 @@ import {
 	type DriftDiff,
 } from './engine';
 import { mulberry32 } from '../prng';
+import { useLastAsk } from '../lastAsk';
 import { useSingleFlight } from '../useSingleFlight';
 import { joinRace, multiplayerAvailable, MAX_PLAYERS, type Race, type Peer, type PosMsg, type LapMsg } from './net';
 import { playerName, setPlayerName, getDaily, dailyWeekdayLabel, saveDailyRun, loadDailyRun, readDailyRun } from '../../lib/leaderboard';
@@ -409,6 +410,7 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 	const sendAccRef = useRef(0);
 	const hudAccRef = useRef(0);
 	const runningRef = useRef(false);
+	const asking = useLastAsk();
 	const raceRef = useRef<Race | null>(null);
 	const selfColorRef = useRef(CAR_COLORS[0]);
 	const ghostsRef = useRef<Map<string, Ghost>>(new Map());
@@ -966,7 +968,8 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 		let dk: DiffKey = diffKey;
 		let fixedSeed: number | undefined;
 		if (m === 'defi') {
-			const d = await getDaily(gameId);
+			const d = await asking.wait(getDaily(gameId));
+			if (!d) return;
 			dk = DIFF_ORDER[d.diffIndex] ?? 'moyen';
 			fixedSeed = d.seed;
 			setDiffKey(dk);
@@ -974,7 +977,8 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 		const prefix = (m === 'defi' ? 'drift-d-' : 'drift-l-') + dk; // rooms separated by level
 		if (multiplayerAvailable()) {
 			setStatus('Recherche d\'une course…');
-			const race = await joinRace(nm, selfColorRef.current, { prefix, fixedSeed, kind: kindId });
+			const race = await asking.wait(joinRace(nm, selfColorRef.current, { prefix, fixedSeed, kind: kindId }));
+			if (race === undefined) return;
 			if (race) {
 				setStatus('');
 				beginRace(race.seed, race, m, dk, kindId);
@@ -983,7 +987,7 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 			setStatus('Multijoueur indisponible — course solo.');
 		}
 		beginRace(fixedSeed ?? randomSeed(), null, m, dk, kindId); // solo fallback
-	}, [name, initScene, resize, beginRace, gameId, diffKey, kindId]));
+	}, [name, initScene, resize, beginRace, gameId, diffKey, kindId, asking]));
 
 	/* Levels: start a solo, deterministic run for a level (seed + ramped track); grade on lap. */
 	const startLevel = useCallback((level: number) => {
@@ -1065,6 +1069,12 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 		setLevelReady(false);
 		setPhase('menu');
 	}, [stop, removeGhost]);
+	/** Another mode was picked: out of the race and of the search for one. */
+	const leaveRace = () => {
+		asking.drop();
+		setStatus('');
+		if (raceRef.current) quit();
+	};
 
 	/* ---- Input ---- */
 	useEffect(() => {
@@ -1139,11 +1149,11 @@ export default function DriftGame({ gameId }: { gameId: string }) {
 
 			<ModeToggle
 				daily={mode === 'defi' && !lv.active}
-				onFree={() => { lv.exit(); setMode('libre'); setPhase('menu'); }}
-				onDaily={() => { lv.exit(); setMode('defi'); setPhase('menu'); }}
+				onFree={() => { leaveRace(); lv.exit(); setMode('libre'); setPhase('menu'); }}
+				onDaily={() => { leaveRace(); lv.exit(); setMode('defi'); setPhase('menu'); }}
 				showLevels
 				levelsActive={lv.active}
-				onLevels={armLevels}
+				onLevels={() => { leaveRace(); armLevels(); }}
 			/>
 
 			{lv.active && (

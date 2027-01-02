@@ -72,7 +72,7 @@ function peersOf(ch: RealtimeChannel, selfId: string): PongPeer[] {
 
 /** Subscribe, wait for the first presence sync (or a short timeout), and report current peers. */
 function subscribeAndSync(ch: RealtimeChannel, selfId: string): Promise<PongPeer[]> {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
 		let done = false;
 		const finish = () => {
 			if (done) return;
@@ -82,7 +82,7 @@ function subscribeAndSync(ch: RealtimeChannel, selfId: string): Promise<PongPeer
 		ch.on('presence', { event: 'sync' }, finish);
 		ch.subscribe((status) => {
 			if (status === 'SUBSCRIBED') setTimeout(finish, SYNC_WAIT_MS);
-			else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') resolve([]);
+			else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') reject(new Error('offline'));
 		});
 	});
 }
@@ -98,7 +98,10 @@ async function openRoom(c: SupabaseClient, roomId: string, name: string, code: s
 	ch.on('broadcast', { event: 'power' }, ({ payload }) => cb.power?.((payload as { power: PowerId }).power));
 	ch.on('presence', { event: 'sync' }, () => cb.peers?.(peersOf(ch, selfId)));
 
-	const peers = await subscribeAndSync(ch, selfId);
+	const peers = await subscribeAndSync(ch, selfId).catch((e) => {
+		void ch.unsubscribe();
+		throw e;
+	});
 	if (peers.length >= MAX_PLAYERS) {
 		await ch.unsubscribe();
 		return null; // room already full
@@ -144,9 +147,13 @@ export async function joinRandom(name: string, powers = true): Promise<Match | n
 	const c = getClient();
 	if (!c) return null;
 	const ns = powers ? 'p' : 'c';
-	for (let slot = 0; slot < MAX_ROOMS; slot++) {
-		const m = await openRoom(c, `pong-q${ns}-${slot}`, name, null);
-		if (m) return m;
+	try {
+		for (let slot = 0; slot < MAX_ROOMS; slot++) {
+			const m = await openRoom(c, `pong-q${ns}-${slot}`, name, null);
+			if (m) return m;
+		}
+	} catch {
+		/* no network: the other rooms would not answer either */
 	}
 	return null;
 }
@@ -157,5 +164,5 @@ export async function joinByCode(name: string, code: string): Promise<Match | nu
 	if (!c) return null;
 	const norm = code.trim().toUpperCase();
 	if (!norm) return null;
-	return openRoom(c, `pong-c-${norm}`, name, norm);
+	return openRoom(c, `pong-c-${norm}`, name, norm).catch(() => null);
 }

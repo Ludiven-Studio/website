@@ -90,13 +90,13 @@ function peersOf(ch: RealtimeChannel, selfId: string): BolidePeer[] {
 
 /** Subscribe, wait for the first presence sync (or a short timeout), and report current peers. */
 function subscribeAndSync(ch: RealtimeChannel, selfId: string): Promise<BolidePeer[]> {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
 		let done = false;
 		const finish = () => { if (done) return; done = true; resolve(peersOf(ch, selfId)); };
 		ch.on('presence', { event: 'sync' }, finish);
 		ch.subscribe((status) => {
 			if (status === 'SUBSCRIBED') setTimeout(finish, SYNC_WAIT_MS);
-			else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') resolve([]);
+			else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') reject(new Error('offline'));
 		});
 	});
 }
@@ -117,7 +117,10 @@ async function openRoom(c: SupabaseClient, roomId: string, name: string, car: st
 	ch.on('broadcast', { event: 'lobby' }, ({ payload }) => cb.lobby?.(payload as LobbyMsg));
 	ch.on('presence', { event: 'sync' }, () => cb.peers?.(peersOf(ch, selfId)));
 
-	const found = await subscribeAndSync(ch, selfId);
+	const found = await subscribeAndSync(ch, selfId).catch((e) => {
+		void ch.unsubscribe();
+		throw e;
+	});
 	if (found.length >= MAX_PLAYERS || (skipBusy && found.some((p) => p.playing))) {
 		await ch.unsubscribe();
 		return null;
@@ -157,9 +160,13 @@ async function openRoom(c: SupabaseClient, roomId: string, name: string, car: st
 export async function joinRandom(name: string, car: string): Promise<Match | null> {
 	const c = getClient();
 	if (!c) return null;
-	for (let slot = 0; slot < MAX_ROOMS; slot++) {
-		const m = await openRoom(c, `bolides-q-${slot}`, name, car, null, true);
-		if (m) return m;
+	try {
+		for (let slot = 0; slot < MAX_ROOMS; slot++) {
+			const m = await openRoom(c, `bolides-q-${slot}`, name, car, null, true);
+			if (m) return m;
+		}
+	} catch {
+		/* no network: the other rooms would not answer either */
 	}
 	return null;
 }
@@ -170,5 +177,5 @@ export async function joinByCode(name: string, code: string, car: string): Promi
 	if (!c) return null;
 	const norm = code.trim().toUpperCase();
 	if (!norm) return null;
-	return openRoom(c, `bolides-c-${norm}`, name, car, norm, false);
+	return openRoom(c, `bolides-c-${norm}`, name, car, norm, false).catch(() => null);
 }

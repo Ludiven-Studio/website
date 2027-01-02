@@ -74,13 +74,13 @@ function peersOf(ch: RealtimeChannel, selfId: string): BilliardPeer[] {
 }
 
 function subscribeAndSync(ch: RealtimeChannel, selfId: string): Promise<BilliardPeer[]> {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
 		let done = false;
 		const finish = () => { if (done) return; done = true; resolve(peersOf(ch, selfId)); };
 		ch.on('presence', { event: 'sync' }, finish);
 		ch.subscribe((status) => {
 			if (status === 'SUBSCRIBED') setTimeout(finish, SYNC_WAIT_MS);
-			else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') resolve([]);
+			else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') reject(new Error('offline'));
 		});
 	});
 }
@@ -93,7 +93,10 @@ async function openRoom(c: SupabaseClient, roomId: string, name: string, code: s
 	ch.on('broadcast', { event: 'aim' }, ({ payload }) => cb.aim?.(payload as AimMsg));
 	ch.on('presence', { event: 'sync' }, () => cb.peers?.(peersOf(ch, selfId)));
 
-	const peers = await subscribeAndSync(ch, selfId);
+	const peers = await subscribeAndSync(ch, selfId).catch((e) => {
+		void ch.unsubscribe();
+		throw e;
+	});
 	if (peers.length >= MAX_PLAYERS) { await ch.unsubscribe(); return null; } // room full
 	await ch.track({ id: selfId, name } satisfies PresMeta);
 
@@ -115,9 +118,13 @@ async function openRoom(c: SupabaseClient, roomId: string, name: string, code: s
 export async function joinRandom(name: string): Promise<BilliardMatch | null> {
 	const c = getClient();
 	if (!c) return null;
-	for (let slot = 0; slot < MAX_ROOMS; slot++) {
-		const m = await openRoom(c, `billard-q-${slot}`, name, null);
-		if (m) return m;
+	try {
+		for (let slot = 0; slot < MAX_ROOMS; slot++) {
+			const m = await openRoom(c, `billard-q-${slot}`, name, null);
+			if (m) return m;
+		}
+	} catch {
+		/* no network: the other rooms would not answer either */
 	}
 	return null;
 }
@@ -128,5 +135,5 @@ export async function joinByCode(name: string, code: string): Promise<BilliardMa
 	if (!c) return null;
 	const norm = code.trim().toUpperCase();
 	if (!norm) return null;
-	return openRoom(c, `billard-c-${norm}`, name, norm);
+	return openRoom(c, `billard-c-${norm}`, name, norm).catch(() => null);
 }

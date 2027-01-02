@@ -10,6 +10,7 @@ import { joinRandom, joinByCode, makeCode, multiplayerAvailable, type Match, typ
 import { footLevels } from './levels';
 import { playerName, setPlayerName, loadDailyRun, saveDailyRun, dailyWeekdayLabel } from '../../lib/leaderboard';
 import { restore } from '../../lib/savedState';
+import { useLastAsk } from '../lastAsk';
 import { useSingleFlight } from '../useSingleFlight';
 import { fmtCentis } from '../../lib/scoreFormat';
 import { trackGame } from '../../lib/analytics';
@@ -128,6 +129,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 	const accRef = useRef(0);
 	const sendAccRef = useRef(0);
 
+	const asking = useLastAsk();
 	const matchRef = useRef<Match | null>(null);
 	const roleRef = useRef<Role>('ai');
 	const startedRef = useRef(false);
@@ -405,18 +407,24 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		startLoop();
 	}, [applyScores, gameId, resetWorld, startLoop]);
 
+	/** Out of any room, and of the search for one. */
+	const leaveRoom = useCallback(() => {
+		asking.drop();
+		matchRef.current?.leave();
+		matchRef.current = null;
+	}, [asking]);
+
 	const quitToMenu = useCallback(() => {
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
 		startedRef.current = false;
-		matchRef.current?.leave();
-		matchRef.current = null;
+		leaveRoom();
 		dailyRef.current = false;
 		setDaily(false);
 		setConfirmQuit(false);
 		if (levelsRef.current) { levelsRef.current = false; lv.backToMenu(); setPhase('menu'); return; } // back to the level grid
 		setPhase('menu');
-	}, [lv]);
+	}, [lv, leaveRoom]);
 
 	const beginNetMatch = useCallback((m: Match) => {
 		levelsRef.current = false;
@@ -424,6 +432,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		startedRef.current = false;
 		setPhase('waiting');
 		m.onPeers((peers) => {
+			if (matchRef.current !== m) return; // a room left still says who is in it for a moment
 			if (peers[0]) setOppName(peers[0].name || 'Adversaire');
 			if (peers.length >= 1) startMatch(m);
 			else if (startedRef.current) { setStatus('Adversaire parti.'); quitToMenu(); }
@@ -449,20 +458,22 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		if (!nm) return;
 		curTeamRef.current = teamSize;
 		setStatus('Recherche d’un adversaire…');
-		const m = await joinRandom(nm, teamSize);
+		const m = await asking.wait(joinRandom(nm, teamSize));
+		if (m === undefined) return;
 		if (!m) { setStatus('Aucune partie libre. Réessaie ou joue contre le bot.'); return; }
 		setStatus(''); setRoomCode(null); beginNetMatch(m);
-	}, [ensureName, beginNetMatch, teamSize]));
+	}, [ensureName, beginNetMatch, teamSize, asking]));
 
 	const playCreateCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
 		if (!nm) return;
 		curTeamRef.current = teamSize;
 		const code = makeCode();
-		const m = await joinByCode(nm, code);
+		const m = await asking.wait(joinByCode(nm, code));
+		if (m === undefined) return;
 		if (!m) { setStatus('Impossible de créer la partie.'); return; }
 		setStatus(''); setRoomCode(code); beginNetMatch(m);
-	}, [ensureName, beginNetMatch, teamSize]));
+	}, [ensureName, beginNetMatch, teamSize, asking]));
 
 	const playJoinCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
@@ -470,17 +481,18 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		curTeamRef.current = teamSize;
 		const code = codeInput.trim().toUpperCase();
 		if (!code) { setStatus('Entre un code.'); return; }
-		const m = await joinByCode(nm, code);
+		const m = await asking.wait(joinByCode(nm, code));
+		if (m === undefined) return;
 		if (!m) { setStatus('Partie pleine ou introuvable.'); return; }
 		setStatus(''); setRoomCode(code); beginNetMatch(m);
-	}, [ensureName, codeInput, beginNetMatch, teamSize]));
+	}, [ensureName, codeInput, beginNetMatch, teamSize, asking]));
 
 	const playAI = useCallback(() => {
 		levelsRef.current = false;
 		roleRef.current = 'ai';
 		mySlotRef.current = 0;
 		curTeamRef.current = teamSize;
-		matchRef.current = null;
+		leaveRoom();
 		startedRef.current = true;
 		setOppName('Ordinateur');
 		setConfirmQuit(false);
@@ -489,7 +501,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		trackGame(gameId, 'game_started');
 		setPhase('playing');
 		startLoop();
-	}, [gameId, resetWorld, startLoop, teamSize]);
+	}, [gameId, resetWorld, startLoop, teamSize, leaveRoom]);
 
 	/* ---------- daily challenge (solo 1v1 vs bot, first to 3 goals, fastest time) ---------- */
 	const startDailyRace = useCallback(() => {
@@ -499,7 +511,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		mySlotRef.current = 0;
 		curTeamRef.current = 1; // 1v1 for a clean race
 		targetRef.current = DAILY_GOALS;
-		matchRef.current = null;
+		leaveRoom();
 		startedRef.current = true;
 		setOppName('Ordinateur');
 		setConfirmQuit(false);
@@ -509,14 +521,13 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		trackGame(gameId, 'game_started');
 		setPhase('playing');
 		startLoop();
-	}, [gameId, resetWorld, startLoop]);
+	}, [gameId, resetWorld, startLoop, leaveRoom]);
 
 	const startDaily = useCallback(() => {
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
 		if (lv.active) lv.exit();
-		matchRef.current?.leave();
-		matchRef.current = null;
+		leaveRoom();
 		dailyRef.current = true;
 		setDaily(true);
 		setConfirmQuit(false);
@@ -533,20 +544,19 @@ export default function FootGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		startDailyRace();
-	}, [gameId, lv, startDailyRace]);
+	}, [gameId, lv, startDailyRace, leaveRoom]);
 
 	const armFree = useCallback(() => {
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
 		if (lv.active) lv.exit();
-		matchRef.current?.leave();
-		matchRef.current = null;
+		leaveRoom();
 		startedRef.current = false;
 		dailyRef.current = false;
 		setDaily(false);
 		setConfirmQuit(false);
 		setPhase('menu');
-	}, [lv]);
+	}, [lv, leaveRoom]);
 
 	/* ---------- levels mode ---------- */
 	// Enter the level grid. Leaving free/daily's net match if any.
@@ -556,15 +566,14 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		resumeLevelRef.current = levelsRef.current && runningRef.current;
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
-		matchRef.current?.leave();
-		matchRef.current = null;
+		leaveRoom();
 		startedRef.current = false;
 		levelsRef.current = false;
 		dailyRef.current = false;
 		setDaily(false);
 		setStatus('');
 		lv.enter();
-	}, [lv]);
+	}, [lv, leaveRoom]);
 
 	const closeLevels = useCallback(() => {
 		if (lv.close()) {
@@ -588,7 +597,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		curTeamRef.current = cfg.teamSize;
 		roleRef.current = 'ai';
 		mySlotRef.current = 0;
-		matchRef.current = null;
+		leaveRoom();
 		startedRef.current = true;
 		setOppName('Ordinateur');
 		setConfirmQuit(false);
@@ -597,7 +606,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 		trackGame(gameId, 'game_started');
 		setPhase('playing');
 		startLoop();
-	}, [gameId, lv, resetWorld, startLoop]);
+	}, [gameId, lv, resetWorld, startLoop, leaveRoom]);
 
 	const rematch = useCallback(() => {
 		if (roleRef.current === 'guest') return; // host / bot restarts

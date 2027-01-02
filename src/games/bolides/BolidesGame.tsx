@@ -13,6 +13,7 @@ function homeCentre(s: GameState, id: number): { x: number; z: number } | null {
 	}
 	return n ? { x: x / n, z: z / n } : null;
 }
+import { useLastAsk } from '../lastAsk';
 import { joinRandom, joinByCode, makeCode, multiplayerAvailable, goCars, MAX_PLAYERS, type Match, type BolidePeer, type GoMsg } from './net';
 import { createRenderer, type Renderer } from './render3d';
 // Importing the roster is what installs it into the engine (setCarLookup), so this import
@@ -155,6 +156,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 	const [left, setLeft] = useState<number>(CFG.timeLimit); // seconds left in the race
 	const [result, setResult] = useState({ pct: 0, best: 0, rank: 0, diff: 1, won: false, winner: 0, deaths: 0, byTime: false });
 	const [labels, setLabels] = useState<string[]>(NAMES.slice()); // car id -> HUD name (driver names online)
+	const asking = useLastAsk();
 	const [mpPhase, setMpPhase] = useState<MpPhase>('menu');
 	const [mpCode, setMpCode] = useState<string | null>(null);
 	const [codeInput, setCodeInput] = useState('');
@@ -630,6 +632,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 
 	const leaveOnline = useCallback(() => {
 		stop();
+		asking.drop();
 		matchRef.current?.leave();
 		matchRef.current = null;
 		onlineRef.current = { host: false, active: false };
@@ -639,11 +642,12 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 		setAmHost(false);
 		setMpPhase('menu');
 		setPhase('menu');
-	}, [stop]);
+	}, [stop, asking]);
 
 	/** Attach every channel handler once, right after joining. */
 	const wire = useCallback((m: Match) => {
 		m.onPeers((peers) => {
+			if (matchRef.current !== m) return; // a room left still says who is in it for a moment
 			setRoster(peers);
 			setAmHost(m.isHost());
 			const net = onlineRef.current;
@@ -690,7 +694,8 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 		setGarage(false);
 		setMpCode(code);
 		setMpPhase('connecting');
-		const m = await make(me16(), carRef.current);
+		const m = await asking.wait(make(me16(), carRef.current));
+		if (m === undefined) return;
 		if (!m) { setMpPhase('menu'); setStatus(fail); return; }
 		matchRef.current = m;
 		countRef.current = -1;
@@ -698,7 +703,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 		setLobbyIn(-1);
 		wire(m);
 		setMpPhase('lobby');
-	}, [wire, goImmersive]);
+	}, [wire, goImmersive, asking]);
 
 	const me16 = () => (playerName() || 'Joueur').slice(0, 16);
 	const mpQuick = () => enterLobby(joinRandom, null, 'Aucun salon libre, réessaie.');
@@ -742,6 +747,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 
 	const switchMode = useCallback((m: Mode) => {
 		stop();
+		asking.drop();
 		if (matchRef.current) leaveOnline();
 		setMode(m);
 		setGarage(false);
@@ -750,11 +756,12 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 		setLevelReady(false);
 		levelRef.current.on = false;
 		lvRef.current.exit();
-	}, [stop, leaveOnline]);
+	}, [stop, leaveOnline, asking]);
 
 	/** The 🎯 tab: drop whatever is running and show the level grid. */
 	const armLevels = useCallback(() => {
 		stop();
+		asking.drop();
 		if (matchRef.current) leaveOnline();
 		setGarage(false);
 		setMpPhase('menu');
@@ -762,7 +769,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 		setLevelReady(false);
 		levelRef.current.on = false;
 		lvRef.current.enter();
-	}, [stop, leaveOnline]);
+	}, [stop, leaveOnline, asking]);
 
 	/** Back onto a level: its result card, or the level re-staged behind its ▶ gate. */
 	const closeLevels = useCallback(() => {

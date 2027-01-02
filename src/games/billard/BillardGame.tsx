@@ -12,6 +12,7 @@ import { hasTheme } from '../../lib/wallet';
 import { initMatch8, applyShot, groupOf, type Match8, type Group } from './rules8';
 import { chooseShot } from './ai8';
 import * as sfx from './sfx';
+import { useLastAsk } from '../lastAsk';
 import { joinRandom, joinByCode, makeCode, multiplayerAvailable, seedFromRoom, type BilliardMatch } from './net';
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
@@ -218,6 +219,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 	const levelSkillRef = useRef(0.5); // AI strength for the current Niveaux level
 	// Multiplayer
 	const netRef = useRef<BilliardMatch | null>(null);
+	const asking = useLastAsk();
 	const onlineRef = useRef(false); // opponent is a remote human, not the AI
 	const myPlayerRef = useRef<0 | 1>(0);
 	const startedOnlineRef = useRef(false); // guard against starting the match twice on presence sync
@@ -820,6 +822,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 	/* ---------- Multiplayer (Libre online, deterministic lockstep) ---------- */
 	// Tear down any online session/state WITHOUT laying a table (the caller picks the next mode).
 	const resetOnline = () => {
+		asking.drop();
 		if (netRef.current) { netRef.current.leave(); netRef.current = null; }
 		onlineRef.current = false; startedOnlineRef.current = false;
 		remoteAimRef.current = null; remoteStickRef.current.on = false;
@@ -873,7 +876,9 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 	};
 
 	const watchPeers = () => {
-		netRef.current?.onPeers((peers) => {
+		const net = netRef.current;
+		net?.onPeers((peers) => {
+			if (netRef.current !== net) return; // a room left still says who is in it for a moment
 			if (peers.length >= 1) { setMpOpp(peers[0].name); startOnlineMatch(); }
 			else if (onlineRef.current) { setMpMsg('Adversaire parti'); }
 		});
@@ -882,7 +887,8 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 	const mpQuickMatch = async () => {
 		if (!multiplayerAvailable()) { setMpMsg('Multijoueur indisponible'); return; }
 		setMpPhase('connecting'); setMpMsg(null); setMpCode(null);
-		const net = await joinRandom((playerName() || 'Joueur').slice(0, 16));
+		const net = await asking.wait(joinRandom((playerName() || 'Joueur').slice(0, 16)));
+		if (net === undefined) return;
 		if (!net) { setMpPhase('menu'); setMpMsg('Aucune partie libre, réessaie'); return; }
 		netRef.current = net; setMpPhase('waiting'); watchPeers();
 	};
@@ -891,7 +897,8 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		if (!multiplayerAvailable()) { setMpMsg('Multijoueur indisponible'); return; }
 		const code = makeCode();
 		setMpPhase('connecting'); setMpMsg(null); setMpCode(code);
-		const net = await joinByCode((playerName() || 'Joueur').slice(0, 16), code);
+		const net = await asking.wait(joinByCode((playerName() || 'Joueur').slice(0, 16), code));
+		if (net === undefined) return;
 		if (!net) { setMpPhase('menu'); setMpMsg('Erreur de connexion'); return; }
 		netRef.current = net; setMpPhase('waiting'); watchPeers();
 	};
@@ -901,7 +908,8 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		if (!code) return;
 		if (!multiplayerAvailable()) { setMpMsg('Multijoueur indisponible'); return; }
 		setMpPhase('connecting'); setMpMsg(null); setMpCode(code);
-		const net = await joinByCode((playerName() || 'Joueur').slice(0, 16), code);
+		const net = await asking.wait(joinByCode((playerName() || 'Joueur').slice(0, 16), code));
+		if (net === undefined) return;
 		if (!net) { setMpPhase('menu'); setMpMsg('Code plein ou invalide'); return; }
 		netRef.current = net; setMpPhase('waiting'); watchPeers();
 	};

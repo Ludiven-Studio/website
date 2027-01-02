@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { PONG, createState, serve, movePaddle, stepBall, activatePower, addPickup, type PongState, type PowerId } from './engine';
 import { joinRandom, joinByCode, makeCode, multiplayerAvailable, type Match, type PaddleMsg } from './net';
 import { mulberry32 } from '../prng';
+import { useLastAsk } from '../lastAsk';
 import { useSingleFlight } from '../useSingleFlight';
 import { usePointerDrag } from '../usePointerDrag';
 import { playerName, setPlayerName, getDaily, loadDailyRun, saveDailyRun, dailyWeekdayLabel } from '../../lib/leaderboard';
@@ -73,6 +74,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 	const lastRef = useRef(0);
 	const sendAccRef = useRef(0);
 
+	const asking = useLastAsk();
 	const matchRef = useRef<Match | null>(null);
 	const roleRef = useRef<Role>('ai');
 	const startedRef = useRef(false);
@@ -384,6 +386,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 			startedRef.current = false;
 			setPhase('waiting');
 			m.onPeers((peers) => {
+				if (matchRef.current !== m) return; // a room left still says who is in it for a moment
 				if (peers[0]) setOppName(peers[0].name || 'Adversaire');
 				if (peers.length >= 1) {
 					startMatch(m);
@@ -399,17 +402,23 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		[startMatch],
 	);
 
+	/** Out of any room, and of the search for one. */
+	const leaveRoom = useCallback(() => {
+		asking.drop();
+		matchRef.current?.leave();
+		matchRef.current = null;
+	}, [asking]);
+
 	const quitToMenu = useCallback(() => {
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
 		startedRef.current = false;
-		matchRef.current?.leave();
-		matchRef.current = null;
+		leaveRoom();
 		dailyRef.current = false;
 		setDaily(false);
 		setConfirmQuit(false);
 		setPhase('menu');
-	}, []);
+	}, [leaveRoom]);
 
 	const copyCode = useCallback(() => {
 		if (!roomCode) return;
@@ -449,14 +458,15 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		setStatus('Recherche d\'un adversaire…');
 		setRoomCode(null);
 		chosenPowersRef.current = powers;
-		const m = await joinRandom(nm, powers);
+		const m = await asking.wait(joinRandom(nm, powers));
+		if (m === undefined) return;
 		if (!m) {
 			setStatus('Aucune partie disponible, réessaie.');
 			return;
 		}
 		setStatus('');
 		beginNetMatch(m);
-	}, [ensureName, beginNetMatch, powers]));
+	}, [ensureName, beginNetMatch, powers, asking]));
 
 	const playJoinCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
@@ -468,7 +478,8 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		}
 		setStatus('Connexion…');
 		chosenPowersRef.current = powers;
-		const m = await joinByCode(nm, code);
+		const m = await asking.wait(joinByCode(nm, code));
+		if (m === undefined) return;
 		if (!m) {
 			setStatus('Partie introuvable ou pleine.');
 			return;
@@ -476,7 +487,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		setStatus('');
 		setRoomCode(code);
 		beginNetMatch(m);
-	}, [ensureName, codeInput, beginNetMatch, powers]));
+	}, [ensureName, codeInput, beginNetMatch, powers, asking]));
 
 	const playCreateCode = useSingleFlight(useCallback(async () => {
 		const nm = ensureName();
@@ -488,19 +499,20 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		const code = makeCode();
 		setStatus('');
 		chosenPowersRef.current = powers;
-		const m = await joinByCode(nm, code);
+		const m = await asking.wait(joinByCode(nm, code));
+		if (m === undefined) return;
 		if (!m) {
 			setStatus('Réessaie.');
 			return;
 		}
 		setRoomCode(code);
 		beginNetMatch(m);
-	}, [ensureName, beginNetMatch, powers]));
+	}, [ensureName, beginNetMatch, powers, asking]));
 
 	const playAI = useCallback(() => {
 		const nm = ensureName();
 		if (!nm) return;
-		matchRef.current = null;
+		leaveRoom();
 		roleRef.current = 'ai';
 		startedRef.current = true;
 		setConfirmQuit(false);
@@ -521,12 +533,12 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		setRoomCode(null);
 		setPhase('playing');
 		startLoop();
-	}, [ensureName, startLoop, powers]);
+	}, [ensureName, startLoop, powers, leaveRoom]);
 
 	/* ---------- daily challenge (solo vs AI, first to 3, fastest time) ---------- */
 	const startDailyRace = useCallback((seed: number) => {
 		dailyRef.current = true;
-		matchRef.current = null;
+		leaveRoom();
 		roleRef.current = 'ai';
 		startedRef.current = true;
 		setConfirmQuit(false);
@@ -549,11 +561,12 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		dailyStartRef.current = Date.now();
 		setPhase('playing');
 		startLoop();
-	}, [startLoop]);
+	}, [startLoop, leaveRoom]);
 
 	const startDaily = useCallback(async () => {
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
+		leaveRoom();
 		if (lv.active) lv.exit();
 		dailyRef.current = true;
 		setDaily(true);
@@ -573,20 +586,21 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		}
 		setDailyLoading(true);
 		setPhase('menu');
-		const { seed } = await getDaily(gameId);
+		const day = await asking.wait(getDaily(gameId));
 		setDailyLoading(false);
-		startDailyRace(seed);
-	}, [gameId, lv, startDailyRace]);
+		if (day) startDailyRace(day.seed);
+	}, [gameId, lv, startDailyRace, asking, leaveRoom]);
 
 	const armFree = useCallback(() => {
 		runningRef.current = false;
 		cancelAnimationFrame(rafRef.current);
+		leaveRoom();
 		if (lv.active) lv.exit();
 		dailyRef.current = false;
 		setDaily(false);
 		setConfirmQuit(false);
 		setPhase('menu');
-	}, [lv]);
+	}, [lv, leaveRoom]);
 
 	/* ---------- levels mode ---------- */
 	const startLevel = useCallback((level: number) => {
@@ -594,7 +608,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		levelInPlayRef.current = 0;
 		levelCfgRef.current = cfg;
 		targetRef.current = cfg.target;
-		matchRef.current = null;
+		leaveRoom();
 		roleRef.current = 'ai';
 		startedRef.current = true;
 		setConfirmQuit(false);
@@ -612,7 +626,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		setRoomCode(null);
 		setPhase('playing');
 		startLoop();
-	}, [lv, startLoop]);
+	}, [lv, startLoop, leaveRoom]);
 
 	const armLevels = useCallback(() => {
 		levelInPlayRef.current = lv.playing ? lv.level : 0;
@@ -620,14 +634,14 @@ export default function PongGame({ gameId }: { gameId: string }) {
 		cancelAnimationFrame(rafRef.current);
 		levelCfgRef.current = null;
 		targetRef.current = PONG.maxScore;
-		matchRef.current = null;
+		leaveRoom();
 		startedRef.current = false;
 		dailyRef.current = false;
 		setDaily(false);
 		setConfirmQuit(false);
 		setPhase('menu');
 		lv.enter();
-	}, [lv]);
+	}, [lv, leaveRoom]);
 
 	const closeLevels = useCallback(() => {
 		if (lv.close()) {
