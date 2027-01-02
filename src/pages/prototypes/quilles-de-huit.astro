@@ -432,6 +432,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	.q8-arm {
 		--p: 0;
 		position: relative;
+		isolation: isolate;
 		width: var(--ball);
 		height: var(--ball);
 	}
@@ -507,7 +508,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		background: linear-gradient(90deg, #fff8e9 12px, transparent 0 calc(100% - 12px), #fff8e9 0);
 	}
 	.q8-at {
-		left: calc(50% - 11px);
+		left: calc(76% - 11px);
 		top: calc(10px + var(--t) * (100% - 20px) - 11px);
 		width: 18px;
 		height: 18px;
@@ -629,6 +630,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 	}
 
 	/* Screens */
+	.q8-root:has(.q8-screen:not([hidden])) .q8-low {
+		visibility: hidden;
+	}
 	.q8-screen {
 		position: absolute;
 		inset: 0;

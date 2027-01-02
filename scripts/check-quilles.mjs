@@ -23,6 +23,7 @@ try {
 		await page.waitForSelector('#q8-coach:not([hidden])', { timeout: 30_000 });
 		ok(name, (await page.textContent('#q8-coach')).includes(words));
 		await page.waitForTimeout(900);
+		ok('nothing of the game shows over the lesson', await page.evaluate(() => [...document.querySelectorAll('.q8-low *')].every((e) => { const b = e.getBoundingClientRect(); return !b.width || !e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); })));
 		if (process.argv[2]) await page.screenshot({ path: `${process.argv[2]}/guide-${words.length}.png` });
 		await page.tap('#q8-coach-ok');
 	};
