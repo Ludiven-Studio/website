@@ -61,14 +61,17 @@ export default function CoursesApp() {
 		setBooted(true);
 	}, []);
 
+	const readRef = useRef(0);
 	const reload = useCallback(async (id: string) => {
+		const read = ++readRef.current;
 		try {
 			const s = await getSpace(id);
+			if (read !== readRef.current) return; // a later question is the one to show
 			setSnap(s);
 			setError(null);
 			rememberSpace(id, s.active.title);
 		} catch (e) {
-			setError(e instanceof Error ? e.message : 'Erreur de chargement');
+			if (read === readRef.current) setError(e instanceof Error ? e.message : 'Erreur de chargement');
 		}
 	}, []);
 
@@ -81,18 +84,29 @@ export default function CoursesApp() {
 		linkRef.current = link;
 		link?.onNudge(() => { void reload(spaceId); });
 		link?.onPeers((n) => setPeers(n));
-		return () => { alive = false; link?.leave(); linkRef.current = null; };
+		// Asleep or off the network, the phone missed the others' changes.
+		const onBack = () => { if (!document.hidden) void reload(spaceId); };
+		document.addEventListener('visibilitychange', onBack);
+		window.addEventListener('online', onBack);
+		return () => {
+			alive = false; link?.leave(); linkRef.current = null;
+			document.removeEventListener('visibilitychange', onBack);
+			window.removeEventListener('online', onBack);
+		};
 	}, [spaceId, reload]);
 
-	const mutate = useCallback(async (fn: () => Promise<unknown>) => {
-		if (!spaceId) return;
+	/** False when the change was refused or lost: the error is on screen. */
+	const mutate = useCallback(async (fn: () => Promise<unknown>): Promise<boolean> => {
+		if (!spaceId) return false;
 		setBusy(true);
 		try {
 			await fn();
 			await reload(spaceId);
 			linkRef.current?.nudge();
+			return true;
 		} catch (e) {
 			setError(e instanceof Error ? e.message : 'Erreur');
+			return false;
 		} finally {
 			setBusy(false);
 		}
@@ -203,9 +217,13 @@ export default function CoursesApp() {
 					history={snap.history}
 					onBack={() => setView('list')}
 					onOpen={async (h) => {
-						const l = await getList(spaceId, h.id);
-						setDetail(l);
-						setView('detail');
+						try {
+							setDetail(await getList(spaceId, h.id));
+							setError(null);
+							setView('detail');
+						} catch (e) {
+							setError(e instanceof Error ? e.message : 'Erreur');
+						}
 					}}
 				/>
 			)}
@@ -215,7 +233,7 @@ export default function CoursesApp() {
 					detail={detail} categories={snap.categories}
 					onBack={() => setView('history')}
 					busy={busy}
-					onReuse={() => mutate(() => reuseList(spaceId, detail.id)).then(() => setView('list'))}
+					onReuse={() => mutate(() => reuseList(spaceId, detail.id)).then((ok) => { if (ok) setView('list'); })}
 				/>
 			)}
 		</div>
@@ -249,9 +267,11 @@ function buildSections(categories: Category[], items: CourseItem[]): Section[] {
 function ListView({ snap, peers, busy, spaceId, onOpenHistory, onOpenCategories, onReload, mutate }: {
 	snap: Snapshot; peers: number; busy: boolean; spaceId: string;
 	onOpenHistory: () => void; onOpenCategories: () => void; onReload: () => void;
-	mutate: (fn: () => Promise<unknown>) => Promise<void>;
+	mutate: (fn: () => Promise<unknown>) => Promise<boolean>;
 }) {
 	const [label, setLabel] = useState('');
+	const labelRef = useRef('');
+	labelRef.current = label;
 	const [qty, setQty] = useState('');
 	const [addCat, setAddCat] = useState<string>(AUTO);
 	const [copied, setCopied] = useState(false);
@@ -338,7 +358,10 @@ function ListView({ snap, peers, busy, spaceId, onOpenHistory, onOpenCategories,
 		if (!l) return;
 		const chosen = addCat; // read before the reset below
 		setLabel(''); setQty(''); setAddCat(AUTO);
-		void mutate(() => addItem(spaceId, l, qty.trim() || undefined, chosen === AUTO ? undefined : catOf(chosen)));
+		void mutate(() => addItem(spaceId, l, qty.trim() || undefined, chosen === AUTO ? undefined : catOf(chosen))).then((ok) => {
+			if (ok || labelRef.current) return; // the next item is already being typed
+			setLabel(label); setQty(qty); setAddCat(chosen);
+		});
 	};
 
 	const share = async () => {
@@ -497,7 +520,7 @@ function ListView({ snap, peers, busy, spaceId, onOpenHistory, onOpenCategories,
 }
 
 function Row({ item, spaceId, mutate, dragging, handleProps, onEdit }: {
-	item: CourseItem; spaceId: string; mutate: (fn: () => Promise<unknown>) => Promise<void>;
+	item: CourseItem; spaceId: string; mutate: (fn: () => Promise<unknown>) => Promise<boolean>;
 	dragging: boolean; handleProps: (id: string) => { onPointerDown: (e: React.PointerEvent) => void };
 	onEdit: () => void;
 }) {
@@ -528,7 +551,7 @@ function Row({ item, spaceId, mutate, dragging, handleProps, onEdit }: {
  *  here is what teaches the space where that label belongs next time. */
 function ItemEditor({ item, categories, spaceId, busy, onClose, mutate }: {
 	item: CourseItem; categories: Category[]; spaceId: string; busy: boolean;
-	onClose: () => void; mutate: (fn: () => Promise<unknown>) => Promise<void>;
+	onClose: () => void; mutate: (fn: () => Promise<unknown>) => Promise<boolean>;
 }) {
 	const [label, setLabel] = useState(item.label);
 	const [qty, setQty] = useState(item.qty ?? '');
@@ -574,7 +597,7 @@ function ItemEditor({ item, categories, spaceId, busy, onClose, mutate }: {
 
 function CategoriesView({ snap, spaceId, busy, onBack, mutate }: {
 	snap: Snapshot; spaceId: string; busy: boolean; onBack: () => void;
-	mutate: (fn: () => Promise<unknown>) => Promise<void>;
+	mutate: (fn: () => Promise<unknown>) => Promise<boolean>;
 }) {
 	const [name, setName] = useState('');
 	const [draft, setDraft] = useState<Category[] | null>(null);
@@ -606,7 +629,7 @@ function CategoriesView({ snap, spaceId, busy, onBack, mutate }: {
 		const n = name.trim();
 		if (!n) return;
 		setName('');
-		void mutate(() => addCategory(spaceId, n));
+		void mutate(() => addCategory(spaceId, n)).then((ok) => { if (!ok) setName((now) => now || name); });
 	};
 
 	return (
