@@ -29,7 +29,8 @@ import {
 } from './engine';
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
@@ -139,6 +140,7 @@ export default function CocottesRenardsGame({ gameId }: { gameId: string }) {
 	const [diffKey, setDiffKey] = useState<DiffKey>('moyen');
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [tries, setTries] = useState(0);
 	const [attempt, setAttempt] = useState(0);
@@ -1198,7 +1200,7 @@ export default function CocottesRenardsGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		applyDaily(seed, diffIndex, null);
 		setDailyLoading(false);
 	}, [gameId, stop, draw]);

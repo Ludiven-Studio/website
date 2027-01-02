@@ -15,11 +15,11 @@ import {
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import {
-	getDaily,
 	dailyWeekdayLabel,
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { isIndex, restore } from '../../lib/savedState';
 import GiveUp, { RevealNote } from '../../components/GiveUp';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -94,6 +94,7 @@ export default function TubesGame({ gameId }: { gameId: string }) {
 	const [elapsed, setElapsed] = useState(0);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [hintMove, setHintMove] = useState<{ from: number; to: number } | null>(null);
 	const [fresh, setFresh] = useState<Fresh | null>(null);
@@ -193,7 +194,7 @@ export default function TubesGame({ gameId }: { gameId: string }) {
 		setMoves(0);
 		setJokerUsed(false);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		dailySeedRef.current = { seed, diffIndex };
 		const dk = DIFF_ORDER[diffIndex] ?? 'facile';
 		const d = DIFFS[dk];

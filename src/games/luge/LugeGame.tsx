@@ -23,7 +23,8 @@ import { lugeLevels } from './levels';
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import { formatScore } from '../../lib/scoreFormat';
 import { getProgression, submitLevel, type GameProgress } from '../../lib/progression';
@@ -658,6 +659,7 @@ export default function LugeGame({ gameId }: { gameId: string }) {
 	const [bonusFlash, setBonusFlash] = useState<string | null>(null);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [attempt, setAttempt] = useState(0);
 	const [tries, setTries] = useState(0);
@@ -1432,7 +1434,7 @@ export default function LugeGame({ gameId }: { gameId: string }) {
 		setAlreadyPlayed(false);
 		triesRef.current = 0;
 		setTries(0);
-		const { seed } = await getDaily(gameId);
+		const { seed } = await drawDaily(gameId);
 		setBest(0);
 		armWorld(seed);
 		setDailyLoading(false);

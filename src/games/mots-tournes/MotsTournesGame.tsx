@@ -3,7 +3,8 @@ import { fmtCentis } from '../../lib/scoreFormat';
 import { generatePuzzle, spell, findHint, DIFFS, type Puzzle, type Cell } from './engine';
 import { trackGame } from '../../lib/analytics';
 import { diffKeys } from '../../lib/difficulty';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -40,6 +41,7 @@ export default function MotsTournesGame({ gameId }: { gameId: string }) {
 	const [status, setStatus] = useState<Status>('playing');
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [started, setStarted] = useState(false);
 	const [elapsed, setElapsed] = useState(0);
@@ -153,7 +155,7 @@ export default function MotsTournesGame({ gameId }: { gameId: string }) {
 		}
 		setAlreadyPlayed(false); setStatus('playing'); setStarted(false);
 		setFoundBoth([]); setElapsed(0); setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		lay(seed, diffIndex);
 		setDailyLoading(false);
 	}, [gameId]);

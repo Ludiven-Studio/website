@@ -3,7 +3,8 @@ import { fmtCentis } from '../../lib/scoreFormat';
 import { makeGrid, lineCells, matchIndex, findHint, DIFFS, type Grid, type Cell, type Hint } from './engine';
 import { diffKeys } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { isIndex, restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -41,6 +42,7 @@ export default function MotsMelesGame({ gameId }: { gameId: string }) {
 	// Daily
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [started, setStarted] = useState(false);
 	const [elapsed, setElapsed] = useState(0);
@@ -152,7 +154,7 @@ export default function MotsMelesGame({ gameId }: { gameId: string }) {
 		setFound([]);
 		setElapsed(0);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		const key = DIFF_ORDER[diffIndex] ?? 'facile';
 		dailySeedRef.current = { seed, diffIndex };
 		setDiffKey(key);

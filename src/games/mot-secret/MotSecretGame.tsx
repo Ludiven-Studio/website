@@ -3,7 +3,8 @@ import { pickSolutionAt, isValidGuess, evaluate, bestKnown, knownGood, DIFFS, MA
 import { diffKeys } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyTierOrdinal, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyTierOrdinal, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { isIndex, restore, sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
@@ -60,6 +61,7 @@ export default function MotSecretGame({ gameId }: { gameId: string }) {
 	const [shake, setShake] = useState(false);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [revealed, setRevealed] = useState(false); // daily: the word was asked for after the loss
 	const [hintPos, setHintPos] = useState<Set<number>>(() => new Set());
@@ -158,7 +160,7 @@ export default function MotSecretGame({ gameId }: { gameId: string }) {
 		}
 		setAlreadyPlayed(false); setStatusBoth('playing');
 		setRowsBoth([]); setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		const s = lay(seed, diffIndex);
 		setCurrentBoth(s[0]);
 		setDailyLoading(false);

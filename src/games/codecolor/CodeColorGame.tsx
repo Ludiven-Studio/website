@@ -3,12 +3,12 @@ import { LEVELS, generatePuzzle, score, isWin, findHint, COLOR_NAMES, type Maste
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import {
-	getDaily,
 	dailyWeekdayLabel,
 	dailyDifficultyIndex,
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { isIndex, restore, sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import ModeToggle from '../../components/ModeToggle';
@@ -65,6 +65,7 @@ export default function CodeColorGame({ gameId }: { gameId: string }) {
 	const [started, setStarted] = useState(false);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [revealed, setRevealed] = useState(false); // daily: the code was asked for after the loss
 	const [hintNote, setHintNote] = useState(''); // explanation of the last hint
@@ -175,7 +176,7 @@ export default function CodeColorGame({ gameId }: { gameId: string }) {
 		setStarted(false);
 		setRows([]);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		dailySeedRef.current = { seed, diffIndex };
 		const dk = DIFF_ORDER[diffIndex] ?? 'moyen';
 		const p = generatePuzzle(LEVELS[dk], mulberry32(seed));

@@ -7,7 +7,8 @@ import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { store, storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -57,6 +58,7 @@ export default function FlechettesGame({ gameId }: { gameId: string }) {
 	const [flash, setFlash] = useState('');
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [aimPhase, setAimPhase] = useState<AimPhase>('x');
 	const [points, setPoints] = useState(0); // levels: total cashed so far
 
@@ -132,7 +134,7 @@ export default function FlechettesGame({ gameId }: { gameId: string }) {
 		setDaily(true);
 		setDailyLoading(true);
 		const run = loadDailyRun(gameId);
-		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await getDaily(gameId);
+		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await drawDaily(gameId);
 		dailyRef.current = { seed, diffIndex };
 		const key = DIFF_ORDER[diffIndex] ?? 'facile';
 		setDiffKey(key);

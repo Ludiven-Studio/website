@@ -16,7 +16,8 @@ import {
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
@@ -90,6 +91,7 @@ export default function Game2048({ gameId }: { gameId: string }) {
 	const [status, setStatus] = useState<Status>('playing');
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [started, setStarted] = useState(true); // free starts immediately; daily arms behind "Commencer"
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false); // daily already finished today (locked)
 	const [won, setWon] = useState(false);
@@ -344,7 +346,7 @@ export default function Game2048({ gameId }: { gameId: string }) {
 		setStat('playing');
 		loadingRef.current = true;
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		const key = DIFF_ORDER[diffIndex] ?? DEFAULT_DIFF;
 		dailySeedRef.current = { seed, diffIndex };
 		diffKeyRef.current = key;

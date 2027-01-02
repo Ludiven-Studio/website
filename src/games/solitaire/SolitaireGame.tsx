@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { storedNumber } from '../../lib/stored';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
@@ -58,6 +59,7 @@ export default function SolitaireGame({ gameId }: { gameId: string }) {
 	const [best, setBest] = useState<number | null>(null);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false); // daily: one attempt already spent today
 	const [elapsed, setElapsed] = useState(0);
 	const [started, setStarted] = useState(false); // false = board armed (blurred, Start gate)
@@ -303,7 +305,7 @@ export default function SolitaireGame({ gameId }: { gameId: string }) {
 		}
 		setAlreadyPlayed(false);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		apply(seed, diffIndex, null);
 	}, [gameId]);
 

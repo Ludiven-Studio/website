@@ -18,7 +18,8 @@ import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun, playerName } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun, playerName } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { store, storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -168,6 +169,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 	// Daily
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [tries, setTries] = useState(0); // daily attempts used today
 	// 8-ball (Libre)
 	const [match8, setMatch8] = useState<Match8 | null>(null); // mirror of match8Ref for the HUD
@@ -564,7 +566,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		eightBallRef.current = false; // Défi keeps the arcade rules
 		setDailyLoading(true);
 		const run = loadDailyRun(gameId);
-		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await getDaily(gameId);
+		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await drawDaily(gameId);
 		dailyRef.current = { seed, diffIndex };
 		const key = DIFF_ORDER[diffIndex] ?? 'facile';
 		setDiffKey(key);

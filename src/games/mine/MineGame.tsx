@@ -6,7 +6,8 @@ import {
 import { mineLevels } from './levels';
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import { useLevels } from '../../lib/useLevels';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -193,6 +194,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 	const [best, setBest] = useState(0);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [shake, setShake] = useState(false);
 	const [flyers, setFlyers] = useState<{ id: number; r: number; c: number; dx: number; dy: number }[]>([]);
@@ -311,7 +313,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		setAlreadyPlayed(false); setDailyLoading(true);
-		const { seed } = await getDaily(gameId);
+		const { seed } = await drawDaily(gameId);
 		armBoard(generateBoard(seed, DAILY_CFG), DAILY_MOVES);
 		boardRef.current!.rngRef = () => mulberry32(seed >>> 0); // deterministic-ish daily cascades
 		(boardRef.current as GenBoard & { seed?: number }).seed = seed;

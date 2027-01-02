@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { fmtCentis } from '../../lib/scoreFormat';
 import { generatePuzzle, DIFFS, type Puzzle } from './engine';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -46,6 +47,7 @@ export default function LettresCroiseesGame({ gameId }: { gameId: string }) {
 	const [shake, setShake] = useState(false);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [started, setStarted] = useState(false);
 	const [elapsed, setElapsed] = useState(0);
@@ -140,7 +142,7 @@ export default function LettresCroiseesGame({ gameId }: { gameId: string }) {
 		}
 		setAlreadyPlayed(false); setStatus('playing'); setStarted(false);
 		setElapsed(0); setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		lay(seed, diffIndex);
 		setDailyLoading(false);
 		// eslint-disable-next-line react-hooks/exhaustive-deps

@@ -3,7 +3,8 @@ import { generateGrid, wordPoints, adjacent, spellPath, findHint, DIFFS, DURATIO
 import { mulberry32 } from '../prng';
 import { diffKeys } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -40,6 +41,7 @@ export default function MeliMeloGame({ gameId }: { gameId: string }) {
 	const [toast, setToast] = useState<Toast | null>(null);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [hintCell, setHintCell] = useState<number | null>(null);
 	const [hintNote, setHintNote] = useState('');
@@ -146,7 +148,7 @@ export default function MeliMeloGame({ gameId }: { gameId: string }) {
 		setAlreadyPlayed(false);
 		setFoundBoth([]); setRemaining(DURATION_S * 1000);
 		setStatusBoth('armed'); setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		lay(seed, diffIndex);
 		setDailyLoading(false);
 	}, [gameId, saveDaily]);

@@ -5,12 +5,12 @@ import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
 import {
-	getDaily,
 	dailyWeekdayLabel,
 	loadDailyRun,
 	saveDailyRun,
 	type DailyRun,
 } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -70,6 +70,7 @@ export default function SudokuGame({ gameId }: { gameId: string }) {
 	const [elapsed, setElapsed] = useState(0);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false); // daily already completed today
 	const [hintNote, setHintNote] = useState<string[]>([]); // reasoning of the last hint, one line per step
 	const [hintFocus, setHintFocus] = useState<Set<string>>(() => new Set()); // cells that reasoning looks at
@@ -193,7 +194,7 @@ export default function SudokuGame({ gameId }: { gameId: string }) {
 		setElapsed(0);
 		setEntries(emptyEntries(variant.size));
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		dailySeedRef.current = { seed, diffIndex };
 		const dk = DIFF_ORDER[diffIndex] ?? 'facile';
 		setDiffKey(dk);

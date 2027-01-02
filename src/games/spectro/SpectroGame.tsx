@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -49,6 +50,7 @@ export default function SpectroGame({ gameId }: { gameId: string }) {
 	const [status, setStatus] = useState<Status>('ready');
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [diffIdx, setDiffIdx] = useState(0);
 	const [hud, setHud] = useState({ score: 0, combo: 0, mult: 1 });
 	const [result, setResult] = useState<{ score: number; rank: string; acc: number } | null>(null);
@@ -294,7 +296,7 @@ export default function SpectroGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		apply(seed, diffIndex, null);
 	}, [gameId, loadMelody]);
 

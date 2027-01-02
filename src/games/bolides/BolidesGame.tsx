@@ -21,7 +21,8 @@ import { createRenderer, type Renderer } from './render3d';
 import { BOLIDES, DEFAULT_CAR, carById, ownedCars, selectedCar, selectCar, type Bolide } from './cars';
 import * as sfx from './sfx';
 import { trackGame, trackEvent } from '../../lib/analytics';
-import { getDaily, saveDailyRun, loadDailyRun, readDailyRun, dailyWeekdayLabel, playerName } from '../../lib/leaderboard';
+import { saveDailyRun, loadDailyRun, readDailyRun, dailyWeekdayLabel, playerName } from '../../lib/leaderboard';
+import { drawDaily } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import { balance, buyCar, WALLET_EVENT } from '../../lib/wallet';
 import { formatScore } from '../../lib/scoreFormat';
@@ -512,7 +513,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 			diff = prev.diffIndex ?? 1;
 			dailyBestRef.current = restore<DailyState>(prev.state, { best: 0, tries: 0 }).best;
 		} else {
-			const d = await getDaily(gameId);
+			const d = await drawDaily(gameId);
 			seed = d.seed;
 			diff = d.diffIndex;
 			dailyBestRef.current = 0;
@@ -747,6 +748,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 
 	const switchMode = useCallback((m: Mode) => {
 		stop();
+		setStatus('');
 		asking.drop();
 		if (matchRef.current) leaveOnline();
 		setMode(m);
@@ -761,6 +763,7 @@ export default function BolidesGame({ gameId }: { gameId: string }) {
 	/** The 🎯 tab: drop whatever is running and show the level grid. */
 	const armLevels = useCallback(() => {
 		stop();
+		setStatus('');
 		asking.drop();
 		if (matchRef.current) leaveOnline();
 		setGarage(false);

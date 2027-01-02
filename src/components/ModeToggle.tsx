@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from 'react';
 import { tr, type GameLang } from '../lib/gameLang';
+import { modePicked } from '../lib/modePick';
 
 interface Props {
 	daily: boolean;
@@ -50,6 +51,10 @@ export default function ModeToggle({ daily, onFree, onDaily, showLevels, levelsA
 	const freeActive = !daily && !levelsActive && !onlineActive;
 	const segs = 1 + Number(!!showLevels) + Number(showDaily) + Number(!!showOnline);
 	const width = showDaily && showLevels ? `three ${showOnline ? 'four' : ''}` : segs === 4 ? 'four' : segs === 3 ? 'three' : '';
+	const pick = (go: (() => void) | undefined, isDaily = false) => {
+		modePicked(isDaily);
+		go?.();
+	};
 	return (
 		<div className={`dt-toggle ${width}`} role="tablist" aria-label={tr(lang, { fr: 'Mode', en: 'Mode', es: 'Modo' })}>
 			<style>{CSS}</style>
@@ -58,7 +63,7 @@ export default function ModeToggle({ daily, onFree, onDaily, showLevels, levelsA
 					role="tab"
 					aria-selected={!!levelsActive && !onlineActive}
 					className={`dt-seg ${levelsActive && !onlineActive ? 'active' : ''}`}
-					onClick={onLevels}
+					onClick={() => pick(onLevels)}
 				>
 					🎯 {tr(lang, { fr: 'Niveaux', en: 'Levels', es: 'Niveles' })}
 				</button>
@@ -68,7 +73,7 @@ export default function ModeToggle({ daily, onFree, onDaily, showLevels, levelsA
 					role="tab"
 					aria-selected={daily && !levelsActive && !onlineActive}
 					className={`dt-seg ${daily && !levelsActive && !onlineActive ? 'active' : ''}`}
-					onClick={onDaily}
+					onClick={() => pick(onDaily, true)}
 				>
 					🏆 {dailyLabel ?? (showLevels ? tr(lang, { fr: 'Défi', en: 'Daily', es: 'Reto' }) : tr(lang, { fr: 'Défi du jour', en: 'Daily challenge', es: 'Reto del día' }))}
 				</button>
@@ -77,7 +82,7 @@ export default function ModeToggle({ daily, onFree, onDaily, showLevels, levelsA
 				role="tab"
 				aria-selected={freeActive}
 				className={`dt-seg ${freeActive ? 'active' : ''}`}
-				onClick={onFree}
+				onClick={() => pick(onFree)}
 			>
 				🎲 {showLevels ? tr(lang, { fr: 'Libre', en: 'Free', es: 'Libre' }) : tr(lang, { fr: 'Mode libre', en: 'Free play', es: 'Modo libre' })}
 			</button>
@@ -86,7 +91,7 @@ export default function ModeToggle({ daily, onFree, onDaily, showLevels, levelsA
 					role="tab"
 					aria-selected={!!onlineActive}
 					className={`dt-seg ${onlineActive ? 'active' : ''}`}
-					onClick={onOnline}
+					onClick={() => pick(onOnline)}
 				>
 					👥 {tr(lang, { fr: 'En ligne', en: 'Online', es: 'En línea' })}
 				</button>

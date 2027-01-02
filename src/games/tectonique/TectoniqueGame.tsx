@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type CSSProperties } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import { formatScore, fmtCentis, encodePacked } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
@@ -163,6 +164,7 @@ export default function TectoniqueGame({ gameId }: { gameId: string }) {
 	const [freeDiff, setFreeDiff] = useState(0);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [revealed, setRevealed] = useState(false); // the recorded walk is playing back
 	const [tip, setTip] = useState<Hint | null>(null); // the last hint handed out
@@ -310,7 +312,7 @@ export default function TectoniqueGame({ gameId }: { gameId: string }) {
 		setStarted(false);
 		setElapsed(0);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		seedRef.current = { seed, diffIndex };
 		load(build(seed, diffIndex));
 		setDailyLoading(false);

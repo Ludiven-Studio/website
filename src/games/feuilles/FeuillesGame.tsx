@@ -5,7 +5,8 @@ import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
 import ModeToggle from '../../components/ModeToggle';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { DAILY_LB } from '../../data/dailyLb';
 import { formatScore } from '../../lib/scoreFormat';
 import { useLevels } from '../../lib/useLevels';
@@ -69,6 +70,7 @@ export default function FeuillesGame() {
 	const [params, setParams] = useState<GenParams>(FEUILLES_BANDS[0]);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [started, setStarted] = useState(false); // ready-gate (levels + daily)
 
@@ -202,7 +204,7 @@ export default function FeuillesGame() {
 		setAlreadyPlayed(false);
 		setStarted(false);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(GAME_ID);
+		const { seed, diffIndex } = await drawDaily(GAME_ID);
 		arm(seed, diffIndex);
 		setDailyLoading(false);
 	}, [lv, redeal]);

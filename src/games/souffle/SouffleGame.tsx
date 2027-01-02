@@ -6,7 +6,8 @@ import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
 import ModeToggle from '../../components/ModeToggle';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { isIndex, restore, sameShape } from '../../lib/savedState';
 import { DAILY_LB } from '../../data/dailyLb';
 import { formatScore, fmtCentis, encodePacked } from '../../lib/scoreFormat';
@@ -68,6 +69,7 @@ export default function SouffleGame() {
 	const [glideMs, setGlideMs] = useState(300);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [started, setStarted] = useState(false); // daily ready-gate
 	const [elapsed, setElapsed] = useState(0); // centis, daily chrono (tiebreak)
@@ -168,7 +170,7 @@ export default function SouffleGame() {
 		setStarted(false);
 		setElapsed(0);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(GAME_ID);
+		const { seed, diffIndex } = await drawDaily(GAME_ID);
 		seedRef.current = { seed, diffIndex };
 		deal(build(seed, diffIndex));
 		setDailyLoading(false);

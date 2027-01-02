@@ -12,12 +12,12 @@ import { mulberry32 } from '../prng';
 import { withExpert } from '../../lib/difficulty';
 import { trackGame } from '../../lib/analytics';
 import {
-	getDaily,
 	dailyWeekdayLabel,
 	dailyDifficultyIndex,
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -66,6 +66,7 @@ export default function BatailleGame({ gameId }: { gameId: string }) {
 	const [started, setStarted] = useState(false);
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [levelSonars, setLevelSonars] = useState(0); // sonars for the current level (levels mode)
 	const startedRef = useRef(false); // free-mode "first action" flag
@@ -240,7 +241,7 @@ export default function BatailleGame({ gameId }: { gameId: string }) {
 		setSonarsUsed(0);
 		setSonarReveals({});
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		dailySeedRef.current = { seed, diffIndex };
 		const dk = DIFF_ORDER[diffIndex] ?? 'moyen';
 		const p = generateHunt(SIZES[dk], mulberry32(seed));

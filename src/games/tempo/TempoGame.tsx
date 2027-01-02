@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { storedNumber } from '../../lib/stored';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
@@ -93,6 +94,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 	const [auto, setAuto] = useState(false); // listen mode: the chart plays itself (music QA)
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [speedIdx, setSpeedIdx] = useState(1);
 	const [metro, setMetro] = useState(true); // backing music (drums + bass) on by default
 	const [soundsLoading, setSoundsLoading] = useState(false); // orchestra samples still downloading
@@ -883,7 +885,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		apply(seed, diffIndex, null);
 	}, [gameId, prepare]);
 

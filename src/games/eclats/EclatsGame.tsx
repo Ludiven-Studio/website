@@ -45,7 +45,8 @@ import { encodePacked, fmtCentis, formatScore } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyRunDay, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
+import { dailyRunDay, dailyWeekdayLabel, loadDailyRun, saveDailyRun, type DailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { sameShape } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -570,6 +571,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 	const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
 	const [elapsed, setElapsed] = useState(0);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [gaveUp, setGaveUp] = useState(false);
 	const [record, setRecord] = useState(0);
@@ -1092,7 +1094,7 @@ export default function EclatsGame({ gameId, night: nightTest = false }: { gameI
 		runRef.current++;
 		setPhase('busy');
 		const ask = ++dailyAsk.current;
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		if (ask !== dailyAsk.current || modeRef.current !== 'daily') return;
 		dailySeedRef.current = { seed, diffIndex };
 		const t = tierOf(diffIndex);

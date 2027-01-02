@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ELEMENTS, BASE_IDS, TOTAL, SECRET_TOTAL, combine, getElement, dailyTarget, dailyPalette, type Element } from './engine';
 import { trackGame } from '../../lib/analytics';
-import { getDaily, dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import { encodePacked, formatScore, fmtCentis } from '../../lib/scoreFormat';
 import { DAILY_LB } from '../../data/dailyLb';
@@ -75,6 +76,7 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 	const [dDone, setDDone] = useState(false);
 	const [dElapsed, setDElapsed] = useState(0);
 	const [dLoading, setDLoading] = useState(false);
+	useDailyLeft(setDLoading);
 	const timed = mode === 'daily' || lv.playing;
 	const gate = useHintGate(timed, mode === 'daily' ? !dDone && !dLoading : !lv.done);
 
@@ -344,7 +346,7 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		setDLoading(true); setDDone(false); dDoneRef.current = false;
-		const { seed, diffIndex } = await getDaily(DAILY_ID);
+		const { seed, diffIndex } = await drawDaily(DAILY_ID);
 		dSeedRef.current = seed; dDiffRef.current = diffIndex; setDDiff(diffIndex);
 		const target = dailyTarget(seed); dTargetRef.current = target; setDTarget(target);
 		const palette = dailyPalette(seed, target, diffIndex); dPaletteLen.current = palette.length;

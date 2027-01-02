@@ -15,7 +15,8 @@ import {
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import { isTypingTarget } from '../../lib/keyboard';
-import { getDaily, dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { dailyWeekdayLabel, dailyDifficultyIndex, loadDailyRun, saveDailyRun } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import DailyDone from '../../components/DailyDone';
@@ -85,6 +86,7 @@ export default function SnakeGame({ gameId }: { gameId: string }) {
 	const [diffKey, setDiffKey] = useState<DiffKey>('moyen');
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false); // daily tries exhausted (locked)
 	const [attempt, setAttempt] = useState(0); // re-keys the leaderboard so each replay re-submits
 	const [tries, setTries] = useState(0); // daily attempts used today
@@ -497,7 +499,7 @@ export default function SnakeGame({ gameId }: { gameId: string }) {
 		setAlreadyPlayed(false);
 		triesRef.current = 0;
 		setTries(0);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		applyLevel(seed, diffIndex);
 		setBest(0);
 		setStatus('ready');

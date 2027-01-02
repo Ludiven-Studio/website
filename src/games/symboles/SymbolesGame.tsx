@@ -4,11 +4,11 @@ import { DIFFS, generateQuestion, cellKey, COLORS, META, type Question, type Cel
 import { mulberry32 } from '../prng';
 import { trackGame } from '../../lib/analytics';
 import {
-	getDaily,
 	dailyWeekdayLabel,
 	loadDailyRun,
 	saveDailyRun,
 } from '../../lib/leaderboard';
+import { drawDaily, useDailyLeft } from '../../lib/modePick';
 import { restore } from '../../lib/savedState';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import LevelSelect from '../../components/LevelSelect';
@@ -109,6 +109,7 @@ export default function SymbolesGame({ gameId }: { gameId: string }) {
 	// Daily challenge
 	const [daily, setDaily] = useState(false);
 	const [dailyLoading, setDailyLoading] = useState(false);
+	useDailyLeft(setDailyLoading);
 	const [alreadyPlayed, setAlreadyPlayed] = useState(false);
 	const [started, setStarted] = useState(false);
 	const [qIndex, setQIndex] = useState(0);
@@ -202,7 +203,7 @@ export default function SymbolesGame({ gameId }: { gameId: string }) {
 		setQIndex(0);
 		setElapsed(0);
 		setDailyLoading(true);
-		const { seed, diffIndex } = await getDaily(gameId);
+		const { seed, diffIndex } = await drawDaily(gameId);
 		dailySeedRef.current = { seed, diffIndex };
 		setDiffKey(DIFF_ORDER[diffIndex] ?? 'facile');
 		setQuestion(dailyQ(seed, diffIndex, 0));

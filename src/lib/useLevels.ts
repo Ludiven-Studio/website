@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getProgression, starsGained, submitLevel, type GameProgress, type LevelPlan, type LevelResult } from './progression';
+import { pickWatch } from './modePick';
 import { earn } from './wallet';
 
 export type LevelPhase = 'off' | 'menu' | 'playing' | 'done';
@@ -89,6 +90,7 @@ export function useLevels<Cfg>(gameId: string, plan: LevelPlan<Cfg>): UseLevels<
 
 	const resume = useCallback(async (): Promise<number | null> => {
 		resumedRef.current = true;
+		const moved = pickWatch();
 		let p;
 		try {
 			p = await getProgression(gameId, plan.metric === 'time');
@@ -97,6 +99,7 @@ export function useLevels<Cfg>(gameId: string, plan: LevelPlan<Cfg>): UseLevels<
 			return null;
 		}
 		setProgress({ stars: { ...p.stars }, best: { ...p.best }, count: plan.count });
+		if (moved()) { setBooting(false); return new Promise<never>(() => undefined); } // a tab was picked meanwhile: no landing at all
 		const cleared = Object.keys(p.stars).map(Number).filter((n) => p.stars[n] >= 1);
 		const maxCleared = cleared.length ? Math.max(...cleared) : 0;
 		if (maxCleared >= plan.count) { setPhase('menu'); setBooting(false); return null; } // all cleared → grid
