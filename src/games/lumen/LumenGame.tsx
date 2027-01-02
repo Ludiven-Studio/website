@@ -38,6 +38,7 @@ import { useLevels } from '../../lib/useLevels';
 import { usePlayClock } from '../../lib/usePlayClock';
 import { lumenLevels } from './levels';
 import { useHintGate } from '../useHintGate';
+import { followTouch } from '../oneFinger';
 
 /* =====================================================
    LUMEN — React island.
@@ -74,6 +75,7 @@ interface Drag {
 	cell: number | null;
 	ok: boolean;
 	cellPx: number;
+	pointerId: number; // the finger or mouse that holds it
 	touch: boolean; // touch-initiated → native touch listeners (iOS Safari)
 	moved: boolean; // stays false for a tap → tap on a placed piece rotates it
 }
@@ -723,7 +725,7 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 	}, [puzzle]);
 
 	const beginDrag = useCallback(
-		(trayIndex: number, rot: number, from: 'tray' | 'board', origin: Placement | null, x: number, y: number, touch: boolean) => {
+		(trayIndex: number, rot: number, from: 'tray' | 'board', origin: Placement | null, x: number, y: number, touch: boolean, pointerId: number) => {
 			if (!interactive) return;
 			if (from === 'board') {
 				setPlacements((prev) => {
@@ -737,7 +739,7 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 				trayIndex, rot, from, origin,
 				startX: x, startY: y, x, y,
 				cell: null, ok: false,
-				cellPx: boardCellPx(), touch, moved: false,
+				cellPx: boardCellPx(), touch, pointerId, moved: false,
 			});
 		},
 		[interactive, boardCellPx],
@@ -754,6 +756,7 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 	// not on every pointer move (which updates `drag` on each frame).
 	const dragActive = !!drag;
 	const dragTouch = drag?.touch ?? false;
+	const dragPointer = drag?.pointerId ?? -1;
 
 	useEffect(() => {
 		if (!dragActive || !puzzle) return;
@@ -794,34 +797,22 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 		if (dragTouch) {
 			// iOS Safari: pointermove/pointerup during a touch is unreliable — use
 			// native touch events with preventDefault so the page never scrolls mid-drag.
-			const onTouchMove = (e: TouchEvent) => {
-				e.preventDefault();
-				const t = e.touches[0];
-				if (t) moveTo(t.clientX, t.clientY);
-			};
-			const onTouchEnd = (e: TouchEvent) => {
-				const t = e.changedTouches[0];
-				if (t) moveTo(t.clientX, t.clientY); // land on the last real position
-				endDrag();
-			};
+			// The drop lands on the last real position.
+			const stop = followTouch(window, { move: moveTo, end: (x, y) => { moveTo(x, y); endDrag(); } });
 			// Some touch environments (Chromium emulation, hybrid touchscreens) surface
 			// the gesture as pointer events only. Dead on iOS, so both can coexist;
 			// endDrag is idempotent when both fire.
-			const onPtrMove = (e: PointerEvent) => moveTo(e.clientX, e.clientY);
+			const onPtrMove = (e: PointerEvent) => { if (e.pointerId === dragPointer) moveTo(e.clientX, e.clientY); };
 			const onPtrUp = (e: PointerEvent) => {
+				if (e.pointerId !== dragPointer) return;
 				moveTo(e.clientX, e.clientY);
 				endDrag();
 			};
-			window.addEventListener('touchmove', onTouchMove, { passive: false });
-			window.addEventListener('touchend', onTouchEnd, { passive: false });
-			window.addEventListener('touchcancel', onTouchEnd, { passive: false });
 			window.addEventListener('pointermove', onPtrMove);
 			window.addEventListener('pointerup', onPtrUp);
 			window.addEventListener('pointercancel', onPtrUp);
 			return () => {
-				window.removeEventListener('touchmove', onTouchMove);
-				window.removeEventListener('touchend', onTouchEnd);
-				window.removeEventListener('touchcancel', onTouchEnd);
+				stop();
 				window.removeEventListener('pointermove', onPtrMove);
 				window.removeEventListener('pointerup', onPtrUp);
 				window.removeEventListener('pointercancel', onPtrUp);
@@ -843,7 +834,7 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 			window.removeEventListener('pointercancel', onUp);
 			window.removeEventListener('keydown', onKey);
 		};
-	}, [dragActive, dragTouch, computeDrag, puzzle]);
+	}, [dragActive, dragTouch, dragPointer, computeDrag, puzzle]);
 
 	const onBoardPointerDown = useCallback((e: React.PointerEvent) => {
 		if (!interactive || !puzzle || e.button !== 0) return;
@@ -853,7 +844,7 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 		if (i < 0) return;
 		e.preventDefault();
 		const pl = placements[i] as Placement;
-		beginDrag(i, pl.rot, 'board', pl, e.clientX, e.clientY, e.pointerType === 'touch');
+		beginDrag(i, pl.rot, 'board', pl, e.clientX, e.clientY, e.pointerType === 'touch', e.pointerId);
 	}, [interactive, puzzle, placements, cellFromPoint, beginDrag]);
 
 	/* Right-click a placed piece: quarter-turn the other way. */
@@ -1097,7 +1088,7 @@ export default function LumenGame({ gameId }: { gameId: string }) {
 										: (e) => {
 												if (e.button !== 0) return;
 												e.preventDefault();
-												beginDrag(i, 0, 'tray', null, e.clientX, e.clientY, e.pointerType === 'touch');
+												beginDrag(i, 0, 'tray', null, e.clientX, e.clientY, e.pointerType === 'touch', e.pointerId);
 											}
 								}
 								aria-label={tp.type === 'mirror' ? 'Miroir' : tp.type === 'prism' ? 'Prisme' : tp.type === 'combiner' ? 'Mélangeur' : 'Répéteur'}

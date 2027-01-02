@@ -32,6 +32,7 @@ import { useLevels } from '../../lib/useLevels';
 import { usePlayClock } from '../../lib/usePlayClock';
 import { pavageLevels } from './levels';
 import { useHintGate } from '../useHintGate';
+import { followTouch } from '../oneFinger';
 
 /* =====================================================
    PAVAGE — React island.
@@ -535,23 +536,10 @@ export default function PavageGame({ gameId }: { gameId: string }) {
 		if (dragTouch) {
 			// iOS Safari: pointermove/pointerup during a touch is unreliable — use
 			// native touch events with preventDefault so the page never scrolls mid-drag.
-			const onTouchMove = (e: TouchEvent) => {
-				e.preventDefault();
-				const t = e.touches[0];
-				if (t) moveTo(t.clientX, t.clientY);
-			};
-			const onTouchEnd = (e: TouchEvent) => {
-				const t = e.changedTouches[0];
-				if (t) moveTo(t.clientX, t.clientY); // land on the last real position
-				endDrag();
-			};
-			window.addEventListener('touchmove', onTouchMove, { passive: false });
-			window.addEventListener('touchend', onTouchEnd, { passive: false });
-			window.addEventListener('touchcancel', onTouchEnd, { passive: false });
+			// The drop lands on the last real position.
+			const stop = followTouch(window, { move: moveTo, end: (x, y) => { moveTo(x, y); endDrag(); } });
 			return () => {
-				window.removeEventListener('touchmove', onTouchMove);
-				window.removeEventListener('touchend', onTouchEnd);
-				window.removeEventListener('touchcancel', onTouchEnd);
+				stop();
 				window.removeEventListener('keydown', onKey);
 			};
 		}

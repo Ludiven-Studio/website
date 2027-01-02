@@ -13,6 +13,7 @@ import ModeToggle from '../../components/ModeToggle';
 import { useLevels } from '../../lib/useLevels';
 import { useHintGate } from '../useHintGate';
 import { alchimieLevels } from './levels';
+import { followTouch } from '../oneFinger';
 
 /* =====================================================
    ALCHIMIE — React island. Libre : combine ~150 éléments depuis 5 bases (glisser une carte sur
@@ -222,7 +223,7 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 	}, [flash, registerDiscovery]);
 
 	/* ---- Drag mechanics (shared by mouse pointer + native touch) ---- */
-	const runDrag = useCallback((id: string, sourceTid: number | null, clientX: number, clientY: number, isTouch: boolean) => {
+	const runDrag = useCallback((id: string, sourceTid: number | null, clientX: number, clientY: number, touchId: number | null) => {
 		dragRef.current = { id, sourceTid };
 		if (sourceTid != null) setDraggingTid(sourceTid);
 		const fl = floatRef.current;
@@ -238,18 +239,8 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 			if (inside && rect) resolveBoardDrop(drag.id, drag.sourceTid, x - rect.left, y - rect.top);
 			else if (drag.sourceTid != null) setTokens((cur) => cur.filter((t) => t.tid !== drag.sourceTid)); // off the board → remove
 		};
-		if (isTouch) {
-			const tm = (e: TouchEvent) => { e.preventDefault(); const t = e.touches[0]; if (t) moveAt(t.clientX, t.clientY); };
-			const te = (e: TouchEvent) => {
-				window.removeEventListener('touchmove', tm);
-				window.removeEventListener('touchend', te);
-				window.removeEventListener('touchcancel', te);
-				const t = e.changedTouches[0];
-				dropAt(t ? t.clientX : clientX, t ? t.clientY : clientY);
-			};
-			window.addEventListener('touchmove', tm, { passive: false });
-			window.addEventListener('touchend', te, { passive: false });
-			window.addEventListener('touchcancel', te, { passive: false });
+		if (touchId !== null) {
+			const stop = followTouch(window, { move: moveAt, end: (x, y) => { stop(); dropAt(x, y); } }, touchId);
 		} else {
 			const move = (e: PointerEvent) => moveAt(e.clientX, e.clientY);
 			const up = (e: PointerEvent) => {
@@ -268,7 +259,7 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 	const startDrag = useCallback((id: string, sourceTid: number | null, ev: React.PointerEvent) => {
 		if (ev.pointerType === 'touch') return;
 		ev.preventDefault();
-		runDrag(id, sourceTid, ev.clientX, ev.clientY, false);
+		runDrag(id, sourceTid, ev.clientX, ev.clientY, null);
 	}, [runDrag]);
 
 	// Native touch drag for board tokens: a non-passive touchstart on the always-mounted
@@ -278,8 +269,8 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 		const el = boardRef.current;
 		if (!el) return;
 		const onTouchStart = (e: TouchEvent) => {
-			const t = e.touches[0];
-			if (!t) return;
+			const t = e.changedTouches[0];
+			if (!t || dragRef.current) return; // one token at a time
 			const rect = el.getBoundingClientRect();
 			const bx = t.clientX - rect.left, by = t.clientY - rect.top;
 			const cur = tokensRef.current;
@@ -289,7 +280,7 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 			}
 			if (!hit) return;
 			e.preventDefault();
-			runDrag(hit.id, hit.tid, t.clientX, t.clientY, true);
+			runDrag(hit.id, hit.tid, t.clientX, t.clientY, t.identifier);
 		};
 		el.addEventListener('touchstart', onTouchStart, { passive: false });
 		return () => el.removeEventListener('touchstart', onTouchStart);

@@ -34,6 +34,7 @@ import DailyDone from '../../components/DailyDone';
 import LevelOutcome from '../../components/LevelOutcome';
 import LevelSelect from '../../components/LevelSelect';
 import ModeToggle from '../../components/ModeToggle';
+import { lastFinger } from '../oneFinger';
 
 /* =====================================================
    LUGE — endless 3D downhill sled run (three.js + rAF loop).
@@ -1523,20 +1524,27 @@ export default function LugeGame({ gameId }: { gameId: string }) {
 			keysRef.current.right = !left;
 			setSteerSide(left ? 'left' : 'right');
 		};
+		// Two thumbs: the last one pressed steers, and the other takes over when it lifts.
+		const steer = (e: TouchEvent): boolean => {
+			const t = lastFinger(e.targetTouches);
+			if (t) apply(t.clientX);
+			return !!t;
+		};
 		const onStart = (e: TouchEvent): void => {
 			if (statusRef.current !== 'playing') return;
 			e.preventDefault();
 			pressingRef.current = true;
-			if (e.touches[0]) apply(e.touches[0].clientX);
+			steer(e);
 		};
 		const onMove = (e: TouchEvent): void => {
 			if (statusRef.current !== 'playing' || !pressingRef.current) return;
 			e.preventDefault();
-			if (e.touches[0]) apply(e.touches[0].clientX);
+			steer(e);
 		};
 		const onEnd = (e: TouchEvent): void => {
 			if (!pressingRef.current) return;
 			e.preventDefault();
+			if (statusRef.current === 'playing' && steer(e)) return;
 			pressingRef.current = false;
 			keysRef.current.left = false;
 			keysRef.current.right = false;

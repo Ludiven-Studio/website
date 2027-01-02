@@ -215,7 +215,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 	const idleRef = useRef<number>(0);
 	const wrapRef = useRef<HTMLDivElement | null>(null);
 	const cocotteRef = useRef<HTMLSpanElement | null>(null);
-	const dragRef = useRef<{ from: [number, number]; x: number; y: number; dx: number; dy: number; to: [number, number] | null; moved: boolean } | null>(null);
+	const dragRef = useRef<{ id: number; from: [number, number]; x: number; y: number; dx: number; dy: number; to: [number, number] | null; moved: boolean } | null>(null);
 	const draggedRef = useRef(false); // last pointer sequence was a drag → suppress the click-select
 	const doSwapRef = useRef<(a: [number, number], b: [number, number]) => void>(() => {});
 	const hammerArmedRef = useRef(false);
@@ -490,12 +490,12 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			const g = geo();
 			const from = cellAt(e.clientX, e.clientY, g);
 			if (!from || !isGemAt(from[0], from[1])) return;
-			dragRef.current = { from, x: e.clientX, y: e.clientY, dx: 0, dy: 0, to: null, moved: false };
+			dragRef.current = { id: e.pointerId, from, x: e.clientX, y: e.clientY, dx: 0, dy: 0, to: null, moved: false };
 			setHint(null); idleRef.current = Date.now();
 		};
 		const onMove = (e: PointerEvent) => {
 			const d = dragRef.current;
-			if (!d) return;
+			if (!d || e.pointerId !== d.id) return; // a palm or a second finger
 			const g = geo();
 			let dx = e.clientX - d.x, dy = e.clientY - d.y;
 			if (Math.abs(dx) >= Math.abs(dy)) { dy = 0; dx = clamp(dx, g.w); } else { dx = 0; dy = clamp(dy, g.h); }
@@ -509,9 +509,9 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			d.dx = dx; d.dy = dy; d.to = to;
 			if (!raf) raf = requestAnimationFrame(() => { raf = 0; const c = dragRef.current; if (c) setDrag({ from: c.from, to: c.to, dx: c.dx, dy: c.dy }); });
 		};
-		const onUp = () => {
+		const onUp = (e: PointerEvent) => {
 			const d = dragRef.current;
-			if (!d) return;
+			if (!d || e.pointerId !== d.id) return;
 			dragRef.current = null;
 			if (raf) { cancelAnimationFrame(raf); raf = 0; }
 			const g = geo();
