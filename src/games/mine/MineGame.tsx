@@ -207,6 +207,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 	const boardRef = useRef<GenBoard | null>(null);
 	const statusRef = useRef<Status>('playing');
 	const animatingRef = useRef(false);
+	const dealRef = useRef(0); // the deal on the board; a chain started on an older one stops there
 	const movesRef = useRef<number>(FREE_DIFFS[0].moves);
 	const freeDiffRef = useRef<FreeDiff>(FREE_DIFFS[0].key);
 	const scoreRef = useRef(0);
@@ -226,6 +227,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 
 	/* ---------- board setup ---------- */
 	const armBoard = useCallback((b: GenBoard, moves: number) => {
+		dealRef.current++;
 		boardRef.current = b;
 		setCfg(b.cfg);
 		setDisplayGrid(b.grid.map((row) => row.slice()));
@@ -259,10 +261,11 @@ export default function MineGame({ gameId }: { gameId: string }) {
 		const eggAdd = positions.map(([r, c]) => ({ id: ++flyIdRef.current, r, c }));
 		setFlyers((f) => [...f, ...flyAdd]);
 		setEggs((e) => [...e, ...eggAdd]);
+		const deal = dealRef.current;
 		const flyIds = new Set(flyAdd.map((a) => a.id));
 		const eggIds = new Set(eggAdd.map((a) => a.id));
 		// as each cocotte lands in the counter, tick it up + bump it
-		window.setTimeout(() => { setCounterHit((n) => n + 1); setCocottesFreed((f) => f + positions.length); }, 620);
+		window.setTimeout(() => { if (dealRef.current !== deal) return; setCounterHit((n) => n + 1); setCocottesFreed((f) => f + positions.length); }, 620);
 		window.setTimeout(() => setFlyers((f) => f.filter((x) => !flyIds.has(x.id))), 950);
 		window.setTimeout(() => setEggs((e) => e.filter((x) => !eggIds.has(x.id))), 800);
 	}, []);
@@ -300,6 +303,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 
 	const startDaily = useCallback(async () => {
 		setDaily(true); dailyRef.current = true;
+		dealRef.current++; // a free chain ending now must not spend the day's try
 		lv.exit();
 		const run = loadDailyRun(gameId);
 		if (run?.done) {
@@ -351,7 +355,9 @@ export default function MineGame({ gameId }: { gameId: string }) {
 	/* ---------- the core: play a swap's cascade ---------- */
 	const idAt = (grid: Cell[][], r: number, c: number): number | null => { const g = grid[r][c]; return isGem(g) ? g.id : null; };
 
-	const playSteps = useCallback(async (steps: Step[], speed = 1) => {
+	// False when another board was dealt meanwhile: the caller stops too.
+	const playSteps = useCallback(async (steps: Step[], speed = 1): Promise<boolean> => {
+		const deal = dealRef.current;
 		for (const step of steps) {
 			const grid = boardRef.current!.grid;
 			const ids = new Set<number>();
@@ -360,6 +366,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			if (step.combo > 1) setCombo(step.combo);
 			// let the burst/flash play before collapsing the column
 			await sleep((step.cleared.length ? 380 : 60) * speed);
+			if (dealRef.current !== deal) return false;
 			// a cocotte just broke free → it flies to the counter and drops an egg (still on the old grid so it pops from the cage)
 			if (step.freedPos.length) spawnFreed(step.freedPos);
 			boardRef.current = { ...boardRef.current!, grid: step.grid };
@@ -367,13 +374,15 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			setClearing(new Set());
 			// hold longer on combos, and longer still on a freed beat so the flight + egg read before the column blast
 			await sleep((step.freedPos.length ? 760 : step.combo > 1 ? 560 : 320) * speed);
+			if (dealRef.current !== deal) return false;
 		}
 		setCombo(0);
+		return true;
 	}, [spawnFreed]);
 
 	/* Every cocotte is out: the leftover moves fire as rockets instead of being lost. */
-	const playFinale = useCallback(async () => {
-		if (movesRef.current <= 0) return;
+	const playFinale = useCallback(async (): Promise<boolean> => {
+		if (movesRef.current <= 0) return true;
 		const { rockets } = finale(boardRef.current!, movesRef.current);
 		if (rockets.length) {
 			setFinaleOn(true);
@@ -381,7 +390,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			const speed = Math.min(0.55, 4 / rockets.length);
 			for (const steps of rockets) {
 				movesRef.current -= 1; setMovesLeft(movesRef.current);
-				await playSteps(steps, speed);
+				if (!(await playSteps(steps, speed))) return false;
 				const won = steps.reduce((s, x) => s + x.gained, 0);
 				scoreRef.current += won; setScore(scoreRef.current);
 				setFinaleGain((g) => g + won);
@@ -389,19 +398,20 @@ export default function MineGame({ gameId }: { gameId: string }) {
 			setFinaleOn(false);
 		}
 		movesRef.current = 0; setMovesLeft(0);
+		return true;
 	}, [playSteps]);
 
 	const runResult = useCallback(async (steps: Step[], gained: number, freed: number) => {
 		animatingRef.current = true;
 		setSelected(null); setHint(null);
-		await playSteps(steps);
+		if (!(await playSteps(steps))) return;
 		scoreRef.current += gained; setScore(scoreRef.current);
 		setCocottesLeft(cagesLeft(boardRef.current!));
 		// win / lose / shuffle — all cocottes freed (none left on the board OR in the buffers)
 		if (cagesLeft(boardRef.current!) === 0) {
 			const movesAtWin = movesRef.current;
 			setWonMoves(movesAtWin);
-			await playFinale();
+			if (!(await playFinale())) return;
 			endGame(true, movesAtWin);
 		}
 		else if (movesRef.current <= 0) endGame(false);
@@ -418,6 +428,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 		if (animatingRef.current || statusRef.current !== 'playing' || !boardRef.current) return;
 		const res = trySwap(boardRef.current, a, b);
 		if (!res.valid) { setShake(true); setTimeout(() => setShake(false), 300); setSelected(null); return; }
+		const deal = dealRef.current;
 		movesRef.current -= 1; setMovesLeft(movesRef.current);
 		// visually swap first (same gem objects → CSS slides them)
 		const swapped = boardRef.current.grid.map((row) => row.slice());
@@ -425,6 +436,7 @@ export default function MineGame({ gameId }: { gameId: string }) {
 		boardRef.current = { ...boardRef.current, grid: swapped };
 		setDisplayGrid(swapped.map((row) => row.slice()));
 		await sleep(260); // let the swap glide finish before the first match pops
+		if (dealRef.current !== deal) return;
 		await runResult(res.steps, res.gained, res.freed);
 	}, [runResult]);
 

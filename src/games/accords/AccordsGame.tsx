@@ -633,12 +633,14 @@ export default function AccordsGame({ gameId = 'accords' }: { gameId?: string } 
 						// advance to the next chord or finish the level.
 						const passed = c.firstBad < 0;
 						setFlash(passed ? { kind: 'ok', text: 'Spectre juste — traversée !' } : { kind: 'bad', text: 'Plaf ! Un pic sonne faux — la note cède.' });
-						setTimeout(() => { setFlash(null); finishLevelRef.current(passed); }, passed ? 800 : 950);
+						// Another chord laid meanwhile (a tab, a new level): this crossing no longer counts.
+						setTimeout(() => { setFlash(null); if (crossRef.current === c) finishLevelRef.current(passed); }, passed ? 800 : 950);
 					} else if (c.firstBad >= 0) {
 						setAttempts((a) => a + 1);
 						setFlash({ kind: 'bad', text: 'Plaf ! Un pic sonne faux — la note cède.' });
 						setTimeout(() => {
 							setFlash(null);
+							if (crossRef.current !== c) return;
 							crossRef.current = null;
 							setStat('tuning');
 						}, 950);
@@ -646,6 +648,7 @@ export default function AccordsGame({ gameId = 'accords' }: { gameId?: string } 
 						setFlash({ kind: 'ok', text: 'Spectre juste — traversée !' });
 						setTimeout(() => {
 							setFlash(null);
+							if (crossRef.current !== c) return;
 							setStat(levelRef.current + 1 >= roundsRef.current.length ? 'won' : 'levelclear');
 						}, 800);
 					}
