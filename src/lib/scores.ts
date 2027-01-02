@@ -6,7 +6,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../data/site';
 import { SECURED_GAMES } from '../data/securedGames';
 import { challengeDay } from './day';
-import { playerName, leaderboardEnabled, type Metric, type ScoreRow } from './leaderboard';
+import { playerName, leaderboardEnabled, readAllRows, type Metric, type ScoreRow } from './leaderboard';
 
 const PLAYER_ID_KEY = 'ludiven-player-id';
 
@@ -91,12 +91,8 @@ export async function submitScore(args: SubmitScoreArgs): Promise<SubmitScoreRes
 export async function fetchDailyTopsSecure(day: string): Promise<Record<string, { name: string; value: number; players: number }>> {
 	if (!leaderboardEnabled()) return {};
 	try {
-		const res = await fetch(
-			`${SUPABASE_URL}/rest/v1/game_scores?challenge_date=eq.${day}&select=game_id,player_name,score&limit=5000`,
-			{ headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } },
-		);
-		if (!res.ok) return {};
-		const rows: { game_id: string; player_name: string; score: number }[] = await res.json();
+		const rows = await readAllRows<{ game_id: string; player_name: string; score: number }>(
+			`game_scores?challenge_date=eq.${day}&select=game_id,player_name,score&order=created_at.asc,game_id.asc,player_name.asc`);
 		const best: Record<string, { name: string; value: number; players: number }> = {};
 		// A daily keeps one row per (game, player, day), so rows = players. player_id is not readable.
 		const players: Record<string, number> = {};

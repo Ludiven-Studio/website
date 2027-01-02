@@ -307,17 +307,27 @@ export async function submitDaily(game: string, value: number, metric: Metric, d
 	return ok;
 }
 
-/** Best entry + unique-player count per game for a day, in one request — powers the
+const PAGE = 1000, MAX_PAGES = 10;
+/** Every row of a read: the API hands out at most 1000 a request, whatever the limit asks. `query` must set an order. */
+export async function readAllRows<T>(query: string): Promise<T[]> {
+	const rows: T[] = [];
+	for (let p = 0; p < MAX_PAGES; p++) {
+		const res = await fetch(`${SUPABASE_URL}/rest/v1/${query}&limit=${PAGE}&offset=${p * PAGE}`, { headers: headers() });
+		if (!res.ok) throw new Error(`leaderboard ${res.status}`);
+		const page: T[] = await res.json();
+		rows.push(...page);
+		if (page.length < PAGE) break;
+	}
+	return rows;
+}
+
+/** Best entry + unique-player count per game for a day — powers the
     "record du jour" and "N participants" on cards. */
 export async function fetchDailyTops(day: string = todayKey()): Promise<Record<string, { name: string; value: number; players: number }>> {
 	if (!leaderboardEnabled()) return {};
 	try {
-		const res = await fetch(
-			`${SUPABASE_URL}/rest/v1/scores?day=eq.${day}&select=game,name,value,metric&order=created_at.asc&limit=5000`,
-			{ headers: headers() },
-		);
-		if (!res.ok) return {};
-		const rows: { game: string; name: string; value: number; metric: Metric }[] = await res.json();
+		const rows = await readAllRows<{ game: string; name: string; value: number; metric: Metric }>(
+			`scores?day=eq.${day}&select=game,name,value,metric&order=created_at.asc,game.asc,name.asc`);
 		const best: Record<string, { name: string; value: number; players: number }> = {};
 		const players: Record<string, Set<string>> = {};
 		for (const r of rows) {
