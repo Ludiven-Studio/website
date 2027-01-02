@@ -259,23 +259,21 @@ export async function getDaily(gameId: string): Promise<{ seed: number; diffInde
 	}
 }
 
+/** False when there is nothing to send or the server refuses it; throws when it never got there, so the board offers a retry. */
 async function submitScore(game: string, value: number, metric: Metric, day: string): Promise<boolean> {
 	if (!leaderboardEnabled()) return false;
 	value = Math.round(value); // p_value is a bigint: a fractional value (e.g. Drift lap ms) would 404 the RPC
 	const name = playerName().trim();
 	if (!name) return false;
-	try {
-		// The RPC is the only write path, and it only accepts the games not yet in SECURED_GAMES
-		// (see the allow-list in supabase/migrations/20260923120000_legacy_scores_harden.sql).
-		const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_score`, {
-			method: 'POST',
-			headers: headers(),
-			body: JSON.stringify({ p_game: game, p_day: day, p_name: name, p_value: value, p_metric: metric }),
-		});
-		return res.ok;
-	} catch {
-		return false;
-	}
+	// The RPC is the only write path, and it only accepts the games not yet in SECURED_GAMES
+	// (see the allow-list in supabase/migrations/20260923120000_legacy_scores_harden.sql).
+	const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_score`, {
+		method: 'POST',
+		headers: headers(),
+		body: JSON.stringify({ p_game: game, p_day: day, p_name: name, p_value: value, p_metric: metric }),
+	});
+	if (res.status >= 500 || res.status === 429) throw new Error(`submit_score ${res.status}`);
+	return res.ok;
 }
 
 /** By pseudo: the board keeps one line a name, and two people may share a device. */

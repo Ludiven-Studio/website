@@ -225,6 +225,16 @@ describe('the day of a daily score', () => {
 		expect(await submitDaily('sudoku', 95, 'score')).toBe(false);
 	});
 
+	it('a score that never reached the server is not taken for sent', async () => {
+		localStorage.setItem('ludiven-player', 'Raph');
+		for (const lost of [async () => { throw new TypeError('offline'); }, async () => new Response('', { status: 503 })]) {
+			vi.stubGlobal('fetch', vi.fn(lost));
+			await expect(submitDaily('foot', 500, 'time')).rejects.toThrow();
+		}
+		vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 200 })));
+		expect(await submitDaily('foot', 500, 'time')).toBe(true);
+	});
+
 	it('a stored best that is not a number does not block a real score', async () => {
 		localStorage.setItem('ludiven-player', 'Raph');
 		localStorage.setItem('ludiven-dailybest-sudoku-2026-03-10-raph', 'NaN');
