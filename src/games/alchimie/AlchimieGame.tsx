@@ -346,6 +346,7 @@ export default function AlchimieGame({ gameId }: { gameId: string }) {
 			return;
 		}
 		setDLoading(true); setDDone(false); dDoneRef.current = false;
+		dArr.current = []; dSet.current = new Set(); setDDiscovered([]); // nothing to fuse before the day's elements come
 		const { seed, diffIndex } = await drawDaily(DAILY_ID);
 		dSeedRef.current = seed; dDiffRef.current = diffIndex; setDDiff(diffIndex);
 		const target = dailyTarget(seed); dTargetRef.current = target; setDTarget(target);
