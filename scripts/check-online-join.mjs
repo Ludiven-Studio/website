@@ -125,7 +125,7 @@ try {
 				check(a.rt.players() === 2 && !(await sees(a.page, WAITING)) && !(await sees(b.page, WAITING)), `${id}: two players find each other`);
 				await seg(b.page, 'éfi');
 				await a.page.waitForTimeout(1500);
-				if (id !== 'billard') check(await sees(a.page, /Adversaire parti/), `${id}: the one who stays is told`);
+				check(await sees(a.page, /Adversaire parti/), `${id}: the one who stays is told`);
 				await a.close();
 				await b.close();
 			}

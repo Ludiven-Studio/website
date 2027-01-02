@@ -879,7 +879,7 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		const net = netRef.current;
 		net?.onPeers((peers) => {
 			if (netRef.current !== net) return; // a room left still says who is in it for a moment
-			if (peers.length >= 1) { setMpOpp(peers[0].name); startOnlineMatch(); }
+			if (peers.length >= 1) { setMpMsg(null); setMpOpp(peers[0].name); startOnlineMatch(); }
 			else if (onlineRef.current) { setMpMsg('Adversaire parti'); }
 		});
 	};
@@ -1790,6 +1790,16 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 							{mpPhase === 'playing'
 								? <button className="bi-replay" onClick={leaveOnline}>Quitter</button>
 								: <button className="bi-replay" onClick={() => newFreeTable(diffKey)}>Nouvelle partie</button>}
+						</div>
+					</div>
+				)}
+
+				{/* The opponent is gone: their turn would never come. Goes away by itself if they are back. */}
+				{mpPhase === 'playing' && mpMsg && !eightWin && (
+					<div className="bi-overlay">
+						<div className="bi-overlay-card">
+							{mpMsg}
+							<button className="bi-replay" onClick={leaveOnline}>Quitter</button>
 						</div>
 					</div>
 				)}
