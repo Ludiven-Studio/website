@@ -78,7 +78,7 @@ type Loaded<T> = { data: T | null; problem: string | null };
 
 function sourceProblem(e: unknown, notSet: string): string {
 	if (signInDown(e)) return statsMessage(e);
-	if (e instanceof StatsError && e.status === 503) return notSet;
+	if (e instanceof StatsError && e.status === 503 && /not configured$/.test(e.message)) return notSet;
 	if (e instanceof StatsError && e.status === 400) return 'attend le redéploiement de stats-admin';
 	if (e instanceof StatsError && e.status === 502) return "n'a pas répondu";
 	return statsMessage(e);

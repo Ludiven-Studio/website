@@ -333,6 +333,14 @@ async function states(browser, base) {
 		check(await rings(page) === 0 && seen.errors.length === 0, 'states revenus: and the page ends its reading', seen.errors[0]);
 		await ctx.close();
 	}
+	if (paths.includes('/admin/revenus/')) {
+		// A server out of time answers 503 too: no key is accused.
+		const { page, ctx, seen } = await open(browser, base, '/admin/revenus/', { play: { answer: (a) => (a === 'appstore' || a === 'orders' ? { status: 503, body: { error: 'busy, try again' } } : undefined) } });
+		await settled(page, seen, 1900);
+		const text = await main(page).innerText();
+		check(/Tout compris/i.test(text) && !/pas posée|non posée/.test(text) && await rings(page) === 0, 'states revenus: a busy server is not a key that is not set', flat(text));
+		await ctx.close();
+	}
 	// Answers whose lists are gone (a function and a page of two different days): said, never an empty page.
 	for (const path of paths) {
 		const bare = (a, q) => {
