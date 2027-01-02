@@ -217,7 +217,10 @@ const NAME_KEY = 'ludiven-meetup-name';
 type SecretMap = Record<string, string>;
 
 const readSecrets = (): SecretMap => {
-	try { return JSON.parse(localStorage.getItem(SECRETS_KEY) ?? '{}') as SecretMap; } catch { return {}; }
+	try {
+		const v: unknown = JSON.parse(localStorage.getItem(SECRETS_KEY) ?? '{}');
+		return v && typeof v === 'object' && !Array.isArray(v) ? v as SecretMap : {};
+	} catch { return {}; }
 };
 
 export const rememberSecret = (eventId: string, secret: string): void => {
