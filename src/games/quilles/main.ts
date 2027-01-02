@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { isTypingTarget } from '../../lib/keyboard';
 import { swayAt } from '../petanque/sway';
-import { BEHIND, LEVELS, LOFT, flightOf, handAt, headingTo, loftAt, loftFor, planThrow, powerAt, pullToThrow, target, turnMax, type Level } from './aim';
+import { BEHIND, LEVELS, LOFT, SLIDE, flightOf, glide, handAt, headingTo, loftAt, loftFor, planThrow, powerAt, pullToThrow, slideAt, target, turnMax, type Level } from './aim';
 import { lessonFor } from './coach';
 import { PLAYERS, Person, type Look } from './people';
 import { PLACES } from './places';
@@ -54,9 +54,9 @@ export async function start(): Promise<void> {
 	let where = Math.max(0, PLACES.findIndex((p) => p.id === params.get('lieu')), params.has('lieu') ? 0 : clamp(readNum(WHERE), 0, PLACES.length - 1));
 	let sides: Side[] = [], coup = 0, turn = 0, kind: Kind = 'boule', clock = 0, paused = false;
 	let field: Field | null = null, before: number[] = [], got = { quille: [] as number[], boule: [] as number[] }, quilleCancelled = false;
-	let lineAt = 0, loft = 0.2, throwNow: Throw | null = null, released = false, acc = 0, lastCount = 0;
+	let lineAt = 0, lineTo = 0, loft = 0.2, throwNow: Throw | null = null, released = false, acc = 0, lastCount = 0;
 	let plan: ReturnType<typeof planThrow> | null = null, planned: { x: number; th: Throw } | null = null;
-	let held: { x: number; top: number; aim: number; from: number; side: number; power: number; secs: number; phase: number; turn: number; key: boolean } | null = null;
+	let held: { x: number; y: number; left: number; top: number; aim: number; from: number; side: number; power: number; secs: number; phase: number; turn: number; key: boolean } | null = null;
 	// The eye, turned by a finger anywhere but on the board; the throw follows it.
 	const look = { yaw: 0, pitch: 0, home: false };
 	let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
@@ -181,7 +181,7 @@ export async function start(): Promise<void> {
 		got = { quille: [], boule: [] };
 		quilleCancelled = false;
 		kind = d() === 1 ? 'boule' : 'quille';
-		lineAt = lineX(d());
+		lineAt = lineTo = lineX(d());
 		loft = loftFor(kind, d());
 		keySide = 0;
 		look.home = true;
@@ -257,15 +257,22 @@ export async function start(): Promise<void> {
 		$('pad').style.setProperty('--good', at(loftFor(kind, d())));
 		// Once the skittle is played the gabarit stays where it is.
 		const locked = kind === 'boule' && d() !== 1;
-		for (const id of ['left', 'right']) $<HTMLButtonElement>(id).disabled = locked;
 		$('gab').classList.toggle('q8-locked', locked);
+		$('gab').setAttribute('aria-disabled', String(locked));
+		$('gab').style.setProperty('--mid', String(alongSlide(lineX(d()))));
+		showSlide();
 	}
 
-	function slide(by: number): void {
-		if (phase !== 'aim' || held || (kind === 'boule' && d() !== 1)) return;
-		lineAt = clampLine(lineAt + by);
-		village.gabarit.position.x = side().body.group.position.x = lineAt;
-		sfx.click();
+	const alongSlide = (x: number): number => (x - SLIDE[0]) / (SLIDE[1] - SLIDE[0]);
+	/** The handle is under the finger at once; the gabarit and the thrower glide after it. */
+	function showSlide(): void {
+		$('gab').style.setProperty('--x', String(alongSlide(lineTo)));
+		$('gab').setAttribute('aria-valuenow', String(Math.round(alongSlide(lineTo) * 100)));
+	}
+	function slideTo(x: number): void {
+		if (phase !== 'aim' || paused || held || (kind === 'boule' && d() !== 1)) return;
+		lineTo = clampLine(x);
+		showSlide();
 	}
 
 	/** What the camera adds to the heading: nothing once it is turned away to look at the village. */
@@ -365,17 +372,22 @@ export async function start(): Promise<void> {
 	const reach = () => Math.min(190, Math.min(root.clientWidth, root.clientHeight) * 0.42);
 	const hint = () => {
 		const p = held?.power ?? 0;
-		$('power-text').textContent = !held ? '▲ Pose le doigt ici, puis monte' : p < 0.08 ? 'Monte pour donner la force' : '◀ ▶ vise, puis lâche';
-		$('power').style.setProperty('--p', String(p));
+		$('power-text').textContent = !held ? '▲ Pose le doigt sur la boule, puis monte' : p < 0.08 ? 'Monte pour donner la force' : '◀ ▶ vise, puis lâche';
+		$('arm').style.setProperty('--p', String(p));
+	};
+	/** From where the finger landed on the ball to where it is now. */
+	const pullLine = (x: number, y: number, dx: number, dy: number) => {
+		for (const [k, v] of Object.entries({ '--px': `${x}px`, '--py': `${y}px`, '--len': `${Math.hypot(dx, dy)}px`, '--deg': `${Math.atan2(dx, -dy)}rad` })) pad.style.setProperty(k, v);
 	};
 	const press = (x: number, y: number, key = false) => {
 		if (phase !== 'aim' || held || paused) return;
 		const box = pad.getBoundingClientRect(), aim = eyeAim();
-		if (!key) { loft = loftAt(kind, y, box.top, box.height); pad.classList.remove('q8-call'); }
+		if (!key) { loft = loftAt(kind, y, box.top, box.height); pad.classList.remove('q8-call'); pullLine(x - box.left, y - box.top, 0, 0); }
 		// Turned away to the village: the eye comes back to the game.
 		if (!aim) look.home = true;
-		held = { x, top: box.top, aim, from: keySide, side: keySide, power: 0, secs: 0, phase: Math.random() * 6.3, turn: Math.random() * 6.3, key };
+		held = { x, y, left: box.left, top: box.top, aim, from: keySide, side: keySide, power: 0, secs: 0, phase: Math.random() * 6.3, turn: Math.random() * 6.3, key };
 		side().body.go(kind === 'quille' ? 'back' : 'ballBack', 0.45);
+		pad.classList.toggle('q8-held', !key);
 		syncControls();
 		hint();
 	};
@@ -384,10 +396,12 @@ export async function start(): Promise<void> {
 		const dx = x - held.x, off = Math.abs(dx) <= STEER ? 0 : dx - Math.sign(dx) * STEER;
 		held.side = clamp(held.from + (off / Math.min(root.clientWidth, root.clientHeight)) * 4.2, -3, 3);
 		held.power = powerAt(y, held.top, reach());
+		pullLine(held.x - held.left, held.y - held.top, dx, y - held.y);
 		hint();
 	};
 	const letGo = (drop = false) => {
 		if (!held) return;
+		pad.classList.remove('q8-held');
 		// Still on the board, or back on it: nothing leaves.
 		if (drop || held.power < 0.08) {
 			held = null;
@@ -433,6 +447,8 @@ export async function start(): Promise<void> {
 		on.addEventListener('contextmenu', (e) => e.preventDefault());
 	};
 	finger(pad, press, pull, (drop) => { if (!held?.key) letGo(drop); });
+	const gab = $('gab'), slideBy = (x: number) => { const t = $('rail').getBoundingClientRect(); slideTo(slideAt(x, t.left, t.width)); };
+	finger(gab, slideBy, slideBy, () => undefined);
 	finger(canvas, turnFrom, turnTo, () => { drag = null; });
 
 	const pause = (on = !paused) => {
@@ -451,10 +467,8 @@ export async function start(): Promise<void> {
 		if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { e.preventDefault(); return pause(); }
 		if (paused || phase !== 'aim') return;
 		if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(0, 0, true); return; }
-		if (e.code === 'KeyA' || e.code === 'KeyQ') return slide(-0.1);
-		if (e.code === 'KeyD') return slide(0.1);
-		if (!/^Arrow/.test(e.code)) return;
-		e.preventDefault();
+		if (!/^(Arrow\w+|Key[AQD])$/.test(e.code)) return;
+		if (!e.code.startsWith('Key')) e.preventDefault();
 		keys.add(e.code);
 	});
 	window.addEventListener('keyup', (e) => {
@@ -481,8 +495,6 @@ export async function start(): Promise<void> {
 	click('pause', () => pause(true));
 	click('home', toMenu);
 	click('quit', toMenu);
-	click('left', () => slide(-0.15));
-	click('right', () => slide(0.15));
 	click('help', () => open('rules'));
 	click('help2', () => open('rules'));
 	click('rules-ok', () => open(phase === 'menu' ? 'menu' : 'pausemenu'));
@@ -597,7 +609,11 @@ export async function start(): Promise<void> {
 		if (phase === 'intro' && clock > 1.5) startAim();
 		else if (phase === 'aim') {
 			const turnBy = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0), rise = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
-			if (turnBy) { keySide = clamp(keySide + turnBy * dt * 0.8, -3, 3); if (held?.key) held.side = keySide; }
+			// On the slider itself, the arrows move the gabarit.
+			const onGab = document.activeElement === gab, along = (keys.has('KeyD') || (onGab && turnBy > 0) ? 1 : 0) - (keys.has('KeyA') || keys.has('KeyQ') || (onGab && turnBy < 0) ? 1 : 0);
+			if (along) slideTo(lineTo + along * dt * 1.6);
+			if (lineAt !== lineTo) village.gabarit.position.x = side().body.group.position.x = lineAt = glide(lineAt, lineTo, dt);
+			if (turnBy && !onGab) { keySide = clamp(keySide + turnBy * dt * 0.8, -3, 3); if (held?.key) held.side = keySide; }
 			if (!held) side().body.group.rotation.y = -heading();
 			if (rise) { const [a, b] = LOFT[kind]; loft = clamp(loft + rise * dt * 0.25, a, b); syncControls(); }
 			if (held) {

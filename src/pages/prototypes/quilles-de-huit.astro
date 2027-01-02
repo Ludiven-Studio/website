@@ -23,16 +23,15 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				<p id="q8-step" class="q8-step" hidden></p>
 				<p id="q8-tip" class="q8-tip" hidden></p>
 				<div id="q8-controls" class="q8-controls" hidden>
-					<div id="q8-gab" class="q8-gab">
-						<button id="q8-left" class="q8-round" aria-label="Glisser le gabarit à gauche">◀</button>
-						<span>Gabarit</span>
-						<button id="q8-right" class="q8-round" aria-label="Glisser le gabarit à droite">▶</button>
+					<p id="q8-power-text" class="q8-power"></p>
+					<div id="q8-gab" class="q8-gab" role="slider" tabindex="0" aria-label="Place du gabarit, de gauche à droite" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+						<span>◀ Gabarit ▶</span>
+						<div id="q8-rail" class="q8-rail"><i class="q8-mid"></i><i class="q8-knob"></i></div>
 					</div>
-					<div class="q8-arm">
-						<div id="q8-power" class="q8-power"><i></i><span id="q8-power-text"></span></div>
-						<div id="q8-pad" class="q8-pad q8-call" role="img" aria-label="Planche de tir : pose le doigt, monte pour la force, va sur le côté pour viser, puis lâche">
-							<span>Tendu</span><span>Haut</span>
-							<i class="q8-good-at" aria-hidden="true"></i><i class="q8-at" aria-hidden="true"></i><i class="q8-ghost" aria-hidden="true"></i>
+					<div id="q8-arm" class="q8-arm">
+						<div id="q8-pad" class="q8-pad q8-call" role="img" aria-label="Boule de tir : pose le doigt, monte pour la force, va sur le côté pour viser, puis lâche">
+							<i class="q8-slot" aria-hidden="true"></i><span>Tendu</span><span>Haut</span>
+							<i class="q8-good-at" aria-hidden="true"></i><i class="q8-pull" aria-hidden="true"></i><i class="q8-at" aria-hidden="true"></i><i class="q8-ghost" aria-hidden="true"></i>
 						</div>
 					</div>
 				</div>
@@ -87,7 +86,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 				</ol>
 				<p>Une partie fait neuf coups&nbsp;: 1 fois à 1&nbsp;m, 2 à 5&nbsp;m, 3 à 10&nbsp;m, 2 à 15&nbsp;m, 1 à 20&nbsp;m. Le maximum est de 80.</p>
 				<h2>Les commandes</h2>
-				<p><b>La planche de tir</b>&nbsp;: pose le doigt dessus, monte pour la force, va sur le côté pour viser, puis lâche. En haut de la planche le lancer est tendu, en bas il est haut&nbsp;; le trait clair montre la hauteur conseillée. Redescends sur la planche pour annuler.</p>
+				<p><b>La boule de tir</b>&nbsp;: pose le doigt dessus, monte pour la force, va sur le côté pour viser, puis lâche. En haut de la boule le lancer est tendu, en bas il est haut&nbsp;; les deux traits clairs montrent la hauteur conseillée. Redescends sur la boule pour annuler.</p>
+				<p><b>Le gabarit</b>&nbsp;: glisse son curseur, à gauche, pour te placer. Une fois la quille joueuse lancée, il ne bouge plus.</p>
 				<p><b>La caméra</b>&nbsp;: glisse n’importe où ailleurs pour regarder autour de toi. Un petit écart change aussi la direction du lancer&nbsp;; si tu regardes le village, la vue revient au jeu quand tu lances. Ta main bouge un peu&nbsp;: lâche au bon moment.</p>
 				<p><b>Clavier</b>&nbsp;: ← → viser, ↑ ↓ hauteur, Q et D gabarit, Espace maintenu puis lâché pour lancer.</p>
 				<p class="q8-credit">Personnages&nbsp;: Microsoft Rocketbox, © 2020 Microsoft, <a href="/prototypes/quilles-de-huit/people/LICENSE.md" target="_blank" rel="noopener">licence MIT</a>.</p>
@@ -215,6 +215,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		pointer-events: none;
 	}
 	.q8-hud button,
+	.q8-gab,
 	.q8-pad {
 		pointer-events: auto;
 	}
@@ -356,41 +357,112 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		font-weight: 600;
 	}
 	.q8-controls {
+		--ball: 148px;
 		width: min(560px, 100%);
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: 10px;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 12px 22px;
 		align-items: end;
+		padding: 0 14px 8px 0;
 	}
+	/* The gabarit's slider: the finger goes anywhere on it, the frame follows. */
 	.q8-gab {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 5px 8px;
-		min-height: 58px;
+		min-width: 0;
+		padding: 8px 12px 12px;
 		border-radius: 14px;
 		background: rgba(255, 248, 233, 0.94);
+		box-shadow: 0 3px 14px rgba(43, 33, 24, 0.25);
 		font-size: 14px;
 		font-weight: 700;
+		cursor: ew-resize;
+		touch-action: none;
+	}
+	.q8-gab:focus-visible {
+		outline: 3px solid #1f6fd1;
+		outline-offset: 2px;
+	}
+	.q8-locked {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.q8-rail {
+		position: relative;
+		height: 44px;
+		margin: 2px 26px 0;
+	}
+	.q8-rail::before {
+		content: '';
+		position: absolute;
+		left: -22px;
+		right: -22px;
+		top: 19px;
+		height: 6px;
+		border-radius: 3px;
+		background: rgba(43, 33, 24, 0.22);
+	}
+	.q8-rail i {
+		position: absolute;
+		pointer-events: none;
+	}
+	.q8-mid {
+		left: calc(var(--mid, 0.5) * 100% - 1px);
+		top: 10px;
+		width: 2px;
+		height: 24px;
+		background: rgba(43, 33, 24, 0.45);
+	}
+	/* The iron frame, seen from above. */
+	.q8-knob {
+		left: calc(var(--x, 0.5) * 100% - 26px);
+		top: 4px;
+		width: 52px;
+		height: 36px;
+		border-radius: 10px;
+		background: var(--red);
+		border: 2px solid #fff;
+		box-shadow: 0 2px 6px rgba(43, 33, 24, 0.4);
+	}
+	.q8-knob::after {
+		content: '';
+		position: absolute;
+		inset: 10px 9px 9px;
+		border: 3px solid #fff;
+		border-bottom: 0;
 	}
 	.q8-arm {
-		display: grid;
-		gap: 6px;
+		--p: 0;
+		position: relative;
+		width: var(--ball);
+		height: var(--ball);
 	}
-	/* The throwing board: flat at the top, high at the bottom, the pull goes up and off it. */
+	/* The strength goes round the ball: green is right, red is too strong. */
+	.q8-arm::before,
+	.q8-arm::after {
+		content: '';
+		position: absolute;
+		inset: -11px;
+		border-radius: 50%;
+		background: rgba(43, 33, 24, 0.5);
+	}
+	.q8-arm::after {
+		background: conic-gradient(#ffb35c, #7fc24e 50%, #7fc24e 68%, #d8452e);
+		-webkit-mask: conic-gradient(#000 calc(var(--p) * 360deg), transparent 0);
+		mask: conic-gradient(#000 calc(var(--p) * 360deg), transparent 0);
+	}
+	/* The throwing ball: flat at its top, high at its bottom, the pull goes up and off it. */
 	.q8-pad {
 		--t: 0;
 		--good: 0;
 		position: relative;
-		height: 124px;
+		z-index: 1;
+		box-sizing: border-box;
+		height: 100%;
 		display: grid;
 		align-content: space-between;
-		justify-items: start;
-		padding: 7px 12px;
-		border: 3px solid #5b371c;
-		border-radius: 14px;
-		background: repeating-linear-gradient(90deg, rgba(60, 32, 12, 0.16) 0 2px, transparent 2px 11px), linear-gradient(#c58a52, #9a6233);
-		box-shadow: 0 3px 14px rgba(43, 33, 24, 0.35);
+		justify-items: center;
+		padding: 11px 0;
+		border-radius: 50%;
+		background: radial-gradient(circle at 36% 28%, rgba(255, 236, 210, 0.5), rgba(255, 236, 210, 0) 42%), radial-gradient(circle at 46% 42%, rgba(30, 14, 5, 0) 52%, rgba(30, 14, 5, 0.6)), linear-gradient(rgba(140, 72, 26, 0.3), rgba(140, 72, 26, 0.3)), url('/prototypes/quilles-de-huit/stuff/walnut.webp') center / 170px, #7a5a44;
 		color: #fff;
 		font-size: 14px;
 		font-weight: 800;
@@ -406,22 +478,66 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		position: absolute;
 		pointer-events: none;
 	}
+	.q8-slot {
+		left: 24%;
+		top: 42%;
+		width: 30%;
+		height: 16%;
+		border-radius: 999px;
+		background: #1d0f07;
+		box-shadow: inset 0 3px 5px #000, 0 1px 0 rgba(255, 230, 200, 0.35);
+	}
+	.q8-slot::after {
+		content: '';
+		position: absolute;
+		left: 133%;
+		top: 12%;
+		width: 40%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: inherit;
+		box-shadow: inherit;
+	}
 	.q8-good-at {
-		left: 84px;
-		right: 12px;
+		left: 21%;
+		right: 21%;
 		top: calc(10px + var(--good) * (100% - 20px) - 2px);
 		height: 4px;
 		border-radius: 2px;
-		background: rgba(255, 248, 233, 0.85);
+		background: linear-gradient(90deg, #fff8e9 12px, transparent 0 calc(100% - 12px), #fff8e9 0);
 	}
 	.q8-at {
-		right: 22px;
-		top: calc(10px + var(--t) * (100% - 20px) - 9px);
+		left: calc(50% - 11px);
+		top: calc(10px + var(--t) * (100% - 20px) - 11px);
 		width: 18px;
 		height: 18px;
 		border-radius: 50%;
 		background: var(--red);
 		border: 2px solid #fff;
+	}
+	.q8-held .q8-at {
+		left: calc(var(--px) - 11px);
+	}
+	.q8-pull {
+		display: none;
+		left: calc(var(--px) - 3px);
+		top: calc(var(--py) - var(--len));
+		width: 6px;
+		height: var(--len);
+		border-radius: 3px;
+		background: repeating-linear-gradient(to top, #fff 0 7px, transparent 7px 13px);
+		transform: rotate(var(--deg));
+		transform-origin: 50% 100%;
+	}
+	.q8-held .q8-pull {
+		display: block;
+	}
+	/* The pull goes over the words: they step aside. */
+	.q8-low:has(.q8-held) .q8-tip {
+		visibility: hidden;
+	}
+	.q8-root .q8-controls:has(.q8-held) .q8-power {
+		justify-self: start;
 	}
 	/* Until the first throw, a finger shows the gesture. */
 	.q8-ghost {
@@ -464,44 +580,20 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 		background: var(--paper);
 		font-size: 15px;
 	}
-	.q8-power {
-		--p: 0;
-		position: relative;
-		height: 34px;
-		border-radius: 17px;
-		overflow: hidden;
-		background: rgba(43, 33, 24, 0.55);
+	.q8-root .q8-power {
+		grid-column: 1 / -1;
+		justify-self: end;
+		margin-right: -14px;
+		padding: 5px 14px;
+		border-radius: 999px;
+		background: rgba(43, 33, 24, 0.7);
 		color: #fff;
 		font-size: 14px;
 		font-weight: 700;
-		line-height: 34px;
-	}
-	.q8-power i {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, #ffb35c, #7fc24e 55%, #7fc24e 68%, #d8452e);
-		clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0);
-	}
-	.q8-power span {
-		position: relative;
-		text-shadow: 0 1px 3px rgba(43, 33, 24, 0.8);
-	}
-	@media (max-width: 620px) {
-		.q8-gab {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
-			justify-items: center;
-			font-size: 13px;
-			gap: 5px;
-		}
-		.q8-gab span {
-			grid-column: 1 / -1;
-			grid-row: 1;
-		}
 	}
 	@media (max-height: 480px) {
-		.q8-pad {
-			height: 96px;
+		.q8-controls {
+			--ball: 116px;
 		}
 		.q8-root .q8-recenter {
 			top: auto;

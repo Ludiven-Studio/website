@@ -7,7 +7,7 @@ export interface Lesson { id: string; title: string; text: string }
 /** What to tell before this throw, or null when there is nothing new. `seen` holds the lessons already told. */
 export function lessonFor(d: Distance, kind: Kind, byQuille: number[], seen: ReadonlySet<string>): Lesson | null {
 	const pick = (id: string, title: string, text: string): Lesson | null => (seen.has(id) ? null : { id, title, text });
-	if (d === 1) return pick('rabat', 'Fais tomber les quilles', 'Chaque quille tombée vaut 1 point. Pour ce premier coup, tu es tout près et tu lances seulement la boule. Pose le doigt sur la planche, monte, puis lâche.');
+	if (d === 1) return pick('rabat', 'Fais tomber les quilles', 'Chaque quille tombée vaut 1 point. Pour ce premier coup, tu es tout près et tu lances seulement la boule. Pose le doigt sur la boule en bas de l’écran, monte, puis lâche.');
 	if (kind === 'boule') {
 		if (d !== 5) return null;
 		return byQuille.includes(BONNE)

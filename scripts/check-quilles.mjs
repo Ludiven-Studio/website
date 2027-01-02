@@ -32,7 +32,7 @@ try {
 	await page.tap('#q8-resume');
 	await lesson('the guide starts with the first throw', 'vaut 1 point');
 	await ready();
-	// Anywhere but on the board, the finger turns the camera and nothing leaves.
+	// Anywhere but on the ball, the finger turns the camera and nothing leaves.
 	await touch('touchStart', 340, 300);
 	for (let x = 280; x >= 100; x -= 20) await touch('touchMove', 340, x);
 	await touch('touchEnd');
@@ -41,17 +41,24 @@ try {
 	await page.tap('#q8-recenter');
 	await page.waitForTimeout(1200);
 	ok('the camera comes back', !(await page.isVisible('#q8-recenter')));
+	// One touch on the gabarit's slider places it, the finger then drags it.
+	const rail = await (await page.$('#q8-rail')).boundingBox(), along = () => page.getAttribute('#q8-gab', 'aria-valuenow').then(Number);
+	await touch('touchStart', rail.y + 20, rail.x + rail.width * 0.9);
+	ok('the gabarit goes where the finger lands', Math.abs((await along()) - 90) <= 2);
+	await touch('touchMove', rail.y + 20, rail.x + rail.width * 0.3);
+	await touch('touchEnd');
+	ok('and follows it', Math.abs((await along()) - 30) <= 2 && (await aiming()));
 	const b = await (await page.$('#q8-pad')).boundingBox(), px = b.x + b.width / 2;
 	await touch('touchStart', b.y + b.height * 0.8, px);
 	await touch('touchMove', b.y - 80, px);
 	await touch('touchMove', b.y + 20, px);
 	await touch('touchEnd');
 	await page.waitForTimeout(300);
-	ok('back on the board, nothing leaves', await aiming());
+	ok('back on the ball, nothing leaves', await aiming());
 	await touch('touchStart', b.y + b.height * 0.3, px);
 	for (let y = b.y; y >= b.y - 100; y -= 20) await touch('touchMove', y, px);
 	await touch('touchEnd');
-	ok('up from the board, a finger throws', await gone());
+	ok('up from the ball, a finger throws', await gone());
 	await lesson('the guide tells the bonne at 5 m', 'sous la flèche');
 	await ready();
 	ok('the first score is written', (await page.textContent('#q8-cards .q8-cell')) !== '');
@@ -66,7 +73,7 @@ try {
 	await ready();
 	await page.tap('#q8-pause');
 	await page.tap('#q8-restart');
-	ok('a game begun again hides the board at once', !(await aiming()));
+	ok('a game begun again hides the ball at once', !(await aiming()));
 	// A mouse let go outside the window: the next move comes without its button.
 	await lesson('the guide starts again', 'vaut 1 point');
 	await ready();

@@ -1,5 +1,5 @@
 // QUILLES DE HUIT — from the player's pull to a throw, and the computer's own throws.
-import { BALL_R, PIN_H, SPOTS, lineX, lineZ, playOut, speedFor, type Field, type Kind, type Throw, type Vec } from './physics';
+import { BALL_R, PIN_H, SPOTS, clampLine, lineX, lineZ, playOut, speedFor, type Field, type Kind, type Throw, type Vec } from './physics';
 import { BONNE, scoreCoup, type Distance } from './rules';
 
 /** From the thrower's feet to where each piece leaves the hand, before the heading turns it. */
@@ -40,12 +40,19 @@ export const target = (d: Distance): { x: number; z: number } => SPOTS.find((s) 
 /** The camera turned further than this is looking at the village, not aiming. */
 export const turnMax = (d: Distance): number => Math.atan2(2.2, lineZ(d) + BEHIND);
 
-/** Where a finger on the board sets the height: flat at its top, high at its bottom, as in the pétanque game. */
+/** How far the gabarit may slide, from the left end of its slider to the right one. */
+export const SLIDE: [number, number] = [clampLine(-99), clampLine(99)];
+/** The gabarit's place for a finger at `x` on a slider `width` wide. */
+export const slideAt = (x: number, left: number, width: number): number => clampLine(SLIDE[0] + ((x - left) / Math.max(1, width)) * (SLIDE[1] - SLIDE[0]));
+/** One step of the gabarit towards where it is wanted: quick, without a jump, the same at any frame rate. */
+export const glide = (at: number, to: number, dt: number): number => (Math.abs(to - at) < 0.002 ? to : to + (at - to) * Math.exp(-14 * dt));
+
+/** Where a finger on the ball sets the height: flat at its top, high at its bottom, as in the pétanque game. */
 export function loftAt(kind: Kind, y: number, top: number, height: number): number {
 	const [a, b] = LOFT[kind], edge = Math.min(10, height / 8);
 	return a + (b - a) * Math.max(0, Math.min(1, (y - top - edge) / (height - 2 * edge)));
 }
-/** Strength of a pull: nothing while the finger is still on the board, full `reach` above it. */
+/** Strength of a pull: nothing while the finger is still on the ball, full `reach` above it. */
 export const powerAt = (y: number, top: number, reach: number): number => Math.max(0, Math.min(1, (top - y) / reach));
 
 /** A pull of the finger: `side` in metres at the target, `power` 0 to 1, 0.6 being the right strength. */
