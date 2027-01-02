@@ -15,6 +15,7 @@ import { tempoLevels } from './levels';
 import { LANES, SPEEDS, SPEED_TIERS, ENDLESS_OPTS, buildEndlessChart, judgeTiming, comboMult, rankOf, type Chart, type ChordBar, type Grade } from './engine';
 import { startSamplerLoad, playSample, samplerReady, samplerLoading, onSamplerChange } from './sampler';
 import { roundRect } from '../../lib/roundRect';
+import { useAudioPause } from '../audioPause';
 
 /* =====================================================
    TEMPO — piano-tiles rhythm game (prototype).
@@ -128,6 +129,7 @@ export default function TempoGame({ gameId }: { gameId: string }) {
 	const autoRef = useRef(false);
 
 	const ctxRef = useRef<AudioContext | null>(null);
+	useAudioPause(ctxRef);
 	const masterRef = useRef<GainNode | null>(null);
 	const runGainRef = useRef<GainNode | null>(null); // per-run bus so restarts don't stack scheduled ticks
 	const busesRef = useRef<Record<string, BiquadFilterNode> | null>(null); // persistent per-instrument filters — one biquad per instrument, NOT per note (per-note filters caused audio-thread churn = crackle)

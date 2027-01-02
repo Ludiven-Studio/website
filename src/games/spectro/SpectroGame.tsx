@@ -13,6 +13,7 @@ import { diffKeys } from '../../lib/difficulty';
 import { spectroLevels } from './levels';
 import { DIFFS, DIFF_PRESETS, generateMelody, generateMelodyDiff, judge, comboMult, rankOf, type Melody, type Grade } from './engine';
 import { roundRect } from '../../lib/roundRect';
+import { useAudioPause } from '../audioPause';
 
 /* =====================================================
    SPECTRO — melodic pitch-tracing runner (prototype).
@@ -77,6 +78,7 @@ export default function SpectroGame({ gameId }: { gameId: string }) {
 	const statusRef = useRef<Status>('ready');
 
 	const ctxRef = useRef<AudioContext | null>(null);
+	useAudioPause(ctxRef);
 	const masterRef = useRef<GainNode | null>(null);
 	const audioStartRef = useRef(0);
 	const cursorOscRef = useRef<{ o: OscillatorNode; g: GainNode } | null>(null);
