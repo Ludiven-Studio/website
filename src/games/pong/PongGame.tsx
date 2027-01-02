@@ -15,6 +15,7 @@ import LevelSelect from '../../components/LevelSelect';
 import LevelOutcome from '../../components/LevelOutcome';
 import ModeToggle from '../../components/ModeToggle';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
+import { usePlayClock } from '../../lib/usePlayClock';
 
 type Phase = 'menu' | 'waiting' | 'playing' | 'over';
 type Role = 'host' | 'guest' | 'ai';
@@ -61,6 +62,7 @@ export default function PongGame({ gameId }: { gameId: string }) {
 
 	const dailyRef = useRef(false);
 	const dailyStartRef = useRef(0); // match start (ms) — timing basis for the daily
+	usePlayClock(dailyStartRef, daily && phase === 'playing'); // the match stops while the page is hidden, its time too
 	const dailySeedRef = useRef(0);
 	const aiPowerCdRef = useRef(0); // AI power cooldown
 	const chargeRef = useRef(0); // last pushed charge value (avoid setState every frame)

@@ -21,6 +21,7 @@ import LevelOutcome from '../../components/LevelOutcome';
 import ModeToggle from '../../components/ModeToggle';
 import LeaderboardCorner from '../../components/LeaderboardCorner';
 import Celebration, { useCelebration } from '../../components/Celebration';
+import { usePlayClock } from '../../lib/usePlayClock';
 
 /* =====================================================
    COCOTTE FOOT — 2v2 arena football (2D canvas). Shared ball, host-authoritative
@@ -111,6 +112,7 @@ export default function FootGame({ gameId }: { gameId: string }) {
 
 	const dailyRef = useRef(false);
 	const dailyStartRef = useRef(0); // match start (ms) — timing basis for the daily
+	usePlayClock(dailyStartRef, daily && phase === 'playing'); // the match stops while the page is hidden, its time too
 
 	const lv = useLevels(gameId, footLevels);
 	// Levels-mode tuning for the running match (refs so the rAF loop reads them without re-arming).
