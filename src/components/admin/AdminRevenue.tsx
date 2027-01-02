@@ -15,6 +15,7 @@ import { SOURCES, approx, income, periodLine, since, withToday, type IncomeApp, 
 import { inAppLines, storeCuts, type Cuts, type Lines } from '../../lib/inAppChain';
 import { compareMonth } from '../../lib/revenueCompare';
 import { inAppMonths } from '../../lib/inAppMonths';
+import { readParts } from '../../lib/readParts';
 import { RecentBuys } from './AdminRecentBuys';
 import { InAppSales } from './AdminInApp';
 import { useAdminSession } from './useAdminSession';
@@ -90,13 +91,25 @@ const staleOf = (...xs: unknown[]): string | null => {
 };
 const clock = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
+const PARTS = {
+	revenue: 'la publicité (LevelPlay)', orders: 'Google Play', apple: "l'App Store", rates: 'les taux de la BCE',
+	seen: 'les achats vus par les applis (Umami)', stats: 'les statistiques des applis (Umami)',
+};
+type Part = keyof typeof PARTS;
+const NO_PLAY_KEY = 'clé Google Play non posée', NO_APPLE_KEY = 'clé App Store non posée';
+/** Past this the page no longer waits: « Actualiser » is free again. The function itself may take over two minutes. */
+const WAIT_MS = 60_000;
+
 /** The studio's income in euros: each source this month and over 30 days, a bar per day, then per app. */
-function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Revenue | null; orders: Loaded<PlayOrders>; apple: Loaded<AppStoreSales>; seen: Purchases | null; seenFailed: boolean; fx: Loaded<Rates>; cuts: Cuts }) {
+function Income({ left, ads, orders, apple, seen, seenFailed, fx, cuts }: { left: readonly Part[]; ads: Revenue | null; orders: Loaded<PlayOrders>; apple: Loaded<AppStoreSales>; seen: Purchases | null; seenFailed: boolean; fx: Loaded<Rates>; cuts: Cuts }) {
 	const r = income({ revenue: ads, orders: orders.data, apple: apple.data, seen, rates: fx.data, now: new Date(), cuts });
 	const total = (period: 'month' | 'last30') => SOURCES.reduce((n, s) => n + r[period][s].net, 0);
 	const month = periodLine(r, 'month'), last30 = periodLine(r, 'last30');
 	// A store without its report counts the purchases its apps saw: said, not a fault. Nothing at all is one.
+	const waits = { ads: !ads && left.includes('revenue'), play: !orders.data && left.includes('orders'), appstore: !apple.data && left.includes('apple') };
+	const partial = waits.ads || waits.play || waits.appstore || (!seen && left.includes('seen'));
 	const status = (s: Source): ReactNode => {
+		if (waits[s]) return <Pill tone="plain">lecture en cours</Pill>;
 		if (s === 'ads') return ads ? null : <Pill tone="warn">pas lu</Pill>;
 		const from = r.inAppFrom[s], problem = s === 'play' ? orders.problem : apple.problem;
 		if (from === 'apps' && seen?.stale) return <Pill tone="warn" title={`Lecture : ${seen.stale}`}>achats vus par les applis, liste du {clock(seen.generatedAt)} : lecture échouée, Actualiser</Pill>;
@@ -110,7 +123,7 @@ function Income({ ads, orders, apple, seen, seenFailed, fx, cuts }: { ads: Reven
 	const last = r.days[r.days.length - 1];
 	return (
 		<section className="ak-income">
-			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2>{(seenFailed || seen?.stale) && <Pill tone="warn">total incomplet : achats des applis non relus</Pill>}{staleOf(ads, orders.data, apple.data) && <Pill tone="warn">{staleOf(ads, orders.data, apple.data)}</Pill>}</header>
+			<header className="ak-section"><h2>Tout compris <small>en euros, net</small></h2>{partial && <Pill tone="warn">total incomplet : lecture en cours</Pill>}{(seenFailed || seen?.stale) && <Pill tone="warn">total incomplet : achats des applis non relus</Pill>}{staleOf(ads, orders.data, apple.data) && <Pill tone="warn">{staleOf(ads, orders.data, apple.data)}</Pill>}</header>
 			<div className="ak-tiles">
 				<Tile label={`${Since(r.monthStart)} · ${range(r.monthStart, last)}`} value={month.estimate ? approx(month.estimate.total) : eur(month.total)}
 					sub={<>{month.estimate && <>estimatif, aujourd'hui inclus<br />{month.estimate.split}<br /></>}{month.sum}{month.paid.map((l) => <Fragment key={l}><br />{l}</Fragment>)}</>} />
@@ -379,7 +392,8 @@ function AdminRevenue() {
 	const [seen, setSeen] = useState<Purchases | null>(null);
 	const [seenFailed, setSeenFailed] = useState(false);
 	const [stats, setStats] = useState<Overview | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [left, setLeft] = useState<readonly Part[]>([]);
+	const [late, setLate] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const signedIn = STATS_LOCAL || !!session;
 
@@ -387,19 +401,21 @@ function AdminRevenue() {
 
 	async function load(refresh = false) {
 		const alive = turn();
-		setBusy(true);
 		setMessage(null);
 		const settle = <T,>(p: Promise<T>, set: (l: Loaded<T>) => void, notSet: string) =>
-			p.then((d) => set({ data: d, problem: null })).catch((e: unknown) => set({ data: null, problem: sourceProblem(e, notSet) }));
-		await Promise.all([
-			revenue(refresh).then(setData).catch((e: unknown) => setMessage(revenueMessage(e))),
-			settle(playOrders(refresh), setOrders, 'clé Google Play non posée'),
-			settle(appStore(refresh), setApple, 'clé App Store non posée'),
-			settle(rates(), setFx, 'pas lu'),
-			follow(purchases, (p) => { setSeen(p); setSeenFailed(false); }, alive, refresh).catch(() => { setSeen(null); setSeenFailed(true); }),
-			follow(overview, setStats, alive, refresh).catch(() => setStats(null)),
-		]);
-		setBusy(false);
+			p.then((d) => { if (alive()) set({ data: d, problem: null }); }).catch((e: unknown) => { if (alive()) set({ data: null, problem: sourceProblem(e, notSet) }); });
+		await readParts<Part>({
+			revenue: () => revenue(refresh).then((d) => { if (alive()) setData(d); }).catch((e: unknown) => { if (alive()) setMessage(revenueMessage(e)); }),
+			orders: () => settle(playOrders(refresh), setOrders, NO_PLAY_KEY),
+			apple: () => settle(appStore(refresh), setApple, NO_APPLE_KEY),
+			rates: () => settle(rates(), setFx, 'pas lu'),
+			seen: () => follow(purchases, (p) => { setSeen(p); setSeenFailed(false); }, alive, refresh).catch(() => { if (alive()) { setSeen(null); setSeenFailed(true); } }),
+			stats: () => follow(overview, setStats, alive, refresh).catch(() => { if (alive()) setStats(null); }),
+		}, (still, tooLong) => {
+			if (!alive()) return;
+			setLeft(still);
+			setLate(tooLong);
+		}, WAIT_MS);
 	}
 
 	useEffect(() => {
@@ -418,6 +434,11 @@ function AdminRevenue() {
 			</div>
 		);
 
+	const waiting = left.length > 0, busy = waiting && !late;
+	const names = new Intl.ListFormat('fr').format(left.map((k) => PARTS[k]));
+	// Without the day's rates every amount in dollars would be left out: the euros wait for them, no longer than the page does.
+	const inEuros = !!fx.data || !left.includes('rates') || late;
+	const sales = inEuros && !!(orders.data || apple.data || seen);
 	const fmt = money(data?.currency ?? 'USD');
 	const { cuts, read } = storeCuts(orders.data, apple.data);
 	const now = new Date();
@@ -426,7 +447,7 @@ function AdminRevenue() {
 	// An app with ads but no LevelPlay revenue yet is not « sans publicité »: only the apps with no ad network get a card.
 	const withAds = new Set((data?.apps ?? []).map((a) => appKey(a.name) ?? a.name));
 	// Nor before a sale was read: « 0,00 € » would stand for figures nobody has.
-	const noAds = orders.data || apple.data || seen ? NO_ADS.filter((k) => !withAds.has(k)) : [];
+	const noAds = sales && (stats || late || !left.includes('stats')) && (data || late || !left.includes('revenue')) ? NO_ADS.filter((k) => !withAds.has(k)) : [];
 	return (
 		<div className="as-root">
 			<div className="pa-bar">
@@ -439,19 +460,22 @@ function AdminRevenue() {
 				<Refresh busy={busy} onClick={() => void load(true)} />
 			</div>
 			{message && <p className="pa-card as-error">{message}</p>}
-			{busy && <Loading card>Lecture de LevelPlay, de Google Play, de l'App Store et d'Umami…</Loading>}
-			{!busy && (orders.data || apple.data || seen) && (
+			{orders.problem === NO_PLAY_KEY && <p className="pa-card as-error">La clé de Google Play n'est pas posée sur le serveur : ses ventes ne peuvent pas être lues.</p>}
+			{apple.problem === NO_APPLE_KEY && <p className="pa-card as-error">La clé de l'App Store n'est pas posée sur le serveur : ses ventes ne peuvent pas être lues.</p>}
+			{busy && <Loading card>Encore en lecture : {names}. Le reste s'affiche au fur et à mesure.</Loading>}
+			{waiting && late && <p className="pa-card as-muted" role="status">Pas de réponse en une minute : {names}. Ces chiffres s'afficheront s'ils arrivent ; sinon, « Actualiser » les redemande.</p>}
+			{sales && (
 				<RecentBuys sold={sold} months={inAppMonths({ orders: orders.data, apple: apple.data, rates: fx.data, cuts, now })} cuts={cuts} read={read} />
 			)}
-			{!busy && (data || orders.data || apple.data || seen) && <Income ads={data} orders={orders} apple={apple} seen={seen} seenFailed={seenFailed} fx={fx} cuts={cuts} />}
-			{!busy && <CompareTable ads={data} sold={sold} fx={fx} />}
-			{!busy && (orders.data || apple.data || seen) && (
+			{inEuros && (data || orders.data || apple.data || seen) && <Income left={left} ads={data} orders={orders} apple={apple} seen={seen} seenFailed={seenFailed} fx={fx} cuts={cuts} />}
+			{inEuros && <CompareTable ads={data} sold={sold} fx={fx} />}
+			{sales && (
 				<InAppSales sold={sold} days={r.days} apps={r.apps} adsTotal={r.last30.ads.net} />
 			)}
 			{data && <header className="ak-section"><h2>Publicité <small>LevelPlay, en dollars US</small></h2></header>}
 			{data && <Studio data={data} fmt={fmt} />}
 			{data && !data.apps.length && <p className="pa-card as-muted">LevelPlay ne donne aucun revenu sur ces 30 jours.</p>}
-			{!busy && ((data && data.apps.length > 0) || noAds.length > 0) && (
+			{((data && data.apps.length > 0) || noAds.length > 0) && (
 				<div className="ak-apps">
 					{data && settledRevenue(data).apps.map((a) => <AppCard key={a.name} app={a} fmt={fmt} currency={data.currency} to={data.to} monthStart={data.monthStart} starts={startsLine(appKey(a.name) ? stats?.apps.find((s) => appKey(s.name, s.domain) === appKey(a.name))?.adStarts : null)} />)}
 					{noAds.map((k) => {

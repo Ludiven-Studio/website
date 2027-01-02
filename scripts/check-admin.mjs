@@ -300,6 +300,39 @@ async function states(browser, base) {
 		check(seen.errors.length === 0, 'states mois: sources asked again, no script error', seen.errors[0]);
 		await ctx.close();
 	}
+	if (paths.includes('/admin/revenus/')) {
+		// The App Store never answers: the rest shows at once, it is named, the button comes back after a minute, a late answer still shows.
+		let answer;
+		const silent = new Promise((resolve) => { answer = () => resolve(undefined); });
+		const { page, ctx, seen } = await open(browser, base, '/admin/revenus/', { clock: true, play: { answer: (a) => (a === 'appstore' ? silent : undefined) } });
+		const text = () => main(page).innerText(), button = page.getByRole('button', { name: 'Actualiser', exact: true });
+		await settled(page, seen);
+		const early = await text();
+		check(/Tout compris/i.test(early) && /Encore en lecture : l'App Store\./.test(early) && /total incomplet/.test(early), 'states revenus: one silent source is named and holds nothing else', flat(early));
+		check(await button.isDisabled(), 'states revenus: the button turns while the page waits');
+		await page.clock.fastForward(61_000);
+		await sleep(500);
+		check(/Pas de réponse en une minute : l'App Store\./.test(await text()) && await button.isEnabled(), 'states revenus: after a minute it says so and frees the button', flat(await text()));
+		answer();
+		await settled(page, seen);
+		const whole = await text();
+		check(/App Store relevé/.test(whole) && !/Pas de réponse en une minute|total incomplet|lecture en cours/.test(whole) && await rings(page) === 0, 'states revenus: a late answer completes the page', flat(whole));
+		check(seen.errors.length === 0, 'states revenus: a silent source, no script error', seen.errors[0]);
+		await ctx.close();
+	}
+	if (paths.includes('/admin/revenus/')) {
+		// The App Store's key is not set: said at once, while another source is still awaited.
+		let answer;
+		const silent = new Promise((resolve) => { answer = () => resolve(undefined); });
+		const { page, ctx, seen } = await open(browser, base, '/admin/revenus/', { play: { answer: (a) => (a === 'overview' ? silent : a === 'appstore' ? { status: 503, body: { error: 'appstore not configured' } } : undefined) } });
+		await settled(page, seen);
+		const text = flat(await main(page).innerText());
+		check(/La clé de l'App Store n'est pas posée sur le serveur/.test(text) && /Encore en lecture : les statistiques des applis \(Umami\)\./.test(text), 'states revenus: a key not set is said without waiting for the rest', text);
+		answer();
+		await settled(page, seen);
+		check(await rings(page) === 0 && seen.errors.length === 0, 'states revenus: and the page ends its reading', seen.errors[0]);
+		await ctx.close();
+	}
 	// Answers whose lists are gone (a function and a page of two different days): said, never an empty page.
 	for (const path of paths) {
 		const bare = (a, q) => {
