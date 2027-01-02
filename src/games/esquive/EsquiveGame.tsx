@@ -678,7 +678,7 @@ export default function EsquiveGame({ gameId }: { gameId: string }) {
 			if (used) {
 				e.preventDefault();
 				pointerRef.current.active = false; // keyboard takes over
-				if (statusRef.current === 'ready' && !menuOpenRef.current) start();
+				if (statusRef.current === 'ready' && !menuOpenRef.current && !dailyLoading) start();
 			}
 		};
 		const onKeyUp = (e: KeyboardEvent) => setKey(e.key, false);
@@ -688,7 +688,7 @@ export default function EsquiveGame({ gameId }: { gameId: string }) {
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('keyup', onKeyUp);
 		};
-	}, [start]);
+	}, [start, dailyLoading]);
 
 	useEffect(() => {
 		const onVis = () => {

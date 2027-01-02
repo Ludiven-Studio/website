@@ -39,7 +39,7 @@ import { diffKeys } from '../../lib/difficulty';
    Moteur pur/testé 2D dans ./engine ; seul le rendu (render3d.ts) est 3D.
    ===================================================== */
 
-type Status = 'aiming' | 'striking' | 'rolling' | 'won';
+type Status = 'waiting' | 'aiming' | 'striking' | 'rolling' | 'won';
 type CamMode = 'fit' | 'shoulder' | 'top';
 const DIFF_ORDER = ['facile', 'moyen', 'difficile'] as const;
 const STEP = 1000 / 60;
@@ -565,6 +565,11 @@ export default function BillardGame({ gameId }: { gameId: string }) {
 		setDaily(true);
 		eightBallRef.current = false; // Défi keeps the arcade rules
 		setDailyLoading(true);
+		// The board left behind is not the daily: it stops and takes no shot while the draw loads.
+		strikeRef.current = null;
+		match8Ref.current = null;
+		setMatch8(null);
+		setStat('waiting');
 		const run = loadDailyRun(gameId);
 		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await drawDaily(gameId);
 		dailyRef.current = { seed, diffIndex };

@@ -26,7 +26,7 @@ import { usePointerDrag } from '../usePointerDrag';
    chrono départage. Moteur pur/testé dans ./engine.
    ===================================================== */
 
-type Status = 'aiming' | 'rolling' | 'won' | 'lost';
+type Status = 'waiting' | 'aiming' | 'rolling' | 'won' | 'lost';
 const DIFF_ORDER = ['facile', 'moyen', 'difficile'] as const;
 const STEP = 1000 / 60;
 const GRAB_R = 28; // world units: grab near the cocotte to aim
@@ -163,6 +163,10 @@ export default function AngryGame({ gameId }: { gameId: string }) {
 	const startDaily = useCallback(async () => {
 		setDaily(true);
 		setDailyLoading(true);
+		// The board left behind is not the daily: it stops and takes no shot while the draw loads.
+		rollingRef.current = false;
+		aimRef.current = null;
+		setStat('waiting');
 		const run = loadDailyRun(gameId);
 		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await drawDaily(gameId);
 		dailyRef.current = { seed, diffIndex };

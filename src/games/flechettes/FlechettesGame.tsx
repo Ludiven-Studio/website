@@ -26,7 +26,7 @@ import { flechettesLevels } from './levels';
    Score : nombre de fléchettes, le chrono départage. Moteur pur/testé dans ./engine.
    ===================================================== */
 
-type Status = 'aiming' | 'won';
+type Status = 'waiting' | 'aiming' | 'won';
 type AimPhase = 'x' | 'y'; // aim horizontally first, then vertically
 const DIFF_ORDER = ['facile', 'moyen', 'difficile'] as const;
 const LOCK_GUARD_MS = 90; // ignore a second tap this soon after a phase starts (accidental double-lock)
@@ -133,6 +133,8 @@ export default function FlechettesGame({ gameId }: { gameId: string }) {
 	const startDaily = useCallback(async () => {
 		setDaily(true);
 		setDailyLoading(true);
+		// The board left behind is not the daily: it stops and takes no shot while the draw loads.
+		setStat('waiting');
 		const run = loadDailyRun(gameId);
 		const { seed, diffIndex } = run?.seed != null ? { seed: run.seed, diffIndex: run.diffIndex ?? 0 } : await drawDaily(gameId);
 		dailyRef.current = { seed, diffIndex };
