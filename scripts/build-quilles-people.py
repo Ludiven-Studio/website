@@ -4,7 +4,7 @@ Runs in Blender, from the copies the Unity game Petanque Game already holds (bod
 alpha marks the top). Paints the club's jersey on the players, folds the face's bones into the head, and writes plain GLB
 files that scripts/build-quilles-people.mjs then shrinks:
 
-    blender -b -P scripts/build-quilles-people.py -- <PetanqueGame folder> <work folder>
+    blender -b -P scripts/build-quilles-people.py -- <PetanqueGame folder> <work folder> [only these files…]
 """
 import os
 import sys
@@ -12,21 +12,21 @@ import sys
 import bpy
 import numpy as np
 
-GAME, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+GAME, OUT, *ONLY = sys.argv[sys.argv.index("--") + 1:]
 PEOPLE = GAME + "/PetanqueGameUnity/Assets/AppAssets/Resources/People/"
 RAW = GAME + "/tools/art/people/"
-# file: avatar, shirt, stripe, number (None: plain clothes, for the crowd)
+# file: avatar, shirt, stripe, number (None: plain clothes), shorts (None: the avatar's trousers)
 CAST = {
-    "firmin": ("Male_Adult_08", "1f4e8c", "f4f1e6", "12"),
-    "maelle": ("Female_Adult_17", "b3262e", "ffd24a", "7"),
-    "bastien": ("Male_Adult_16", "e8b21c", "7d1420", "9"),
-    "odette": ("Female_Adult_13", "2f7d4f", "ffffff", "4"),
-    "arbitre": ("Male_Adult_11", "f3f3f3", "1a1a1a", ""),
-    "public-1": ("Female_Adult_01", None, None, None),
-    "public-2": ("Male_Adult_06", None, None, None),
-    "public-3": ("Female_Adult_07", None, None, None),
-    "public-4": ("Male_Adult_09", None, None, None),
-    "public-5": ("Female_Adult_08", None, None, None),
+    "firmin": ("Male_Adult_08", "1f4e8c", "f4f1e6", "12", "1b2436"),
+    "maelle": ("Female_Adult_17", "b3262e", "ffd24a", "7", "23252b"),
+    "bastien": ("Male_Adult_16", "e8b21c", "7d1420", "9", "7d1420"),
+    "odette": ("Female_Adult_13", "2f7d4f", "ffffff", "4", "1d2a26"),
+    "arbitre": ("Male_Adult_11", "f3f3f3", "1a1a1a", "", None),
+    "public-1": ("Female_Adult_01", None, None, None, None),
+    "public-2": ("Male_Adult_06", "d9692b", "1c1c1c", "8", "1f2126"),
+    "public-3": ("Female_Adult_07", None, None, None, None),
+    "public-4": ("Male_Adult_09", "1f2c55", "f4f1e6", "3", "1f2c55"),
+    "public-5": ("Female_Adult_08", None, None, None, None),
 }
 BODY_BONES = ["Pelvis", "Spine", "Spine1", "Spine2", "Neck", "Head"] + [
     f"{s} {b}" for s in "LR" for b in ("Clavicle", "UpperArm", "Forearm", "Hand", "Thigh", "Calf", "Foot", "Toe0")]
@@ -44,6 +44,39 @@ def image(name, px, alpha):
     im.pixels = px.ravel()
     im.pack()
     return im
+
+
+# The bare leg under the shorts: share of the way from ankle to knee and above, half width.
+LEG = ([0, .18, .42, .66, .85, 1, 1.25], [.036, .039, .054, .057, .051, .054, .066])
+HEM, SHOE, SOCK = .56, .105, .17
+
+
+def bare_legs(mesh, arm, slim):
+    """Under the hem, the trousers' cloth is drawn in to the shape of a leg."""
+    at = lambda b: np.array(arm.data.bones["Bip01 " + b].head_local)
+    for side, sign in (("L", 1), ("R", -1)):
+        hip, knee, foot = at(side + " Thigh"), at(side + " Calf"), at(side + " Foot")
+        heel = np.mean([v.co[:2] for v in mesh.vertices if v.co.z < .03 and v.co.x * sign > 0 and v.co.y > foot[1]], axis=0)
+        for v in mesh.vertices:
+            z = v.co.z
+            if z < .06 and v.co.x * sign > 0 and v.co.y > heel[1] - .02:  # a high heel is filled out to a flat one
+                out = np.array([v.co.x, v.co.y]) - heel
+                far = np.linalg.norm(out)
+                if 1e-5 < far < .031:
+                    v.co.x, v.co.y = heel + out / far * .031
+                continue
+            if not SHOE < z < HEM or v.co.x * sign <= 0 or abs(v.co.x) > .35:
+                continue
+            k = (z - foot[2]) / (knee[2] - foot[2])
+            axis = foot + (knee - foot) * k if k < 1 else knee + (hip - knee) * (z - knee[2]) / (hip[2] - knee[2])
+            out = np.array([v.co.x - axis[0], v.co.y - axis[1]])
+            far = np.linalg.norm(out)
+            if far < 1e-5:
+                continue
+            out /= far
+            r = float(np.interp(k, *LEG)) * slim * (1 + .22 * max(0, out[1]) * np.exp(-((k - .62) / .22) ** 2))  # the calf is behind
+            v.co.x, v.co.y = axis[0] + out[0] * r, axis[1] + out[1] * r
+    mesh.update()
 
 
 def rest_maps(mesh, slot, size):
@@ -82,7 +115,7 @@ def rest_maps(mesh, slot, size):
 
 def digits(text):
     """A block number as a mask."""
-    rows = {"1": ["010", "110", "010", "010", "111"], "2": ["111", "001", "111", "100", "111"], "4": ["101", "101", "111", "001", "001"],
+    rows = {"1": ["010", "110", "010", "010", "111"], "3": ["111", "001", "111", "001", "111"], "8": ["111", "101", "111", "101", "111"], "2": ["111", "001", "111", "100", "111"], "4": ["101", "101", "111", "001", "001"],
             "7": ["111", "001", "010", "010", "010"], "9": ["111", "101", "111", "001", "111"]}
     grid = ["0".join(rows[c][r] for c in text) for r in range(5)]
     g = np.array([[float(v) for v in row] for row in grid], np.float32)
@@ -90,7 +123,7 @@ def digits(text):
     return np.kron(g, np.ones((k, k), np.float32))
 
 
-def jersey(mesh, slot, name, shirt, stripe, number, shoulder):
+def jersey(mesh, slot, name, shirt, stripe, number, shoulder, shorts):
     size = 1024
     raw, marked = pixels(f"{RAW}{name}_Body.png", size), pixels(f"{PEOPLE}{name}/{name}_Body.png", size)
     pos, nor = rest_maps(mesh, slot, size)
@@ -120,11 +153,24 @@ def jersey(mesh, slot, name, shirt, stripe, number, shoulder):
             cloth[on] = rgb(colour)
     out = raw.copy()
     out[..., :3] = raw[..., :3] * (1 - top) + (cloth * light).clip(0, 1) * top
+    if shorts:
+        below = (z < .98) & (np.abs(x) < .4) & (top[..., 0] < .5)
+        fold = (raw[..., :3].mean(-1, keepdims=True) / max(.05, float(np.median(raw[..., :3].mean(-1)[below])))).clip(.75, 1.25)
+        skin = np.median(raw[(np.abs(x) > .57) & (top[..., 0] < .5) & (raw[..., 0] > raw[..., 2] * 1.1)][:, :3], axis=0)
+        cloth = rgb(shorts) * fold
+        cloth[(z < HEM + .035) & (z > HEM + .015)] = rgb(stripe)
+        out[..., :3][below] = cloth[below]
+        # Skin warms at the knee and darkens a little inside the leg.
+        knee = np.exp(-((z - .5) / .035) ** 2)[..., None] * np.array([.03, -.02, -.02], np.float32)
+        out[..., :3][below & (z < HEM)] = (skin * (1 - .05 * np.sin(z * 9)[..., None]) + knee)[below & (z < HEM)].clip(0, 1)
+        out[..., :3][below & (z < SOCK)] = (.86, .86, .84)
+        out[..., :3][below & (z < SHOE)] = (.2, .22, .26)
+        out[..., :3][below & (z < .022)] = (.85, .85, .83)
     out[..., 3] = 1
     return out
 
 
-def build(key, name, shirt, stripe, number):
+def build(key, name, shirt, stripe, number, shorts):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=f"{PEOPLE}{name}/{name}.fbx")
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
@@ -136,7 +182,7 @@ def build(key, name, shirt, stripe, number):
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    crowd = shirt is None
+    crowd = key.startswith("public")
     # The face never moves here, nor the crowd's fingers: their weights go to the bone they hang from.
     keep = {"Bip01 " + b for b in BODY_BONES}
     def target(bone):
@@ -164,6 +210,8 @@ def build(key, name, shirt, stripe, number):
         if g.name not in arm.data.bones:
             body.vertex_groups.remove(g)
     shoulder = arm.matrix_world @ arm.data.bones["Bip01 L UpperArm"].head_local
+    if shorts:
+        bare_legs(body.data, arm, .9 if name.startswith("Female") else 1)
     for i, slot in enumerate(body.material_slots):
         kind = slot.material.name.split(".")[0].rsplit("_", 1)[-1]
         small = 256 if crowd else 512
@@ -171,10 +219,12 @@ def build(key, name, shirt, stripe, number):
             px = pixels(f"{PEOPLE}{name}/{name}_Hair.png", small)
         elif kind == "head":
             px = pixels(f"{PEOPLE}{name}/{name}_Head.png", small)
-        elif crowd:
+        elif shirt is None:
             px = pixels(f"{RAW}{name}_Body.png", 256)
         else:
-            px = jersey(body.data, i, name, shirt, stripe, number, shoulder)
+            px = jersey(body.data, i, name, shirt, stripe, number, shoulder, shorts)
+            if crowd:
+                px = px.reshape(256, 4, 256, 4, 4).mean((1, 3))
         m = bpy.data.materials.new(kind)
         m.use_nodes = True
         m.use_backface_culling = kind != "opacity"
@@ -198,4 +248,5 @@ def build(key, name, shirt, stripe, number):
 
 os.makedirs(OUT, exist_ok=True)
 for k, v in CAST.items():
-    build(k, *v)
+    if not ONLY or k in ONLY:
+        build(k, *v)

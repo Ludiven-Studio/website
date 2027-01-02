@@ -16,10 +16,10 @@ type P3 = [number, number, number];
 export interface Pose { hips: P3; lean: number; twist: number; handL: P3; handR: P3; footL: P3; footR: P3; look: number }
 
 export const PLAYERS: Look[] = [
-	{ file: 'firmin', name: 'Firmin', club: 'Les Bérets du Lévézou', skin: 0xe0a882, hair: 0x8d8d8d, shirt: '#1f4e8c', stripe: '#f4f1e6', trousers: 0xf1eee4, hat: 'beret', hatColor: 0x23242a, moustache: true, girth: 1.18 },
-	{ file: 'maelle', name: 'Maëlle', club: 'Les Lentilles de l’Aubrac', skin: 0xf0c19c, hair: 0x8a3f1d, shirt: '#b3262e', stripe: '#ffd24a', trousers: 0x2b2f3a, long: true, girth: 0.88, height: 0.96 },
-	{ file: 'bastien', name: 'Bastien', club: 'Le Quillou Ruthénois', skin: 0xc98a62, hair: 0x2a1c14, shirt: '#e8b21c', stripe: '#7d1420', trousers: 0xf1eee4, girth: 1.02, height: 1.04 },
-	{ file: 'odette', name: 'Odette', club: 'Les Dames du Lot', skin: 0xefc6a6, hair: 0xd9d6cf, shirt: '#2f7d4f', stripe: '#ffffff', trousers: 0x39424e, hat: 'cap', hatColor: 0xffffff, long: true, girth: 1.05, height: 0.94 },
+	{ file: 'firmin', name: 'Firmin', club: 'Les Bérets du Lévézou', skin: 0xe0a882, hair: 0x8d8d8d, shirt: '#1f4e8c', stripe: '#f4f1e6', trousers: 0x1b2436, moustache: true, girth: 1.18 },
+	{ file: 'maelle', name: 'Maëlle', club: 'Les Lentilles de l’Aubrac', skin: 0xf0c19c, hair: 0x8a3f1d, shirt: '#b3262e', stripe: '#ffd24a', trousers: 0x23252b, long: true, girth: 0.88, height: 0.96 },
+	{ file: 'bastien', name: 'Bastien', club: 'Le Quillou Ruthénois', skin: 0xc98a62, hair: 0x2a1c14, shirt: '#e8b21c', stripe: '#7d1420', trousers: 0x7d1420, girth: 1.02, height: 1.04 },
+	{ file: 'odette', name: 'Odette', club: 'Les Dames du Lot', skin: 0xefc6a6, hair: 0xd9d6cf, shirt: '#2f7d4f', stripe: '#ffffff', trousers: 0x1d2a26, long: true, girth: 1.05, height: 0.94 },
 ];
 export const REFEREE: Look = { file: 'arbitre', name: "L'arbitre", club: '', skin: 0xd9a27c, hair: 0x3a2a1e, shirt: '#f3f3f3', stripe: '#111111', trousers: 0x1e2230, hat: 'cap', hatColor: 0x1e2230 };
 export const CROWD: Look[] = [
@@ -28,7 +28,7 @@ export const CROWD: Look[] = [
 	{ file: 'public-3', name: '', club: '', skin: 0xa86d48, hair: 0x1b1512, shirt: '#4f9bb0', stripe: '#4f9bb0', trousers: 0x2f3440 },
 	{ file: 'public-4', name: '', club: '', skin: 0xecbd99, hair: 0xe5e2dc, shirt: '#8c6fa8', stripe: '#8c6fa8', trousers: 0x6a5c50, long: true, height: 0.92 },
 	{ file: 'public-5', name: '', club: '', skin: 0xd8a07a, hair: 0x5a3b22, shirt: '#c9c2a8', stripe: '#c9c2a8', trousers: 0x37414f, hat: 'cap', hatColor: 0x9c3b32, girth: 1.15 },
-	{ file: 'public-2', name: '', club: '', skin: 0xf0c5a2, hair: 0x7a4a26, shirt: '#e06b7a', stripe: '#e06b7a', trousers: 0x3c4a66, height: 0.72, girth: 0.8 },
+	{ file: 'public-3', name: '', club: '', skin: 0xf0c5a2, hair: 0x7a4a26, shirt: '#e06b7a', stripe: '#e06b7a', trousers: 0x3c4a66, height: 0.72, girth: 0.8 },
 ];
 
 const FEET: Pick<Pose, 'footL' | 'footR'> = { footL: [-0.14, 0, 0], footR: [0.14, 0, 0.05] };
@@ -37,12 +37,13 @@ export const POSES = {
 	/** The skittle held flat in the left hand, across the path of the ball; the ball hangs in the right. */
 	ready: { hips: [0, 0.88, 0], lean: 0.24, twist: -0.1, handL: [-0.27, 0.8, -0.5], handR: [0.25, 0.72, -0.05], footL: [-0.15, 0, -0.3], footR: [0.17, 0, 0.3], look: 0 },
 	back: { hips: [0.02, 0.86, 0.1], lean: 0.34, twist: -0.55, handL: [-0.27, 0.8, -0.5], handR: [0.33, 0.95, 0.68], footL: [-0.15, 0, -0.3], footR: [0.17, 0, 0.34], look: 0 },
-	strike: { hips: [0, 0.84, -0.1], lean: 0.34, twist: 0.12, handL: [-0.27, 0.8, -0.5], handR: [0.1, 0.9, -0.34], footL: [-0.15, 0, -0.3], footR: [0.17, 0, 0.36], look: 0 },
+	strike: { hips: [0, 0.79, -0.14], lean: 0.38, twist: 0.14, handL: [-0.27, 0.8, -0.5], handR: [0.1, 0.9, -0.34], footL: [-0.15, 0, -0.34], footR: [0.15, 0.06, 0.46], look: 0 },
 	after: { hips: [0, 0.9, -0.12], lean: 0.1, twist: 0.3, handL: [-0.42, 0.95, -0.25], handR: [0.1, 1.32, -0.55], footL: [-0.15, 0, -0.3], footR: [0.17, 0.06, 0.32], look: 0 },
 	ball: { hips: [0, 0.86, 0], lean: 0.3, twist: -0.1, handL: [-0.2, 0.72, -0.42], handR: [0.18, 0.7, -0.3], footL: [-0.15, 0, -0.3], footR: [0.17, 0, 0.3], look: 0 },
 	ballBack: { hips: [0.02, 0.78, 0.08], lean: 0.5, twist: -0.5, handL: [-0.38, 0.75, -0.35], handR: [0.33, 0.9, 0.66], footL: [-0.15, 0, -0.34], footR: [0.17, 0, 0.4], look: 0 },
-	ballGo: { hips: [0, 0.68, -0.08], lean: 0.72, twist: 0.1, handL: [-0.48, 0.7, -0.05], handR: [0.16, 0.5, -0.5], footL: [-0.15, 0, -0.36], footR: [0.2, 0.05, 0.52], look: -0.3 },
-	ballAfter: { hips: [0, 0.82, -0.1], lean: 0.36, twist: 0.25, handL: [-0.48, 0.9, 0.05], handR: [0.12, 1.15, -0.62], footL: [-0.15, 0, -0.36], footR: [0.18, 0.05, 0.42], look: -0.1 },
+	/** The ball leaves low, the free arm wide; then the back leg flies up, as on every photo of a throw. */
+	ballGo: { hips: [0, 0.68, -0.1], lean: 0.74, twist: 0.12, handL: [-0.66, 0.92, 0], handR: [0.16, 0.5, -0.5], footL: [-0.15, 0, -0.36], footR: [0.16, 0.14, 0.62], look: -0.3 },
+	ballAfter: { hips: [-0.04, 0.84, -0.18], lean: 0.5, twist: 0.25, handL: [-0.68, 1.12, 0.05], handR: [0.12, 1.1, -0.66], footL: [-0.13, 0, -0.34], footR: [0.02, 0.4, 0.6], look: -0.15 },
 	joy: { hips: [0, 0.97, 0], lean: -0.08, twist: 0, handL: [-0.38, 1.88, -0.1], handR: [0.38, 1.9, -0.1], ...FEET, look: 0.15 },
 	sad: { hips: [0, 0.9, 0], lean: 0.24, twist: 0, handL: [-0.13, 1.5, -0.3], handR: [0.3, 0.8, -0.06], ...FEET, look: -0.35 },
 	clapA: { hips: [0, 0.93, 0], lean: 0.05, twist: 0, handL: [-0.16, 1.2, -0.34], handR: [0.16, 1.2, -0.34], ...FEET, look: 0 },
