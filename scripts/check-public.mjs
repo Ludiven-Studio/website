@@ -51,7 +51,7 @@ async function open(path, view) {
 	page.on('response', (r) => { if (r.status() >= 400) note(path, name, `${r.status()} ${new URL(r.url()).pathname}`); });
 	page.on('dialog', (d) => d.dismiss().catch(() => undefined));
 	page.on('popup', (p) => p.close().catch(() => undefined));
-	const answer = await page.goto(server.base + path, { waitUntil: 'load', timeout: 45_000 }).catch((e) => e);
+	const answer = await page.goto(server.base + path, { waitUntil: hang ? 'domcontentloaded' : 'load', timeout: hang ? 8_000 : 45_000 }).catch((e) => e);
 	if (!answer?.ok?.()) note(path, name, `does not answer: ${answer?.message?.slice(0, 80) ?? answer?.status?.()}`);
 	return { context, page, name };
 }
@@ -60,6 +60,7 @@ async function sweep(path) {
 		const { context, page, name } = await open(path, view);
 		await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 30)); } scrollTo(0, 0); }).catch(() => undefined);
 		await page.waitForTimeout(500);
+		if (hang) await page.waitForFunction(() => [...document.querySelectorAll('astro-island[client=only], astro-island[client=load]')].every((i) => !i.hasAttribute('ssr')), null, { timeout: 15_000 }).catch(() => note(path, name, 'a part of the page never starts'));
 		const seen = await page.evaluate(() => ({
 			wide: document.documentElement.scrollWidth - innerWidth, title: document.title, h1: [...document.querySelectorAll('h1')].filter((e) => e.checkVisibility()).length, hidden: /noindex/.test(document.querySelector('meta[name=robots]')?.content ?? ''),
 			desc: document.querySelector('meta[name=description]')?.content ?? '', moved: !!document.querySelector('meta[http-equiv=refresh]'),

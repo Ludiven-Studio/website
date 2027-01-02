@@ -54,6 +54,7 @@ const csp = [
 	"form-action 'self' https://api.web3forms.com",
 ].join('; ');
 
+const FONTS = 'https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,700;1,400&family=Rubik:wght@500;600&display=swap';
 const siteName = 'Ludiven Studio';
 const canonical = new URL(canonicalPath ?? Astro.url.pathname, Astro.site);
 // Custom images are our 1200×630 game previews; only the logo fallback keeps its own ratio.
@@ -126,15 +127,15 @@ if (image) {
 <meta name="apple-mobile-web-app-title" content="Ludiven" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link
-	href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,700;1,400&family=Rubik:wght@500;600&display=swap"
-	rel="stylesheet"
-/>
+{/* As `print`, then `all` once it is there: a plain stylesheet keeps the page blank while Google does not answer. */}
+<link href={FONTS} rel="stylesheet" media="print" onload="this.media='all'" />
+<noscript><link href={FONTS} rel="stylesheet" /></noscript>
 {
+	/* `async`, never `defer`: every module of the page, games included, waits for a deferred script, even when its server is down. */
 	UMAMI_WEBSITE_ID && (
 		<script
 			is:inline
-			defer
+			async
 			src={`${UMAMI_HOST}/script.js`}
 			data-website-id={UMAMI_WEBSITE_ID}
 			data-domains="www.ludiven-studio.fr"
