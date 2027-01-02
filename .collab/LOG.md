@@ -95,3 +95,5 @@ Une ligne par ticket : date · id · résumé · décision.
 - 2027-01-01 · 0104 · prototype quilles de huit (Codex, relecture) · cinq défauts corrigés avec leurs essais
 - 2027-01-02 · 0106 · progression, série, cocoins et scores partagés (Codex, relecture) · sept défauts corrigés, trois écartés
 - 2027-01-02 · 0107 · corrections du ticket 0106 (Codex, relecture) · quatre points sur les niveaux en attente, corrigés
+- 2027-01-02 · 0108 · quilles de huit, le jeu comparé à de vraies parties (Codex, critique) · dix points retenus, ajustés à l'écran
+- 2027-01-02 · 0109 · quilles de huit, cinq matières du terrain (Codex, images) · retenues et réduites

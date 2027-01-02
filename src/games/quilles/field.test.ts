@@ -43,7 +43,7 @@ describe('the field', () => {
 		f.free();
 	});
 
-	it('ends the throw as soon as the ball has hit the straw', () => {
+	it('ends the throw as soon as the ball has hit the wall', () => {
 		const f = Field.create(), th = pullToThrow('boule', 5, 0, 2, 0.6, loftFor('boule', 5));
 		f.launch('boule', th, handAt('boule', 5, 0, th.yaw));
 		while (f.views().boule!.z > BARRIER + 0.3 && f.t < 6) f.step();
@@ -54,7 +54,7 @@ describe('the field', () => {
 		f.free();
 	});
 
-	// Thrown back by the straw, a skittle can stand a moment on its end before it falls.
+	// Thrown back by the wall, a skittle can stand a moment on its end before it falls.
 	it.each([[0, 0.7, 2], [0.6, 0.7, 8]])('still counts a skittle that topples after the ball has stopped (%f, %f)', (side, power, n) => {
 		const f = Field.create(), th = pullToThrow('boule', 20, 0, side, power, loftFor('boule', 20));
 		expect(playOut(f, 'boule', th, handAt('boule', 20, 0, th.yaw)).felled).toContain(n);

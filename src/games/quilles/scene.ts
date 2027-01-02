@@ -1,9 +1,11 @@
-// QUILLES DE HUIT — the ground: beaten earth, chalk lines, straw bales, the crowd, the hills; the village comes from places.ts.
+// QUILLES DE HUIT — the light, the hills, the trees, the crowd and the gear in play; the fields come from ground.ts, the village from places.ts.
 import * as THREE from 'three';
-import { BACK, BALL_R, BARRIER, GABARIT_D, GABARIT_L, LEFT, PIN_H, PIN_R, RIGHT, SPOTS, type Field, type Vec, type View } from './physics';
+import { BONNE, SETS, ballGeometry, skittleGeometry } from './gear';
+import { buildGround } from './ground';
+import { BARRIER, GABARIT_D, GABARIT_L, LEFT, PIN_H, RIGHT, SPOTS, type Field, type Vec, type View } from './physics';
 import { buildPlace, type Place } from './places';
-import { CROWD, Person, REFEREE } from './people';
-import { foliage } from './stuff';
+import { CROWD, Person, REFEREE, type PoseId } from './people';
+import { foliage, wear } from './stuff';
 
 /** Same picture at each load. */
 const noise = (n: number): number => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -31,30 +33,6 @@ const grain = (base: string, dark: string, light: string, size = 512) => canvas(
 	g.globalAlpha = 1;
 });
 
-/** Turned beech: flat foot, a waist, the rounded head the rules ask for. */
-export function skittleGeometry(): THREE.LatheGeometry {
-	const r = PIN_R, h = PIN_H;
-	const pts: [number, number][] = [[0, 0], [r * 0.98, 0], [r, 0.02], [r, h * 0.5], [r * 0.94, h * 0.66], [r * 0.76, h * 0.76], [r * 0.7, h * 0.81], [r * 0.86, h * 0.87], [r * 0.9, h * 0.92], [r * 0.74, h * 0.97], [r * 0.4, h * 0.995], [0, h]];
-	return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y - h / 2)), 24);
-}
-
-function woodMap(base: string, line: string): THREE.CanvasTexture {
-	return canvas(128, 256, (g) => {
-		g.fillStyle = base;
-		g.fillRect(0, 0, 128, 256);
-		g.strokeStyle = line;
-		for (let i = 0; i < 46; i++) {
-			g.globalAlpha = 0.12 + noise(i) * 0.3;
-			g.lineWidth = 0.6 + noise(i + 0.5) * 1.6;
-			const x = noise(i * 3.1) * 128;
-			g.beginPath();
-			g.moveTo(x, 0);
-			g.bezierCurveTo(x + 6 * noise(i), 90, x - 6 * noise(i + 1), 170, x, 256);
-			g.stroke();
-		}
-	});
-}
-
 export interface Village {
 	setPlace(place: Place): void;
 	scene: THREE.Scene;
@@ -65,6 +43,8 @@ export interface Village {
 	/** The guide's arrow over the bonne. */
 	pointer: THREE.Mesh;
 	crowd: Person[];
+	/** Players of the next fields: they keep to their own game. */
+	neighbours: Person[];
 	arc: { show(pts: Vec[] | null, color: number): void };
 	draw(f: Field | null): void;
 	/** Stands the skittles up again, `k` from 0 to 1. */
@@ -86,8 +66,8 @@ export function buildVillage(): Village {
 	};
 
 	// ---------- Light ----------
-	scene.add(new THREE.HemisphereLight(0xdcecff, 0x8a7a55, 1.35));
-	const sun = add(new THREE.DirectionalLight(0xfff0d2, 2.7), 15, 22, MID_Z + 11);
+	scene.add(new THREE.HemisphereLight(0xdcecff, 0x8d8673, 1.15));
+	const sun = add(new THREE.DirectionalLight(0xfff6e6, 2.75), 15, 22, MID_Z + 11);
 	sun.target.position.set(0, 0, MID_Z - 1);
 	scene.add(sun.target);
 	sun.castShadow = true;
@@ -147,45 +127,8 @@ export function buildVillage(): Village {
 	const lawn = add(new THREE.Mesh(new THREE.CircleGeometry(108, 48), std(0xffffff, { map: grass, roughness: 1 })), 0, -0.02, MID_Z);
 	lawn.rotation.x = -Math.PI / 2;
 	lawn.receiveShadow = true;
-	const earth = grain('#c69a66', '#a67b4a', '#dcb684');
-	earth.wrapS = earth.wrapT = THREE.RepeatWrapping;
-	const L = 30, zMid = BARRIER + L / 2, xMid = (LEFT + RIGHT) / 2;
-	// Two fields side by side, as at a real meeting: ours and the neighbour's.
-	earth.repeat.set(5, 9);
-	for (const x of [xMid, xMid - 6.1, xMid + 6.1]) {
-		const f = add(new THREE.Mesh(new THREE.PlaneGeometry(6, L), std(x === xMid ? 0xffffff : 0xeee2d2, { map: earth, roughness: 1 })), x, 0, zMid);
-		f.rotation.x = -Math.PI / 2;
-		f.receiveShadow = true;
-	}
-	const chalk = new THREE.MeshStandardMaterial({ color: 0xfbf8ef, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, transparent: true, opacity: 0.85 });
-	const line = (w: number, d: number, x: number, z: number) => {
-		const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, d), chalk), x, 0.004, z);
-		m.rotation.x = -Math.PI / 2;
-		m.receiveShadow = true;
-	};
-	for (const x of [LEFT, RIGHT]) line(0.06, L - 1.5, x, zMid + 0.75);
-	for (const z of [BACK, 5, 10, 15, 20]) line(RIGHT - LEFT, 0.07, xMid, z);
-	for (const z of [5, 10, 15, 20]) {
-		const text = canvas(128, 64, (g) => { g.fillStyle = '#fffdf5'; g.font = '800 46px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(`${z} m`, 64, 48); });
-		const m = add(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshBasicMaterial({ map: text, transparent: true, opacity: 0.8, polygonOffset: true, polygonOffsetFactor: -3 })), RIGHT - 0.5, 0.006, z + 0.3);
-		m.rotation.x = -Math.PI / 2;
-	}
-	const steel = std(0x8b9298, { metalness: 0.7, roughness: 0.4 });
-	for (const s of SPOTS) box(0.08, 0.004, 0.08, steel, s.x, 0.002, s.z, false);
-
-	// ---------- Around the field ----------
-	const plank = std(0xffffff, { map: woodMap('#a9764a', '#6e4526') });
-	for (const x of [LEFT - 0.03, RIGHT + 0.03]) box(0.06, 0.25, 4.5, plank, x, 0.125, BARRIER + 2.25);
-	const straw = grain('#dcb75c', '#a9822f', '#f4dd94', 256), bale = std(0xffffff, { map: straw, roughness: 1 });
-	for (let i = -6; i < 8; i++) for (let r = 0; r < 2; r++) {
-		const b = box(1.16, 0.5, 0.55, bale, xMid + (i - 0.5 + (r ? 0.5 : 0)) * 1.2, 0.25 + r * 0.5, BARRIER - 0.3);
-		b.rotation.y = (noise(i * 3 + r) - 0.5) * 0.06;
-	}
-	const rail = std(0xb9bfc4, { metalness: 0.5, roughness: 0.5 });
-	for (const x of [LEFT - 7, RIGHT + 7]) {
-		for (const y of [0.55, 1]) box(0.05, 0.05, L, rail, x, y, zMid);
-		for (let z = 0; z <= 10; z++) box(0.06, 1, 0.06, rail, x, 0.5, BARRIER + z * 3);
-	}
+	const xMid = (LEFT + RIGHT) / 2;
+	scene.add(buildGround());
 
 	// ---------- The place behind, built when first chosen ----------
 	const built = new Map<string, THREE.Group>();
@@ -229,6 +172,10 @@ export function buildVillage(): Village {
 		t.castShadow = true;
 		for (let k = 0; k < 5; k++) crowns.push([x + Math.cos(k * 1.26) * (k ? 1.15 : 0) * s, 3.9 * s + (k ? 0 : 1) + noise(i + k) * 0.5, z + Math.sin(k * 1.26) * (k ? 1.15 : 0) * s, (1.25 + noise(i * 5 + k) * 0.45) * s]);
 	});
+	// A tall plane tree by the rail: its shade reaches the field, as at most grounds.
+	const plane = add(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 7, 12), bark), RIGHT + 8.3, 3.5, 7.5);
+	plane.castShadow = true;
+	for (let k = 0; k < 9; k++) crowns.push([RIGHT + 8 + Math.cos(k * 2.4) * (k ? 1.5 + k * 0.16 : 0), 7.6 + noise(k) * 1.6, 7.3 + Math.sin(k * 2.4) * (k ? 1.5 + k * 0.16 : 0), 1.25 + noise(k + 0.3) * 0.5]);
 	const trees = foliage(crowns, 18);
 	for (const o of trees.children) o.castShadow = true;
 	scene.add(trees);
@@ -240,15 +187,25 @@ export function buildVillage(): Village {
 		const k = i / 39, sag = Math.sin(k * Math.PI) * 0.9;
 		add(new THREE.Mesh(tri, flags[i % 4]), xMid + (k - 0.5) * 19, 4.3 - sag, BARRIER - 1);
 	}
-	for (const x of [-9.5, 9.5]) box(0.09, 4.4, 0.09, plank, xMid + x, 2.2, BARRIER - 1);
+	for (const x of [-9.5, 9.5]) box(0.09, 4.4, 0.09, bark, xMid + x, 2.2, BARRIER - 1);
 
 	// ---------- People around ----------
+	// By twos and threes along the rails.
+	const neighbours: Person[] = [];
 	const crowd = Array.from({ length: 14 }, (_, i) => {
-		const p = new Person(CROWD[(i * 5 + (i > 6 ? 2 : 0)) % CROWD.length]), s = i % 2 ? 1 : -1, n = Math.floor(i / 2);
-		add(p.group, s > 0 ? RIGHT + 7.6 : LEFT - 7.6, 0, -2.6 + n * 2.3 + noise(i) * 0.9);
-		p.group.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+		const p = new Person(CROWD[[0, 2, 4, 1, 2, 0, 3, 4, 0, 5, 2, 3, 4, 0][i]]), s = i % 2 ? 1 : -1, n = Math.floor(i / 2);
+		add(p.group, s > 0 ? RIGHT + 7.6 + noise(i * 3) * 0.5 : LEFT - 7.6 - noise(i * 3) * 0.5, 0, [-2.6, -1.9, 1.4, 2.1, 2.9, 7.2, 8][n] + noise(i) * 0.25);
+		p.group.rotation.y = (s > 0 ? Math.PI / 2 : -Math.PI / 2) + (noise(i + 0.5) - 0.5) * 0.7;
 		p.go(i % 3 ? 'watch' : 'idle', 0.01);
 		return p;
+	});
+	// The next fields are played on too.
+	([[1, xMid + 5.4, 5.4, 0, 'ready'], [3, xMid + 7.5, -0.6, 2.2, 'watch'], [3, xMid - 6.6, 5.5, 0, 'ball'], [1, xMid - 5, 0.7, -2, 'idle']] as [number, number, number, number, PoseId][]).forEach(([who, x, z, turn, pose]) => {
+		const p = new Person(CROWD[who]);
+		add(p.group, x, 0, z);
+		p.group.rotation.y = turn;
+		p.go(pose, 0.01);
+		neighbours.push(p);
 	});
 	const referee = new Person(REFEREE);
 	referee.go('note', 0.01);
@@ -258,35 +215,22 @@ export function buildVillage(): Village {
 	scene.add(referee.group);
 
 	// ---------- The gear ----------
-	const pinGeo = skittleGeometry(), beech = std(0xffffff, { map: woodMap('#e9c795', '#a9783f'), roughness: 0.55 });
-	const key = std(0xffffff, { map: woodMap('#f0b67a', '#a65a2a'), roughness: 0.5 }), band = std(0xc2272d, { roughness: 0.6 });
+	const beech = wear(std(0xdcc4a0, { vertexColors: true, roughness: 0.7 }), 'beech', 0xf0dcc0), pinGeo = skittleGeometry(SETS[0]), bonneGeo = skittleGeometry(BONNE);
 	const pins = SPOTS.map((s) => {
-		const m = add(new THREE.Mesh(pinGeo, s.n === 2 ? key : beech), s.x, PIN_H / 2, s.z);
+		const m = add(new THREE.Mesh(s.n === 2 ? bonneGeo : pinGeo, beech), s.x, PIN_H / 2, s.z);
 		m.castShadow = m.receiveShadow = true;
-		if (s.n === 2) {
-			// The bonne wears a red ring, so a beginner knows it; the real one is like the others.
-			const ring = new THREE.Mesh(new THREE.CylinderGeometry(PIN_R * 1.06, PIN_R * 1.06, 0.07, 24, 1, true), band);
-			ring.position.y = 0.05;
-			m.add(ring);
-		}
 		return { n: s.n, m, x: s.x, z: s.z, from: new THREE.Vector3(), q: new THREE.Quaternion() };
 	});
-	const quille = add(new THREE.Mesh(pinGeo, std(0xffffff, { map: woodMap('#c98a4b', '#6f3d18'), roughness: 0.5 })));
+	// The played skittle has no paint, and darkens in the hands.
+	const quille = add(new THREE.Mesh(skittleGeometry(), wear(std(0xb58a5c, { vertexColors: true, roughness: 0.6 }), 'beech', 0xc79a68)));
 	quille.castShadow = true;
-	const boule = add(new THREE.Group());
-	const walnut = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 24), std(0xffffff, { map: woodMap('#7a4b2c', '#3a2012'), roughness: 0.4 }));
-	walnut.castShadow = true;
-	boule.add(walnut);
-	// The hand hole and its grip.
-	const hole = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.075, 6, 12), std(0x1b0f08));
-	hole.position.y = BALL_R - 0.016;
-	hole.rotation.z = Math.PI / 2;
-	boule.add(hole);
+	const boule = add(new THREE.Mesh(ballGeometry(), wear(std(0x6f5340, { vertexColors: true, roughness: 0.75 }), 'walnut', 0xe8cdb4)));
+	boule.castShadow = true;
 
-	const gabarit = add(new THREE.Group()), iron = std(0xe7e2d4, { metalness: 0.3, roughness: 0.5 });
+	const gabarit = add(new THREE.Group()), iron = std(0x3f3d3b, { metalness: 0.4, roughness: 0.6 });
 	for (const [w, d, x, z] of [[GABARIT_L, 0.04, 0, 0], [0.04, GABARIT_D, -GABARIT_L / 2, GABARIT_D / 2], [0.04, GABARIT_D, GABARIT_L / 2, GABARIT_D / 2]]) {
-		const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.035, d), iron);
-		b.position.set(x, 0.018, z);
+		const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), iron);
+		b.position.set(x, 0.006, z);
 		b.castShadow = true;
 		gabarit.add(b);
 	}
@@ -305,7 +249,7 @@ export function buildVillage(): Village {
 	halo.visible = false;
 	const mtx = new THREE.Matrix4();
 	const puffs = Array.from({ length: 26 }, () => {
-		const m = add(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd9bb8d, transparent: true, opacity: 0, depthWrite: false })));
+		const m = add(new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd8cfbd, transparent: true, opacity: 0, depthWrite: false })));
 		m.visible = false;
 		return { m, age: 9, v: new THREE.Vector3(), size: 0.1 };
 	});
@@ -316,7 +260,7 @@ export function buildVillage(): Village {
 		o.quaternion.set(v.q.x, v.q.y, v.q.z, v.q.w);
 	};
 	return {
-		setPlace, scene, gabarit, quille, boule, referee, pointer, crowd,
+		setPlace, scene, gabarit, quille, boule, referee, pointer, crowd, neighbours,
 		arc: {
 			show(pts, color) {
 				dot.visible = halo.visible = !!pts;

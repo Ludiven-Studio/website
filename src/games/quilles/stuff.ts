@@ -1,10 +1,10 @@
 /**
- * QUILLES DE HUIT — what the villages are made of: pictures of stone, slate, cliff, plaster and leaves (drawn for the game,
+ * QUILLES DE HUIT — what the villages and the field are made of: pictures of stone, slate, cliff, plaster, leaves, gravel and wood (drawn for the game,
  * they repeat without a seam). Until a picture is there, or if it never comes, the plain colour or the drawn stones show.
  */
 import * as THREE from 'three';
 
-export type Stuff = 'rubble' | 'ashlar' | 'lauze' | 'cliff' | 'plaster' | 'leaves';
+export type Stuff = 'rubble' | 'ashlar' | 'lauze' | 'cliff' | 'plaster' | 'leaves' | 'gravel' | 'sleepers' | 'pine' | 'beech' | 'walnut';
 const noise = (n: number): number => { const s = Math.sin(n * 57.3 + 2.9) * 43758.5453; return s - Math.floor(s); };
 const loader = new THREE.TextureLoader(), pictures = new Map<Stuff, Promise<THREE.Texture>>();
 

@@ -706,7 +706,7 @@ export async function start(): Promise<void> {
 	model.set(PLAYERS[pick], first);
 	village.scene.add(first.group);
 	await Promise.race([first.dress().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
-	for (const p of [village.referee, ...village.crowd]) p.dress().catch(() => undefined);
+	for (const p of [village.referee, ...village.crowd, ...village.neighbours]) p.dress().catch(() => undefined);
 	$('load').hidden = true;
 	goBtn.disabled = false;
 	toMenu();

@@ -96,7 +96,7 @@ export class Field {
 			world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(friction).setRestitution(bounce).setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min), fixed);
 		// Beaten earth. Off centre: a skittle standing right over the box's middle toppled by itself (the bonne did).
 		box(40, 0.5, 40, 7.3, -0.5, 5.7, 0.6, 0.12);
-		box((RIGHT - LEFT) / 2 + 0.6, 1, 0.35, (LEFT + RIGHT) / 2, 1, BARRIER - 0.35, 1, 0); // straw bales: nothing comes back into play
+		box((RIGHT - LEFT) / 2 + 0.6, 1, 0.35, (LEFT + RIGHT) / 2, 1, BARRIER - 0.35, 1, 0); // the sleepers: nothing comes back into play
 		for (const x of [LEFT - 0.03, RIGHT + 0.03]) box(0.03, 0.125, 2.25, x, 0.125, BARRIER + 2.25, 0.5, 0.05); // side boards
 		const pins = SPOTS.map((s) => ({ n: s.n, body: Field.wood(world, { x: s.x, y: PIN_H / 2, z: s.z }, UPRIGHT) }));
 		return new Field(world, pins, { quille: null, boule: null });
@@ -145,7 +145,7 @@ export class Field {
 		for (const p of this.pins) p.body.wakeUp();
 	}
 
-	/** Against the straw or a side board with a knock, or out of the field for good. */
+	/** Against the sleepers or a side board with a knock, or out of the field for good. */
 	private static ended(at: Vec, knock: number): boolean {
 		if (at.x < LEFT - 0.4 || at.x > RIGHT + 0.4) return true;
 		const wall = at.z < BARRIER + 0.35 || (at.z < BARRIER + 4.5 && at.y < 0.45 && (at.x < LEFT + 0.35 || at.x > RIGHT - 0.35));
