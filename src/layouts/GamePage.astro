@@ -33,6 +33,11 @@ const hasDaily = gameId in DAILY_LB;
 
 <BaseLayout title={title} description={description} noindex={noindex} gameChrome>
 	<script>
+		import { letKeysGo } from '../lib/keysLetGo';
+		letKeysGo(window);
+	</script>
+
+	<script>
 		// Watch the game island and speak up when it dies, in either of the two ways it can.
 		const page = document.querySelector('.game-page');
 		const box = document.querySelector('.game-down') as HTMLElement | null;
