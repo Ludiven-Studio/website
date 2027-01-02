@@ -12,37 +12,56 @@
 import { useEffect, useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
+type Point = (clientX: number, clientY: number) => void;
+
+/** The drag itself: one finger at a time. A palm or a second finger elsewhere on the page neither moves nor ends it; pressed on
+ *  the same element, a new finger takes over. */
+export function followPointer(
+	doc: Pick<Document, 'addEventListener' | 'removeEventListener'>,
+	on: { start: Point; move: Point; end: Point },
+): { down: (ev: Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>) => void; stop: () => void } {
+	let id: number | null = null;
+	const onMove = (ev: PointerEvent): void => { if (ev.pointerId === id) on.move(ev.clientX, ev.clientY); };
+	const onUp = (ev: PointerEvent): void => {
+		if (ev.pointerId !== id) return;
+		id = null;
+		on.end(ev.clientX, ev.clientY);
+	};
+	doc.addEventListener('pointermove', onMove);
+	doc.addEventListener('pointerup', onUp);
+	doc.addEventListener('pointercancel', onUp);
+	return {
+		down: (ev) => {
+			id = ev.pointerId;
+			on.start(ev.clientX, ev.clientY);
+		},
+		stop: () => {
+			doc.removeEventListener('pointermove', onMove);
+			doc.removeEventListener('pointerup', onUp);
+			doc.removeEventListener('pointercancel', onUp);
+		},
+	};
+}
+
 export function usePointerDrag(
-	start: (clientX: number, clientY: number) => void,
-	move: (clientX: number, clientY: number) => void,
-	end: (clientX: number, clientY: number) => void,
+	start: Point,
+	move: Point,
+	end: Point,
 ): { onPointerDown: (e: ReactPointerEvent) => void } {
 	const s = useRef(start); s.current = start;
 	const m = useRef(move); m.current = move;
 	const e = useRef(end); e.current = end;
-	const active = useRef(false);
+	const drag = useRef<ReturnType<typeof followPointer> | null>(null);
 
 	useEffect(() => {
-		const onMove = (ev: PointerEvent): void => { if (active.current) m.current(ev.clientX, ev.clientY); };
-		const onUp = (ev: PointerEvent): void => {
-			if (!active.current) return;
-			active.current = false;
-			e.current(ev.clientX, ev.clientY);
-		};
-		document.addEventListener('pointermove', onMove);
-		document.addEventListener('pointerup', onUp);
-		document.addEventListener('pointercancel', onUp);
-		return () => {
-			document.removeEventListener('pointermove', onMove);
-			document.removeEventListener('pointerup', onUp);
-			document.removeEventListener('pointercancel', onUp);
-		};
+		const d = followPointer(document, {
+			start: (x, y) => s.current(x, y),
+			move: (x, y) => m.current(x, y),
+			end: (x, y) => e.current(x, y),
+		});
+		drag.current = d;
+		return () => { d.stop(); drag.current = null; };
 	}, []);
 
-	return {
-		onPointerDown: (ev: ReactPointerEvent): void => {
-			active.current = true;
-			s.current(ev.clientX, ev.clientY);
-		},
-	};
+	return { onPointerDown: (ev: ReactPointerEvent): void => drag.current?.down(ev) };
 }
