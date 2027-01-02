@@ -40,8 +40,12 @@ try {
 		document.addEventListener('securitypolicyviolation', (e) =>
 			window.__csp.push(`${e.effectiveDirective} ${e.blockedURI || '(inline)'}`));
 	});
-	const page = await ctx.newPage();
-	for (const path of targets) {
+	// The policy judges an address before it is asked: nothing needs to leave this machine.
+	await ctx.route((u) => u.origin !== new URL(server.base).origin && /^https?:$/.test(u.protocol), (r) => r.abort());
+	// One tab a page: a single one runs out of memory after two hundred games.
+	const todo = [...targets];
+	const visit = async (path) => {
+		const page = await ctx.newPage();
 		try {
 			await page.goto(`${server.base}${path}`, { waitUntil: 'load', timeout: 30000 });
 			await page.waitForTimeout(WAIT);
@@ -51,10 +55,14 @@ try {
 		} catch (e) {
 			console.log(`FAIL  ${path}  ${e.message.split('\n')[0]}`);
 			fail.push(path);
+		} finally {
+			await page.close().catch(() => undefined);
 		}
-	}
+	};
+	await Promise.all([1, 2, 3, 4].map(async () => { while (todo.length) await visit(todo.shift()); }));
 
 	// Control: a foreign script host must be refused, or the policy is not in force.
+	const page = await ctx.newPage();
 	await page.goto(`${server.base}/`, { waitUntil: 'load' });
 	const refused = await page.evaluate(() => new Promise((res) => {
 		const s = document.createElement('script');
